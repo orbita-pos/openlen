@@ -79,10 +79,12 @@ describe("mandarALen", () => {
     expect(JSON.parse(String(pedir.mock.calls[1]![1]!.body)).viewingProjectId).toBeUndefined();
   });
 
-  it("con foto, va como attachedImage", async () => {
+  it("con fotos, van todas como attachedImages, en su orden", async () => {
     const { c, pedir } = cliente(async () => trozos(""));
-    await mandarALen(c, { projectId: "p1", prompt: "x", foto: "https://x/f.jpg" }, () => {});
-    expect(JSON.parse(String(pedir.mock.calls[0]![1]!.body)).attachedImage).toEqual({ url: "https://x/f.jpg" });
+    await mandarALen(c, { projectId: "p1", prompt: "x", fotos: ["https://x/f.jpg", "https://x/g.jpg"] }, () => {});
+    const cuerpo = JSON.parse(String(pedir.mock.calls[0]![1]!.body));
+    expect(cuerpo.attachedImages).toEqual([{ url: "https://x/f.jpg" }, { url: "https://x/g.jpg" }]);
+    expect(cuerpo.attachedImage).toBeUndefined();
   });
 
   it("manda documentos por el contrato attachedFiles existente en master", async () => {

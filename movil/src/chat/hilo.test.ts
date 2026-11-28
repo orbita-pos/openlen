@@ -104,7 +104,11 @@ describe("hiloDesdeElHistorial", () => {
   });
   it("tu foto va en tu burbuja", () => {
     const h = hiloDesdeElHistorial([turno({ id: "a", userText: "", attachedImage: { url: "https://x/f.jpg" }, assistantReasoning: "La puse.", appliedAt: 1 })], 9);
-    expect(h[0]).toMatchObject({ tipo: "tu", texto: "", foto: "https://x/f.jpg" });
+    expect(h[0]).toMatchObject({ tipo: "tu", texto: "", fotos: ["https://x/f.jpg"] });
+  });
+  it("varias fotos de un mensaje van todas en tu burbuja, en su orden", () => {
+    const h = hiloDesdeElHistorial([turno({ id: "a", userText: "Estas", attachedImages: [{ url: "https://x/1.jpg" }, { url: "https://x/2.jpg" }], assistantReasoning: "Vistas.", appliedAt: 1 })], 9);
+    expect(h[0]).toMatchObject({ tipo: "tu", texto: "Estas", fotos: ["https://x/1.jpg", "https://x/2.jpg"] });
   });
   it("una respuesta sin cambio en la página no ofrece verla", () => {
     const h = hiloDesdeElHistorial([turno({ id: "a", userText: "¿Cómo va?", assistantReasoning: "Bien.", noDocChange: true, appliedAt: 1 })], 9);
@@ -118,7 +122,7 @@ describe("hiloDesdeElHistorial", () => {
   });
   it("un turno en curso sólo pone tu mensaje, a la hora de ahora: lo demás lo pinta el turno en vivo", () => {
     const h = hiloDesdeElHistorial([turno({ id: "a", userText: "Cambia el color", assistantReasoning: "Voy…", enCurso: true })], 777);
-    expect(h).toEqual([{ clave: "a:tu", t: 777, tipo: "tu", texto: "Cambia el color", foto: undefined, estado: "ok" }]);
+    expect(h).toEqual([{ clave: "a:tu", t: 777, tipo: "tu", texto: "Cambia el color", estado: "ok" }]);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Idioma } from "./config";
-const es = {"adjuntar": "Adjuntar", "camara": "Cámara", "fotos": "Fotos", "archivos": "Archivos", "cancelar": "Cancelar", "quitar": "Quitar {nombre}", "limite": "PDF, Word, Excel, PowerPoint y CSV · 20 MB por archivo", "tipo": "Este tipo de archivo no es compatible.", "grande": "El archivo está vacío o supera los 20 MB.", "cantidad": "Puedes adjuntar hasta 4 archivos por mensaje.", "archivoSolo": "Revisa los archivos adjuntos y dime cómo podemos usarlos en este proyecto.", "subida": "No se pudieron subir los adjuntos."};
+const es = {"adjuntar": "Adjuntar", "camara": "Cámara", "fotos": "Fotos", "archivos": "Archivos", "cancelar": "Cancelar", "quitar": "Quitar {nombre}", "limite": "PDF, Word, Excel, PowerPoint y CSV · 20 MB por archivo", "tipo": "Este tipo de archivo no es compatible.", "grande": "El archivo está vacío o supera los 20 MB.", "cantidad": "Puedes adjuntar hasta 4 archivos por mensaje.", "fotosCantidad": "Puedes poner hasta 4 fotos por mensaje.", "archivoSolo": "Revisa los archivos adjuntos y dime cómo podemos usarlos en este proyecto.", "subida": "No se pudieron subir los adjuntos."};
 export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
   "es": {
     "adjuntar": "Adjuntar",
@@ -12,6 +12,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "Este tipo de archivo no es compatible.",
     "grande": "El archivo está vacío o supera los 20 MB.",
     "cantidad": "Puedes adjuntar hasta 4 archivos por mensaje.",
+    "fotosCantidad": "Puedes poner hasta 4 fotos por mensaje.",
     "archivoSolo": "Revisa los archivos adjuntos y dime cómo podemos usarlos en este proyecto.",
     "subida": "No se pudieron subir los adjuntos."
   },
@@ -26,6 +27,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "This file type is not supported.",
     "grande": "The file is empty or exceeds 20 MB.",
     "cantidad": "You can attach up to 4 files per message.",
+    "fotosCantidad": "You can add up to 4 photos per message.",
     "archivoSolo": "Review the attached files and tell me how we can use them in this project.",
     "subida": "The attachments could not be uploaded."
   },
@@ -40,6 +42,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "Este tipo de arquivo não é compatível.",
     "grande": "O arquivo está vazio ou excede 20 MB.",
     "cantidad": "Você pode anexar até 4 arquivos por mensagem.",
+    "fotosCantidad": "Você pode adicionar até 4 fotos por mensagem.",
     "archivoSolo": "Revise os arquivos anexados e diga como podemos usá-los neste projeto.",
     "subida": "Não foi possível enviar os anexos."
   },
@@ -54,6 +57,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "Ce type de fichier n’est pas pris en charge.",
     "grande": "Le fichier est vide ou dépasse 20 Mo.",
     "cantidad": "Vous pouvez joindre jusqu’à 4 fichiers par message.",
+    "fotosCantidad": "Vous pouvez ajouter jusqu’à 4 photos par message.",
     "archivoSolo": "Examine les fichiers joints et indique comment les utiliser dans ce projet.",
     "subida": "Impossible d’envoyer les pièces jointes."
   },
@@ -68,6 +72,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "Dieser Dateityp wird nicht unterstützt.",
     "grande": "Die Datei ist leer oder größer als 20 MB.",
     "cantidad": "Pro Nachricht sind bis zu 4 Dateien möglich.",
+    "fotosCantidad": "Pro Nachricht sind bis zu 4 Fotos möglich.",
     "archivoSolo": "Prüfe die angehängten Dateien und erkläre, wie wir sie in diesem Projekt verwenden können.",
     "subida": "Die Anhänge konnten nicht hochgeladen werden."
   },
@@ -82,6 +87,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "Questo tipo di file non è supportato.",
     "grande": "Il file è vuoto o supera 20 MB.",
     "cantidad": "Puoi allegare fino a 4 file per messaggio.",
+    "fotosCantidad": "Puoi aggiungere fino a 4 foto per messaggio.",
     "archivoSolo": "Esamina i file allegati e dimmi come possiamo usarli in questo progetto.",
     "subida": "Impossibile caricare gli allegati."
   },
@@ -96,6 +102,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "このファイル形式には対応していません。",
     "grande": "ファイルが空か、20 MBを超えています。",
     "cantidad": "1件のメッセージに最大4ファイルを添付できます。",
+    "fotosCantidad": "1件のメッセージに最大4枚の写真を追加できます。",
     "archivoSolo": "添付ファイルを確認し、このプロジェクトでの活用方法を教えてください。",
     "subida": "添付ファイルをアップロードできませんでした。"
   },
@@ -110,6 +117,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "지원하지 않는 파일 형식입니다.",
     "grande": "파일이 비어 있거나 20 MB를 초과합니다.",
     "cantidad": "메시지당 최대 4개 파일을 첨부할 수 있습니다.",
+    "fotosCantidad": "메시지당 최대 4장의 사진을 추가할 수 있습니다.",
     "archivoSolo": "첨부 파일을 검토하고 이 프로젝트에서 어떻게 활용할 수 있는지 알려 주세요.",
     "subida": "첨부 파일을 업로드하지 못했습니다."
   },
@@ -124,6 +132,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "不支持此文件类型。",
     "grande": "文件为空或超过20 MB。",
     "cantidad": "每条消息最多可附加4个文件。",
+    "fotosCantidad": "每条消息最多可添加4张照片。",
     "archivoSolo": "请查看附件，并告诉我如何在这个项目中使用它们。",
     "subida": "附件上传失败。"
   },
@@ -138,6 +147,7 @@ export const textosAdjuntos: Record<Idioma, Record<keyof typeof es,string>> = {
     "tipo": "Dit bestandstype wordt niet ondersteund.",
     "grande": "Het bestand is leeg of groter dan 20 MB.",
     "cantidad": "Je kunt maximaal 4 bestanden per bericht bijvoegen.",
+    "fotosCantidad": "Je kunt maximaal 4 foto’s per bericht toevoegen.",
     "archivoSolo": "Bekijk de bijgevoegde bestanden en vertel hoe we ze in dit project kunnen gebruiken.",
     "subida": "De bijlagen konden niet worden geüpload."
   }

@@ -29,7 +29,7 @@ interface Enviado {
 }
 
 export type ElementoDelHilo =
-  | ({ clave: string; t: number; tipo: "tu"; texto: string; foto?: string; archivos?: readonly Pick<ArchivoAdjunto,"name"|"size"|"kind">[]; estado: EstadoLocal; goal?: "create" | "resume" } & Enviado)
+  | ({ clave: string; t: number; tipo: "tu"; texto: string; fotos?: readonly string[]; archivos?: readonly Pick<ArchivoAdjunto,"name"|"size"|"kind">[]; estado: EstadoLocal; goal?: "create" | "resume" } & Enviado)
   | ({ clave: string; t: number; tipo: "voz"; url: string; barras: number[]; segundos: number; transcripcion: string | null; estado: EstadoLocal } & Enviado)
   | { clave: string; t: number; tipo: "len"; texto: string }
   | { clave: string; t: number; tipo: "subagentes"; fila: string; refs: readonly SubagentRef[] }
@@ -162,8 +162,10 @@ export function hiloDesdeElHistorial(turnos: StoredChatTurn[], ahora: number): E
     const archivos = archivosDelHistorial((turno as StoredChatTurn & {attachedFiles?:unknown}).attachedFiles);
     // Len's message to this agent: the row's text is HIS words, so the label comes first — also while the agent's turn runs.
     if (turno.origen && isLenMessageOrigin(turno.origen)) salida.push({ clave: `${turno.id}:origen`, t, tipo: "origen", origen: "len", proyecto: turno.origen.projectTitle });
-    if (turno.userText.trim() || turno.attachedImage || archivos.length) {
-      salida.push({ clave: `${turno.id}:tu`, t, tipo: "tu", texto: turno.userText.trim(), foto: turno.attachedImage?.url, ...(archivos.length ? {archivos} : {}), estado: "ok" });
+    // A row keeps one photo or several (`attachedImages`, the web's and now the phone's): every one is drawn.
+    const fotos = (turno.attachedImages ?? (turno.attachedImage ? [turno.attachedImage] : [])).map((x) => x.url).filter((u): u is string => typeof u === "string" && u.length > 0);
+    if (turno.userText.trim() || fotos.length || archivos.length) {
+      salida.push({ clave: `${turno.id}:tu`, t, tipo: "tu", texto: turno.userText.trim(), ...(fotos.length ? { fotos } : {}), ...(archivos.length ? {archivos} : {}), estado: "ok" });
     }
     // En curso: lo que lleva dicho lo pinta el turno en vivo (o el reenganche).
     if (turno.enCurso) continue;

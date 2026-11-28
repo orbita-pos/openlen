@@ -233,11 +233,11 @@ export const clienteDeMuestra: ClienteDeOpenLen = {
     if (ruta === "/api/agent/cancelar") return Response.json({ ok: true });
     if (ruta.startsWith("/api/voz/visitas")) return Response.json(VISITAS);
     if (ruta === "/api/agent") {
-      const b = JSON.parse(String(init?.body ?? "{}")) as { prompt?: unknown; attachedImage?: { url?: unknown }; attachedFiles?: unknown; turnId?: unknown; goal?: "create" | "resume"; assistantId?: unknown };
+      const b = JSON.parse(String(init?.body ?? "{}")) as { prompt?: unknown; attachedImages?: { url?: unknown }[]; attachedFiles?: unknown; turnId?: unknown; goal?: "create" | "resume"; assistantId?: unknown };
       if (b.assistantId === "am1") return turnoDeElla(String(b.prompt ?? ""), typeof b.turnId === "string" ? b.turnId : undefined);
       return turnoDeMentira(
         String(b.prompt ?? ""),
-        typeof b.attachedImage?.url === "string" ? b.attachedImage.url : undefined,
+        typeof b.attachedImages?.[0]?.url === "string" ? b.attachedImages[0].url : undefined,
         typeof b.turnId === "string" ? b.turnId : undefined,
         b.goal,
         archivosDelHistorial(b.attachedFiles),

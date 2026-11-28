@@ -12,6 +12,7 @@ import { aplicarTema, temaGuardado } from "./tema";
 import { plataforma } from "./sesion/plataforma";
 import { PantallaPrincipal } from "./pantallas/principal";
 import { clienteDeMuestra } from "./muestra";
+import { escucharFotoRestaurada } from "./chat/camara";
 
 // SÓLO DEV: `?muestra=1` pinta la principal con datos fijos, sin entrar ni
 // servidor. En el build `import.meta.env.DEV` es false y Vite poda la muestra.
@@ -22,6 +23,8 @@ aplicarTema(temaGuardado());
 seguirMovimientoDelTelefono();
 plataforma.atrasEnElTelefono();
 plataforma.soloDePie();
+// Before anything renders: a photo Android handed back after closing the app waits here for the chat (chat/camara.ts).
+escucharFotoRestaurada();
 
 // Acostado lo dice la pantalla, no la ventana: con el teclado abierto la
 // ventana queda más ancha que alta y la app se achicaba entera.

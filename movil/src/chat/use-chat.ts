@@ -14,7 +14,6 @@ import { cleanVisualContext, VISUAL_STATES_MAX, visualStatesPayload } from "@/li
 import type { StoredChatTurn } from "@/lib/projects/types";
 import { dirigirA, mandarALen, subirFoto, transcribir } from "../api/chat";
 import { leerTurno } from "../api/proyectos";
-import { achicarFoto } from "./foto";
 import { subirArchivo, validarArchivos, tipoArchivo, type ArchivoAdjunto } from "./archivos";
 import {
   conEvento,
@@ -79,9 +78,11 @@ export function useChat(o: OpcionesDelChat) {
     visualStatesRef.current = new Map();
     return () => { contador.current++; };
   }, [o.projectId, o.assistantId]);
-  const fotos = useRef(new Map<string, Blob>());
-  const vistasFoto = useRef(new Map<string,string>());
-  const fotosSubidas = useRef(new Map<string,string>());
+  // Each message's photos (already shrunk when picked, chat.tsx), their previews and what is already uploaded — a retry
+  // uploads only the rest.
+  const fotos = useRef(new Map<string, readonly Blob[]>());
+  const vistasFoto = useRef(new Map<string,readonly string[]>());
+  const fotosSubidas = useRef(new Map<string,string[]>());
   const archivos = useRef(new Map<string, readonly File[]>());
   const subidos = useRef(new Map<string, ArchivoAdjunto[]>());
   const subiendoRef = useRef(false);
@@ -103,7 +104,7 @@ export function useChat(o: OpcionesDelChat) {
   }, []);
 
   const limpiarAdjuntos = useCallback((k: string) => {
-    const url=vistasFoto.current.get(k);if(url)URL.revokeObjectURL(url);
+    for(const url of vistasFoto.current.get(k)??[])URL.revokeObjectURL(url);
     vistasFoto.current.delete(k);fotos.current.delete(k);fotosSubidas.current.delete(k);archivos.current.delete(k);subidos.current.delete(k);
   }, []);
   useEffect(()=>()=>{
@@ -132,7 +133,7 @@ export function useChat(o: OpcionesDelChat) {
 
   /** `opening`: her file's first message. "yaAbierto": the server says it was already sent elsewhere (the web, another
    *  phone) — not a failure. */
-  const correr = useCallback(async (prompt: string, fila: string, foto?: string, goal?: "create" | "resume", documentos?: readonly ArchivoAdjunto[], opening = false): Promise<boolean | "yaAbierto"> => {
+  const correr = useCallback(async (prompt: string, fila: string, fotosUrl: readonly string[] = [], goal?: "create" | "resume", documentos?: readonly ArchivoAdjunto[], opening = false): Promise<boolean | "yaAbierto"> => {
     const { cliente, projectId, assistantId, viewingProjectId } = op.current;
     if (!projectId) return false;
     const actual = epoca.current;
@@ -140,7 +141,7 @@ export function useChat(o: OpcionesDelChat) {
     let estado = turnoNuevo(fila);
     vivoRef.current = estado;
     setVivo(estado);
-    const fin = await mandarALen(cliente, { projectId, prompt, foto, archivos: documentos, turnId: fila, goal, ...(visualStates ? { visualStates } : {}), ...(assistantId ? { assistantId, ...(viewingProjectId ? { viewingProjectId } : {}), ...(opening ? { opening: true } : {}) } : {}) }, (e) => {
+    const fin = await mandarALen(cliente, { projectId, prompt, fotos: fotosUrl, archivos: documentos, turnId: fila, goal, ...(visualStates ? { visualStates } : {}), ...(assistantId ? { assistantId, ...(viewingProjectId ? { viewingProjectId } : {}), ...(opening ? { opening: true } : {}) } : {}) }, (e) => {
       if (actual !== epoca.current) return;
       estado = conEvento(estado, e);
       vivoRef.current = estado;
@@ -166,7 +167,7 @@ export function useChat(o: OpcionesDelChat) {
   }, [visualStatesForBody]);
 
   const enviar = useCallback(
-    async (k: string, texto: string, foto?: Blob, goal?: "create" | "resume", documentos: readonly File[] = [], opening = false) => {
+    async (k: string, texto: string, fotosDelMensaje: readonly Blob[] = [], goal?: "create" | "resume", documentos: readonly File[] = [], opening = false) => {
       const { cliente, base, projectId } = op.current;
       const actual = epoca.current;
       setLocales((ls) => marcar(ls, k, { estado: "enviando" }));
@@ -174,7 +175,7 @@ export function useChat(o: OpcionesDelChat) {
       const v = vivoRef.current;
       const r = reengancheRef.current;
       if ((v && !v.terminado) || r) {
-        if (goal || foto || documentos.length) { setLocales((ls) => marcar(ls, k, { estado: "noSeEnvio" })); return; }
+        if (goal || fotosDelMensaje.length || documentos.length) { setLocales((ls) => marcar(ls, k, { estado: "noSeEnvio" })); return; }
         // Len trabaja: lo que escribes le corrige el rumbo, sin pararlo.
         const turnoId = v?.turnoId ?? r?.turnoId ?? null;
         const fila = v?.fila ?? r?.fila;
@@ -185,15 +186,15 @@ export function useChat(o: OpcionesDelChat) {
         setLocales((ls) => marcar(ls, k, ok ? { estado: "ok", fila, correccion: true } : { estado: "noSeEnvio" }));
         return;
       }
-      let url = fotosSubidas.current.get(k);
+      const urls = fotosSubidas.current.get(k) ?? [];
       const enviados = subidos.current.get(k) ?? [];
-      if (foto || documentos.length) {
+      if (fotosDelMensaje.length || documentos.length) {
         subiendoRef.current = true; setSubiendo(true);
         try {
-          if (foto && !url) {
-            url = await subirFoto(cliente, base, await achicarFoto(foto), projectId);
+          for (let i = urls.length; i < fotosDelMensaje.length; i++) {
+            const url = await subirFoto(cliente, base, fotosDelMensaje[i]!, projectId);
             if(actual!==epoca.current)return;
-            fotosSubidas.current.set(k,url);
+            urls.push(url); fotosSubidas.current.set(k,urls);
           }
           for (let i=enviados.length;i<documentos.length;i++) {
             if (actual !== epoca.current) return;
@@ -213,7 +214,7 @@ export function useChat(o: OpcionesDelChat) {
       // conversación releída ya trae este mensaje.
       const fila = crypto.randomUUID();
       setLocales((ls) => marcar(ls, k, { estado: "enviando", fila }));
-      const ok = await correr(texto, fila, url, goal, enviados, opening);
+      const ok = await correr(texto, fila, urls, goal, enviados, opening);
       if (actual !== epoca.current) return;
       // Her first message, already sent from the web: this bubble goes, and her conversation (with that one) is read.
       if (ok === "yaAbierto") {
@@ -227,15 +228,15 @@ export function useChat(o: OpcionesDelChat) {
   );
 
   const mandar = useCallback(
-    (escrito: string, foto?: Blob, documentos: readonly File[] = []) => {
+    (escrito: string, fotosDelMensaje: readonly Blob[] = [], documentos: readonly File[] = []) => {
       const k = nuevaClave("tu");
-      if (foto) fotos.current.set(k, foto);
+      if (fotosDelMensaje.length) fotos.current.set(k, fotosDelMensaje);
       if(documentos.length) archivos.current.set(k,documentos);
-      const vistaFoto=foto?URL.createObjectURL(foto):undefined;
-      if(vistaFoto)vistasFoto.current.set(k,vistaFoto);
+      const vistas=fotosDelMensaje.map(f=>URL.createObjectURL(f));
+      if(vistas.length)vistasFoto.current.set(k,vistas);
       const texto = escrito || (documentos.length ? op.current.textoDeArchivoSolo : "");
-      setLocales((ls) => [...ls, { clave: k, t: Date.now(), tipo: "tu", texto, foto: vistaFoto, archivos: documentos.map(f=>({name:f.name,size:f.size,kind:tipoArchivo(f.name)??undefined})), estado: "enviando" }]);
-      void enviar(k, texto, foto, undefined, documentos);
+      setLocales((ls) => [...ls, { clave: k, t: Date.now(), tipo: "tu", texto, ...(vistas.length ? { fotos: vistas } : {}), archivos: documentos.map(f=>({name:f.name,size:f.size,kind:tipoArchivo(f.name)??undefined})), estado: "enviando" }]);
+      void enviar(k, texto, fotosDelMensaje, undefined, documentos);
     },
     [enviar],
   );
@@ -248,7 +249,7 @@ export function useChat(o: OpcionesDelChat) {
       if ((vivoRef.current && !vivoRef.current.terminado) || reengancheRef.current) return;
       const k = nuevaClave("tu");
       setLocales((ls) => [...ls, { clave: k, t: Date.now(), tipo: "tu", texto, archivos: [], estado: "enviando" }]);
-      void enviar(k, texto, undefined, undefined, [], true);
+      void enviar(k, texto, [], undefined, [], true);
     },
     [enviar],
   );
@@ -257,7 +258,7 @@ export function useChat(o: OpcionesDelChat) {
     if (!op.current.projectId || (vivoRef.current && !vivoRef.current.terminado) || reengancheRef.current) return;
     const k = nuevaClave("encargo");
     setLocales((ls) => [...ls, { clave: k, t: Date.now(), tipo: "tu", texto, goal: modo, estado: "enviando" }]);
-    await enviar(k, texto, undefined, modo);
+    await enviar(k, texto, [], modo);
   }, [enviar]);
 
   const transcribirYMandar = useCallback(
@@ -296,7 +297,7 @@ export function useChat(o: OpcionesDelChat) {
       if (e?.tipo === "voz") {
         if (e.transcripcion) void enviar(k, e.transcripcion);
         else void transcribirYMandar(k);
-      } else if (e?.tipo === "tu") void enviar(k, e.texto, fotos.current.get(k), e.goal, archivos.current.get(k));
+      } else if (e?.tipo === "tu") void enviar(k, e.texto, fotos.current.get(k) ?? [], e.goal, archivos.current.get(k));
     },
     [enviar, transcribirYMandar],
   );

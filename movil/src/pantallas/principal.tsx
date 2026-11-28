@@ -37,6 +37,7 @@ import { leerSuChatYSuInicio, listarAsistentes, readAssistants, serveProject } f
 import { projectStatusOf } from "../asistente/project-status";
 import { appModeOf, dismissWelcome, readChosen, readWelcomeDismissed, saveChosen } from "../asistente/app-mode";
 import { WelcomeCreator } from "../asistente/welcome-creator";
+import { alRestaurarFoto } from "../chat/camara";
 import { applyHerColor } from "../asistente/color";
 import type { ParteDeLaAsistente } from "../avisos/controlador";
 import type { AssistantListItem } from "@/lib/assistants/view";
@@ -99,6 +100,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const [hojaMin, setHojaMin] = useState(false);
   const [llamada, setLlamada] = useState(false);
   const [chatAbierto, setChatAbierto] = useState(false);
+  // Back from the camera after Android closed the app: the chat opens with the photo above the field (chat/camara.ts).
+  useEffect(() => alRestaurarFoto(() => setChatAbierto(true)), []);
   // «Ver en el chat» desde Entregado: el elemento del hilo que el chat trae a la vista al abrirse.
   const [enfocarEnChat, setEnfocarEnChat] = useState<string | null>(null);
   const alEnfocarEnChat = useCallback(() => setEnfocarEnChat(null), []);

@@ -20,3 +20,6 @@ export async function achicarFoto(foto: Blob): Promise<Blob> {
   img.close();
   return new Promise((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error("no se pudo achicar la foto"))), "image/jpeg", 0.85));
 }
+
+/** Photos per message: the same cap as the web composer and the server (lib/ai/referencia-adjunta.ts). */
+export { MAX_REFERENCIAS as MAX_FOTOS } from "@/lib/ai/referencia-adjunta";

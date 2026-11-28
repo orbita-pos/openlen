@@ -20,7 +20,7 @@ export async function mandarALen(
   /** `viewingProjectId`: with her, the project on the phone's screen (spec local 2026-11-16-movil-es-tu-asistente, §5.3). */
   /** `opening`: her file's first message, which the server lets go once (spec local 2026-11-19-agentes-para-todos, §6.4). */
   /** `visualStates`: what each visual of the open conversation shared (spec local 2026-11-22-visuales-de-verdad, §2). */
-  cuerpo: { projectId: string; prompt: string; foto?: string; archivos?: readonly ArchivoAdjunto[]; turnId?: string; goal?: "create" | "resume"; assistantId?: string; viewingProjectId?: string; opening?: boolean; visualStates?: readonly VisualStatePayload[] },
+  cuerpo: { projectId: string; prompt: string; fotos?: readonly string[]; archivos?: readonly ArchivoAdjunto[]; turnId?: string; goal?: "create" | "resume"; assistantId?: string; viewingProjectId?: string; opening?: boolean; visualStates?: readonly VisualStatePayload[] },
   alEvento: (e: EventoSse) => void,
 ): Promise<FinDelTurno> {
   let res: Response;
@@ -42,7 +42,8 @@ export async function mandarALen(
         drawsVisuals: true,
         ...(cuerpo.visualStates?.length ? { visualStates: cuerpo.visualStates } : {}),
         ...(cuerpo.turnId ? { turnId: cuerpo.turnId } : {}),
-        ...(cuerpo.foto ? { attachedImage: { url: cuerpo.foto } } : {}),
+        // Up to MAX_FOTOS addresses, as the web composer sends them (the server keeps its own cap).
+        ...(cuerpo.fotos?.length ? { attachedImages: cuerpo.fotos.map((url) => ({ url })) } : {}),
         ...(cuerpo.archivos?.length ? { attachedFiles: cuerpo.archivos } : {}),
       }),
     });

@@ -19,6 +19,8 @@ import { conGesto, type Gesto, type Micro } from "./grabadora";
 import { useNota } from "./use-nota";
 import type { Chat } from "./use-chat";
 import { ElegirAdjunto } from "./elegir-adjunto";
+import { achicarFoto, MAX_FOTOS } from "./foto";
+import { alRestaurarFoto, tomarFotoRestaurada } from "./camara";
 import { tamanoArchivo } from "./archivos";
 import { useSeguirChat } from "./use-seguir-chat";
 import { DeliveredCards } from "./delivered-cards";
@@ -96,10 +98,11 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
   const ta = useTranslations("movil.adjuntos");
   const [texto, setTexto] = useState("");
   const subagentes = useSubagentes(cliente, projectId, chat.elementos);
-  // La foto elegida espera arriba del campo (como WhatsApp) hasta que la
+  // Las fotos elegidas esperan arriba del campo (como WhatsApp) hasta que las
   // mandas con tu mensaje (Jesús, 01/10: mandarla al elegirla «no le gustará
-  // a la gente»).
-  const [adjunta, setAdjunta] = useState<{ foto: Blob; url: string } | null>(null);
+  // a la gente»). Hasta MAX_FOTOS, ya achicadas: la vista previa nunca decodifica
+  // la foto entera de la cámara (28/11, un teléfono de 4 GB).
+  const [adjuntas, setAdjuntas] = useState<readonly { foto: Blob; url: string }[]>([]);
   const [micro, setMicro] = useState<Micro>({ fase: "quieto" });
   const microRef = useRef<Micro>({ fase: "quieto" });
   const [arrastre, setArrastre] = useState(0);
@@ -140,7 +143,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
     });
     return () => ctrl.abort();
   }, [chat.trabajando, abierto, asistenteId, cliente]);
-  useEffect(()=>{setArchivos([]);setAdjunta(null);setTexto("");setErrorAdjunto(null)},[projectId]);
+  useEffect(()=>{setArchivos([]);setAdjuntas(xs=>{for(const x of xs){URL.revokeObjectURL(x.url);vistas.current.delete(x.url)}return []});setTexto("");setErrorAdjunto(null)},[projectId]);
   const borradorN = borrador?.n;
   useEffect(() => {
     if (borradorN === undefined || !borrador) return;
@@ -188,8 +191,24 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
     observador.observe(el);
     return () => observador.disconnect();
   }, [texto, abierto]);
-  // La vista previa de una foto se libera al sustituirla, cambiar de proyecto o salir.
-  useEffect(() => () => { if (adjunta) URL.revokeObjectURL(adjunta.url); }, [adjunta]);
+  // Las vistas previas se liberan al quitarlas, mandarlas o salir.
+  const vistas = useRef(new Set<string>());
+  useEffect(() => () => { for (const u of vistas.current) URL.revokeObjectURL(u); vistas.current.clear(); }, []);
+  const ponerFotos = (fs: Blob[]) => {
+    void Promise.all(fs.map((f) => achicarFoto(f).catch(() => f))).then((chicas) => {
+      setAdjuntas((xs) => {
+        const nuevas = chicas.slice(0, Math.max(0, MAX_FOTOS - xs.length)).map((foto) => {
+          const url = URL.createObjectURL(foto);
+          vistas.current.add(url);
+          return { foto, url };
+        });
+        return [...xs, ...nuevas];
+      });
+    });
+  };
+  // The camera's photo when Android closed the app while the camera was open (camara.ts): above the field, to send.
+  useEffect(() => alRestaurarFoto(() => { const b = tomarFotoRestaurada(); if (b) ponerFotos([b]); }), []);
+  const soltarVista = (url: string) => { URL.revokeObjectURL(url); vistas.current.delete(url); };
 
   const gesto = (g: Gesto) => {
     const r = conGesto(microRef.current, g);
@@ -207,20 +226,22 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
     else if (r.efecto === "enviar") void enviarNota();
   };
 
-  const quitarAdjunta = () => {
-    setAdjunta(null);
+  const quitarAdjunta = (url: string) => {
+    soltarVista(url);
+    setAdjuntas((xs) => xs.filter((x) => x.url !== url));
   };
   const mandarTexto = () => {
     const x = texto.trim();
-    if (!x && !adjunta && !archivos.length) return;
+    if (!x && !adjuntas.length && !archivos.length) return;
     alFinal();
     setTexto("");
-    chat.mandar(x, adjunta?.foto, archivos);
+    chat.mandar(x, adjuntas.map((a) => a.foto), archivos);
     setArchivos([]);setErrorAdjunto(null);
-    quitarAdjunta();
+    for (const a of adjuntas) soltarVista(a.url);
+    setAdjuntas([]);
   };
   // Con texto o con una foto puesta, el botón envía (no graba).
-  const hayTexto = texto.trim().length > 0 || adjunta !== null || archivos.length > 0;
+  const hayTexto = texto.trim().length > 0 || adjuntas.length > 0 || archivos.length > 0;
   const grabando = micro.fase === "grabando";
   const fija = micro.fase === "grabando" && micro.fijo;
   const avance = claveDeAvance(chat.avance);
@@ -286,7 +307,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
   });
 
   return (
-    <section ref={deslizar} className={`lm-layer lm-chat${asistente ? " is-ella" : ""}${abierto ? " is-on" : ""}${conPip ? " has-pip" : ""}${adjunta || archivos.length ? " con-adjunta" : ""}${errorAdjunto ? " con-adjuntos-error" : ""}`} aria-hidden={!abierto} inert={!abierto} role="dialog" aria-label={asistente?.name ?? "Len"} aria-modal={abierto || undefined} onKeyDown={e => {
+    <section ref={deslizar} className={`lm-layer lm-chat${asistente ? " is-ella" : ""}${abierto ? " is-on" : ""}${conPip ? " has-pip" : ""}${adjuntas.length || archivos.length ? " con-adjunta" : ""}${errorAdjunto ? " con-adjuntos-error" : ""}`} aria-hidden={!abierto} inert={!abierto} role="dialog" aria-label={asistente?.name ?? "Len"} aria-modal={abierto || undefined} onKeyDown={e => {
       if (e.nativeEvent.isComposing) return;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCerrar(); }
       if (e.key === "Tab") {
@@ -360,16 +381,16 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
 
       <div className="ch-foot" data-no-deslizar>
         {errorAdjunto && <p className="app-adjuntos-error" role="alert">{ta(errorAdjunto)}</p>}
-        {(adjunta || archivos.length>0) && <div className="app-pendientes" data-no-deslizar>
-          {adjunta && <div className="app-adjunta">
+        {(adjuntas.length>0 || archivos.length>0) && <div className="app-pendientes" data-no-deslizar>
+          {adjuntas.map((a) => <div className="app-adjunta" key={a.url}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={adjunta.url} alt=""/>
-            <button type="button" onClick={quitarAdjunta} aria-label={t("quitarFoto")}><Icono nombre="x"/></button>
-          </div>}
+            <img src={a.url} alt=""/>
+            <button type="button" onClick={() => quitarAdjunta(a.url)} aria-label={t("quitarFoto")}><Icono nombre="x"/></button>
+          </div>)}
           {archivos.map((f,i)=><div className="app-archivo-pendiente" key={`${i}:${f.name}`}><b>{f.name}</b><small>{tamanoArchivo(f.size)}</small><button type="button" aria-label={ta("quitar",{nombre:f.name})} onClick={()=>setArchivos(fs=>fs.filter((_,j)=>j!==i))}>×</button></div>)}
         </div>}
         <div className="lm-comp">
-          <ElegirAdjunto key={projectId} cantidad={archivos.length} disabled={chat.trabajando || grabando} onError={setErrorAdjunto} onArchivos={fs=>setArchivos(xs=>[...xs,...fs])} onFoto={f=>{setAdjunta({foto:f,url:URL.createObjectURL(f)});}}/>
+          <ElegirAdjunto key={projectId} cantidad={archivos.length} fotosPuestas={adjuntas.length} disabled={chat.trabajando || grabando} onError={setErrorAdjunto} onArchivos={fs=>setArchivos(xs=>[...xs,...fs])} onFotos={ponerFotos}/>
           <div className={`lm-field${grabando ? " is-rec" : ""}`}>
             {/* textarea y no input: en un <input> Chrome pone encima del
                 teclado su barra negra de autocompletar (contraseñas,
@@ -470,13 +491,13 @@ function Burbuja({ e, chat, cliente, projectId, idioma, onVerPagina, onInstalada
     case "tu":
       return (
         <>
-          {e.foto && (
-            <div className="ch-b ch-photo">
+          {e.fotos?.map((foto, i) => (
+            <div className="ch-b ch-photo" key={`${i}:${foto}`}>
               {/* La app es Vite, no Next: aquí no hay next/image. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.foto} alt="" />
+              <img src={foto} alt="" />
             </div>
-          )}
+          ))}
           {e.archivos?.map((f,i)=><div className="ch-b ch-file" key={`${i}:${f.name}`}><b>{f.name}</b><small>{(f.kind??"pdf").toUpperCase()} · {tamanoArchivo(f.size)}</small></div>)}
           {e.texto && <div className="ch-b">{e.texto}</div>}
           {e.estado === "enviando" && <span className="ch-rcpt" role="status">{estado("enviando")}</span>}
