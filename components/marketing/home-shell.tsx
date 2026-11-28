@@ -16,7 +16,7 @@
 // The workspace's tokens come with it (`.workspace-v2` here, under the home's fixed `.dark`): the rail, the credits
 // pill and the account menu are the workspace's own.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { ArrowRight } from "lucide-react";
@@ -26,6 +26,8 @@ import { useDarkMode } from "@/lib/use-dark-mode";
 import { AccountMenu } from "@/components/workspace-v2/account-menu";
 import { StartRail, StartTopRow, type StartItem } from "@/components/workspace-v2/start-rail";
 import { ThemeBackdrop } from "@/components/workspace-v2/theme/theme-backdrop";
+import { releaseThemePrepaint } from "@/components/workspace-v2/theme/prepaint-release";
+import { forgetThemeAnswers } from "@/components/workspace-v2/theme/use-workspace-theme";
 import { HeroLenMark } from "./hero-len";
 import { HomeDropZone } from "./home-drop";
 import { HomeFooter } from "./home-footer";
@@ -50,6 +52,14 @@ export function HomeShell({
   const [dark, toggleDark] = useDarkMode();
   const [menuOpen, setMenuOpen] = useState(false);
   const signedIn = status === "authenticated";
+
+  // Signed out: the theme painted before the first frame (`lib/themes/prepaint.ts`, from this browser's last answer)
+  // is nobody's here — it goes, and so does that answer, so the next load paints the home as it is.
+  useEffect(() => {
+    if (status !== "unauthenticated") return;
+    releaseThemePrepaint();
+    forgetThemeAnswers();
+  }, [status]);
 
   const items: StartItem[] = [
     // The home IS where you create: Crear brings you back to the box (`#ask` focuses it, `home-hash.ts`).

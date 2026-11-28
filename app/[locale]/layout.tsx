@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { AuthSessionProvider } from "@/components/auth/session-provider";
+import { themesEnabled } from "@/lib/themes/enabled";
+import { THEME_PREPAINT_SCRIPT } from "@/lib/themes/prepaint";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -142,6 +144,9 @@ export default async function LocaleLayout({
             __html: `(function(){try{var s=localStorage.getItem('inari:dark');var d=s===null?window.matchMedia('(prefers-color-scheme: dark)').matches:s==='1';if(d)document.documentElement.classList.add('dark');}catch(e){}})();`,
           }}
         />
+        {/* The workspace's theme before the first paint too (28/11): the last theme of this page, painted until the
+            theme layer has its own image (`lib/themes/prepaint.ts`). After the dark-mode script: it reads that class. */}
+        {themesEnabled() && <script dangerouslySetInnerHTML={{ __html: THEME_PREPAINT_SCRIPT }} />}
         <NextIntlClientProvider>
           <AuthSessionProvider>{children}</AuthSessionProvider>
         </NextIntlClientProvider>

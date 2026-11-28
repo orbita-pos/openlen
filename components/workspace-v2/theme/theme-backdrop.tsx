@@ -19,7 +19,7 @@
 //
 // Motion (Review Focus 3): reduced motion or WebGL drawn by software start on the still scene; otherwise the frames are
 // counted for two seconds after the scene decodes and a slow machine gets the still one (`motion-guard.ts`).
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import type { ResolvedTheme } from "@/lib/themes/resolve";
 import { personPrefersDark } from "@/lib/use-dark-mode";
@@ -28,7 +28,8 @@ import { THEME_TOKENS, type ThemeFont, type ThemeGround, type ThemeWindow } from
 import { detectRenderer, measureFps, prefersReducedMotion, shouldStayStill } from "./motion-guard";
 // The mark on <html> while a theme forces the window, so the dark/light toggle can say why (it keeps the person's setting).
 import { FORCED_WINDOW_ATTR } from "./use-forced-theme-window";
-import { useWorkspaceTheme } from "./use-workspace-theme";
+import { releaseThemePrepaint } from "./prepaint-release";
+import { forgetThemeAnswersInTab, useWorkspaceTheme } from "./use-workspace-theme";
 
 /** One generic stack per font a theme may ask for (`ThemeFont`); `code` is the monospace one. */
 export const FONT_STACKS: Readonly<Record<ThemeFont, string>> = {
@@ -82,6 +83,15 @@ export function groundStyle(ground: ThemeGround, window: ThemeWindow): CSSProper
   };
 }
 
+/** Scenes the motion guard swapped for their still copy in this tab: a page change remembers it. */
+const sceneQuieted = new Set<string>();
+
+/** Forgets what this tab learned (head starts and quieted scenes) — for tests, which share one module across cases. */
+export function forgetThemeTabMemory(): void {
+  sceneQuieted.clear();
+  forgetThemeAnswersInTab();
+}
+
 const LAYER: CSSProperties = {
   position: "fixed",
   top: 0,
@@ -97,13 +107,15 @@ const LAYER: CSSProperties = {
 
 export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
   const anchor = useRef<HTMLDivElement>(null);
-  const { resolved, twin } = useWorkspaceTheme(projectId);
+  const { resolved, twin, settled } = useWorkspaceTheme(projectId);
 
   // The person's own mode, decided exactly as the toggle decides it (`personPrefersDark`: their saved setting, else
   // their system's preference) — one rule, so the layer and the toggle never disagree. Unknown until mounted, so the
   // server and the first paint draw no layer.
   const [personDark, setPersonDark] = useState<boolean | null>(null);
-  useEffect(() => {
+  // 🔴 Every effect that decides what the first frame shows is a LAYOUT effect: the layer remounts on each page change,
+  // and with plain effects the workspace's own colours were painted for a frame or two before the theme (28/11).
+  useLayoutEffect(() => {
     const html = document.documentElement;
     // A surface with a window of its own (the home, always dark: `data-fixed-window` on its wrapper) is the "person's
     // mode" here — the person's setting does not change it, so a twin is picked for it and only it is switched.
@@ -142,7 +154,7 @@ export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
 
   // Forcing the theme's window: the class only, and a mark that says so (the toggle reads it for its hint). Given back
   // to the person's own mode on the way out.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!force) return;
     // A surface with its own window (the home) has its own `.dark` too: switched with <html>'s, since a `dark:` rule
     // matches under either (seen in the browser, 28/11: a light theme left the home's text white under <html>.dark).
@@ -166,12 +178,15 @@ export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
   const stillUrl = chosen?.stillUrl ?? chosen?.sceneUrl;
   const chosenRef = chosen?.ref ?? null;
   const heavy = chosen?.heavy ?? false;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!chosenRef || !sceneUrl || !stillUrl) {
       setScene(null);
       return;
     }
-    const startStill = shouldStayStill({ reducedMotion: prefersReducedMotion(), fps: null, renderer: detectRenderer(), heavy: false });
+    // A scene this tab already had to quiet stays quiet on the next page, instead of moving for two seconds again.
+    const startStill =
+      sceneQuieted.has(chosenRef) ||
+      shouldStayStill({ reducedMotion: prefersReducedMotion(), fps: null, renderer: detectRenderer(), heavy: false });
     setScene({ ref: chosenRef, src: startStill ? stillUrl : sceneUrl });
   }, [chosenRef, sceneUrl, stillUrl]);
 
@@ -194,6 +209,7 @@ export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
       const fps = await measureFps();
       if (cancelled) return;
       if (shouldStayStill({ reducedMotion: prefersReducedMotion(), fps, renderer: null, heavy })) {
+        sceneQuieted.add(chosenRef);
         setScene((current) => (current && current.ref === chosenRef ? { ref: chosenRef, src: stillUrl } : current));
       }
     })();
@@ -202,6 +218,13 @@ export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
     };
   }, [moving, stillUrl, chosenRef, heavy]);
 
+  // The scene painted before the first frame (`lib/themes/prepaint.ts`) stays until this layer's image has loaded (its
+  // `onLoad` below), so no frame shows neither; once the server has answered with no scene to show, it goes.
+  useLayoutEffect(() => {
+    if (settled && !shown) releaseThemePrepaint();
+  }, [settled, shown]);
+  useEffect(() => releaseThemePrepaint, []);
+
   const ground = chosen && !chosen.sceneUrl ? chosen.ground : undefined;
   const glass = shown && chosen && chosen.glass !== false ? chosen.glass : null;
   const layer = shown !== null || ground !== undefined;
@@ -209,7 +232,7 @@ export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
   // The marks on the workspace's root, and only there.
   const colors = chosen?.colors;
   const font = chosen?.font;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = anchor.current?.closest<HTMLElement>(".workspace-v2");
     if (!root) return;
     const props: [string, string][] = [];
@@ -246,8 +269,11 @@ export function ThemeBackdrop({ projectId }: { projectId: string | null }) {
           alt=""
           aria-hidden="true"
           draggable={false}
-          decoding="async"
-          onError={() => setFailed(shown.src)}
+          onLoad={releaseThemePrepaint}
+          onError={() => {
+            releaseThemePrepaint();
+            setFailed(shown.src);
+          }}
           style={{ ...LAYER, objectFit: "cover" }}
         />
       )}

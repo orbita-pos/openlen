@@ -85,7 +85,7 @@
    `data-theme-layer` — hay escena o fondo quieto. La capa es `position: fixed` con `z-index: -1`; `isolation` hace de
    la raíz su contexto de apilamiento, así que la capa queda ENCIMA del fondo propio de la raíz y DEBAJO de todo lo
    demás, y no se va detrás del `body`. */
-.workspace-v2[data-theme-layer] {
+:is(.workspace-v2[data-theme-layer], html[data-theme-prepaint] .workspace-v2) {
   isolation: isolate;
 }
 
@@ -111,19 +111,19 @@
 
    El tinte sin `--glass-tint` es el `--bg` de la raíz (`--glass-fallback`, resuelto en la raíz), nunca transparente.
    🔴 Nada de esto toca `--bg-preview`: el lienzo de la página del cliente sigue opaco (Review Focus 5). */
-.workspace-v2[data-theme-glass] {
+:is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) {
   --glass-fallback: var(--bg);
 }
 /* 🔴 Sólo desde `md` (768 px, el `md:` de Tailwind). En un teléfono el panel abierto del riel se pone ENCIMA del lienzo
    del cliente (`max-md:absolute`, `left-sidebar.tsx`): un cristal translúcido ahí sería la página del cliente leyéndose a
    través del chat. Por debajo de 768 px las superficies marcadas no tiñen, no desenfocan y conservan sus tokens opacos. */
 @media (min-width: 768px) {
-  .workspace-v2[data-theme-glass] [data-glass-surface] {
+  :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface] {
     --bg: transparent;
     --bg-sidebar: transparent;
     background-color: color-mix(in oklch, var(--glass-tint, var(--glass-fallback)) calc(var(--glass-opacity) * 100%), transparent);
   }
-  .workspace-v2[data-theme-glass] [data-glass-surface]::before {
+  :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface]::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -138,17 +138,17 @@
      la escena se ve limpia, como los márgenes junto al chat en Claude Code. Sólo la columna de contenido que va dentro
      lleva `data-glass-surface`. Visto en el navegador el 27/11: con el centro entero de cristal la escena quedaba lavada
      al 42 % en toda la pantalla. */
-  .workspace-v2[data-theme-glass] [data-glass-stage] {
+  :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-stage] {
     --bg: transparent;
     background-color: transparent;
   }
 
   /* Una superficie marcada DENTRO de otra (la página de Herramientas o Mis páginas dentro del centro de inicio) no vuelve a
      teñir ni a desenfocar: dos capas de tinte dejarían el cristal casi opaco. Se ve el de fuera. */
-  .workspace-v2[data-theme-glass] [data-glass-surface] [data-glass-surface] {
+  :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface] [data-glass-surface] {
     background-color: transparent;
   }
-  .workspace-v2[data-theme-glass] [data-glass-surface] [data-glass-surface]::before {
+  :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface] [data-glass-surface]::before {
     content: none;
   }
 }
@@ -159,16 +159,24 @@
    tapan entera (Código, una herramienta, un artifact: `bg-app`) siguen opacas. La PÁGINA no: su marco pinta un fondo
    opaco propio (`pageBg` sobre blanco), así que una página sin fondo tampoco deja asomar la escena. Visto por Jesús en
    el navegador el 27/11: toda la zona salía opaca. */
-.workspace-v2[data-theme-layer] [data-glass-margin] {
+:is(.workspace-v2[data-theme-layer], html[data-theme-prepaint] .workspace-v2) [data-glass-margin] {
   background-color: transparent;
   background-image: none;
 }
 
 /* Las demás superficies del lienzo (el aviso de cargando, la página no disponible): su color encima de una base
    OPACA (`--bg-preview-base`), por si una paleta le diera un color con transparencia. */
-.workspace-v2[data-theme-layer] .bg-preview-a:not([data-glass-margin]) {
+:is(.workspace-v2[data-theme-layer], html[data-theme-prepaint] .workspace-v2) .bg-preview-a:not([data-glass-margin]) {
   background-color: var(--bg-preview-base);
   background-image: linear-gradient(var(--bg-preview), var(--bg-preview));
+}
+
+/* `data-theme-prepaint` (`lib/themes/prepaint.ts`, 28/11): before the layer's own <img> has loaded — a full page load, or
+   the home waiting for the session — the inline script in <head> marks <html> with the last theme of this page, and the
+   scene is painted as the root's background (the glass above reads it like the layer's), so the first frame already
+   wears the theme. The layer removes the marks once its image has loaded (`prepaint-release.ts`). */
+html[data-theme-prepaint] .workspace-v2 {
+  background: var(--theme-prepaint-scene) center / cover no-repeat fixed !important;
 }
 
 /* `data-theme-font` — la fuente genérica que pide el tema (`--theme-font`, una de las pilas de `FONT_STACKS`). */

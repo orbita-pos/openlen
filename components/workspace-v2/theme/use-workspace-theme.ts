@@ -8,7 +8,7 @@
 //
 // Every failure is «no theme»: themes off (404), signed out, a network error. Nothing goes to the console — a theme is
 // decoration, and the workspace works the same without one (Review Focus 2).
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useLocale } from "next-intl";
 
 import type { ResolvedTheme } from "@/lib/themes/resolve";
@@ -57,6 +57,8 @@ interface ThemeAnswer {
 export interface WorkspaceTheme extends ThemeAnswer {
   /** The ref being previewed in this tab, or null. */
   previewing: string | null;
+  /** The server has answered (or failed) at least once for this mount: what is shown is no longer only a head start. */
+  settled: boolean;
   preview(ref: string | null): void;
   reload(): void;
 }
@@ -89,6 +91,39 @@ async function readThemes(url: string, preview: boolean, signal: AbortSignal): P
 // is simply no head start.
 const CACHE_PREFIX = "openlen:workspace-theme:";
 
+// The same head start in memory for this tab: a page change remounts the layer (the home and /new are different pages),
+// and this one is there with no storage at all. Empty when the page first loads, so hydration still matches the server.
+const lastAnswers = new Map<string, ThemeAnswer>();
+
+/** Forgets this tab's head starts — for tests, which share one module across cases. */
+export function forgetThemeAnswersInTab(): void {
+  lastAnswers.clear();
+}
+
+/** Forgets every head start, in this tab and in this browser: nobody is signed in, so no one's theme may be painted
+ *  before the next first frame (`lib/themes/prepaint.ts` reads the browser's copy). */
+export function forgetThemeAnswers(): void {
+  lastAnswers.clear();
+  try {
+    const stale: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(CACHE_PREFIX)) stale.push(key);
+    }
+    for (const key of stale) window.localStorage.removeItem(key);
+  } catch {
+    // nothing stored, or storage blocked: nothing to forget
+  }
+}
+
+/** The head start for `projectId`: this tab's last answer for it, else this browser's, else — for a project never
+ *  opened here — the answer with no project (the «everywhere» pick, which is what most projects show). */
+function headStart(projectId: string | null): ThemeAnswer | null {
+  const own = lastAnswers.get(projectId ?? "") ?? cachedAnswer(projectId);
+  if (own || projectId === null) return own;
+  return lastAnswers.get("") ?? cachedAnswer(null);
+}
+
 function cachedAnswer(projectId: string | null): ThemeAnswer | null {
   try {
     const raw = window.localStorage.getItem(CACHE_PREFIX + (projectId ?? ""));
@@ -101,6 +136,7 @@ function cachedAnswer(projectId: string | null): ThemeAnswer | null {
 }
 
 function rememberAnswer(projectId: string | null, answer: ThemeAnswer): void {
+  lastAnswers.set(projectId ?? "", answer);
   try {
     const key = CACHE_PREFIX + (projectId ?? "");
     if (answer.resolved === null) window.localStorage.removeItem(key);
@@ -116,22 +152,27 @@ export function useWorkspaceTheme(projectId: string | null): WorkspaceTheme {
   const key = useSyncExternalStore(subscribe, snapshot, () => "");
   const preview = key === "" ? null : previewRef;
   const [answer, setAnswer] = useState<ThemeAnswer>({ resolved: null, twin: null });
+  const [settled, setSettled] = useState(false);
+
+  // The head start BEFORE the first paint (a layout effect): with a plain effect a page change painted one frame of the
+  // workspace's own colours before the theme came back (Jesús, 28/11: «se pone su color original por unos milisegundos»).
+  useLayoutEffect(() => {
+    if (preview !== null) return; // a preview is not saved
+    const start = headStart(projectId);
+    if (start) setAnswer(start);
+  }, [projectId, preview]);
 
   useEffect(() => {
     const controller = new AbortController();
-    // A head start from this browser's last answer (never for a preview, which is not saved).
-    if (preview === null) {
-      const cached = cachedAnswer(projectId);
-      if (cached) setAnswer(cached);
-    }
     void readThemes(themesUrl(projectId, locale, preview), preview !== null, controller.signal).then((next) => {
       if (controller.signal.aborted) return;
       setAnswer(next);
+      setSettled(true);
       if (preview === null) rememberAnswer(projectId, next);
     });
     return () => controller.abort();
     // `key` carries the reload counter: a reload with the same preview reads again.
   }, [projectId, locale, preview, key]);
 
-  return { ...answer, previewing: preview, preview: previewWorkspaceTheme, reload: reloadWorkspaceThemes };
+  return { ...answer, settled, previewing: preview, preview: previewWorkspaceTheme, reload: reloadWorkspaceThemes };
 }

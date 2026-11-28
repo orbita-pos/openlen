@@ -25,7 +25,7 @@ vi.mock("./motion-guard", async (importOriginal) => ({
   detectRenderer: () => guard.renderer,
 }));
 
-import { ThemeBackdrop } from "./theme-backdrop";
+import { forgetThemeTabMemory, ThemeBackdrop } from "./theme-backdrop";
 import { reloadWorkspaceThemes, previewWorkspaceTheme } from "./use-workspace-theme";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -107,6 +107,7 @@ afterEach(() => {
   host?.remove();
   vi.unstubAllGlobals();
   act(() => previewWorkspaceTheme(null));
+  forgetThemeTabMemory();
 });
 
 /** The workspace's root as `app/[locale]/new/page.tsx` draws it, with the canvas of `preview-area.tsx` inside. */
@@ -394,6 +395,69 @@ describe("ThemeBackdrop", () => {
   });
 });
 
+describe("a page change paints the theme on its FIRST frame (28/11)", () => {
+  /** Mounts without letting any promise settle: what the browser would paint before `GET /api/themes` answers. */
+  function mountFirstFrame(projectId: string | null) {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => {
+      root.render(
+        <NextIntlClientProvider locale="es" messages={{}}>
+          <div className="workspace-v2">
+            <ThemeBackdrop projectId={projectId} />
+          </div>
+        </NextIntlClientProvider>,
+      );
+    });
+    return host.querySelector<HTMLElement>(".workspace-v2")!;
+  }
+
+  it("🔴 remounted in the same tab (the home → /new), the scene and the glass are there before the server answers", async () => {
+    answer = state(REEF);
+    const first = await mount(null);
+    expect(first.ws.querySelector("img")).not.toBeNull();
+    act(() => first.root.unmount());
+    roots.splice(roots.indexOf(first.root), 1);
+    host.remove();
+
+    window.localStorage.clear(); // not even the browser's copy: this tab's memory alone
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {})); // the server never answers
+    const ws = mountFirstFrame(null);
+    expect(ws.querySelector("img")?.getAttribute("src")).toBe(REEF.sceneUrl);
+    expect(ws.hasAttribute("data-theme-glass")).toBe(true);
+  });
+
+  it("a project never opened in this tab starts from the «everywhere» answer, not from the workspace's own colours", async () => {
+    answer = state(REEF);
+    const first = await mount(null);
+    act(() => first.root.unmount());
+    roots.splice(roots.indexOf(first.root), 1);
+    host.remove();
+
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    const ws = mountFirstFrame("never-opened");
+    expect(ws.querySelector("img")?.getAttribute("src")).toBe(REEF.sceneUrl);
+  });
+
+  it("a scene the guard quieted stays quiet on the next page instead of moving for two more seconds", async () => {
+    guard.fps = 20;
+    answer = state(REEF);
+    const first = await mount(null);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await settle();
+    expect(first.ws.querySelector("img")!.getAttribute("src")).toBe(REEF.stillUrl);
+    act(() => first.root.unmount());
+    roots.splice(roots.indexOf(first.root), 1);
+    host.remove();
+
+    guard.fps = 60;
+    const ws = mountFirstFrame(null);
+    expect(ws.querySelector("img")?.getAttribute("src")).toBe(REEF.stillUrl);
+  });
+});
+
 describe("a surface with its own window (the home, 28/11)", () => {
   /** The home as `app/[locale]/page.tsx` + `home-shell.tsx` draw it: a fixed-dark wrapper around the frame. */
   async function mountHome() {
@@ -461,7 +525,7 @@ describe("the client's canvas stays opaque", () => {
 
   it("the preview's margins show the scene, its control rows are glass, and the page's frame keeps a white base", () => {
     // Only the zone's own background goes: no token is redefined, so the lenses that cover it (bg-app) stay opaque.
-    const margin = /\.workspace-v2\[data-theme-layer\] \[data-glass-margin\]\s*\{([^}]*)\}/.exec(tokens);
+    const margin = /:is\(\.workspace-v2\[data-theme-layer\], html\[data-theme-prepaint\] \.workspace-v2\) \[data-glass-margin\]\s*\{([^}]*)\}/.exec(tokens);
     expect(margin).not.toBeNull();
     expect(margin![1]).toMatch(/background-color:\s*transparent/);
     expect(margin![1]).not.toMatch(/--bg/);
@@ -472,7 +536,7 @@ describe("the client's canvas stays opaque", () => {
   });
 
   it("under a theme the canvas paints an opaque base below its own colour, whatever a palette says", () => {
-    expect(tokens).toMatch(/\.workspace-v2\[data-theme-layer\] \.bg-preview-a:not\(\[data-glass-margin\]\)\s*\{[^}]*background-color:\s*var\(--bg-preview-base\)/);
+    expect(tokens).toMatch(/:is\(\.workspace-v2\[data-theme-layer\], html\[data-theme-prepaint\] \.workspace-v2\) \.bg-preview-a:not\(\[data-glass-margin\]\)\s*\{[^}]*background-color:\s*var\(--bg-preview-base\)/);
     // The base is a token of both windows, the same values as `--bg-preview`, and no palette can name it.
     expect(tokens).toMatch(/\.workspace-v2 \{[^}]*--bg-preview-base:\s*oklch\(96\.4% 0\.004 12\)/);
     expect(tokens).toMatch(/\.dark \.workspace-v2 \{[^}]*--bg-preview-base:\s*oklch\(10% 0\.01 12\)/);
@@ -480,25 +544,25 @@ describe("the client's canvas stays opaque", () => {
   });
 
   it("the glass is only on marked surfaces: the root and every unmarked surface keep their opaque colours", () => {
-    const rootRule = glassRules.find(([, selector]) => selector.trim() === ".workspace-v2[data-theme-glass]");
+    const rootRule = glassRules.find(([, selector]) => selector.trim() === ":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2)");
     expect(rootRule).toBeDefined();
     for (const token of ["--bg:", "--bg-sidebar:", "--bg-elev:"]) expect(rootRule![2]).not.toContain(token);
     for (const [, selector] of glassRules) {
       expect(
-        selector.trim().startsWith(".workspace-v2[data-theme-glass] [data-glass-surface]") ||
-          selector.trim() === ".workspace-v2[data-theme-glass] [data-glass-stage]" ||
-          selector.trim() === ".workspace-v2[data-theme-glass]",
+        selector.trim().startsWith(":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface]") ||
+          selector.trim() === ":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-stage]" ||
+          selector.trim() === ":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2)",
         selector,
       ).toBe(true);
       expect(selector, selector).not.toMatch(/bg-(app|side|elev)/);
     }
     // A stage (the centre of the screen) is no glass: transparent, no tint, no blur — the scene shows in its margins.
-    const stage = glassRules.find(([, selector]) => selector.trim() === ".workspace-v2[data-theme-glass] [data-glass-stage]");
+    const stage = glassRules.find(([, selector]) => selector.trim() === ":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-stage]");
     expect(stage).toBeDefined();
     expect(stage![2]).toMatch(/background-color:\s*transparent/);
     expect(stage![2]).not.toMatch(/blur|color-mix/);
     // Inside a marked surface what paints the workshop's or the bar's ground lets the glass through; cards stay opaque.
-    const surface = glassRules.find(([, selector]) => selector.trim() === ".workspace-v2[data-theme-glass] [data-glass-surface]")!;
+    const surface = glassRules.find(([, selector]) => selector.trim() === ":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface]")!;
     expect(surface[2]).toMatch(/--bg:\s*transparent/);
     expect(surface[2]).toMatch(/--bg-sidebar:\s*transparent/);
     expect(surface[2]).not.toContain("--bg-elev");
@@ -518,13 +582,13 @@ describe("the client's canvas stays opaque", () => {
     for (const [whole] of surfaceRules) expect(inside, whole).toContain(whole.trim());
     expect(outside).not.toContain("[data-glass-surface]");
     // What stays outside is only the root's fallback tint, which paints nothing by itself.
-    expect(outside).toMatch(/\.workspace-v2\[data-theme-glass\]\s*\{\s*--glass-fallback:\s*var\(--bg\);\s*\}/);
+    expect(outside).toMatch(/:is\(\.workspace-v2\[data-theme-glass\], html\[data-theme-prepaint-glass\] \.workspace-v2\)\s*\{\s*--glass-fallback:\s*var\(--bg\);\s*\}/);
   });
 
   it("the blur sits on a ::before, never on the surface: a position: fixed child is not trapped", () => {
     const withBlur = [...tokens.matchAll(/([^{}]*)\{([^}]*backdrop-filter[^}]*)\}/g)].filter(([, selector]) => selector.includes("data-theme"));
     expect(withBlur.length).toBe(1);
-    expect(withBlur[0]![1].trim()).toBe(".workspace-v2[data-theme-glass] [data-glass-surface]::before");
+    expect(withBlur[0]![1].trim()).toBe(":is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface]::before");
     expect(withBlur[0]![2]).toMatch(/position:\s*absolute/);
     expect(withBlur[0]![2]).toMatch(/z-index:\s*-1/);
     // Nothing in the theme's rules gives an element a transform, a filter or a backdrop-filter of its own.
