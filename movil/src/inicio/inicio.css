@@ -27,7 +27,7 @@
 .ini-cajon-capa.is-on{visibility:visible;transition:none}
 .ini-cajon-fondo{position:absolute;inset:0;background:rgba(20,8,0,.42);opacity:0;transition:opacity .3s ease}
 .ini-cajon-capa.is-on .ini-cajon-fondo{opacity:1}
-.ini-cajon{position:absolute;top:0;bottom:0;left:0;width:85%;max-width:340px;overflow-y:auto;padding:calc(var(--app-arriba,24px) + 6px) 10px 24px;background:var(--c-bg-solid);color:var(--c-ink);box-shadow:14px 0 40px rgba(40,15,0,.25);transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.85,.25,1)}
+.ini-cajon{position:absolute;top:0;bottom:0;left:0;width:85%;max-width:340px;overflow-y:auto;padding:calc(var(--app-arriba,24px) + 6px) 10px calc(var(--app-abajo,0px) + 24px);background:var(--c-bg-solid);color:var(--c-ink);box-shadow:14px 0 40px rgba(40,15,0,.25);transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.85,.25,1)}
 .ini-cajon-capa.is-on .ini-cajon{transform:none}
 .len-reduced .ini-cajon,.len-reduced .ini-cajon-fondo{transition:none}
 .ini-cajon-arriba{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 8px}

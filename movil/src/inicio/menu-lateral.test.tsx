@@ -70,3 +70,11 @@ it("the page screen shows its bar, the page, the line and the actions; ← goes 
   act(() => root.render(<PantallaPagina abierta={false} onVolver={onVolver} barra={null} vista={null} acciones={null} />));
   expect(host.querySelector(".ini-pagina")!.hasAttribute("inert")).toBe(true);
 });
+
+// Seen on Jesús's phone (28/11): with many pages the list buried the agents and the entries; the long list goes last.
+it("the long list of pages comes after the agents and the entries", () => {
+  menu();
+  const orden = [...host.querySelectorAll<HTMLElement>("[data-menu-agente], [data-menu-entrada], [data-menu-pagina]")].map((x) => (x.dataset.menuPagina ? "pagina" : x.dataset.menuAgente ? "agente" : "entrada"));
+  expect(orden.indexOf("pagina")).toBeGreaterThan(orden.lastIndexOf("entrada"));
+  expect(orden.indexOf("agente")).toBeLessThan(orden.indexOf("entrada"));
+});

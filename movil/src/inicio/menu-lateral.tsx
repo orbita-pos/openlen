@@ -1,5 +1,6 @@
 // THE SIDE MENU (spec local 2026-11-28-movil-como-gemini): what the bottom sheet and «Tus páginas» used to hold, in
-// groups — who is on, your pages, your agents, then Entregado, Tareas, Herramientas, Temas — so a new feature is a new
+// groups — who is on, your agents, Entregado, Tareas, Herramientas, Temas, and LAST your pages (a long list; seen on
+// Jesús's phone, 28/11, it buried the rest — Gemini keeps its long list of chats last too) — so a new feature is a new
 // row here, never another button in the same sheet. A drawer from the left over the chat; tapping outside or back
 // closes it.
 import type { ReactNode } from "react";
@@ -47,23 +48,6 @@ export function MenuLateral(p: {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        {p.proyectos.length > 0 && (
-          <section className="ini-grupo">
-            <h2>{t("tusPaginas")}</h2>
-            {p.proyectos.map((x) => {
-              const d = p.descripcion?.(x);
-              return (
-                <button key={x.id} type="button" className="ini-fila" data-menu-pagina={x.id} aria-current={x.id === p.actual ? "true" : undefined} onClick={y(() => p.onPagina(x.id))}>
-                  <span className="ini-fila-t">
-                    <b>{x.title}</b>
-                    {d && <small>{d}</small>}
-                  </span>
-                  <span className={`ini-punto${x.publishedAt ? " is-live" : ""}`} aria-label={x.publishedAt ? tp("publicada") : tp("vistaPrevia")} />
-                </button>
-              );
-            })}
-          </section>
-        )}
         {(p.agentes.length > 0 || p.onCrearAgente) && (
           <section className="ini-grupo">
             <h2>{t("agentes")}</h2>
@@ -86,6 +70,23 @@ export function MenuLateral(p: {
             <button key={e.clave} type="button" className="ini-fila ini-entrada" data-menu-entrada={e.clave} onClick={y(e.onClick)}>{e.texto}</button>
           ))}
         </section>
+        {p.proyectos.length > 0 && (
+          <section className="ini-grupo">
+            <h2>{t("tusPaginas")}</h2>
+            {p.proyectos.map((x) => {
+              const d = p.descripcion?.(x);
+              return (
+                <button key={x.id} type="button" className="ini-fila" data-menu-pagina={x.id} aria-current={x.id === p.actual ? "true" : undefined} onClick={y(() => p.onPagina(x.id))}>
+                  <span className="ini-fila-t">
+                    <b>{x.title}</b>
+                    {d && <small>{d}</small>}
+                  </span>
+                  <span className={`ini-punto${x.publishedAt ? " is-live" : ""}`} aria-label={x.publishedAt ? tp("publicada") : tp("vistaPrevia")} />
+                </button>
+              );
+            })}
+          </section>
+        )}
         {/* Paso 2 (varios chats por agente): la lista de conversaciones va aquí, como en Gemini. */}
       </nav>
     </div>
