@@ -319,3 +319,28 @@ it("what the person wrote stays as they typed it, asterisks and all", () => {
  expect(b.textContent).toBe("*hola* **ya**");
  expect(b.querySelector("strong, em")).toBeNull();
 });
+
+// The phone as Gemini (spec local 2026-11-28-movil-como-gemini): the chat is the app's home screen.
+function pintarInicio(elementos: ElementoDelHilo[], extra: Record<string, unknown> = {}) {
+ const chat = { elementos, trabajando: false, turnoId: null, pregunta: false, avance: null, progreso: [], mandar: vi.fn(), reintentar: vi.fn(), borrar: vi.fn() } as unknown as Chat;
+ act(() => root.render(<PantallaChat abierto inicio chat={chat} cliente={cliente} projectId="p1" idioma="es" conPip={false} onCerrar={cerrar} cabecera={<b data-cab="">Lucía ▾</b>} vacio={<p data-vacio="">¿Qué hacemos hoy?</p>} {...extra} />));
+}
+it("home mode: no back button, header from the slot, not a modal", () => {
+ pintarInicio([]);
+ expect(host.querySelector("[data-cab]")).not.toBeNull();
+ expect(host.querySelector('[aria-label="volver"]')).toBeNull();
+ expect(host.querySelector("section.lm-chat")!.hasAttribute("aria-modal")).toBe(false);
+ expect(host.querySelector("section.lm-chat")!.getAttribute("aria-hidden")).not.toBe("true");
+});
+it("home mode keeps the call button for Len, never for her", () => {
+ pintarInicio([], { onLlamar: vi.fn() });
+ expect(host.querySelector('[aria-label="llamar"]')).not.toBeNull();
+ pintarInicio([], { onLlamar: vi.fn(), asistente: { name: "Lucía", color: "#3b82f6" } });
+ expect(host.querySelector('[aria-label="llamar"]')).toBeNull();
+});
+it("the empty slot shows only while there are no messages", () => {
+ pintarInicio([]);
+ expect(host.querySelector("[data-vacio]")).not.toBeNull();
+ pintarInicio([mensaje()]);
+ expect(host.querySelector("[data-vacio]")).toBeNull();
+});

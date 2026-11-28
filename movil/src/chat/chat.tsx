@@ -3,7 +3,7 @@
 // chat de la web. Entra desde la derecha; se va con la flecha, deslizando a la
 // derecha o con atrás. El estado vive en `useChat` (en la principal): Len
 // sigue trabajando aunque lo cierres.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { AssistantFigure } from "@/components/workspace-v2/assistant/figure";
 import { lookOfRow } from "@/lib/assistants/look";
@@ -92,9 +92,17 @@ interface Props {
   onCrearAgente?: (a: AgentToCreate) => void;
   /** Shown while the conversation is empty (your space: what to ask Len for). */
   pista?: string;
+  /** THE HOME SCREEN (spec local 2026-11-28-movil-como-gemini): the chat is the app, always open — no swipe or back to
+   *  close it, no back button, not a modal. */
+  inicio?: boolean;
+  /** Home: the top bar (☰ · «Nombre ▾» · account) in place of the face, the name and the back button. Her tools and
+   *  Len's call button stay after it. */
+  cabecera?: ReactNode;
+  /** Home: what an empty conversation shows (greeting and suggestions); wins over `pista`. */
+  vacio?: ReactNode;
 }
 
-export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip, onCerrar, onLlamar, onVerPagina, onEquipo, enfocar, onEnfocado, resaltarAviso, borrador, onAbrirHerramienta, onAbrirProyecto, onHerramientasCambiaron, asistente, persona, cardsProjectId, lenCards, onCrearAgente, pista }: Props) {
+export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip, onCerrar, onLlamar, onVerPagina, onEquipo, enfocar, onEnfocado, resaltarAviso, borrador, onAbrirHerramienta, onAbrirProyecto, onHerramientasCambiaron, asistente, persona, cardsProjectId, lenCards, onCrearAgente, pista, inicio = false, cabecera, vacio }: Props) {
   // Whose cards: Len's chat, its project's; her chat, the project on the phone's screen (none: no cards).
   const proyectoDeLasTarjetas = asistente ? cardsProjectId ?? null : projectId;
   const t = useTranslations("movil.chat");
@@ -159,8 +167,8 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [borradorN]);
   const vistos = useRef(chat.elementos.length);
-  const deslizar = useDeslizar({ hacia: "derecha", rapido: true, activo: abierto, clave: projectId, alSoltar: onCerrar });
-  useAtras(abierto, onCerrar);
+  const deslizar = useDeslizar({ hacia: "derecha", rapido: true, activo: abierto && !inicio, clave: projectId, alSoltar: onCerrar });
+  useAtras(abierto && !inicio, onCerrar);
   useEffect(() => {
     if (!abierto) return;
     const antes = document.activeElement as HTMLElement | null;
@@ -313,16 +321,17 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
   });
 
   return (
-    <section ref={deslizar} className={`lm-layer lm-chat${asistente ? " is-ella" : ""}${abierto ? " is-on" : ""}${conPip ? " has-pip" : ""}${adjuntas.length || archivos.length ? " con-adjunta" : ""}${errorAdjunto ? " con-adjuntos-error" : ""}`} aria-hidden={!abierto} inert={!abierto} role="dialog" aria-label={asistente?.name ?? "Len"} aria-modal={abierto || undefined} onKeyDown={e => {
+    <section ref={deslizar} className={`lm-layer lm-chat${asistente ? " is-ella" : ""}${abierto ? " is-on" : ""}${conPip ? " has-pip" : ""}${adjuntas.length || archivos.length ? " con-adjunta" : ""}${errorAdjunto ? " con-adjuntos-error" : ""}`} aria-hidden={!abierto} inert={!abierto} role="dialog" aria-label={asistente?.name ?? "Len"} aria-modal={(abierto && !inicio) || undefined} onKeyDown={e => {
       if (e.nativeEvent.isComposing) return;
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCerrar(); }
-      if (e.key === "Tab") {
+      if (e.key === "Escape" && !inicio) { e.preventDefault(); e.stopPropagation(); onCerrar(); }
+      if (e.key === "Tab" && !inicio) {
         const bs = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),textarea:not(:disabled),a[href]')];
         if (e.shiftKey && document.activeElement === bs[0]) { e.preventDefault(); bs.at(-1)?.focus(); }
         if (!e.shiftKey && document.activeElement === bs.at(-1)) { e.preventDefault(); bs[0]?.focus(); }
       }
     }}>
-      <header className="ch-top">
+      <header className={`ch-top${cabecera ? " ch-top-inicio" : ""}`}>
+        {cabecera ?? <>
         <button ref={volver} type="button" className="ch-btn" aria-label={t("volver")} onClick={onCerrar}>
           <Icono nombre="back" />
         </button>
@@ -331,12 +340,13 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
           <b className="ch-name">{asistente?.name ?? "Len"}</b>
           <span className={`ch-st${linea ? " is-on" : ""}${chat.trabajando ? " ch-live" : ""}`}>{linea}</span>
         </div>
+        </>}
         {!asistente && onLlamar && (
           <button type="button" className="ch-btn" aria-label={tp("llamar")} onClick={onLlamar}>
             <Icono nombre="phone" />
           </button>
         )}
-        {onEquipo && !asistente && <button type="button" className="ch-equipo" onClick={onEquipo}>@ {tq("titulo")}</button>}
+        {onEquipo && !asistente && !cabecera && <button type="button" className="ch-equipo" onClick={onEquipo}>@ {tq("titulo")}</button>}
         {asistenteId && (
           <BotonHerramientasDeAgente
             key={asistenteId}
@@ -370,7 +380,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
       />}
       <div className="ch-log" ref={log} role="log" aria-live="polite" aria-relevant="additions text">
         <div className="ch-contenido" ref={contenido}>
-        {pista && chat.elementos.length === 0 && !chat.trabajando && <p className="ch-pista">{pista}</p>}
+        {chat.elementos.length === 0 && !chat.trabajando && (vacio ?? (pista && <p className="ch-pista">{pista}</p>))}
         {filas}
         {chat.trabajando && (
           <div className={`ch-row is-len${previo === "len" ? " is-cont" : ""}`}>
