@@ -18,6 +18,7 @@ import { overviewTexts } from "./overview-texts";
 import { textosHerramientas } from "./textos-herramientas";
 import { textosAsistente } from "./textos-asistente";
 import { textosLenArtifacts } from "./textos-agent-tools";
+import { textosInicio } from "./textos-inicio";
 
 const claves = (o: unknown, p = ""): string[] =>
   typeof o === "object" && o !== null ? Object.entries(o).flatMap(([k, v]) => claves(v, p ? `${p}.${k}` : k)) : [p];
@@ -67,7 +68,7 @@ describe("los textos de la app", () => {
   });
 });
 
-for (const [nombre, mapa] of Object.entries({ entrega: textosEntrega, gestion: textosGestion, avisos: textosAvisos, personalizacion: textosPersonalizacion, equipo: textosEquipo, adjuntos: textosAdjuntos, interfaz: textosInterfaz, lenWatch: textosLenWatch, entregado: deliveredTexts, resumen: overviewTexts, herramientas: textosHerramientas, asistente: textosAsistente, lenArtifacts: textosLenArtifacts })) {
+for (const [nombre, mapa] of Object.entries({ entrega: textosEntrega, gestion: textosGestion, avisos: textosAvisos, personalizacion: textosPersonalizacion, equipo: textosEquipo, adjuntos: textosAdjuntos, interfaz: textosInterfaz, lenWatch: textosLenWatch, entregado: deliveredTexts, resumen: overviewTexts, herramientas: textosHerramientas, asistente: textosAsistente, lenArtifacts: textosLenArtifacts, inicio: textosInicio })) {
   for (const idioma of IDIOMAS) it(`${nombre}: ${idioma} completo`, () => {
     expect(claves(mapa[idioma]).sort()).toEqual(claves(mapa.es).sort());
     const validar = (o: unknown): void => {
