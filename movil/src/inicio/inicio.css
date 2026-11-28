@@ -47,8 +47,12 @@
 .ini-pagina:not(.is-on){visibility:hidden;opacity:0}
 .ini-pagina-barra{display:flex;align-items:center}
 .ini-pagina-abajo{position:absolute;left:0;right:0;bottom:0;z-index:4;display:grid;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);background:var(--c-bg-solid);box-shadow:0 -10px 30px rgba(40,15,0,.14);border-radius:22px 22px 0 0}
-.ini-pagina-acciones{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.ini-pagina-acciones > *{flex:none}
+/* Ask for a change takes the first row; the rest share the second, wrapping as they need (seen at 375 px, 28/11:
+   in one scrolling row only the first button showed). */
+.ini-pagina-acciones{display:flex;flex-wrap:wrap;gap:8px}
+.ini-pagina-acciones > *{flex:1 1 auto;width:auto;min-width:0}
+.ini-pagina-acciones > [data-pedir-cambio]{flex:1 1 100%}
+.ini-pagina-acciones > .lm-sec{height:40px;padding:0 12px;font-size:13.5px}
 
 /* An empty chat: the figure, a greeting, suggestions (Gemini's opening). */
 .ini-vacio{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 18px;text-align:center}
@@ -59,5 +63,8 @@
 .ini-vacio li button{width:100%;min-height:46px;padding:10px 14px;border:0;border-radius:16px;background:var(--c-len);color:var(--c-len-ink);box-shadow:var(--c-len-shadow);font:550 15px/1.3 Inter,sans-serif;text-align:left;cursor:pointer}
 .ini-cajon-cara{width:36px;height:36px}
 /* The page's own screen leaves room for its bottom row instead of the old sheet. */
-.ini-pagina .lm-pagehost{--app-hoja:132px}
+.ini-pagina .lm-pagehost{--app-hoja:176px}
 .ini-quien small.ini-estado{color:var(--c-qr,var(--c-dim))}
+
+/* Her chat's top bar wore a glow behind her big face; the home bar has no face, so no glow (seen 28/11). */
+.app-lienzo .lm-chat.is-ella .ch-top.ch-top-inicio{background:var(--c-top);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
