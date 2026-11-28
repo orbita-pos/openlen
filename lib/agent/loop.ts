@@ -362,7 +362,7 @@ export interface AgentLoopArgs {
    *  new prompt — is appended to the loop's own messages, so it stays where it was sent for the rest of the
    *  turn and is saved with it. Nothing already sent is rewritten. `null`: the conversation already says it. */
   systemUpdate?(messages: readonly Message[]): Message | null;
-  /** THE AGENT LISTING DELTA (lib/agent/subagents/agent-listing.ts, Claude Code's `agent_listing_delta`): asked before
+  /** THE AGENT LISTING DELTA (lib/agent/subagents/agent-listing.ts, as in Claude Code): asked before
    *  every model call with the conversation as it stands; the user message it returns — the custom agent types the
    *  conversation hasn't announced, or announced and are gone — is appended, saved with the turn, and the tools never
    *  change for it. `null`: the conversation already says it. */

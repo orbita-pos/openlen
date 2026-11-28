@@ -199,7 +199,7 @@ describe("createStepRecorder", () => {
 
 // Layer 0, the signals Claude Code keeps and Len did not: the time to the first event and the longest stall of
 // each call (raw), and a Read that repeats one already done in the turn with no write to that file since
-// (`tengu_file_read_reread`). The path never leaves: only its hash.
+// (a reread). The path never leaves: only its hash.
 describe("createStepRecorder: first byte, stalls and rereads", () => {
   it("each row carries the call's time to first event and longest gap", async () => {
     const { store, rows } = fakeStore();

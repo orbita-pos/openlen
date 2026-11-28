@@ -69,8 +69,8 @@ export interface Message {
    *  was, never its text — the text is rebuilt from the turn's own message 0 when the history is. Only on a
    *  `role: "system"` message that is not the first. */
   systemUpdate?: "plan" | "default";
-  /** A user message that announced custom agent types (lib/agent/subagents/agent-listing.ts, Claude Code's
-   *  `agent_listing_delta`): which ones it added and removed. Saved with the row and folded from the conversation,
+  /** A user message that announced custom agent types (lib/agent/subagents/agent-listing.ts, as in
+   *  Claude Code): which ones it added and removed. Saved with the row and folded from the conversation,
    *  never sent: the model reads `content`. */
   agentListing?: { readonly added: readonly string[]; readonly removed: readonly string[] };
   /** A user message that announced the tools of the person's connectors (lib/mcp-connectors/tools-delta.ts): which

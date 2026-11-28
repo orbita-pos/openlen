@@ -10,8 +10,8 @@
 // builds, runs, wakes and stops the children, and their notices reach Len later.
 //
 // Cache effect: one fixed declaration for every turn — it lists Claude Code's three types and OpenLen's own, and
-// the project's and the speaker's custom types reach Len as an appended message (./agent-listing.ts, Claude Code's
-// `agent_listing_delta`), so creating or deleting one never moves the tools. Answers are appended.
+// the project's and the speaker's custom types reach Len as an appended message (./agent-listing.ts, as in Claude
+// Code), so creating or deleting one never moves the tools. Answers are appended.
 
 import type { AgentDeps, AgentSession, ToolOutcome } from "@/lib/agent/tools";
 import type { SubagentStopReason } from "./notice";

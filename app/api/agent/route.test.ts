@@ -5220,7 +5220,7 @@ describe("POST /api/agent — Len's subagents", () => {
   });
 
   // 🔴 Seen in production on 24/11: Len wrote ~/.len/agents/language-teacher.md and the next call's toolsHash changed
-  // (`causes=tools_changed`), so the provider re-read the conversation. As Claude Code (`agent_listing_delta`):
+  // (`causes=tools_changed`), so the provider re-read the conversation. As Claude Code does:
   // the declarations stay byte for byte, and the new type reaches Len as a message appended to the conversation.
   it("creating and deleting a type mid-turn keeps the tools byte for byte and tells Len with appended messages", async () => {
     const type = { name: "reviewer", text: "---\nname: reviewer\ndescription: Reviews\n---\nReview.", updatedAt: new Date(0) };

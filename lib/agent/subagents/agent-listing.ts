@@ -1,5 +1,5 @@
 /**
- * THE AGENT LISTING DELTA — Claude Code's `agent_listing_delta` attachment (`normalizeAttachmentForAPI` words it):
+ * THE AGENT LISTING DELTA — as Claude Code announces agent types:
  * in a message, never in the tool declarations. The `subagent` declaration never names the
  * project's or the speaker's custom types: they reach Len as a user message appended to the conversation, so creating,
  * editing or deleting `/.openlen/agents/*.md` or `~/.len/agents/*.md` never moves the tools in the cached prefix

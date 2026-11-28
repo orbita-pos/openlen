@@ -15,7 +15,7 @@ export interface ToolOutcomeSummary {
   readonly errorCode?: string;
   /** El fichero de la llamada (`file_path`), sólo como hash: para ver las relecturas. */
   readonly pathHash?: string;
-  /** Un Read igual a otro del turno sin escritura en ese fichero entre medias (`tengu_file_read_reread`). */
+  /** Un Read igual a otro del turno sin escritura en ese fichero entre medias (una relectura). */
   readonly reread?: true;
 }
 

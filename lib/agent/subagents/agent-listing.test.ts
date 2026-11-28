@@ -8,7 +8,7 @@ import { resolveAgentTypes } from "./agent-registry";
 const file = (name: string, extra = "") => ({ name, text: `---\nname: ${name}\ndescription: ${name} does it\n${extra}---\nWork.`, updatedAt: new Date(0) });
 const types = (project: string[], personal: string[] = []) => resolveAgentTypes({ project: project.map((n) => file(n)), personal: personal.map((n) => file(n)) });
 
-describe("agentListingMessage (Claude Code's agent_listing_delta)", () => {
+describe("agentListingMessage (as in Claude Code)", () => {
   it("nothing to say without custom types: OpenLen's and Claude Code's are in the declaration", () => {
     expect(agentListingMessage(types([]), [])).toBeNull();
   });

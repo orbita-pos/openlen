@@ -989,7 +989,7 @@ async function correrTurno(
     // byte as before.
     return relatedAgents.length > 0 ? [...todas, { ...MESSAGE_AGENT_DECLARATION }] : todas;
   };
-  // The custom agent types are never in the declarations (Claude Code's `agent_listing_delta`): creating or
+  // The custom agent types are never in the declarations (as in Claude Code): creating or
   // deleting one mid-turn reaches Len as an appended message (`agentListing` of the loop), and the tools stay byte for
   // byte — on 24/11 a `Write ~/.len/agents/language-teacher.md` rebuilt them here and the next call was a cache break.
   const tools = conPostura(buildFunctionDeclarations(process.env, { functionSecrets: functionsEnabled(), artifactKinds, realTerminal, gitRemote }, mode, appDelTurno));
