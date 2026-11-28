@@ -1,0 +1,23 @@
+/* THE PHONE AS GEMINI (spec local 2026-11-28-movil-como-gemini): the home's top bar, its switcher and account menu,
+   the side menu and the page's own screen. Colours are the chat's own (--c-*) and the app's (--lm-*). */
+
+/* The chat's header holds the bar: one row, ☰ · name ▾ · (tools/call) · (J). */
+.app-lienzo .ch-top.ch-top-inicio{display:flex;align-items:center;gap:4px;padding-bottom:8px}
+.ini-barra{display:contents}
+.ini-icono{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--c-ink);cursor:pointer}
+.ini-icono svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ini-quien{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0;border:0;background:none;color:var(--c-ink);padding:4px 6px;cursor:pointer;text-align:left}
+.ini-quien b{font:650 18px/1.2 Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ini-quien b span{font-size:12px;opacity:.7}
+.ini-quien small{font:500 12px/1.2 Inter,sans-serif;color:var(--c-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ini-cuenta{order:9;width:36px;height:36px;flex:none;margin:0 4px;border:0;border-radius:50%;background:var(--c-me);color:var(--c-me-ink,#fff);font:650 15px Inter,sans-serif;cursor:pointer}
+
+/* What opens from the bar: under it, over the chat. */
+.ini-fondo{position:fixed;inset:0;z-index:40}
+.ini-lista,.ini-menu-cuenta{position:absolute;top:calc(100% - 4px);z-index:41;min-width:220px;max-height:60vh;overflow-y:auto;padding:6px;border-radius:18px;background:var(--c-bg-solid);color:var(--c-ink);box-shadow:0 14px 40px rgba(40,15,0,.28),0 0 0 1px var(--c-line,rgba(0,0,0,.06))}
+.ini-lista{left:52px}
+.ini-menu-cuenta{right:8px;display:grid;gap:6px}
+.ini-lista [role="option"]{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:12px;font:550 15px Inter,sans-serif;cursor:pointer}
+.ini-lista [role="option"][aria-selected="true"]{background:var(--c-me);color:var(--c-me-ink,#fff)}
+.ini-len{width:28px;height:28px;border-radius:50%;background:linear-gradient(160deg,#FF9C48,#E8560A)}
+.ini-mas{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;border:1.5px dashed currentColor;font-weight:700}
