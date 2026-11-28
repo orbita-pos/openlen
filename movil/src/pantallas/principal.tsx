@@ -22,20 +22,18 @@ import { plataforma } from "../sesion/plataforma";
 import { Cargando } from "./cargando";
 import { devolverFoco } from "../foco";
 import { SinRed } from "./sin-red";
-import { Selector } from "./selector";
 import { DeliveredTab } from "../overview/delivered-tab";
 import { TasksTab } from "../overview/tasks-tab";
 import { ToolsTab } from "../herramientas/tools-tab";
 import { AssistantTab } from "../asistente/assistant-tab";
 import { AgentsList } from "../asistente/agents-list";
-import { AgentsHome } from "../asistente/agents-home";
 import { LenTurnView } from "../asistente/len-turn-view";
 import { useLenRequests } from "../asistente/use-len-requests";
 import { pasosDelTrabajo } from "../entrega/progreso";
 import type { ElementoDelHilo } from "../chat/hilo";
 import { abrirEspacio, leerSuChatYSuInicio, listarAsistentes, readAssistants, serveProject } from "../api/asistente";
 import { projectStatusOf } from "../asistente/project-status";
-import { appModeOf, dismissWelcome, readChosen, readWelcomeDismissed, saveChosen } from "../asistente/app-mode";
+import { LEN_CHOSEN, appModeOf, dismissWelcome, readChosen, readWelcomeDismissed, saveChosen } from "../asistente/app-mode";
 import { WelcomeCreator, type AgentToCreate } from "../asistente/welcome-creator";
 import { alRestaurarFoto } from "../chat/camara";
 import { applyHerColor } from "../asistente/color";
@@ -50,13 +48,16 @@ import { fetchDelivered } from "../api/overview";
 import { PhoneViewer } from "../viewer/phone-viewer";
 import type { ViewerFile } from "@/components/viewer/viewer";
 import { Llamada } from "../llamada/llamada";
-import { useHojaDeslizable } from "../hoja-deslizable";
 import { useAtras } from "../atras";
 import { useChat } from "../chat/use-chat";
 import { PantallaChat } from "../chat/chat";
 import { Gestion } from "../gestion/gestion";
 import { TuLen } from "../personalizacion/tu-len";
 import { useTemaDeOpenLen } from "../temas/use-tema";
+import { BarraDeInicio, type Quien } from "../inicio/barra-de-inicio";
+import { MenuLateral } from "../inicio/menu-lateral";
+import { PantallaPagina } from "../inicio/pantalla-pagina";
+import { VacioDelChat } from "../inicio/vacio-del-chat";
 import { PanelTemas } from "../temas/panel-temas";
 import "../temas/tema.css";
 import { ControlAvisos } from "../avisos/control-avisos";
@@ -88,6 +89,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const th = useTranslations("movil.herramientas");
   const tas = useTranslations("movil.asistente");
   const tt = useTranslations("movil.temas");
+  const ti2 = useTranslations("movil.inicio");
   const [lista, setLista] = useState<ProyectoEnLista[] | null>(null);
   const [sinRed, setSinRed] = useState(false);
   const [id, setId] = useState<string | null>(() => localStorage.getItem(ULTIMO));
@@ -100,14 +102,15 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuBoton = useRef<HTMLButtonElement>(null);
-  const [selector, setSelector] = useState(false);
-  const [hojaMin, setHojaMin] = useState(false);
+  const [menuLateral, setMenuLateral] = useState(false);
   const [llamada, setLlamada] = useState(false);
-  const [chatAbierto, setChatAbierto] = useState(false);
+  // The page's own screen over the home chat (spec local 2026-11-28-movil-como-gemini); the chat itself never closes.
+  const [paginaAbierta, setPaginaAbierta] = useState(false);
+  const chatAbierto = !paginaAbierta;
   // The person's theme of OpenLen behind Len's chat (28/11, temas/use-tema.ts).
   const temasOn = useTemaDeOpenLen(cliente, idioma, id);
   // Back from the camera after Android closed the app: the chat opens with the photo above the field (chat/camara.ts).
-  useEffect(() => alRestaurarFoto(() => setChatAbierto(true)), []);
+  useEffect(() => alRestaurarFoto(() => setPaginaAbierta(false)), []);
   // «Ver en el chat» desde Entregado: el elemento del hilo que el chat trae a la vista al abrirse.
   const [enfocarEnChat, setEnfocarEnChat] = useState<string | null>(null);
   const alEnfocarEnChat = useCallback(() => setEnfocarEnChat(null), []);
@@ -137,7 +140,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
       const leido = await leerProyecto(cliente, eid).catch(() => null);
       setEspacio({ id: eid, historial: leido?.historial ?? [] });
       setPanel(null);
-      setChatAbierto(false);
+      setMenuLateral(false);
       setEspacioAbierto(true);
     }, () => setSinRed(true));
   }, [cliente]);
@@ -238,7 +241,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const hablarCon = useCallback((asistente: AssistantListItem) => {
     if (asistente.id !== suId) { saveChosen(asistente.id); setElegida(asistente.id); }
     setPanel(null);
-    setChatAbierto(true);
+    setMenuLateral(false);
+    setPaginaAbierta(false);
   }, [suId]);
   const idActual = useRef(id);
   const paginaCargada = useRef<string | null>(null);
@@ -248,7 +252,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   useLayoutEffect(() => { idActual.current = id; paginaCargada.current = p?.id ?? null; }, [id, p]);
   useEffect(() => {
     const destino = panelDelAviso.current?.id === id ? panelDelAviso.current.panel : null;
-    setPanel(destino && destino !== "chat" ? destino : null); panelDelAviso.current = null; setChatAbierto(destino === "chat"); setLlamada(false); setConPip(false);
+    setPanel(destino && destino !== "chat" ? destino : null); panelDelAviso.current = null; if (destino) setPaginaAbierta(destino !== "chat"); setLlamada(false); setConPip(false);
   }, [id]);
   const abrirAviso = useCallback((destino: string, panelDestino?: "equipo" | "gestion" | "chat" | "comparar" | "turnoDeLen") => {
     // El controlador ya verificó identidad y acceso. Releer la lista conserva
@@ -259,10 +263,10 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
       if (!ps.some((x) => x.id === destino)) { setLista(ps); return; }
       if (panelDestino) {
         if (idActual.current !== destino) panelDelAviso.current = { id: destino, panel: panelDestino };
-        else if (panelDestino === "chat") { setPanel(null); setChatAbierto(true); }
-        else setPanel(panelDestino);
+        else if (panelDestino === "chat") { setPanel(null); setPaginaAbierta(false); }
+        else { setPaginaAbierta(true); setPanel(panelDestino); }
       }
-      setLista(ps); setId(destino); setSelector(false); setMenu(false);
+      setLista(ps); setId(destino); setMenuLateral(false); setMenu(false);
     }).catch(() => setSinRed(true));
   }, [cliente]);
   // A finished task's push (spec local 2026-10-31-len-movil, §5.4): the project, and over it what Len delivered,
@@ -288,9 +292,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
         if (l) setAsistentes(l);
         const suya = l?.find((x) => x.id === assistantId);
         const asistente = suya ?? { id: assistantId, name: "", slug: "", look: DEFAULT_LOOK, color: DEFAULT_LOOK.color, tone: "friendly" as const, projectId: "", projectIds: [] };
-        setSelector(false); setMenu(false);
+        setMenuLateral(false); setMenu(false);
         if (suya && donde.parte === "hablar") { hablarCon(suya); return; }
-        setChatAbierto(false);
         abrirSuPestana(asistente, donde);
       });
   }, [cliente, abrirSuPestana, hablarCon]);
@@ -307,7 +310,6 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
     }, () => setSinRed(true));
   }, [asistentes, cliente, hablarCon]);
   const avisos = useAvisos({ cliente, onAbrirProyecto: abrirAviso, onAbrirEntregado: abrirEntregado, onAbrirAviso: abrirAvisoDeLen, onAbrirAsistente: abrirAsistente });
-  useAtras(selector, () => setSelector(false));
   useAtras(menu, () => setMenu(false));
   useEffect(() => {
     if (!menu) return;
@@ -319,18 +321,6 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
     document.addEventListener("pointerdown", fuera);
     return () => { document.removeEventListener("pointerdown", fuera); devolverFoco(antes); };
   }, [menu]);
-  // Encogida, la hoja no tapa el final de la página (Jesús, 01/11): la página acaba encima de ella. Se acorta
-  // cuando la hoja termina de bajar (.32 s, app.css) y, al abrirla, vuelve a todo el alto en el acto: abierta
-  // la tapa igual, y así no se ve un hueco mientras la hoja se mueve.
-  const [visibleEncogida, setVisibleEncogida] = useState(0);
-  const [paginaCorta, setPaginaCorta] = useState(false);
-  useEffect(() => {
-    if (!hojaMin || selector) { setPaginaCorta(false); return; }
-    const espera = setTimeout(() => setPaginaCorta(true), 320);
-    return () => clearTimeout(espera);
-  }, [hojaMin, selector]);
-  const deslizarHoja = useHojaDeslizable({ encogida: hojaMin, alCambiar: setHojaMin, alMedir: setVisibleEncogida });
-
   const cargar = useCallback(async (conservarPantalla = false) => {
     if (!conservarPantalla) setSinRed(false);
     try {
@@ -430,14 +420,14 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   /** What Len did in one of his turns: its panel, over that project (switching to it first if it isn't on screen). */
   const abrirTurnoDeLen = useCallback((fila: string, projectId: string) => {
     setTurnoDeLen({ fila, projectId });
-    if (projectId === idActual.current) { setChatAbierto(false); setPanel("turnoDeLen"); return; }
+    if (projectId === idActual.current) { setPaginaAbierta(true); setPanel("turnoDeLen"); return; }
     abrirAviso(projectId, "turnoDeLen");
   }, [abrirAviso]);
   /** «Antes / Ahora» (of that card's turn) and «Publicar» of a Len card: that project's panel, switching to it first if
    *  it isn't on screen — and only if it is still in your list. */
   const abrirPanelDelProyecto = useCallback((projectId: string, destino: "comparar" | "gestion", fila?: string) => {
     setComparando(destino === "comparar" ? fila ?? null : null);
-    if (projectId === idActual.current) { setChatAbierto(false); setPanel(destino); return; }
+    if (projectId === idActual.current) { setPaginaAbierta(true); setPanel(destino); return; }
     abrirAviso(projectId, destino);
   }, [abrirAviso]);
   // Al acabar un turno (o volver de uno cortado): la conversación nueva y la
@@ -549,7 +539,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const pasosDeLenAqui = chat.trabajando ? chat.progreso : pasosDelTrabajo(lenAqui?.turn?.actions ?? []);
   const equipo = useEquipo({
     cliente, projectId: id, idioma, activo: panel === "equipo",
-    alPedirLen: texto => { setPanel(null); if (!ella) setChatAbierto(true); chat.mandar(texto); },
+    alPedirLen: texto => { setPanel(null); if (!ella) setPaginaAbierta(false); chat.mandar(texto); },
     alCambiar: pagina => {
       if (!id) return;
       if (pagina) { recargar(); return; }
@@ -578,7 +568,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
           cliente={cliente}
           agente={agenteACrear}
           idioma={idioma}
-          onCreated={(nueva) => { setAgenteACrear(null); setEspacioAbierto(false); yaNacio(nueva); setPanel(null); setChatAbierto(true); }}
+          onCreated={(nueva) => { setAgenteACrear(null); setEspacioAbierto(false); yaNacio(nueva); setPanel(null); setPaginaAbierta(false); }}
           onNotNow={() => setAgenteACrear(null)}
         />
       )}
@@ -595,26 +585,78 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   if (!sinPaginas && !p) return <Cargando mensaje={ti("cargandoPagina")} />;
 
   const direccion = p?.subdomain ? publishedHost(p.subdomain) : t("sinPublicar");
+  // THE HOME (spec local 2026-11-28-movil-como-gemini): who is on, the account menu, the side menu, the empty chat.
+  const tituloDeLaPagina = lista.find((x) => x.id === id)?.title ?? p?.title ?? "";
+  const quien: Quien = ella ? { kind: "assistant", assistant: ella } : { kind: "len", pageTitle: sinPaginas ? "" : tituloDeLaPagina };
+  const elegirQuien = (x: string) => {
+    if (x === LEN_CHOSEN) { saveChosen(LEN_CHOSEN); setElegida(LEN_CHOSEN); setPanel(null); setPaginaAbierta(false); return; }
+    const a = asistentes.find((y) => y.id === x);
+    if (a) hablarCon(a);
+  };
+  const cuenta = <>
+    <ControlAvisos avisos={avisos} />
+    {!ella && <button type="button" className="lm-btn lm-sec" data-cuenta-tu-len="" onClick={() => setPanel("look")}>{te("tuLen")}</button>}
+    <button type="button" className="lm-btn lm-sec" data-cuenta-salir="" onClick={onSalir}>{t("salir")}</button>
+  </>;
+  const barraDeInicio = (
+    <BarraDeInicio
+      quien={quien}
+      agentes={asistentes}
+      lenPagina={sinPaginas ? null : tituloDeLaPagina}
+      onMenu={() => setMenuLateral(true)}
+      onElegir={elegirQuien}
+      {...(agentesOn ? { onCrearAgente: crearAgente } : {})}
+      cuenta={cuenta}
+      estado={(ella ? lenTrabajaAqui : chat.trabajando) ? tas("lenTrabajando") : preguntaDeLen ? tas("lenPregunta") : null}
+      inicial={(herramientas && herramientas !== "off" ? herramientas.person.name : "").trim().charAt(0).toUpperCase() || "·"}
+    />
+  );
+  const nombreDeLaPersona = herramientas && herramientas !== "off" ? herramientas.person.name.trim().split(/\s+/)[0] || null : null;
+  const vacioDelChat = (
+    <VacioDelChat
+      nombre={nombreDeLaPersona}
+      figura={ella ? <AssistantFigure look={lookOfRow(ella)} size={72} /> : <Cara estado="reposo" className="ini-vacio-cara" />}
+      sugerencias={[
+        ...(!sinPaginas ? [{ clave: "pagina", texto: ti2("sugCambiarPagina"), onClick: () => setBorrador({ texto: ti2("sugCambiarPaginaTexto"), n: Date.now() }) }] : []),
+        ...(ella && ella.projectIds.some((x) => lista.some((y) => y.id === x)) ? [{ clave: "clientes", texto: ti2("sugClientes"), onClick: () => setBorrador({ texto: ti2("sugClientes"), n: Date.now() }) }] : []),
+        ...(agentesOn ? [{ clave: "agente", texto: ti2("sugCrearAgente"), onClick: crearAgente }] : []),
+        ...(modo.kind === "len" && modo.invite ? [{ clave: "conocer", texto: tas("conoceATuAsistente"), onClick: () => setBienvenidaCerrada(false) }] : []),
+      ]}
+    />
+  );
+  const menuDeLado = (
+    <MenuLateral
+      abierto={menuLateral}
+      onCerrar={() => setMenuLateral(false)}
+      cabecera={ella
+        ? <button type="button" className="ini-fila" data-menu-ella="" onClick={() => { setMenuLateral(false); abrirSuPestana(ella); }}><AssistantFigure look={lookOfRow(ella)} size={36} /><span className="ini-fila-t"><b>{ella.name}</b></span></button>
+        : <span className="ini-fila"><Cara estado="reposo" className="ini-cajon-cara" /><span className="ini-fila-t"><b>Len</b></span></span>}
+      proyectos={lista}
+      actual={id}
+      descripcion={(x) => asistenciaDelProyecto(x)?.descripcion}
+      onPagina={(x) => { setId(x); setPanel(null); setPaginaAbierta(true); }}
+      agentes={asistentes}
+      onAgente={hablarCon}
+      {...(agentesOn ? { onCrearAgente: crearAgente } : {})}
+      entradas={[
+        { clave: "entregado", texto: tr("entregado"), onClick: () => setPanel("entregado") },
+        { clave: "tareas", texto: tr("tareas"), onClick: () => setPanel("tareas") },
+        ...(herramientas !== "off" ? [{ clave: "herramientas", texto: th("titulo"), onClick: () => setPanel("herramientas") }] : []),
+        ...(temasOn ? [{ clave: "temas", texto: tt("title"), onClick: () => setPanel("temas") }] : []),
+      ]}
+    />
+  );
 
   return (
     <>
-      {/* No pages: their agents are the app (agents-home.tsx); her chat and the panels below are shared. */}
-      {sinPaginas && ella ? (
-        <AgentsHome
-          agentes={asistentes}
-          actual={ella.id}
-          onElegir={hablarCon}
-          {...(agentesOn ? { onCrear: crearAgente } : {})}
-          atajos={<>
-            <button type="button" className="lm-btn lm-sec" data-atajo-tareas="" onClick={() => setPanel("tareas")}>{tr("tareas")}</button>
-            {temasOn && <button type="button" className="lm-btn lm-sec" data-abrir-temas="" onClick={() => setPanel("temas")}>{tt("title")}</button>}
-            <ControlAvisos avisos={avisos} />
-            <button type="button" className="lm-btn lm-sec" onClick={onSalir}>{t("salir")}</button>
-          </>}
-        />
-      ) : (
-      <section className="lm-layer lm-app is-on" data-mode="page">
-        <div className={`lm-pagehost app-con-iframe${tamano !== "cel" ? " is-dv" : ""}`} style={{ "--app-hoja": paginaCorta ? `${visibleEncogida}px` : "0px" } as CSSProperties}>
+      {/* THE PHONE AS GEMINI (spec local 2026-11-28-movil-como-gemini): the chat is the app; your page has its own
+          screen, opened from the side menu, with what the old sheet held for it in a low row at its foot. */}
+      {!sinPaginas && (
+        <PantallaPagina
+          abierta={paginaAbierta}
+          onVolver={() => setPaginaAbierta(false)}
+          vista={<>
+        <div className={`lm-pagehost app-con-iframe${tamano !== "cel" ? " is-dv" : ""}`}>
           {vista && !vistaFallo ? (
             <iframe
               key={recarga}
@@ -631,20 +673,6 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
             <div className="app-vista-estado" role="alert"><p>{t("vistaNoCarga")}</p><button type="button" onClick={() => setIntentoVista(n => n + 1)}>{te("reintentar")}</button></div>
           ) : <div className="app-vista-estado" role="status"><p>{ti("cargandoPagina")}</p></div>}
         </div>
-
-        <header className="lm-bar">
-          {ella
-            ? <button className="ent-face-button" type="button" aria-label={ella.name} onClick={() => abrirSuPestana(ella)}><span className="lm-bar-face lm-bar-asistente"><AssistantFigure look={lookOfRow(ella)} size={36} /></span></button>
-            : <button className="ent-face-button" type="button" aria-label={te("tuLen")} onClick={() => setPanel("look")}><Cara estado="reposo" className="lm-bar-face" /></button>}
-          <button type="button" className="lm-bar-t" style={{ background: "none", border: 0, textAlign: "left", color: "inherit", padding: 0 }} onClick={() => setSelector(true)}>
-            <b>{p?.title ?? lista.find(x => x.id === id)?.title ?? ""}</b>
-            <span>{direccion}</span>
-          </button>
-          <span className={`lm-chip-st${p?.publicado ? " is-live" : ""}`}>{p?.publicado ? t("publicada") : t("vistaPrevia")}</span>
-          <button ref={menuBoton} type="button" className={`lm-dvbtn${tamano !== "cel" ? " is-dv" : ""}`} aria-label={t("otrosTamanos")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-            <Icono nombre={ICONO_DEL_TAMANO[tamano]} />
-          </button>
-        </header>
         <div ref={menuRef} className={`lm-dvmenu${menu ? " is-on" : ""}`} role="menu" aria-label={t("verEn")} inert={!menu} onKeyDown={e => {
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(false); return; }
           const bs = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
@@ -666,97 +694,50 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
             ))}
           </div>
         </div>
-
-        {/* Tus proyectos ocupan el sitio de la hoja (dentro de la capa: fuera,
-            su z-index la deja debajo de la app). Como en el prototipo, una
-            sola hoja que cambia de contenido. */}
-        {selector ? (
-          <Selector proyectos={lista} actual={id} descripcion={(p) => asistenciaDelProyecto(p)?.descripcion} onElegir={(x) => { setId(x); setSelector(false); }} onCerrar={() => setSelector(false)} onSalir={onSalir} atajos={<>
-            <button type="button" className="lm-btn lm-sec" onClick={() => { setSelector(false); setPanel("entregado"); }}>{tr("entregado")}</button>
-            <button type="button" className="lm-btn lm-sec" onClick={() => { setSelector(false); setPanel("tareas"); }}>{tr("tareas")}</button>
-            {herramientas !== "off" && <button type="button" className="lm-btn lm-sec" onClick={() => { setSelector(false); setPanel("herramientas"); }}>{th("titulo")}</button>}
-            {/* With two or more, one «Agentes» button: the list to choose whom to talk to (spec local
-                2026-11-19-agentes-para-todos, §6.8). With one, as before: her button opens her place (§6.10). */}
-            {asistentes.length >= 2 && (
-              <button type="button" className="lm-btn lm-sec" data-agentes="" onClick={() => { setSelector(false); setPanel("agentes"); }}>{tas("agentes")}</button>
+          </>}
+          barra={<>
+            <div className="lm-bar-t">
+              <b>{p?.title ?? lista.find(x => x.id === id)?.title ?? ""}</b>
+              <span>{direccion}</span>
+            </div>
+            <span className={`lm-chip-st${p?.publicado ? " is-live" : ""}`}>{p?.publicado ? t("publicada") : t("vistaPrevia")}</span>
+            <button ref={menuBoton} type="button" className={`lm-dvbtn${tamano !== "cel" ? " is-dv" : ""}`} aria-label={t("otrosTamanos")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              <Icono nombre={ICONO_DEL_TAMANO[tamano]} />
+            </button>
+          </>}
+          junto={(() => {
+            // The page on screen isn't hers (spec local 2026-11-16-movil-es-tu-asistente, §5.6): what she can do about it.
+            const enPantalla = ella ? lista.find((x) => x.id === id) : undefined;
+            const extra = enPantalla ? juntoAlProyecto(enPantalla) : null;
+            return extra ? <div className="app-hoja-junto" data-junto-hoja={id}>{extra}</div> : null;
+          })()}
+          acciones={<>
+            <button type="button" className="lm-btn lm-pri" data-pedir-cambio="" onClick={() => setPaginaAbierta(false)}>
+              <Icono nombre="mic" />
+              <span>{ella ? tas("pedirCambio", { name: ella.name }) : tc("pedirCambio")}</span>
+            </button>
+            {preguntaDeLen && id && (
+              <button type="button" className="lm-btn lm-sec" onClick={() => abrirTurnoDeLen(preguntaDeLen.id, id)}>{tas("contestar")}</button>
             )}
-            {/* The app's assistant opens her place; another one becomes the app's (§5.1). */}
-            {asistentes.length < 2 && asistentes.map((a) => {
-              const esLaDeLaApp = modo.kind === "assistant" && modo.assistant.id === a.id;
-              return <button key={a.id} type="button" className="lm-btn lm-sec" data-asistente={a.id} aria-current={esLaDeLaApp ? "true" : undefined} onClick={() => {
-                if (esLaDeLaApp) { setSelector(false); abrirSuPestana(a); return; }
-                saveChosen(a.id);
-                setElegida(a.id);
-              }}>{a.name}</button>;
-            })}
-          </>}>
-            {!ella && <button type="button" className="lm-btn lm-sec" onClick={() => { setSelector(false); setPanel("look"); }}>{te("tuLen")}</button>}
-            {temasOn && <button type="button" className="lm-btn lm-sec" data-abrir-temas="" onClick={() => { setSelector(false); setPanel("temas"); }}>{tt("title")}</button>}
-            <ControlAvisos avisos={avisos} />
-          </Selector>
-        ) : (
-          <div ref={deslizarHoja} className={`lm-sheet lm-m lm-marca is-on app-main-sheet${hojaMin ? " is-min" : ""}`} data-kind="listo">
-            <button type="button" className="lm-grab" aria-label={t("encoger")} aria-expanded={!hojaMin} aria-controls="len-sheet-body" onClick={() => setHojaMin(!hojaMin)} />
-            <div className="lm-who">
-              {ella
-                ? <span className="lm-who-face lm-who-asistente"><AssistantFigure look={lookOfRow(ella)} size={44} /></span>
-                : <Cara estado={chat.trabajando ? "pensando" : "reposo"} className="lm-who-face" />}
-              <div className="lm-who-t">
-                <b>{ella ? ella.name : "Len"}</b>
-                {/* In her app, Len's work on the page on screen shows here too — his own turns and hers (§5.4). */}
-                <span className={(ella ? lenTrabajaAqui : chat.trabajando) ? "lm-live" : undefined}>{ella ? (lenTrabajaAqui ? tas("lenTrabajando") : preguntaDeLen ? tas("lenPregunta") : t("estado")) : chat.trabajando ? t("trabajando") : t("estado")}</span>
-              </div>
-            </div>
-            <div id="len-sheet-body" className="lm-body" inert={hojaMin}>
-              <p className="lm-msg">{(ella ? dichoElla?.texto : dicho?.texto) || t("sinMensaje")}</p>
-              <Progreso pasos={ella ? pasosDeLenAqui : chat.progreso} trabajando={ella ? lenTrabajaAqui : chat.trabajando} />
-              <div className="lm-actions">
-                {preguntaDeLen && id && (
-                  <button type="button" className="lm-btn lm-sec" onClick={() => abrirTurnoDeLen(preguntaDeLen.id, id)}>{tas("contestar")}</button>
-                )}
-                {/* No call with her in this version (§5.7): talking by voice to her is a work of its own. */}
-                {!ella && (
-                  <button type="button" className="lm-btn lm-pri" onClick={() => setLlamada(true)}>
-                    <Icono nombre="phone" />
-                    <span>{t("llamar")}</span>
-                  </button>
-                )}
-                <button type="button" className={`lm-btn ${ella ? "lm-pri" : "lm-sec"}`} onClick={() => setChatAbierto(true)}>
-                  <Icono nombre="mic" />
-                  <span>{ella ? tas("pedirCambio", { name: ella.name }) : tc("pedirCambio")}</span>
-                </button>
-              </div>
-              <div className="ent-shortcuts">
-                <button type="button" onClick={() => setPanel("gestion")}>{te("gestionar")}</button>
-                <button type="button" onClick={() => { setComparando(null); setPanel("comparar"); }}>{te("comparar")}</button>
-                <button type="button" onClick={() => setPanel("equipo")}>{tq("titulo")}</button>
-                {id && herramientas && herramientas !== "off" && herramientas.paid && herramientas.tools.filter((x) => x.placement === "project" && sePuedeAbrir(x)).map((x) => (
-                  <button key={x.id} type="button" className="herr-atajo" data-tool-shortcut={x.id} onClick={() => setHerramientaAbierta({ tool: x, proyecto: { id, title: p?.title ?? lista?.find((y) => y.id === id)?.title ?? "" } })}>
-                    <IconoDeHerramienta cliente={cliente} tool={x} />{x.title}
-                  </button>
-                ))}
-              </div>
-              {/* No assistant yet, the welcome dismissed (§5.1): today's app, and an invitation to meet her. */}
-              {modo.kind === "len" && modo.invite && (
-                <button type="button" className="lm-btn lm-sec app-invitar" onClick={() => setBienvenidaCerrada(false)}>{tas("conoceATuAsistente")}</button>
-              )}
-              {/* The page on screen isn't hers (§5.6): what she can do about it, in her sheet too. */}
-              {(() => {
-                const enPantalla = ella ? lista.find((x) => x.id === id) : undefined;
-                const extra = enPantalla ? juntoAlProyecto(enPantalla) : null;
-                return extra ? <div className="app-hoja-junto" data-junto-hoja={id}>{extra}</div> : null;
-              })()}
-              {avisos.recibido && <ControlAvisos avisos={avisos} />}
-            </div>
-          </div>
-        )}
-      </section>
+            <button type="button" className="lm-btn lm-sec" data-pagina-gestion="" onClick={() => setPanel("gestion")}>{te("gestionar")}</button>
+            <button type="button" className="lm-btn lm-sec" data-pagina-comparar="" onClick={() => { setComparando(null); setPanel("comparar"); }}>{te("comparar")}</button>
+            <button type="button" className="lm-btn lm-sec" data-pagina-equipo="" onClick={() => setPanel("equipo")}>{tq("titulo")}</button>
+            {id && herramientas && herramientas !== "off" && herramientas.paid && herramientas.tools.filter((x) => x.placement === "project" && sePuedeAbrir(x)).map((x) => (
+              <button key={x.id} type="button" className="lm-btn lm-sec herr-atajo" data-tool-shortcut={x.id} onClick={() => setHerramientaAbierta({ tool: x, proyecto: { id, title: p?.title ?? lista?.find((y) => y.id === id)?.title ?? "" } })}>
+                <IconoDeHerramienta cliente={cliente} tool={x} />{x.title}
+              </button>
+            ))}
+          </>}
+        />
       )}
 
       {/* ONE chat (spec local 2026-11-16-movil-es-tu-asistente): hers in her app — her home's conversation, with the
           cards of the project on screen — and Len's in today's app. */}
       <PantallaChat
-        abierto={chatAbierto}
+        abierto
+        inicio
+        cabecera={barraDeInicio}
+        vacio={vacioDelChat}
         chat={ella ? chatDeElla : chat}
         cliente={cliente}
         projectId={ella ? ella.projectId : (id ?? "")}
@@ -772,20 +753,21 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
         } } : {})}
         idioma={idioma}
         conPip={!ella && llamada && conPip}
-        onCerrar={() => { setChatAbierto(false); setEnfocarEnChat(null); }}
+        onCerrar={() => setEnfocarEnChat(null)}
         onLlamar={() => setLlamada(true)}
         /* «Ver en tu página» only shows the page on screen: offered when the chat's project is that page (never an
            agent of your space, nor with no pages at all). */
-        {...(!sinPaginas && (ella ? ella.projectId === id : true) ? { onVerPagina: () => setChatAbierto(false) } : {})}
+        {...(!sinPaginas && (ella ? ella.projectId === id : true) ? { onVerPagina: () => setPaginaAbierta(true) } : {})}
         onEquipo={() => setPanel("equipo")}
         enfocar={enfocarEnChat}
         onEnfocado={alEnfocarEnChat}
         resaltarAviso={avisoDelChat?.id === id ? avisoDelChat.tarjeta : null}
         borrador={borrador}
         onAbrirHerramienta={(x) => void abrirHerramientaPorId(x)}
-        onAbrirProyecto={(x) => { setChatAbierto(false); abrirAviso(x); }}
+        onAbrirProyecto={(x) => { setPaginaAbierta(true); abrirAviso(x); }}
         onHerramientasCambiaron={releerHerramientas}
       />
+      {menuDeLado}
       {herramientaAbierta && (
         <PantallaHerramienta
           key={herramientaAbierta.tool.id}
@@ -795,7 +777,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
           proyecto={herramientaAbierta.proyecto}
           idioma={idioma}
           onCerrar={() => { setHerramientaAbierta(null); releerHerramientas(); }}
-          onPrompt={herramientaAbierta.proyecto ? (texto) => { setBorrador({ texto, n: Date.now() }); setChatAbierto(true); } : null}
+          onPrompt={herramientaAbierta.proyecto ? (texto) => { setBorrador({ texto, n: Date.now() }); setPaginaAbierta(false); } : null}
         />
       )}
 
@@ -803,7 +785,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
         paso={panel === "equipo" ? `equipo:${equipo.hilo?.id ?? "lista"}` : panel === "asistente" ? `asistente:${asistenteAbierta?.asistente.id ?? ""}:${asistenteAbierta?.n ?? 0}` : panel === "turnoDeLen" ? `turno:${turnoDeLen?.fila ?? ""}` : panel ?? ""}
         onVolver={() => { if (panel === "equipo" && equipo.hilo) equipo.cerrarHilo(); else setPanel(null); }}
         nivel={panel === "equipo" ? 370 : panel === "comparar" ? 350 : panel === "look" ? 70 : 45}>
-        {panel === "gestion" && id ? <Gestion cliente={cliente} projectId={id} idioma={idioma} trabajando={chat.trabajando} turnoId={chat.turnoId} onCerrar={() => setPanel(null)} onCambio={recargar} onEncargo={(texto, m) => { setPanel(null); if (!ella) setChatAbierto(true); void chat.mandarEncargo(texto, m); }} />
+        {panel === "gestion" && id ? <Gestion cliente={cliente} projectId={id} idioma={idioma} trabajando={chat.trabajando} turnoId={chat.turnoId} onCerrar={() => setPanel(null)} onCambio={recargar} onEncargo={(texto, m) => { setPanel(null); if (!ella) setPaginaAbierta(false); void chat.mandarEncargo(texto, m); }} />
           : panel === "look" ? <TuLen onCerrar={() => setPanel(null)} />
           : panel === "comparar" && id ? <Comparacion cliente={cliente} projectId={id} {...(comparando ? { fila: comparando } : { page: ultimoTurnoDeLen(p?.historial ?? [])?.page })} onCerrar={() => setPanel(null)} />
           : panel === "equipo" ? <Equipo equipo={equipo} titulo={p?.title ?? ""} idioma={idioma} onCerrar={() => setPanel(null)} />
@@ -818,7 +800,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
               // him — his next turn, which her sheet shows working (deferred minor of the final review).
               {...(turnoDeLen.projectId === id ? { onAnswer: (texto: string) => { setPanel(null); chat.mandar(texto); } } : {})} /> : null}
       </PanelAnimado>
-      {p && <EntregaVisual key={id} projectId={id} turno={ultimoTurnoDeLen(p.historial)} onVer={() => { setChatAbierto(false); setHojaMin(true); }} />}
+      {p && <EntregaVisual key={id} projectId={id} turno={ultimoTurnoDeLen(p.historial)} onVer={() => setPaginaAbierta(true)} />}
       {modo.kind === "welcome" && casaDeLaBienvenida && (
         <WelcomeCreator cliente={cliente} projectId={casaDeLaBienvenida} idioma={idioma} onCreated={yaNacio} onNotNow={() => { dismissWelcome(); setBienvenidaCerrada(true); }} />
       )}
@@ -839,7 +821,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
             setConPip(false);
             // Lo que pasó en la llamada queda en el chat (prototipo: «te lo dejo en el chat»).
             chat.agregarLlamada(segundos, tarjetas);
-            if (segundos !== null || tarjetas.length) setChatAbierto(true);
+            if (segundos !== null || tarjetas.length) setPaginaAbierta(false);
             recargar();
           }}
         />

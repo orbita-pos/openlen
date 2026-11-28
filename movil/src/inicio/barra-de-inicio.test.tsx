@@ -48,6 +48,11 @@ it("with Len on, the title is Len and his page goes under it", () => {
   expect(host.querySelector("[data-quien]")!.textContent).toContain("Panadería");
 });
 
+it("the status line goes under the name, after Len's page", () => {
+  pintar({ quien: { kind: "len", pageTitle: "Panadería" }, estado: "trabajando" });
+  expect(host.querySelector("[data-quien] small")!.textContent).toBe("Panadería · trabajando");
+});
+
 it("(J) opens the account menu with what it is given", () => {
   pintar();
   expect(host.querySelector("[data-salir]")).toBeNull();

@@ -23,13 +23,13 @@ vi.mock("../asistente/len-turn-view", () => ({ LenTurnView: (p: { fila: string; 
 // Delivered has its own test: here, where «Ver en el chat» leads.
 const entregado = vi.hoisted(() => ({ irAlChat: null as null | ((projectId: string, turno: string) => void) }));
 vi.mock("../overview/delivered-tab", () => ({ DeliveredTab: (p: { onIrAlChat: (projectId: string, turno: string) => void }) => { entregado.irAlChat = p.onIrAlChat; return <div data-delivered-tab="" />; } }));
-const hoja = vi.hoisted(() => ({ alMedir: null as null | ((visibleEncogida: number) => void) }));
-vi.mock("../hoja-deslizable", () => ({ useHojaDeslizable: (o: { alMedir?: (v: number) => void }) => { hoja.alMedir = o.alMedir ?? null; return null; } }));
 vi.mock("../atras", () => ({ useAtras: () => {} }));
 vi.mock("../llamada/llamada", () => ({ Llamada: ({ projectId }: { projectId: string }) => <div data-llamada={projectId} /> }));
 const chatProps: { ultimo: Record<string, unknown> | null; ella: Record<string, unknown> | null; len: Record<string, unknown> | null; espacio: Record<string, unknown> | null } = { ultimo: null, ella: null, len: null, espacio: null };
 // Len's chat in your space (28/11) is told apart by its hint: it never replaces Len's chat of the page.
-vi.mock("../chat/chat", () => ({ PantallaChat: (p: Record<string, unknown>) => { if (p.pista) { chatProps.espacio = p; return null; } chatProps.ultimo = p; if (p.asistente) chatProps.ella = p; else chatProps.len = p; return null; } }));
+// The home chat draws its header (the top bar) and its empty state: the bar is how the menu, «Nombre ▾» and the account
+// are reached (spec local 2026-11-28-movil-como-gemini).
+vi.mock("../chat/chat", () => ({ PantallaChat: (p: Record<string, unknown>) => { if (p.pista) { chatProps.espacio = p; return null; } chatProps.ultimo = p; if (p.asistente) chatProps.ella = p; else chatProps.len = p; return <div data-home-chat="">{p.cabecera as never}{p.vacio as never}</div>; } }));
 // The tool's screen is its own test's (tool-screen.test.tsx): here, which tool opened, where, and its `sendPrompt`.
 vi.mock("../herramientas/tool-screen", () => ({
   PantallaHerramienta: ({ tool, proyecto, onPrompt, onCerrar }: { tool: { id: string }; proyecto: { id: string } | null; onPrompt: ((d: string) => void) | null; onCerrar: () => void }) => (
@@ -51,6 +51,14 @@ vi.mock("../chat/use-chat", () => ({
 
 let root: Root;
 let host: HTMLDivElement;
+/** The side menu, from the home bar. */
+const abrirMenu = () => act(async () => host.querySelector<HTMLButtonElement>("[data-menu]")!.click());
+/** A page's own screen, through the side menu. */
+const abrirPagina = async (id: string) => { await abrirMenu(); await act(async () => host.querySelector<HTMLButtonElement>(`[data-menu-pagina="${id}"]`)!.click()); };
+/** An entry of the side menu (entregado, tareas, herramientas, temas). */
+const entradaDelMenu = async (clave: string) => { await abrirMenu(); await act(async () => host.querySelector<HTMLButtonElement>(`[data-menu-entrada="${clave}"]`)!.click()); };
+/** Len's call, from the home chat's header (the chat is mocked: its prop). */
+const llamarALen = () => act(async () => (chatProps.len!.onLlamar as () => void)());
 afterEach(() => {
   if (root) act(() => root.unmount());
   host?.remove();
@@ -93,27 +101,6 @@ it("la espera de la lista siempre muestra un estado visible", async () => {
  await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
  expect(host.querySelector('[role="status"]')).not.toBeNull();
 });
-it("con la hoja encogida la página acaba encima de ella (se ve hasta su pie); abierta, vuelve a todo el alto", async () => {
- vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
- try {
-  const proyecto = { id: "p1", title: "Página", subdomain: null, publishedAt: null, updatedAt: "2026-11-01", chatHistory: [] };
-  const pedir = vi.fn(async (ruta: string) => ruta === "/api/projects" ? Response.json({ projects: [proyecto] }) : ruta.endsWith("/preview") ? Response.json({ enabled: true, token: "vista" }) : Response.json({ project: proyecto }));
-  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
-  const sitio = () => host.querySelector<HTMLElement>(".lm-pagehost")!.style.getPropertyValue("--app-hoja");
-  act(() => hoja.alMedir!(96));
-  expect(sitio()).toBe("0px");
-  act(() => host.querySelector<HTMLButtonElement>(".lm-grab")!.click());
-  // Mientras baja la hoja, la página no se mueve: se acorta al terminar.
-  expect(sitio()).toBe("0px");
-  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-  expect(sitio()).toBe("96px");
-  act(() => host.querySelector<HTMLButtonElement>(".lm-grab")!.click());
-  expect(sitio()).toBe("0px");
- } finally {
-  vi.useRealTimers();
- }
-});
 it("una vista previa fallida permite reintentar sin recargar la lista", async () => {
  let falla = true;
  const proyecto = { id: "p1", title: "Página", subdomain: null, publishedAt: null, updatedAt: "2026-10-29", chatHistory: [] };
@@ -133,10 +120,8 @@ it("cambiar de página no arrastra una llamada ni la reinicia en el proyecto nue
  const pedir = vi.fn(async (ruta: string) => ruta === "/api/projects" ? Response.json({projects:[uno,dos]}) : ruta.endsWith("/preview") ? Response.json({enabled:true,token:"vista"}) : ruta.endsWith("/p2") ? new Promise<Response>(r => { completar = r; }) : Response.json({project:uno}));
  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
  await act(async () => root.render(<PantallaPrincipal cliente={{pedir,avisarAlCerrar:vi.fn()}} idioma="es" onSalir={vi.fn()}/>));
- const llamar = [...host.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === 'llamar')!;
- await act(async () => llamar.click()); expect(host.querySelector('[data-llamada="p1"]')).not.toBeNull();
- await act(async () => host.querySelector<HTMLButtonElement>('.lm-bar-t')!.click());
- await act(async () => [...host.querySelectorAll<HTMLButtonElement>('.app-selector button')].find(b => b.textContent === 'Página dos')!.click());
+ await llamarALen(); expect(host.querySelector('[data-llamada="p1"]')).not.toBeNull();
+ await abrirPagina("p2");
  expect(host.querySelector('[data-llamada]')).toBeNull(); expect(host.querySelector('[role="status"]')).not.toBeNull();
  await act(async () => completar(Response.json({project:dos})));
  expect(host.textContent).toContain('Página dos'); expect(host.querySelector('[data-llamada]')).toBeNull();
@@ -148,7 +133,7 @@ it.each([200, 503])("releer la lista por un aviso de la misma página conserva l
  const pedir = vi.fn(async (ruta: string) => ruta === "/api/projects" ? Response.json({projects:[proyecto]}) : ruta.endsWith("/preview") ? Response.json({enabled:true,token:"vista"}) : ruta.startsWith("/api/tools?") ? Response.json({tools:[],paid:true,person:{name:""}}) : ruta === "/api/assistants" ? Response.json({assistants:[]}) : ruta.startsWith("/api/themes") ? new Response(null,{status:404}) : (++lectura === 1 ? Response.json({project:proyecto}) : new Promise<Response>(r => { completar = r; })));
  host = document.createElement('div'); document.body.append(host); root = createRoot(host);
  await act(async () => root.render(<PantallaPrincipal cliente={{pedir,avisarAlCerrar:vi.fn()}} idioma="es" onSalir={vi.fn()}/>));
- await act(async () => [...host.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === 'llamar')!.click());
+ await llamarALen();
  const llamada = host.querySelector('[data-llamada="p1"]');
  await act(async () => aviso.abrir!('p1'));
  expect(host.querySelector('[data-llamada="p1"]')).toBe(llamada);
@@ -170,24 +155,24 @@ it("sin páginas ofrece actualizar y descubre las creadas al volver a la app", a
  expect(host.textContent).toContain('Mi primera página');
 });
 
-// «Entregado» y «Tareas» siguen accesibles desde el selector.
-it("the selector opens Delivered and Tasks", async () => {
+// «Entregado» y «Tareas» siguen accesibles, ahora desde el menú lateral (spec local 2026-11-28-movil-como-gemini).
+it("the side menu opens Delivered and Tasks", async () => {
  const proyecto = { id:"p1", title:"Página", subdomain:null, publishedAt:null, updatedAt:"2026-10-29", chatHistory:[] };
  const pedir = vi.fn(async (ruta: string) => ruta === "/api/projects" ? Response.json({projects:[proyecto]}) : ruta.endsWith("/preview") ? Response.json({enabled:true,token:"vista"}) : ruta === "/api/movil/tasks" ? Response.json({needsYou:[],working:[],scheduled:[],resolved:[]}) : ruta.startsWith("/api/movil/delivered") ? Response.json({items:[]}) : Response.json({project:proyecto}));
  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
  await act(async () => root.render(<PantallaPrincipal cliente={{pedir,avisarAlCerrar:vi.fn()}} idioma="es" onSalir={vi.fn()}/>));
- await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
- const botones = [...host.querySelectorAll<HTMLButtonElement>(".app-selector button")].map(b => b.textContent);
- expect(botones.indexOf("entregado")).toBeGreaterThanOrEqual(0);
- expect(botones.indexOf("tareas")).toBeGreaterThan(botones.indexOf("Página"));
- await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".app-selector button")].find(b => b.textContent === "tareas")!.click());
+ await abrirMenu();
+ const entradas = [...host.querySelectorAll<HTMLButtonElement>("[data-menu-entrada]")].map(b => b.dataset.menuEntrada);
+ expect(entradas.slice(0, 2)).toEqual(["entregado", "tareas"]);
+ expect(host.querySelector('[data-menu-pagina="p1"]')).not.toBeNull();
+ await act(async () => host.querySelector<HTMLButtonElement>('[data-menu-entrada="tareas"]')!.click());
  expect(host.querySelector("#tareas-titulo")).not.toBeNull();
  expect(pedir).toHaveBeenCalledWith("/api/movil/tasks");
 });
 
 // The person's tools (spec local 2026-11-04-herramientas-hechas-por-len, §4.14): «Herramientas» beside «Entregado» and
 // «Tareas»; with tools switched off on the server the button isn't there.
-describe("Herramientas in the selector", () => {
+describe("Herramientas in the side menu", () => {
   const proyecto = { id: "p1", title: "Página", subdomain: null, publishedAt: null, updatedAt: "2026-11-05", chatHistory: [] };
   async function paint(tools: Response) {
     const pedir = vi.fn(async (ruta: string) =>
@@ -203,8 +188,8 @@ describe("Herramientas in the selector", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
-    await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
-    return { pedir, botones: () => [...host.querySelectorAll<HTMLButtonElement>(".app-selector button")] };
+    await abrirMenu();
+    return { pedir, botones: () => [...host.querySelectorAll<HTMLButtonElement>("[data-menu-entrada]")] };
   }
 
   it("opens the tab", async () => {
@@ -251,13 +236,13 @@ describe("a project's tools beside the chat", () => {
     return pedir;
   }
   const lecturas = (pedir: ReturnType<typeof vi.fn>) => pedir.mock.calls.filter((c) => String(c[0]).startsWith("/api/tools?")).length;
-  const atajos = () => [...host.querySelectorAll<HTMLButtonElement>(".ent-shortcuts button")].map((b) => b.textContent);
+  const atajos = () => [...host.querySelectorAll<HTMLButtonElement>(".ini-pagina-acciones button")].map((b) => b.textContent);
 
   // Final review, Important 1 (Review Focus 3): a tool removed on the web must not stay as a dead button.
   it("closing a tool screen reads the person's tools again: one removed on the web is gone from the row", async () => {
     herramientas = () => [tool("r", "rail"), tool("q", "project")];
     const pedir = await paint();
-    await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".ent-shortcuts button")].find((b) => b.textContent === "Tool q")!.click());
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".ini-pagina-acciones button")].find((b) => b.textContent === "Tool q")!.click());
     herramientas = () => [tool("r", "rail")];
     const antes = lecturas(pedir);
     await act(async () => document.querySelector<HTMLButtonElement>("[data-herr-cerrar]")!.click());
@@ -282,9 +267,9 @@ describe("a project's tools beside the chat", () => {
     expect(atajos()).toContain("Tool q");
   });
 
-  it("a project tool is a button in the sheet's row and opens in this project; a rail tool isn't there", async () => {
+  it("a project tool is a button in the page screen's row and opens in this project; a rail tool isn't there", async () => {
     await paint();
-    const row = [...host.querySelectorAll<HTMLButtonElement>(".ent-shortcuts button")];
+    const row = [...host.querySelectorAll<HTMLButtonElement>(".ini-pagina-acciones button")];
     expect(row.map((b) => b.textContent)).toContain("Tool q");
     expect(row.map((b) => b.textContent)).not.toContain("Tool r");
     await act(async () => row.find((b) => b.textContent === "Tool q")!.click());
@@ -293,11 +278,13 @@ describe("a project's tools beside the chat", () => {
     expect(open?.getAttribute("data-proyecto")).toBe("p1");
   });
 
-  it("its sendPrompt fills the chat's composer and opens the chat", async () => {
+  it("its sendPrompt fills the chat's composer and goes back to the chat", async () => {
     await paint();
-    await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".ent-shortcuts button")].find((b) => b.textContent === "Tool q")!.click());
+    await abrirPagina("p1");
+    expect(host.querySelector(".ini-pagina.is-on")).not.toBeNull();
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".ini-pagina-acciones button")].find((b) => b.textContent === "Tool q")!.click());
     await act(async () => document.querySelector<HTMLButtonElement>("[data-herr-prompt]")!.click());
-    expect(chatProps.ultimo?.abierto).toBe(true);
+    expect(host.querySelector(".ini-pagina.is-on")).toBeNull();
     expect((chatProps.ultimo?.borrador as { texto: string } | null)?.texto).toBe("> hola\n\n— Reservas\n");
   });
 
@@ -312,8 +299,7 @@ describe("a project's tools beside the chat", () => {
 
   it("the tab's tool opens with no project", async () => {
     await paint();
-    await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
-    await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".app-selector button")].find((x) => x.textContent === "titulo")!.click());
+    await entradaDelMenu("herramientas");
     await act(async () => host.querySelector<HTMLButtonElement>("[data-tool-row]")!.click());
     const open = document.querySelector("[data-herr-abierta]");
     expect(open?.getAttribute("data-herr-abierta")).toBe("r");
@@ -337,7 +323,7 @@ it("the push of a finished task opens the delivered file in the viewer, with its
 
 // The person's own assistant (spec local 2026-11-06-asistente-propio, §4.6.3, phase 5): a button with her name beside
 // «Entregado» and «Tareas», only when she exists; her notices open her tab.
-describe("her tab in the selector", () => {
+describe("who you talk to: «Nombre ▾» and the side menu", () => {
   // Closing a panel (the list of agents, on choosing one) animates its exit, which asks matchMedia (jsdom has none).
   beforeEach(() => { chatProps.espacio = null; });
   beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
@@ -361,26 +347,25 @@ describe("her tab in the selector", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
-    await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
-    return { pedir, botones: () => [...host.querySelectorAll<HTMLButtonElement>(".app-selector button")] };
+    return { pedir };
   }
+  const abrirQuien = () => act(async () => host.querySelector<HTMLButtonElement>("[data-quien]")!.click());
+  const opcion = (id: string) => act(async () => host.querySelector<HTMLElement>(`[data-quien-opcion="${id}"]`)!.click());
 
-  it("🔴 her button is in the sheet only when she exists, and opens her tab", async () => {
-    const { botones } = await paint([LUCIA]);
-    const b = botones().find((x) => x.textContent === "Lucía");
-    expect(b).toBeDefined();
-    await act(async () => b!.click());
+  it("🔴 her face in the side menu opens her tab", async () => {
+    await paint([LUCIA]);
+    await abrirMenu();
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-menu-ella]")!.click());
     expect(host.querySelector('[data-assistant-tab="a1"]')).not.toBeNull();
   });
 
   // Len móvil is her app (spec local 2026-11-16-movil-es-tu-asistente, §5.1, §5.2): another one is chosen here.
-  it("🔴 choosing another assistant in «Tus páginas» paints the app her color and keeps her on this phone", async () => {
+  it("🔴 choosing another assistant in «Nombre ▾» paints the app her color and keeps her on this phone", async () => {
     const MARTA = { ...LUCIA, id: "a2", name: "Marta", slug: "marta", color: "#3b82f6", look: { ...LUCIA.look, color: "#3b82f6" } };
-    const { botones } = await paint([LUCIA, MARTA]);
+    await paint([LUCIA, MARTA]);
     expect(document.documentElement.style.getPropertyValue("--her-tint")).toBe(tintOf("#f4a48b")!.tint);
-    // Agents for everyone, delivery 4 (§6.8): with two or more, through the list of agents.
-    await act(async () => botones().find((x) => x.hasAttribute("data-agentes"))!.click());
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agente="a2"]')!.click());
+    await abrirQuien();
+    await opcion("a2");
     expect(document.documentElement.style.getPropertyValue("--her-tint")).toBe(tintOf("#3b82f6")!.tint);
     expect(localStorage.getItem("len-asistente")).toBe("a2");
     expect(host.querySelector('[data-assistant-tab="a2"]')).toBeNull();
@@ -388,13 +373,12 @@ describe("her tab in the selector", () => {
 
   // Agents for everyone, delivery 4 (spec local 2026-11-19-agentes-para-todos, §6.8): «una lista para elegir con cuál
   // hablar» instead of one button per assistant.
-  it("🔴 with two or more, one «Agentes» button: its list makes the one you tap the app's and opens her chat", async () => {
+  it("🔴 the side menu lists your agents: the one you tap becomes the app's and her chat is the home", async () => {
     const MARTA = { ...LUCIA, id: "a2", name: "Marta", slug: "marta", color: "#3b82f6", look: { ...LUCIA.look, color: "#3b82f6" } };
-    const { botones } = await paint([LUCIA, MARTA]);
-    expect(botones().some((x) => x.textContent === "Lucía" || x.textContent === "Marta")).toBe(false);
-    await act(async () => botones().find((x) => x.hasAttribute("data-agentes"))!.click());
-    expect([...host.querySelectorAll<HTMLElement>("[data-agente]")].map((x) => x.dataset.agente)).toEqual(["a1", "a2"]);
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agente="a2"]')!.click());
+    await paint([LUCIA, MARTA]);
+    await abrirMenu();
+    expect([...host.querySelectorAll<HTMLElement>("[data-menu-agente]")].map((x) => x.dataset.menuAgente)).toEqual(["a1", "a2"]);
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-menu-agente="a2"]')!.click());
     expect(localStorage.getItem("len-asistente")).toBe("a2");
     expect(document.documentElement.style.getPropertyValue("--her-tint")).toBe(tintOf("#3b82f6")!.tint);
     expect(chatProps.ella).toMatchObject({ abierto: true, asistente: { name: "Marta" } });
@@ -405,9 +389,9 @@ describe("her tab in the selector", () => {
   it("«Crear un agente» opens Len's chat in your space, and his card opens the creator; with agents off it isn't there", async () => {
     const MARTA = { ...LUCIA, id: "a2", name: "Marta", slug: "marta" };
     const abrir = vi.spyOn(plataforma, "abrirNavegador").mockResolvedValue(undefined);
-    const { pedir, botones } = await paint([LUCIA, MARTA]);
-    await act(async () => botones().find((x) => x.hasAttribute("data-agentes"))!.click());
-    await act(async () => host.querySelector<HTMLButtonElement>("[data-crear-agente]")!.click());
+    const { pedir } = await paint([LUCIA, MARTA]);
+    await abrirQuien();
+    await act(async () => host.querySelector<HTMLElement>("[data-crear-agente]")!.click());
     expect(abrir).not.toHaveBeenCalled();
     expect(pedir).toHaveBeenCalledWith("/api/space", { method: "POST" });
     expect(chatProps.espacio).toMatchObject({ abierto: true, projectId: "space-1", pista: "espacioPista" });
@@ -416,10 +400,12 @@ describe("her tab in the selector", () => {
     expect(host.querySelector('[data-welcome-agente="english-teacher"]')).not.toBeNull();
     act(() => root.unmount());
     host.remove();
-    const off = await paint([LUCIA, MARTA], { agents: false });
-    await act(async () => off.botones().find((x) => x.hasAttribute("data-agentes"))!.click());
-    expect(host.querySelector("[data-agente]")).not.toBeNull();
+    await paint([LUCIA, MARTA], { agents: false });
+    await abrirQuien();
+    expect(host.querySelector("[data-quien-opcion]")).not.toBeNull();
     expect(host.querySelector("[data-crear-agente]")).toBeNull();
+    await abrirMenu();
+    expect(host.querySelector("[data-menu-crear-agente]")).toBeNull();
     abrir.mockRestore();
   });
 
@@ -442,11 +428,11 @@ describe("her tab in the selector", () => {
   // Delivery 4's deferred minor M4: a browser that didn't open said nothing; «Abrir OpenLen» shows the no-network screen.
   it("🔴 «Crear un agente» that can't reach your space says so, as «Abrir OpenLen» does", async () => {
     const MARTA = { ...LUCIA, id: "a2", name: "Marta", slug: "marta" };
-    const { pedir, botones } = await paint([LUCIA, MARTA]);
+    const { pedir } = await paint([LUCIA, MARTA]);
     const antes = pedir.getMockImplementation()!;
     pedir.mockImplementation(async (ruta: string) => (ruta === "/api/space" ? new Response(null, { status: 500 }) : antes(ruta)));
-    await act(async () => botones().find((x) => x.hasAttribute("data-agentes"))!.click());
-    await act(async () => host.querySelector<HTMLButtonElement>("[data-crear-agente]")!.click());
+    await abrirQuien();
+    await act(async () => host.querySelector<HTMLElement>("[data-crear-agente]")!.click());
     await act(async () => {});
     expect(host.textContent).toContain("sinRed");
     expect(chatProps.espacio).toBeNull();
@@ -457,10 +443,23 @@ describe("her tab in the selector", () => {
     expect(document.documentElement.style.getPropertyValue("--her-tint")).toBe("");
   });
 
-  it("no assistant (or assistants off): no button", async () => {
-    const { botones } = await paint([]);
-    expect(botones().some((x) => x.textContent === "Lucía")).toBe(false);
-    expect(botones().some((x) => x.textContent === "entregado")).toBe(true);
+  it("no assistant (or assistants off): Len is the home, and the menu lists no agents", async () => {
+    await paint([]);
+    expect(host.querySelector("[data-quien]")!.textContent).toContain("Len");
+    await abrirMenu();
+    expect(host.querySelector("[data-menu-agente]")).toBeNull();
+    expect(host.querySelector('[data-menu-entrada="entregado"]')).not.toBeNull();
+  });
+
+  // Len is in «Nombre ▾» (spec local 2026-11-28-movil-como-gemini, decided by Jesús 28/11: «Yes, Len too»).
+  it("🔴 choosing Len in «Nombre ▾» keeps Len on this phone and makes his chat of the page the home", async () => {
+    await paint([LUCIA]);
+    await abrirQuien();
+    await opcion("len");
+    expect(localStorage.getItem("len-asistente")).toBe("len");
+    expect(chatProps.ultimo).toMatchObject({ projectId: "p1", inicio: true });
+    expect(chatProps.ultimo).not.toHaveProperty("asistente");
+    expect(host.querySelector("[data-quien]")!.textContent).toContain("Página");
   });
 
   it("🔴 a notice of hers opens her tab on its part and card", async () => {
@@ -541,12 +540,13 @@ describe("her chat and her notices", () => {
     expect(montajes.n).toBe(2);
   });
 
-  it("🔴 a turn notice of one deleted since opens her tab, never an empty chat", async () => {
+  // The chat is now always the home (spec local 2026-11-28-movil-como-gemini): her tab covers it, saying she is gone.
+  it("🔴 a turn notice of one deleted since opens her tab over the home, never another agent's chat", async () => {
     await paint();
     await act(async () => aviso.asistente!("a-borrada", { parte: "hablar", tarjeta: null }));
     await act(async () => {});
     expect(host.querySelector('[data-assistant-tab="a-borrada"]')).not.toBeNull();
-    expect(suChat()?.abierto ?? false).toBe(false);
+    expect(localStorage.getItem("len-asistente")).not.toBe("a-borrada");
   });
 });
 
@@ -583,27 +583,30 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     await act(async () => {});
     return { pedir };
   }
-  const hoja = () => host.querySelector<HTMLElement>(".app-main-sheet")!;
-  const botonesDeLaHoja = () => [...hoja().querySelectorAll<HTMLButtonElement>("button")];
+  // The home's bar says who is on and what Len is doing (spec local 2026-11-28-movil-como-gemini).
+  const barra = () => host.querySelector<HTMLElement>("[data-quien]")!;
+  const accionesDeLaPagina = () => [...host.querySelectorAll<HTMLButtonElement>(".ini-pagina-acciones button")];
 
-  it("🔴 one chat: the sheet is hers, with no call, and asking for a change opens a chat named Lucía", async () => {
+  it("🔴 one chat: the home is hers, with no call, and the page's «Pídele un cambio» goes back to it", async () => {
     await paint();
-    expect(hoja().querySelector(".lm-who-t b")?.textContent).toBe("Lucía");
-    expect(botonesDeLaHoja().some((b) => b.textContent?.includes("llamar"))).toBe(false);
-    await act(async () => botonesDeLaHoja().find((b) => b.textContent?.includes("pedirCambio"))!.click());
-    expect(chatProps.ella).toMatchObject({ abierto: true, projectId: "p1", cardsProjectId: "p1", asistente: { name: "Lucía" } });
+    expect(barra().textContent).toContain("Lucía");
+    expect(chatProps.ella).toMatchObject({ abierto: true, inicio: true, projectId: "p1", cardsProjectId: "p1", asistente: { name: "Lucía" } });
+    await abrirPagina("p1");
+    expect(host.querySelector(".ini-pagina.is-on")).not.toBeNull();
+    await act(async () => accionesDeLaPagina().find((b) => b.textContent?.includes("pedirCambio"))!.click());
+    expect(host.querySelector(".ini-pagina.is-on")).toBeNull();
     expect(chatProps.len).toBeNull();
     expect(chats.deElla).toMatchObject({ assistantId: "a1", projectId: "p1", viewingProjectId: "p1" });
   });
 
-  it("while Len works on the page, her sheet says so", async () => {
+  it("while Len works on the page, her bar says so", async () => {
     chats.lenTrabajando = true;
     await paint();
-    expect(hoja().textContent).toContain("lenTrabajando");
+    expect(barra().textContent).toContain("lenTrabajando");
   });
 
   // Final review, I2: a Len turn her ask_len started after the page loaded is Len working on this page — the sheet says so.
-  it("🔴 Len working on her request for this page: her sheet says so, with his steps", async () => {
+  it("🔴 Len working on her request for this page: her bar says so", async () => {
     chats.elementosDeElla = [{ clave: "e1:lenPedidos", t: 1, tipo: "lenPedidos", refs: [{ filaId: "f1", projectId: "p1" }] }];
     const pedir = vi.fn(async (ruta: string) =>
       ruta === "/api/projects"
@@ -626,15 +629,16 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
     await act(async () => {});
     await act(async () => {});
-    expect(hoja().textContent).toContain("lenTrabajando");
+    expect(barra().textContent).toContain("lenTrabajando");
     const cards = chatProps.ella?.lenCards as { byFila: ReadonlyMap<string, { status: string }> };
     expect(cards.byFila.get("f1")?.status).toBe("running");
   });
 
   it("no «Tu Len» and no call with her: Len's face isn't hers", async () => {
     await paint();
-    await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
-    expect([...host.querySelectorAll<HTMLButtonElement>(".app-selector button")].some((b) => b.textContent === "tuLen")).toBe(false);
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-cuenta]")!.click());
+    expect(host.querySelector("[data-cuenta-tu-len]")).toBeNull();
+    expect(host.querySelector("[data-cuenta-salir]")).not.toBeNull();
     expect(host.querySelector("[data-llamada]")).toBeNull();
   });
 
@@ -708,7 +712,7 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     await act(async () => cards().onCompare({ filaId: "f2", projectId: "p9" }));
     await act(async () => {});
     expect(pedir.mock.calls.some(([r]) => String(r).includes("p9"))).toBe(false);
-    expect(host.querySelector(".app-main-sheet")).not.toBeNull();
+    expect(host.querySelector(".ini-pagina.is-on")).toBeNull();
   });
 
   it("🔴 answering Len's question from what he did sends it to Len, and closes it", async () => {
@@ -723,7 +727,7 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     expect(chatProps.len).toBeNull();
   });
 
-  it("🔴 Len's own turn on this page ended on a question: her sheet says so, and «Contestar» opens it", async () => {
+  it("🔴 Len's own turn on this page ended on a question: her bar says so, and the page's «Contestar» opens it", async () => {
     chats.lenPregunta = true;
     const asked = { tool: "ask_user_question", status: "done", summary: "", preguntas: [{ id: "q", question: "¿Azul?" }] };
     const conPregunta = { ...proyecto, chatHistory: [{ id: "f5", userText: "encargo", assistantReasoning: "Una duda:", status: "applied", actions: [asked] }] };
@@ -745,15 +749,14 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     root = createRoot(host);
     await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
     await act(async () => {});
-    expect(hoja().textContent).toContain("lenPregunta");
-    await act(async () => botonesDeLaHoja().find((b) => b.textContent === "contestar")!.click());
+    expect(barra().textContent).toContain("lenPregunta");
+    await act(async () => accionesDeLaPagina().find((b) => b.textContent === "contestar")!.click());
     expect(host.querySelector('[data-len-turn="f5"]')).not.toBeNull();
   });
 
   it("🔴 «Ver en el chat» from Entregado opens what Len did, not Len's chat", async () => {
     await paint();
-    await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
-    await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".app-selector button")].find((b) => b.textContent === "entregado")!.click());
+    await entradaDelMenu("entregado");
     await act(async () => entregado.irAlChat!("p1", "f7"));
     await act(async () => {});
     expect(host.querySelector('[data-len-turn="f7"]')).not.toBeNull();
@@ -788,15 +791,15 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
       root = createRoot(host);
       await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
       await act(async () => {});
-      await act(async () => host.querySelector<HTMLButtonElement>(".lm-bar-t")!.click());
+      await abrirMenu();
       return pedir;
     }
-    const fila = (id: string) => host.querySelector<HTMLButtonElement>(`.app-selector-lista [data-proyecto="${id}"] button`)!;
+    const fila = (id: string) => host.querySelector<HTMLButtonElement>(`[data-menu-pagina="${id}"]`)!;
 
     it("abrir un proyecto no cambia su asistente y la asignación se hace desde su hoja", async () => {
       const pedir = await paintMany([LUCIA]);
       expect(fila("p2").textContent).toContain("sinAsistente");
-      expect(host.querySelector(".app-selector")?.textContent).not.toContain("queLoAtienda");
+      expect(host.querySelector(".ini-cajon")?.textContent).not.toContain("queLoAtienda");
       await act(async () => fila("p2").click());
       expect(pedir.mock.calls.some(([r, i]) => r === "/api/assistants/a1/projects" && i?.method === "POST")).toBe(false);
       const boton = host.querySelector<HTMLButtonElement>('[data-junto-hoja="p2"] button')!;
@@ -827,11 +830,10 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
       expect(junto.querySelector("button")).toBeNull();
     });
 
-    it("🔴 the sheet over a project she doesn't serve offers to take it", async () => {
+    it("🔴 the page screen of a project she doesn't serve offers to take it", async () => {
       localStorage.setItem("len-proyecto", "p2");
       await paintMany([LUCIA]);
-      await act(async () => host.querySelector<HTMLButtonElement>(".app-selector .lm-grab")?.click());
-      const enLaHoja = host.querySelector<HTMLElement>('.app-main-sheet [data-junto-hoja="p2"]');
+      const enLaHoja = host.querySelector<HTMLElement>('.ini-pagina [data-junto-hoja="p2"]');
       expect(enLaHoja?.querySelector("button")?.textContent).toBe("queLoAtienda");
     });
 
@@ -849,22 +851,23 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     expect(chatProps.len).toBeNull();
   });
 
-  it("her face in the bar opens her place", async () => {
+  it("her face at the top of the side menu opens her place", async () => {
     await paint();
-    await act(async () => host.querySelector<HTMLButtonElement>(".ent-face-button")!.click());
+    await abrirMenu();
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-menu-ella]")!.click());
     expect(host.querySelector('[data-assistant-tab="a1"]')).not.toBeNull();
   });
 
   describe("meeting her (§5.1)", () => {
-    it("🔴 without assistants, the app opens the creator; «Ahora no» leaves today's app with an invitation", async () => {
+    it("🔴 without assistants, the creator opens over Len's chat; «Ahora no» leaves it with an invitation among the suggestions", async () => {
       await paint([]);
       expect(host.querySelector('[data-welcome="p1"]')).not.toBeNull();
       await act(async () => bienvenida.props!.onNotNow());
       expect(host.querySelector("[data-welcome]")).toBeNull();
       expect(localStorage.getItem("len-bienvenida")).toBe("1");
-      expect(hoja().querySelector(".lm-who-t b")?.textContent).toBe("Len");
-      const invitar = botonesDeLaHoja().find((b) => b.textContent === "conoceATuAsistente");
-      expect(invitar).toBeDefined();
+      expect(barra().textContent).toContain("Len");
+      const invitar = host.querySelector<HTMLButtonElement>('[data-sugerencia="conocer"]');
+      expect(invitar?.textContent).toBe("conoceATuAsistente");
       await act(async () => invitar!.click());
       expect(host.querySelector('[data-welcome="p1"]')).not.toBeNull();
     });
@@ -888,7 +891,7 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
       await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
       await act(async () => {});
       expect(host.querySelector("[data-welcome]")).toBeNull();
-      expect(hoja().querySelector(".lm-who-t b")?.textContent).toBe("Len");
+      expect(barra().textContent).toContain("Len");
     });
 
     it("🔴 created, the welcome closes even if reading her back fails", async () => {
@@ -925,11 +928,11 @@ describe("Len móvil is her app: her sheet and her chat over your page (spec loc
     });
   });
 
-  it("🔴 the app of today when she isn't there: Len's sheet, his call and his chat", async () => {
+  it("🔴 the app of today when she isn't there: Len's home chat, with his call", async () => {
     localStorage.setItem("len-bienvenida", "1");
     await paint([]);
-    expect(hoja().querySelector(".lm-who-t b")?.textContent).toBe("Len");
-    expect(botonesDeLaHoja().some((b) => b.textContent?.includes("llamar"))).toBe(true);
+    expect(barra().textContent).toContain("Len");
+    expect(chatProps.len).toHaveProperty("onLlamar");
     expect(chatProps.len).not.toBeNull();
     expect(chatProps.ella).toBeNull();
   });
@@ -991,17 +994,22 @@ describe("no pages: your agents are the app", () => {
     return { pedir };
   }
   const agents = (list: unknown[], on = true) => () => Response.json({ enabled: true, agents: on, assistants: list });
+  // The phone as Gemini (spec local 2026-11-28-movil-como-gemini): with no pages, the app's agent is the home chat and
+  // the others are in the side menu.
+  const tocarAgente = async (id: string) => { await abrirMenu(); await act(async () => host.querySelector<HTMLButtonElement>(`[data-menu-agente="${id}"]`)!.click()); };
 
-  it("🔴 with no pages and two agents, the app lists them and never says you have no pages", async () => {
+  it("🔴 with no pages and two agents, the home is one of them, the menu lists both, and never «no pages»", async () => {
     await paint(agents([CHEF, ANA]));
-    expect(host.querySelector('[data-mode="agents"]')).not.toBeNull();
-    expect([...host.querySelectorAll<HTMLElement>("[data-agente]")].map((x) => x.dataset.agente)).toEqual(["a3", "a4"]);
+    expect(chatProps.ella).toMatchObject({ inicio: true, asistente: { name: "Chef Rosa" } });
+    await abrirMenu();
+    expect([...host.querySelectorAll<HTMLElement>("[data-menu-agente]")].map((x) => x.dataset.menuAgente)).toEqual(["a3", "a4"]);
+    expect(host.querySelector("[data-menu-pagina]")).toBeNull();
     expect(host.textContent).not.toContain("sinPaginas");
   });
 
   it("🔴 tapping one opens her chat and keeps her on this phone", async () => {
     await paint(agents([CHEF, ANA]));
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agente="a4"]')!.click());
+    await tocarAgente("a4");
     expect(chatProps.ella).toMatchObject({ abierto: true, asistente: { name: "Teacher Ana" }, projectId: "space" });
     expect(localStorage.getItem("len-asistente")).toBe("a4");
     // Delivery 4's deferred minor M2: with no page, her chat has no «Ver en tu página» to offer.
@@ -1014,20 +1022,23 @@ describe("no pages: your agents are the app", () => {
     chats.abiertaCon = [];
     await paint(agents([CHEF, ANA]), OVERVIEW, (ruta) => (ruta === "/api/assistants/a4/chat" ? Response.json({ chatHistory: [], startsWith: "¡Hola! Empecemos." }) : undefined));
     expect(chats.abiertaCon).toEqual([]);
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agente="a4"]')!.click());
+    await tocarAgente("a4");
     await act(async () => {});
     expect(chatProps.ella).toMatchObject({ abierto: true, asistente: { name: "Teacher Ana" } });
     expect(chats.abiertaCon).toEqual(["¡Hola! Empecemos."]);
   });
 
   // Final review of this pass: the app's agent's opening, read while her chat was closed, went to the next one tapped.
+  // The home chat is always open now (spec local 2026-11-28-movil-como-gemini): the app's agent's opening goes when the
+  // app opens, to her — and tapping another one sends nothing of hers again.
   it("🔴 one agent's opening never goes to another: tapping a different one sends nothing of hers", async () => {
     chats.abiertaCon = [];
     await paint(agents([CHEF, ANA]), OVERVIEW, (ruta) => (ruta === "/api/assistants/a3/chat" ? Response.json({ chatHistory: [], startsWith: "Hola, soy Chef Rosa." }) : undefined));
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agente="a4"]')!.click());
+    expect(chats.abiertaCon).toEqual(["Hola, soy Chef Rosa."]);
+    await tocarAgente("a4");
     await act(async () => {});
     expect(chatProps.ella).toMatchObject({ abierto: true, asistente: { name: "Teacher Ana" } });
-    expect(chats.abiertaCon).toEqual([]);
+    expect(chats.abiertaCon).toEqual(["Hola, soy Chef Rosa."]);
   });
 
   it("🔴 a turn notice of an agent opens her chat with no pages", async () => {
@@ -1062,7 +1073,7 @@ describe("no pages: your agents are the app", () => {
   it("🔴 in «Tareas», an agent's run opens her chat", async () => {
     const run = { kind: "run", projectId: "space", projectTitle: "Chef Rosa", agentName: "Chef Rosa", agentSlug: "chef-rosa", text: "Receta", at: "2026-11-21T15:00:00.000Z", open: "chat", outcome: "done" };
     await paint(agents([CHEF, ANA]), { ...OVERVIEW, resolved: [run] });
-    await act(async () => host.querySelector<HTMLButtonElement>("[data-atajo-tareas]")!.click());
+    await entradaDelMenu("tareas");
     await act(async () => {});
     const fila = [...host.querySelectorAll<HTMLButtonElement>(".resumen-fila")].find((b) => b.textContent?.includes("Receta"))!;
     await act(async () => fila.click());
@@ -1076,7 +1087,7 @@ describe("no pages: your agents are the app", () => {
     const run = { kind: "run", projectId: "space", projectTitle: "Coach Luis", agentName: "Coach Luis", agentSlug: "coach-luis", text: "Rutina", at: "2026-11-21T15:00:00.000Z", open: "chat", outcome: "done" };
     let lecturas = 0;
     await paint(() => (++lecturas === 1 ? Response.json({ enabled: true, agents: true, assistants: [CHEF, ANA] }) : Response.json({ enabled: true, agents: true, assistants: [LUIS, CHEF, ANA] })), { ...OVERVIEW, resolved: [run] });
-    await act(async () => host.querySelector<HTMLButtonElement>("[data-atajo-tareas]")!.click());
+    await entradaDelMenu("tareas");
     await act(async () => {});
     const fila = [...host.querySelectorAll<HTMLButtonElement>(".resumen-fila")].find((b) => b.textContent?.includes("Rutina"))!;
     await act(async () => fila.click());
@@ -1110,7 +1121,7 @@ describe("no pages: your agents are the app", () => {
     root = createRoot(host);
     await act(async () => root.render(<PantallaPrincipal cliente={cliente} idioma="es" onSalir={vi.fn()} />));
     await act(async () => {});
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agente="a3"]')!.click());
+    await tocarAgente("a3");
     // Her turn passed something to Len, who started in a new project.
     chats.elementosDeElla = [{ clave: "t1:lenPedidos", t: 1, tipo: "lenPedidos", refs: [{ filaId: "f1", projectId: "p-nuevo" }] }];
     await act(async () => root.render(<PantallaPrincipal cliente={cliente} idioma="es" onSalir={vi.fn()} />));
@@ -1131,13 +1142,81 @@ describe("no pages: your agents are the app", () => {
     mine = [CHEF];
     await act(async () => document.dispatchEvent(new Event("visibilitychange")));
     await act(async () => {});
-    expect(host.querySelector('[data-agente="a3"]')).not.toBeNull();
+    expect(chatProps.ella).toMatchObject({ asistente: { name: "Chef Rosa" } });
   });
 
   it("«Tareas» opens from your agents", async () => {
     const { pedir } = await paint(agents([CHEF]));
-    await act(async () => host.querySelector<HTMLButtonElement>("[data-atajo-tareas]")!.click());
+    await entradaDelMenu("tareas");
     await act(async () => {});
     expect(pedir.mock.calls.some(([ruta]) => ruta === "/api/movil/tasks")).toBe(true);
+  });
+});
+
+// THE PHONE AS GEMINI (spec local 2026-11-28-movil-como-gemini): the plan's Review Focus, one test each.
+describe("the home is the chat (Review Focus)", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
+  afterEach(() => vi.unstubAllGlobals());
+  const uno = { id: "p1", title: "Página uno", subdomain: null, publishedAt: null, updatedAt: "2026-11-28", chatHistory: [] };
+  const dos = { ...uno, id: "p2", title: "Página dos" };
+  async function paint() {
+    const pedir = vi.fn(async (ruta: string) =>
+      ruta === "/api/projects"
+        ? Response.json({ projects: [uno, dos] })
+        : ruta.endsWith("/preview")
+          ? Response.json({ enabled: true, token: "vista" })
+          : ruta === "/api/assistants"
+            ? Response.json({ enabled: true, agents: true, assistants: [] })
+            : ruta.startsWith("/api/tools?")
+              ? Response.json({ tools: [], paid: true, person: { name: "Jesús Bernal" } })
+              : ruta.endsWith("/p2")
+                ? Response.json({ project: dos })
+                : Response.json({ project: uno }),
+    );
+    localStorage.setItem("len-bienvenida", "1");
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
+    await act(async () => {});
+    return { pedir };
+  }
+
+  it("🔴 Len's chat follows the page you open, and «Nombre ▾» names it", async () => {
+    await paint();
+    expect(chatProps.len).toMatchObject({ inicio: true, projectId: "p1" });
+    expect(host.querySelector("[data-quien]")!.textContent).toContain("Página uno");
+    await abrirPagina("p2");
+    await act(async () => {});
+    expect(chatProps.len).toMatchObject({ projectId: "p2" });
+    expect(host.querySelector("[data-quien]")!.textContent).toContain("Página dos");
+    expect(host.querySelector(".ini-pagina.is-on")).not.toBeNull();
+  });
+
+  it("🔴 a push for «Publicar» opens the page screen with the panel over it", async () => {
+    await paint();
+    await act(async () => (aviso.abrir as unknown as (id: string, panel?: string) => void)("p1", "gestion"));
+    await act(async () => {});
+    expect(host.querySelector(".ini-pagina.is-on")).not.toBeNull();
+    expect(host.querySelector("#gestion-titulo")).not.toBeNull();
+  });
+
+  it("🔴 nothing lost: the page screen has ask, publish, before/now and team; the account has notices and sign out", async () => {
+    await paint();
+    const acciones = [...host.querySelectorAll<HTMLElement>(".ini-pagina-acciones [data-pedir-cambio], .ini-pagina-acciones [data-pagina-gestion], .ini-pagina-acciones [data-pagina-comparar], .ini-pagina-acciones [data-pagina-equipo]")];
+    expect(acciones).toHaveLength(4);
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-cuenta]")!.click());
+    expect(host.querySelector("[data-cuenta-salir]")).not.toBeNull();
+    expect(host.querySelector("[data-cuenta-tu-len]")).not.toBeNull();
+    expect(host.querySelector("[data-cuenta]")!.textContent).toBe("J");
+  });
+
+  it("the empty chat greets you by name; «Cambia algo de mi página» fills the box, never sends", async () => {
+    chats.mandarALen = vi.fn();
+    await paint();
+    expect(host.querySelector("[data-vacio-del-chat] h2")!.textContent).toBe("saludo");
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-sugerencia="pagina"]')!.click());
+    expect((chatProps.len!.borrador as { texto: string }).texto).toBe("sugCambiarPaginaTexto");
+    expect(chats.mandarALen).not.toHaveBeenCalled();
   });
 });

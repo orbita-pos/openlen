@@ -49,3 +49,15 @@
 .ini-pagina-abajo{position:absolute;left:0;right:0;bottom:0;z-index:4;display:grid;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);background:var(--c-bg-solid);box-shadow:0 -10px 30px rgba(40,15,0,.14);border-radius:22px 22px 0 0}
 .ini-pagina-acciones{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .ini-pagina-acciones > *{flex:none}
+
+/* An empty chat: the figure, a greeting, suggestions (Gemini's opening). */
+.ini-vacio{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 18px;text-align:center}
+.ini-vacio-figura{display:grid;place-items:center}
+.ini-vacio-cara{width:72px;height:72px}
+.ini-vacio h2{margin:0;font:600 24px/1.25 Inter,sans-serif;color:var(--c-ink)}
+.ini-vacio ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;width:100%;max-width:320px}
+.ini-vacio li button{width:100%;min-height:46px;padding:10px 14px;border:0;border-radius:16px;background:var(--c-len);color:var(--c-len-ink);box-shadow:var(--c-len-shadow);font:550 15px/1.3 Inter,sans-serif;text-align:left;cursor:pointer}
+.ini-cajon-cara{width:36px;height:36px}
+/* The page's own screen leaves room for its bottom row instead of the old sheet. */
+.ini-pagina .lm-pagehost{--app-hoja:132px}
+.ini-quien small.ini-estado{color:var(--c-qr,var(--c-dim))}

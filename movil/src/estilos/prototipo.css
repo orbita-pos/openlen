@@ -499,7 +499,8 @@ svg{display:block}
    Mientras Len trabaja: «escribiendo» y una línea en palabras bajo su
    nombre. Lo que hizo llega como mensaje, con su tarjeta. De día claro;
    en modo oscuro, negro. Entra deslizándose desde la derecha.          */
-.lm-chat,.lm-stats{z-index:25;
+/* The chat's colours also dress the side menu and the page's own screen (inicio/, 28/11), which live outside it. */
+.lm-chat,.lm-stats,.ini-cajon,.ini-pagina{
   --c-bg:linear-gradient(180deg,#FFF8F2 0%,#FFEFE3 100%); --c-bg-solid:#FFF6EE;
   --c-ink:#2B1A10; --c-dim:#8A7465; --c-line:rgba(120,60,20,.13);
   --c-len:#FFFFFF; --c-len-ink:#2B1A10; --c-len-shadow:0 1px 1.5px rgba(90,40,10,.06),0 8px 22px -14px rgba(90,40,10,.35);
@@ -507,8 +508,9 @@ svg{display:block}
   --c-top:color-mix(in srgb,#FFF8F2 80%,transparent); --c-field:#FFFFFF; --c-chip:#FFFFFF;
   --c-qr:var(--len-c); --c-qr-ink:var(--her-deep,#B93F08); --c-qr-bg:rgba(var(--her-rgb,242,106,15),.06);
   --lm-panel:#fff; --lm-ink:#2B1A10; --lm-muted:#8A7465; --lm-line:transparent; --lm-soft:#FFEEE2;
-  color:var(--c-ink);background:var(--c-bg)}
-:root[data-theme="dark"] .lm-chat,:root[data-theme="dark"] .lm-stats{
+}
+.lm-chat,.lm-stats{z-index:25;color:var(--c-ink);background:var(--c-bg)}
+:root[data-theme="dark"] .lm-chat,:root[data-theme="dark"] .lm-stats,:root[data-theme="dark"] .ini-cajon,:root[data-theme="dark"] .ini-pagina{
   --c-bg:linear-gradient(180deg,#0F0A07 0%,#060403 100%); --c-bg-solid:#0B0705;
   --c-ink:#FFF1E6; --c-dim:#A89282; --c-line:rgba(255,241,230,.1);
   --c-len:#211610; --c-len-ink:#FFF1E6; --c-len-shadow:none;

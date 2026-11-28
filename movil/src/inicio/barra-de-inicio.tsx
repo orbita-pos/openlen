@@ -25,6 +25,8 @@ export function BarraDeInicio(p: {
   onCrearAgente?: () => void;
   cuenta: ReactNode;
   inicial: string;
+  /** What the old sheet said under the name: Len working on the page on screen, or asking you something. */
+  estado?: string | null;
 }) {
   const t = useTranslations("movil.inicio");
   const [quienAbierto, setQuienAbierto] = useState(false);
@@ -40,7 +42,10 @@ export function BarraDeInicio(p: {
       </button>
       <button type="button" className="ini-quien" data-quien="" aria-haspopup="listbox" aria-expanded={quienAbierto} aria-label={t("conQuien")} onClick={() => setQuienAbierto((x) => !x)}>
         <b>{p.quien.kind === "assistant" ? p.quien.assistant.name : "Len"} <span aria-hidden="true">▾</span></b>
-        {p.quien.kind === "len" && p.quien.pageTitle && <small>{p.quien.pageTitle}</small>}
+        {(() => {
+          const linea = [p.quien.kind === "len" ? p.quien.pageTitle : "", p.estado ?? ""].filter(Boolean).join(" · ");
+          return linea ? <small className={p.estado ? "ini-estado" : undefined}>{linea}</small> : null;
+        })()}
       </button>
       <button type="button" className="ini-cuenta" data-cuenta="" aria-haspopup="menu" aria-expanded={cuentaAbierta} aria-label={t("cuenta")} onClick={() => setCuentaAbierta((x) => !x)}>
         {p.inicial}

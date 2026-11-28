@@ -167,7 +167,8 @@ function turnoDeElla(prompt: string, turnId?: string): Response {
 
 // Themes of OpenLen in the sample (28/11): two of the gallery, its real scenes, a pick kept in memory.
 const escenasDeLaGaleria = import.meta.glob<string>("../../lib/themes/bundled/*.svg", { query: "?raw", import: "default" });
-let temaDeMuestra: string | null = new URLSearchParams(location.search).get("tema")?.replace(/^bundled:/, "") ?? null;
+// Read lazily guarded: the sample's own test runs with no browser (no `location`).
+let temaDeMuestra: string | null = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tema")?.replace(/^bundled:/, "") ?? null;
 const TEMAS_DE_MUESTRA = [
   { id: "duck-pond", window: "light" as const, title: "Duck Pond", tint: "#e8ecd9" },
   { id: "dither-dunes", window: "light" as const, title: "Dither Dunes", tint: "#f2e6d0", twin: "dither-dunes-night" },
