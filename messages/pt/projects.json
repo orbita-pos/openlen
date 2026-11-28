@@ -79,8 +79,8 @@
   },
   "empty": {
     "badge": "Seu workspace, recém-saído da caixa",
-    "title": "Sua primeira página<br></br>em 60 segundos.",
-    "subtitle": "Descreva o que você quer. A gente gera o texto, o layout, as imagens e o código.",
+    "title": "Sua primeira página<br></br>começa com uma frase.",
+    "subtitle": "Conte ao Len o que você precisa: uma página, um app ou um jogo. Ele constrói, revisa e ajusta com você.",
     "examples": {
       "invoicing": {
         "title": "SaaS de faturamento com Stripe",

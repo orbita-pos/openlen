@@ -97,8 +97,8 @@
   },
   "empty": {
     "badge": "Je werkruimte, vers uit de doos",
-    "title": "Je eerste pagina<br></br>in 60 seconden.",
-    "subtitle": "Beschrijf wat je wilt. Wij genereren de tekst, de lay-out, de beelden en de code.",
+    "title": "Je eerste pagina<br></br>begint met één zin.",
+    "subtitle": "Vertel Len wat je nodig hebt: een pagina, een app of een game. Hij bouwt het, controleert het en past het samen met je aan.",
     "examples": {
       "invoicing": {
         "title": "Facturatie-SaaS op basis van Stripe",

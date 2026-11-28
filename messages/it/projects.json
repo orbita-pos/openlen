@@ -79,8 +79,8 @@
   },
   "empty": {
     "badge": "Il tuo spazio di lavoro, pronto all'uso",
-    "title": "La tua prima pagina<br></br>in 60 secondi.",
-    "subtitle": "Descrivi quello che vuoi. Ci pensiamo noi ai testi, al layout, alle immagini e al codice.",
+    "title": "La tua prima pagina<br></br>inizia con una frase.",
+    "subtitle": "Di' a Len di cosa hai bisogno: una pagina, un'app o un gioco. Lui la costruisce, la controlla e la sistema con te.",
     "examples": {
       "invoicing": {
         "title": "SaaS di fatturazione basato su Stripe",

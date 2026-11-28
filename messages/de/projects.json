@@ -79,8 +79,8 @@
   },
   "empty": {
     "badge": "Dein Workspace, frisch ausgepackt",
-    "title": "Deine erste Seite<br></br>in 60 Sekunden.",
-    "subtitle": "Beschreibe einfach, was du brauchst. Wir generieren Text, Layout, Bilder und Code.",
+    "title": "Deine erste Seite<br></br>beginnt mit einem Satz.",
+    "subtitle": "Sag Len, was du brauchst: eine Seite, eine App oder ein Spiel. Er baut es, prüft es und passt es mit dir an.",
     "examples": {
       "invoicing": {
         "title": "Rechnungs-SaaS auf Stripe-Basis",

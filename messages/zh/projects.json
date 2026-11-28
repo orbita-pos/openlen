@@ -79,8 +79,8 @@
   },
   "empty": {
     "badge": "你的工作区，全新启程",
-    "title": "60 秒打造<br></br>你的第一个页面。",
-    "subtitle": "描述你想要的效果，我们会生成文案、布局、图片和代码。",
+    "title": "你的第一个页面<br></br>从一句话开始。",
+    "subtitle": "告诉 Len 你需要什么：页面、应用或游戏。他来搭建、检查，并和你一起调整。",
     "examples": {
       "invoicing": {
         "title": "基于 Stripe 的发票 SaaS",

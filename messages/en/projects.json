@@ -79,8 +79,8 @@
   },
   "empty": {
     "badge": "Your workspace, fresh out of the box",
-    "title": "Your first page<br></br>in 60 seconds.",
-    "subtitle": "Describe what you want. We'll generate the copy, the layout, the imagery, and the code.",
+    "title": "Your first page<br></br>starts with one sentence.",
+    "subtitle": "Tell Len what you need: a page, an app or a game. He builds it, checks it and adjusts it with you.",
     "examples": {
       "invoicing": {
         "title": "Stripe-based invoicing SaaS",
