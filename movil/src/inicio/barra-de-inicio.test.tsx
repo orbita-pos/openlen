@@ -80,3 +80,13 @@ it("🔴 a tap anywhere outside closes «Nombre ▾» and the account menu", () 
   act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
   expect(host.querySelector("[data-salir]")).toBeNull();
 });
+
+// Jesús, 28/11: the agent over the chat, and a thin bar — her figure hangs from the bar, above the conversation.
+it("her figure hangs from the bar over the chat, and tapping it opens her place", () => {
+  const onFigura = vi.fn();
+  pintar({ figura: <i data-figura="" />, onFigura });
+  const colgada = host.querySelector<HTMLButtonElement>(".ini-figura")!;
+  expect(colgada.querySelector("[data-figura]")).not.toBeNull();
+  act(() => colgada.click());
+  expect(onFigura).toHaveBeenCalled();
+});

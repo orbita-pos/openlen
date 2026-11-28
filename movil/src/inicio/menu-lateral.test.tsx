@@ -78,3 +78,11 @@ it("the long list of pages comes after the agents and the entries", () => {
   expect(orden.indexOf("pagina")).toBeGreaterThan(orden.lastIndexOf("entrada"));
   expect(orden.indexOf("agente")).toBeLessThan(orden.indexOf("entrada"));
 });
+
+// Jesús, 28/11: the menu clear of the safe areas — what scrolls lives between the status bar and the navigation bar.
+it("its content scrolls inside a box that keeps clear of the safe areas", () => {
+  menu();
+  const lista = host.querySelector(".ini-cajon > .ini-cajon-lista")!;
+  expect(lista.querySelector("[data-menu-pagina]")).not.toBeNull();
+  expect(lista.querySelector(".ini-cajon-arriba")).not.toBeNull();
+});

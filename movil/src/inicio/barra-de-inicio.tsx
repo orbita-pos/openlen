@@ -27,6 +27,10 @@ export function BarraDeInicio(p: {
   inicial: string;
   /** What the old sheet said under the name: Len working on the page on screen, or asking you something. */
   estado?: string | null;
+  /** Who you talk to, hanging from the bar over the chat (Jesús, 28/11: a thin bar, «el agente encima del chat»). */
+  figura?: ReactNode;
+  /** Tapping the figure: her place. */
+  onFigura?: () => void;
 }) {
   const t = useTranslations("movil.inicio");
   const [quienAbierto, setQuienAbierto] = useState(false);
@@ -60,6 +64,11 @@ export function BarraDeInicio(p: {
           return linea ? <small className={p.estado ? "ini-estado" : undefined}>{linea}</small> : null;
         })()}
       </button>
+      {p.figura && (
+        <button type="button" className="ini-figura" aria-label={p.quien.kind === "assistant" ? p.quien.assistant.name : "Len"} onClick={p.onFigura} disabled={!p.onFigura}>
+          {p.figura}
+        </button>
+      )}
       <button type="button" className="ini-cuenta" data-cuenta="" aria-haspopup="menu" aria-expanded={cuentaAbierta} aria-label={t("cuenta")} onClick={() => setCuentaAbierta((x) => !x)}>
         {p.inicial}
       </button>

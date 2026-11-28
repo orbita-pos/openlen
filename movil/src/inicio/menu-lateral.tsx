@@ -42,6 +42,8 @@ export function MenuLateral(p: {
     <div className={`ini-cajon-capa${p.abierto ? " is-on" : ""}`} aria-hidden={!p.abierto}>
       <div className="ini-cajon-fondo" onClick={p.onCerrar} />
       <nav className="ini-cajon" aria-label={t("abrirMenu")} inert={!p.abierto}>
+        {/* What scrolls keeps clear of the status bar and Android's navigation bar (Jesús, 28/11). */}
+        <div className="ini-cajon-lista">
         <div className="ini-cajon-arriba">
           <div className="ini-cajon-quien">{p.cabecera}</div>
           <button type="button" className="ini-icono" aria-label={t("cerrarMenu")} onClick={p.onCerrar}>
@@ -88,6 +90,7 @@ export function MenuLateral(p: {
           </section>
         )}
         {/* Paso 2 (varios chats por agente): la lista de conversaciones va aquí, como en Gemini. */}
+        </div>
       </nav>
     </div>
   );

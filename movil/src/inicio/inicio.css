@@ -29,8 +29,10 @@
 .ini-cajon-capa.is-on{visibility:visible;transition:none}
 .ini-cajon-fondo{position:absolute;inset:0;background:rgba(20,8,0,.42);opacity:0;transition:opacity .3s ease}
 .ini-cajon-capa.is-on .ini-cajon-fondo{opacity:1}
-.ini-cajon{position:absolute;top:0;bottom:0;left:0;width:85%;max-width:340px;overflow-y:auto;padding:calc(var(--app-arriba,24px) + 6px) 10px calc(var(--app-abajo,0px) + 24px);background:var(--c-bg-solid);color:var(--c-ink);box-shadow:14px 0 40px rgba(40,15,0,.25);transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.85,.25,1)}
+.ini-cajon{position:absolute;top:0;bottom:0;left:0;width:85%;max-width:340px;display:flex;flex-direction:column;overflow:hidden;padding:var(--app-arriba,24px) 0 var(--app-abajo,0px);background:var(--c-bg-solid);color:var(--c-ink);box-shadow:14px 0 40px rgba(40,15,0,.25);transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.85,.25,1)}
 .ini-cajon-capa.is-on .ini-cajon{transform:none}
+/* The safe areas stay the drawer's colour; only the middle scrolls (Jesús, 28/11). */
+.ini-cajon-lista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 10px 24px}
 .len-reduced .ini-cajon,.len-reduced .ini-cajon-fondo{transition:none}
 .ini-cajon-arriba{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 8px}
 .ini-cajon-quien{min-width:0;flex:1}
@@ -48,7 +50,7 @@
 .ini-pagina{z-index:30;background:var(--c-bg-solid)}
 .ini-pagina:not(.is-on){visibility:hidden;opacity:0}
 .ini-pagina-barra{display:flex;align-items:center}
-.ini-pagina-abajo{position:absolute;left:0;right:0;bottom:0;z-index:4;display:grid;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);background:var(--c-bg-solid);box-shadow:0 -10px 30px rgba(40,15,0,.14);border-radius:22px 22px 0 0}
+.ini-pagina-abajo{position:absolute;left:0;right:0;bottom:0;z-index:4;display:grid;gap:8px;padding:10px 12px calc(var(--app-abajo,0px) + 12px);background:var(--c-bg-solid);box-shadow:0 -10px 30px rgba(40,15,0,.14);border-radius:22px 22px 0 0}
 /* Ask for a change takes the first row; the rest share the second, wrapping as they need (seen at 375 px, 28/11:
    in one scrolling row only the first button showed). */
 .ini-pagina-acciones{display:flex;flex-wrap:wrap;gap:8px}
@@ -70,3 +72,12 @@
 
 /* Her chat's top bar wore a glow behind her big face; the home bar has no face, so no glow (seen 28/11). */
 .app-lienzo .lm-chat.is-ella .ch-top.ch-top-inicio{background:var(--c-top);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+
+/* WHO YOU TALK TO, OVER THE CHAT (Jesús, 28/11: «que el header no esté tan gordo, que el agente esté encima del
+   chat»): the bar stays one thin row and her figure hangs from its middle, half over the conversation, above it. */
+.app-lienzo .ch-top.ch-top-inicio{position:relative;z-index:6;overflow:visible}
+.ini-figura{position:absolute;left:50%;top:calc(100% - 26px);z-index:7;transform:translateX(-50%);width:56px;height:56px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--c-bg-solid);box-shadow:0 0 0 3px var(--c-bg-solid),0 10px 24px -10px rgba(40,15,0,.45);cursor:pointer}
+.ini-figura:disabled{cursor:default}
+.ini-figura .ini-figura-cara{width:44px;height:44px}
+/* The conversation starts under the hanging figure, not behind it. */
+.app-lienzo .lm-chat:has(.ini-figura) .ch-contenido{padding-top:34px}

@@ -610,6 +610,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
       {...(agentesOn ? { onCrearAgente: crearAgente } : {})}
       cuenta={cuenta}
       estado={(ella ? lenTrabajaAqui : chat.trabajando) ? tas("lenTrabajando") : preguntaDeLen ? tas("lenPregunta") : null}
+      figura={ella ? <AssistantFigure look={lookOfRow(ella)} size={44} /> : <Cara estado={chat.trabajando ? "pensando" : "reposo"} className="ini-figura-cara" />}
+      {...(ella ? { onFigura: () => abrirSuPestana(ella) } : {})}
       inicial={(herramientas && herramientas !== "off" ? herramientas.person.name : "").trim().charAt(0).toUpperCase() || "·"}
     />
   );
