@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AssistantListItem } from "@/lib/assistants/view";
 
 import type { ProyectoEnLista } from "../api/proyectos";
-import { CHOSEN_KEY, WELCOME_DISMISSED_KEY, appModeOf, dismissWelcome, readChosen, readWelcomeDismissed, saveChosen } from "./app-mode";
+import { CHOSEN_KEY, LEN_CHOSEN, WELCOME_DISMISSED_KEY, appModeOf, dismissWelcome, readChosen, readWelcomeDismissed, saveChosen } from "./app-mode";
 
 const look = { v: 1, shape: "drop", color: "#3b82f6", eyes: "oval", eyewear: "none", accessory: "none" } as const;
 const assistant = (id: string, name: string): AssistantListItem => ({ id, name, slug: id, look, color: "#3b82f6", tone: "friendly", projectId: "p1", projectIds: ["p1"] });
@@ -91,5 +91,20 @@ describe("which assistant the app is (spec local 2026-11-16-movil-es-tu-asistent
     dismissWelcome();
     expect(readWelcomeDismissed()).toBe(true);
     expect(localStorage.getItem(WELCOME_DISMISSED_KEY)).toBe("1");
+  });
+});
+
+// The phone as Gemini (spec local 2026-11-28-movil-como-gemini, «Decisiones de la revisión»): Len is in «Nombre ▾».
+describe("Len chosen on this phone", () => {
+  it("🔴 Len chosen on this phone is the app, even with assistants", () => {
+    expect(appModeOf({ ...base, assistants: [LUCIA], chosenId: LEN_CHOSEN })).toEqual({ kind: "len", invite: false, chosen: true });
+  });
+
+  it("Len chosen with no pages left falls back to the assistants", () => {
+    expect(appModeOf({ ...base, assistants: [LUCIA], chosenId: LEN_CHOSEN, projects: [] })).toEqual({ kind: "assistant", assistant: LUCIA });
+  });
+
+  it("Len chosen while pages are still loading stays Len", () => {
+    expect(appModeOf({ ...base, assistants: [LUCIA], chosenId: LEN_CHOSEN, projects: null })).toEqual({ kind: "len", invite: false, chosen: true });
   });
 });

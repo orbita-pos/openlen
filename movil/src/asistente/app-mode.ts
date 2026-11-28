@@ -8,11 +8,14 @@ import type { ProyectoEnLista } from "../api/proyectos";
 
 export const CHOSEN_KEY = "len-asistente";
 export const WELCOME_DISMISSED_KEY = "len-bienvenida";
+/** Len chosen in «Nombre ▾» (spec local 2026-11-28-movil-como-gemini): saved where an assistant's id would be. */
+export const LEN_CHOSEN = "len";
 
 export type AppMode =
   | { readonly kind: "assistant"; readonly assistant: AssistantListItem }
   | { readonly kind: "welcome" }
-  | { readonly kind: "len"; readonly invite: boolean };
+  /** `chosen`: the person picked Len in «Nombre ▾» (not the safety net). */
+  | { readonly kind: "len"; readonly invite: boolean; readonly chosen?: true };
 
 export function appModeOf(o: {
   /** Her person's assistants were read (final review, I6): until then — or if the read failed — an empty list is not
@@ -27,6 +30,8 @@ export function appModeOf(o: {
   readonly welcomeDismissed: boolean;
 }): AppMode {
   if (!o.loaded || !o.enabled) return { kind: "len", invite: false };
+  // Len picked here: his chat of your page — unless you have no page left for him, then as if nothing were picked.
+  if (o.chosenId === LEN_CHOSEN && (o.projects === null || o.projects.length > 0)) return { kind: "len", invite: false, chosen: true };
   // None chosen on this phone: the newest that attends one of your pages, else the newest. An agent made on the web lives
   // in your space and attends none (spec local 2026-11-19-agentes-para-todos, §6.10): it doesn't take her place.
   const saved = o.assistants.find((a) => a.id === o.chosenId);
