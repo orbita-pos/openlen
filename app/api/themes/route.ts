@@ -1,10 +1,11 @@
 // THE PERSON'S THEMES (spec local 2026-11-27-temas-del-workspace, §4.4): GET says what is picked, which theme applies in
 // the project they have open and what there is to pick from; PUT picks one for all their OpenLen or for one project (or
 // clears the pick). Which pick wins, and who may pick what, is `lib/themes/resolve.ts`; this reads the session and the body.
-// Web session only, like the rest of the theme routes: the phone has no theme layer yet.
+// With the web's session or the phone's key (28/11): the phone wears the person's theme and picks it in «Tu Len».
 import { z } from "zod";
 
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { themesEnabled } from "@/lib/themes/enabled";
 import { chooseTheme, previewTheme, realThemeDeps, themeState } from "@/lib/themes/resolve";
 
@@ -39,9 +40,9 @@ export async function HEAD(): Promise<Response> {
   return new Response(null, { status: themesEnabled() ? 204 : 404, headers: { "cache-control": "no-store" } });
 }
 
-export async function GET(req: Request): Promise<Response> {
+export const GET = paraLaApp(async (req: Request): Promise<Response> => {
   if (!themesEnabled()) return json({ error: "themes_off" }, 404);
-  const userId = (await auth())?.user?.id;
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const params = new URL(req.url).searchParams;
   const project = params.get("project");
@@ -55,11 +56,11 @@ export async function GET(req: Request): Promise<Response> {
   if (preview === null) return json(state);
   const previewed = preview.length <= REF_MAX ? await previewTheme(userId, preview, locale, deps) : null;
   return json({ ...state, previewed: previewed && { resolved: previewed.theme, twin: previewed.twin } });
-}
+});
 
-export async function PUT(req: Request): Promise<Response> {
+export const PUT = paraLaApp(async (req: Request): Promise<Response> => {
   if (!themesEnabled()) return json({ error: "themes_off" }, 404);
-  const userId = (await auth())?.user?.id;
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   let raw: unknown;
   try {
@@ -72,4 +73,6 @@ export async function PUT(req: Request): Promise<Response> {
   const result = await chooseTheme(userId, parsed.data, await realThemeDeps());
   if (result.ok) return json({ ok: true });
   return result.error === "no_access" ? json({ error: "no_access" }, 403) : json({ error: "unknown_theme" }, 404);
-}
+});
+
+export const OPTIONS = respuestaPrevia;

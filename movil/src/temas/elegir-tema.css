@@ -1,0 +1,7 @@
+/* The theme picker of the «Temas» panel (28/11): a grid of cards (the gallery has dozens), each with its still. */
+.tema-fila{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding:2px 2px 16px}
+.tema-card{display:grid;gap:6px;justify-items:center;padding:6px;border:0;border-radius:16px;background:var(--m-glass);color:var(--m-ink);font:600 12px/1.25 Inter,sans-serif;text-align:center;cursor:pointer}
+.tema-card[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--m-ring)}
+.tema-card:disabled{opacity:.6}
+.tema-mini{display:block;width:100%;aspect-ratio:7/10;border-radius:12px;background:var(--m-faint) center/cover no-repeat}
+.tema-ninguno{background:repeating-linear-gradient(135deg,var(--m-faint) 0 6px,transparent 6px 12px)}

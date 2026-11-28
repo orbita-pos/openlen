@@ -165,8 +165,32 @@ function turnoDeElla(prompt: string, turnId?: string): Response {
   return new Response(cuerpo, { headers: { "content-type": "text/event-stream" } });
 }
 
+// Themes of OpenLen in the sample (28/11): two of the gallery, its real scenes, a pick kept in memory.
+const escenasDeLaGaleria = import.meta.glob<string>("../../lib/themes/bundled/*.svg", { query: "?raw", import: "default" });
+let temaDeMuestra: string | null = new URLSearchParams(location.search).get("tema")?.replace(/^bundled:/, "") ?? null;
+const TEMAS_DE_MUESTRA = [
+  { id: "duck-pond", window: "light" as const, title: "Duck Pond", tint: "#e8ecd9" },
+  { id: "dither-dunes", window: "light" as const, title: "Dither Dunes", tint: "#f2e6d0", twin: "dither-dunes-night" },
+  { id: "dither-dunes-night", window: "dark" as const, title: "Dither Dunes (night)", tint: "#1c1a2b", twin: "dither-dunes" },
+];
+const resueltoDeMuestra = (id: string) => {
+  const x = TEMAS_DE_MUESTRA.find((t) => t.id === id)!;
+  return { ref: `bundled:${x.id}`, window: x.window, ...(x.twin ? { twinRef: `bundled:${x.twin}` } : {}), sceneUrl: `/api/themes/scene?ref=bundled:${x.id}`, stillUrl: `/api/themes/scene?ref=bundled:${x.id}&still=1`, glass: { blur: 16, opacity: 0.6, tint: x.tint }, heavy: false, title: x.title };
+};
+
 export const clienteDeMuestra: ClienteDeOpenLen = {
   async pedir(ruta, init) {
+    if (ruta.startsWith("/api/themes/scene")) {
+      const id = new URL(ruta, location.origin).searchParams.get("ref")?.split(":")[1] ?? "";
+      const cargar = escenasDeLaGaleria[`../../lib/themes/bundled/${id}.svg`];
+      return cargar ? new Response(await cargar(), { headers: { "content-type": "image/svg+xml" } }) : new Response(null, { status: 404 });
+    }
+    if (ruta.startsWith("/api/themes")) {
+      if (init?.method === "PUT") { temaDeMuestra = (JSON.parse(String(init.body)) as { themeRef: string | null }).themeRef?.split(":")[1] ?? null; return Response.json({ ok: true }); }
+      const r = temaDeMuestra ? resueltoDeMuestra(temaDeMuestra) : null;
+      const twin = r && "twinRef" in r && r.twinRef ? resueltoDeMuestra(r.twinRef.split(":")[1]!) : null;
+      return Response.json({ applied: { project: null, everywhere: temaDeMuestra ? `bundled:${temaDeMuestra}` : null }, resolved: r, twin, available: TEMAS_DE_MUESTRA.map((x) => ({ ref: `bundled:${x.id}`, title: x.title, blurb: "", window: x.window, ...(x.twin ? { twinRef: `bundled:${x.twin}` } : {}), stillUrl: `/api/themes/scene?ref=bundled:${x.id}&still=1`, source: "bundled" })) });
+    }
     if (ruta.startsWith("/api/movil/equipo")) {
       const params = new URLSearchParams(location.search);
       if (params.has("equipoSinServidor")) return new Response("Not found", { status: 404 });

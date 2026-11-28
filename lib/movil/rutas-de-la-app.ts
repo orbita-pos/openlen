@@ -59,6 +59,9 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   // Las herramientas en el teléfono (spec local 2026-11-04-herramientas-hechas-por-len, §4.14): las usa, no las
   // gestiona — apagar, quitar, restaurar y las sugerencias siguen sólo en la web.
   { fichero: "app/api/tools/route.ts", metodos: ["GET"] },
+  // The workspace's themes on the phone (28/11): what is picked and what there is, the pick, and each scene.
+  { fichero: "app/api/themes/route.ts", metodos: ["GET", "PUT"] },
+  { fichero: "app/api/themes/scene/route.ts", metodos: ["GET"] },
   { fichero: "app/api/tools/[id]/icon/route.ts", metodos: ["GET"] },
   { fichero: "app/api/movil/tools/[id]/open/route.ts", metodos: ["POST"] },
   { fichero: "app/api/tools/bridge/route.ts", metodos: ["POST"] },

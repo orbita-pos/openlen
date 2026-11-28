@@ -1,0 +1,22 @@
+/* THE THEME BEHIND LEN'S CHAT (28/11; temas/use-tema.ts sets the marks on <html>). On the web the glass covers the
+   panels and the scene shows clean in the margins; on the phone the chat is the whole screen, so it is the chat's
+   wallpaper (as a phone's chat app does): the scene itself, clean, under a light veil of the glass's tint, and the
+   bubbles — already cards of their own — read over it. The top bar is the glass (it already blurs what is under it).
+   It is the chat's own background, never a hole onto what lies under the chat (the person's page). Without a tint,
+   the chat's own colour is the veil (as the web falls back to its own surface). Seen in the browser, 28/11: the web's
+   blur and opacity over the whole chat left a flat pale colour and no scene. */
+:root[data-tema-escena] .lm-layer.lm-chat:not(.lm-marca){background:transparent;isolation:isolate;overflow:hidden;--c-top:color-mix(in srgb,var(--tema-tinte,var(--c-bg-solid)) 72%,transparent)}
+:root[data-tema-escena] .lm-layer.lm-chat:not(.lm-marca)::before{
+  content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background:var(--tema-escena) center/cover no-repeat
+}
+:root[data-tema-escena] .lm-layer.lm-chat:not(.lm-marca)::after{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:var(--tema-tinte,var(--c-bg-solid));opacity:calc(var(--tema-opacidad,.6) * .45)
+}
+:root[data-tema-escena] .lm-layer.lm-chat:not(.lm-marca) .ch-foot{background:transparent}
+/* Her chat paints its top bar solid with her glow (her-chat.css): under a theme, the same glow on the glass. */
+:root[data-tema-escena] .app-lienzo .lm-chat.is-ella:not(.lm-marca) .ch-top{
+  background:radial-gradient(46% 62% at 50% 46%,var(--her-glow),transparent 72%),var(--c-top);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)
+}

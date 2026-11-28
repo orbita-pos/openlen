@@ -3,7 +3,8 @@
 // session gate of an installed one with nobody signed in. Who may see which installation is `lib/themes/serve.test.ts`.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.fn(async () => null as { user?: { id?: string } } | null);
+// Hoisted with the mock: the route now reads the session through `usuarioDeLaPeticion` (the phone's key or the session).
+const auth = vi.hoisted(() => vi.fn(async () => null as { user?: { id?: string } } | null));
 vi.mock("@/auth", () => ({ auth }));
 
 import { REDUCED_MOTION_RULE } from "@/lib/themes/scene-check";

@@ -56,6 +56,9 @@ import { useChat } from "../chat/use-chat";
 import { PantallaChat } from "../chat/chat";
 import { Gestion } from "../gestion/gestion";
 import { TuLen } from "../personalizacion/tu-len";
+import { useTemaDeOpenLen } from "../temas/use-tema";
+import { PanelTemas } from "../temas/panel-temas";
+import "../temas/tema.css";
 import { ControlAvisos } from "../avisos/control-avisos";
 import { useAvisos } from "../avisos/use-avisos";
 import { Comparacion, EntregaVisual, Progreso } from "../entrega/entrega";
@@ -84,6 +87,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const ti = useTranslations("movil.interfaz");
   const th = useTranslations("movil.herramientas");
   const tas = useTranslations("movil.asistente");
+  const tt = useTranslations("movil.temas");
   const [lista, setLista] = useState<ProyectoEnLista[] | null>(null);
   const [sinRed, setSinRed] = useState(false);
   const [id, setId] = useState<string | null>(() => localStorage.getItem(ULTIMO));
@@ -100,6 +104,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const [hojaMin, setHojaMin] = useState(false);
   const [llamada, setLlamada] = useState(false);
   const [chatAbierto, setChatAbierto] = useState(false);
+  // The person's theme of OpenLen behind Len's chat (28/11, temas/use-tema.ts).
+  const temasOn = useTemaDeOpenLen(cliente, idioma, id);
   // Back from the camera after Android closed the app: the chat opens with the photo above the field (chat/camara.ts).
   useEffect(() => alRestaurarFoto(() => setChatAbierto(true)), []);
   // «Ver en el chat» desde Entregado: el elemento del hilo que el chat trae a la vista al abrirse.
@@ -107,7 +113,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   const alEnfocarEnChat = useCallback(() => setEnfocarEnChat(null), []);
   const [conPip, setConPip] = useState(false);
   const [recarga, setRecarga] = useState(0);
-  const [panel, setPanel] = useState<"gestion" | "look" | "comparar" | "equipo" | "entregado" | "tareas" | "herramientas" | "asistente" | "turnoDeLen" | "agentes" | null>(null);
+  const [panel, setPanel] = useState<"gestion" | "look" | "comparar" | "equipo" | "entregado" | "tareas" | "herramientas" | "asistente" | "turnoDeLen" | "agentes" | "temas" | null>(null);
   // What Len did, to read (spec local 2026-11-16-movil-es-tu-asistente, §5.4.9): in her app, where his chat used to lead.
   const [turnoDeLen, setTurnoDeLen] = useState<{ fila: string; projectId: string } | null>(null);
   // «Antes / Ahora» of a Len card: that card's turn (null: the page's latest change, the sheet's shortcut).
@@ -601,6 +607,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
           {...(agentesOn ? { onCrear: crearAgente } : {})}
           atajos={<>
             <button type="button" className="lm-btn lm-sec" data-atajo-tareas="" onClick={() => setPanel("tareas")}>{tr("tareas")}</button>
+            {temasOn && <button type="button" className="lm-btn lm-sec" data-abrir-temas="" onClick={() => setPanel("temas")}>{tt("title")}</button>}
             <ControlAvisos avisos={avisos} />
             <button type="button" className="lm-btn lm-sec" onClick={onSalir}>{t("salir")}</button>
           </>}
@@ -684,6 +691,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
             })}
           </>}>
             {!ella && <button type="button" className="lm-btn lm-sec" onClick={() => { setSelector(false); setPanel("look"); }}>{te("tuLen")}</button>}
+            {temasOn && <button type="button" className="lm-btn lm-sec" data-abrir-temas="" onClick={() => { setSelector(false); setPanel("temas"); }}>{tt("title")}</button>}
             <ControlAvisos avisos={avisos} />
           </Selector>
         ) : (
@@ -801,6 +809,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
           : panel === "equipo" ? <Equipo equipo={equipo} titulo={p?.title ?? ""} idioma={idioma} onCerrar={() => setPanel(null)} />
           : panel === "entregado" ? <DeliveredTab cliente={cliente} onCerrar={() => setPanel(null)} onIrAlChat={(destino, turno) => { setPanel(null); if (ella) { abrirTurnoDeLen(turno, destino); return; } setEnfocarEnChat(`${turno}:entregado`); abrirAviso(destino, "chat"); }} />
           : panel === "tareas" ? <TasksTab cliente={cliente} onCerrar={() => setPanel(null)} onAbrirAgente={abrirAgente} onAbrirProyecto={(destino, abrir, card) => { setPanel(null); if (card) abrirAvisoDeLen(destino, card); else abrirAviso(destino, abrir); }} />
+          : panel === "temas" ? <PanelTemas cliente={cliente} idioma={idioma} onCerrar={() => setPanel(null)} />
           : panel === "agentes" ? <AgentsList agentes={asistentes} actual={ella?.id ?? null} onElegir={hablarCon} onCerrar={() => setPanel(null)} {...(agentesOn ? { onCrear: crearAgente } : {})} />
           : panel === "herramientas" ? <ToolsTab cliente={cliente} idioma={idioma} onCerrar={() => setPanel(null)} onAbrir={(tool) => { setPanel(null); setHerramientaAbierta({ tool, proyecto: null }); }} />
           : panel === "asistente" && asistenteAbierta ? <AssistantTab key={`${asistenteAbierta.asistente.id}:${asistenteAbierta.n}`} cubierta={!!ella && chatAbierto} cliente={cliente} asistente={asistenteAbierta.asistente} parte={asistenteAbierta.parte} tarjeta={asistenteAbierta.tarjeta ?? null} idioma={idioma} onCerrar={() => setPanel(null)} onHablar={() => hablarCon(asistenteAbierta.asistente)} onVerLen={(proyecto, fila) => { setPanel(null); if (ella && fila) { abrirTurnoDeLen(fila, proyecto); return; } abrirAviso(proyecto, ella ? undefined : "chat"); }} />

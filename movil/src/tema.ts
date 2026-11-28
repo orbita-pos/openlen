@@ -28,4 +28,6 @@ export function aplicarTema(t: Tema): void {
   } catch {
     /* sin almacenamiento: vale para esta vez */
   }
+  // The theme of OpenLen (temas/use-tema.ts) picks its twin for this window.
+  window.dispatchEvent(new Event("len-ventana"));
 }
