@@ -266,6 +266,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
         else if (panelDestino === "chat") { setPanel(null); setPaginaAbierta(false); }
         else { setPaginaAbierta(true); setPanel(panelDestino); }
       }
+      // A push that names a page and no panel (final review I4): its screen, so the tap shows something.
+      if (!panelDestino) setPaginaAbierta(true);
       setLista(ps); setId(destino); setMenuLateral(false); setMenu(false);
     }).catch(() => setSinRed(true));
   }, [cliente]);
@@ -643,6 +645,8 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
         { clave: "tareas", texto: tr("tareas"), onClick: () => setPanel("tareas") },
         ...(herramientas !== "off" ? [{ clave: "herramientas", texto: th("titulo"), onClick: () => setPanel("herramientas") }] : []),
         ...(temasOn ? [{ clave: "temas", texto: tt("title"), onClick: () => setPanel("temas") }] : []),
+        // Final review I5: the empty chat's suggestion is gone once Len's chat has messages; the menu keeps it.
+        ...(modo.kind === "len" && modo.invite ? [{ clave: "conocer", texto: tas("conoceATuAsistente"), onClick: () => setBienvenidaCerrada(false) }] : []),
       ]}
     />
   );
@@ -768,6 +772,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
         onHerramientasCambiaron={releerHerramientas}
       />
       {menuDeLado}
+      {avisos.recibido && <div className="ini-aviso-recibido"><ControlAvisos avisos={avisos} /></div>}
       {herramientaAbierta && (
         <PantallaHerramienta
           key={herramientaAbierta.tool.id}
@@ -794,7 +799,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
           : panel === "temas" ? <PanelTemas cliente={cliente} idioma={idioma} onCerrar={() => setPanel(null)} />
           : panel === "agentes" ? <AgentsList agentes={asistentes} actual={ella?.id ?? null} onElegir={hablarCon} onCerrar={() => setPanel(null)} {...(agentesOn ? { onCrear: crearAgente } : {})} />
           : panel === "herramientas" ? <ToolsTab cliente={cliente} idioma={idioma} onCerrar={() => setPanel(null)} onAbrir={(tool) => { setPanel(null); setHerramientaAbierta({ tool, proyecto: null }); }} />
-          : panel === "asistente" && asistenteAbierta ? <AssistantTab key={`${asistenteAbierta.asistente.id}:${asistenteAbierta.n}`} cubierta={!!ella && chatAbierto} cliente={cliente} asistente={asistenteAbierta.asistente} parte={asistenteAbierta.parte} tarjeta={asistenteAbierta.tarjeta ?? null} idioma={idioma} onCerrar={() => setPanel(null)} onHablar={() => hablarCon(asistenteAbierta.asistente)} onVerLen={(proyecto, fila) => { setPanel(null); if (ella && fila) { abrirTurnoDeLen(fila, proyecto); return; } abrirAviso(proyecto, ella ? undefined : "chat"); }} />
+          : panel === "asistente" && asistenteAbierta ? <AssistantTab key={`${asistenteAbierta.asistente.id}:${asistenteAbierta.n}`} cubierta={false} cliente={cliente} asistente={asistenteAbierta.asistente} parte={asistenteAbierta.parte} tarjeta={asistenteAbierta.tarjeta ?? null} idioma={idioma} onCerrar={() => setPanel(null)} onHablar={() => hablarCon(asistenteAbierta.asistente)} onVerLen={(proyecto, fila) => { setPanel(null); if (ella && fila) { abrirTurnoDeLen(fila, proyecto); return; } abrirAviso(proyecto, ella ? undefined : "chat"); }} />
           : panel === "turnoDeLen" && turnoDeLen ? <LenTurnView key={turnoDeLen.fila} cliente={cliente} fila={turnoDeLen.fila} projectTitle={lista?.find((x) => x.id === turnoDeLen.projectId)?.title ?? ""} onClose={() => setPanel(null)}
               // Answering a question Len ended on: the next message to Len on that page, as the phone always answered
               // him — his next turn, which her sheet shows working (deferred minor of the final review).

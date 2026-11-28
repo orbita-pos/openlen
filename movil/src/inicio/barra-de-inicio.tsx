@@ -1,7 +1,7 @@
 // THE HOME'S TOP BAR (spec local 2026-11-28-movil-como-gemini): as Gemini's — ☰ on the left, «Nombre ▾» in the middle
 // (who you talk to: your agents, Len of your page, and «Crear un agente»), your account on the right. It is the chat's
 // header (`PantallaChat`'s `cabecera`); her tools and Len's call button follow it there.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import { AssistantFigure } from "@/components/workspace-v2/assistant/figure";
@@ -33,10 +33,23 @@ export function BarraDeInicio(p: {
   const [cuentaAbierta, setCuentaAbierta] = useState(false);
   useAtras(quienAbierto, () => setQuienAbierto(false));
   useAtras(cuentaAbierta, () => setCuentaAbierta(false));
+  // A tap anywhere outside closes what is open. The scrim alone can't: the header's backdrop-filter makes it the
+  // containing block of its fixed children, so the scrim covered only the header (final review I3, 28/11).
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!quienAbierto && !cuentaAbierta) return;
+    const fuera = (e: PointerEvent) => {
+      const dentro = e.target instanceof Node && raiz.current?.querySelector(".ini-lista, .ini-menu-cuenta")?.contains(e.target);
+      const boton = e.target instanceof Element && e.target.closest("[data-quien], [data-cuenta]");
+      if (!dentro && !boton) { setQuienAbierto(false); setCuentaAbierta(false); }
+    };
+    document.addEventListener("pointerdown", fuera);
+    return () => document.removeEventListener("pointerdown", fuera);
+  }, [quienAbierto, cuentaAbierta]);
   const actual = p.quien.kind === "assistant" ? p.quien.assistant.id : LEN_CHOSEN;
   const elegir = (id: string) => { setQuienAbierto(false); if (id !== actual) p.onElegir(id); };
   return (
-    <div className="ini-barra">
+    <div className="ini-barra" ref={raiz}>
       <button type="button" className="ini-icono" data-menu="" aria-label={t("abrirMenu")} onClick={p.onMenu}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>

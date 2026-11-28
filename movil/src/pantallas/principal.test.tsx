@@ -8,11 +8,11 @@ import { PantallaPrincipal } from "./principal";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("use-intl", () => ({ useTranslations: () => (s: string) => s }));
-const aviso = vi.hoisted(() => ({ abrir: null as null | ((id: string) => void), entregado: null as null | ((id: string, url: string) => void), asistente: null as null | ((id: string, donde: { parte: string; tarjeta: string | null }) => void) }));
-vi.mock("../avisos/use-avisos", () => ({ useAvisos: (o: { onAbrirProyecto: (id: string) => void; onAbrirEntregado?: (id: string, url: string) => void; onAbrirAsistente?: (id: string, donde: { parte: string; tarjeta: string | null }) => void }) => { aviso.abrir = o.onAbrirProyecto; aviso.entregado = o.onAbrirEntregado ?? null; aviso.asistente = o.onAbrirAsistente ?? null; return { estado:"noDisponible" }; } }));
+const aviso = vi.hoisted(() => ({ recibido: null as null | { titulo: string; cuerpo: string }, abrir: null as null | ((id: string) => void), entregado: null as null | ((id: string, url: string) => void), asistente: null as null | ((id: string, donde: { parte: string; tarjeta: string | null }) => void) }));
+vi.mock("../avisos/use-avisos", () => ({ useAvisos: (o: { onAbrirProyecto: (id: string) => void; onAbrirEntregado?: (id: string, url: string) => void; onAbrirAsistente?: (id: string, donde: { parte: string; tarjeta: string | null }) => void }) => { aviso.abrir = o.onAbrirProyecto; aviso.entregado = o.onAbrirEntregado ?? null; aviso.asistente = o.onAbrirAsistente ?? null; return { estado:"noDisponible", recibido: aviso.recibido, abrirRecibido: vi.fn() }; } }));
 // Her tab (phase 5) is tested on its own (../asistente/assistant-tab.test.tsx): here, only that it opens, and on what.
 const montajes = vi.hoisted(() => ({ n: 0 }));
-vi.mock("../asistente/assistant-tab", async () => { const { useEffect } = await import("react"); return { AssistantTab: (p: { asistente: { id: string }; parte?: string; tarjeta?: string | null; onHablar: () => void; onVerLen: (projectId: string) => void }) => <div data-assistant-tab={p.asistente.id} data-parte={p.parte ?? ""} data-tarjeta={p.tarjeta ?? ""}><button data-tab-hablar="" onClick={p.onHablar} /><button data-tab-ver-len="" onClick={() => p.onVerLen("p1")} /><Montado /></div> }; function Montado() { useEffect(() => { montajes.n++; }, []); return null; } });
+vi.mock("../asistente/assistant-tab", async () => { const { useEffect } = await import("react"); return { AssistantTab: (p: { asistente: { id: string }; cubierta?: boolean; parte?: string; tarjeta?: string | null; onHablar: () => void; onVerLen: (projectId: string) => void }) => <div data-cubierta={String(!!p.cubierta)} data-assistant-tab={p.asistente.id} data-parte={p.parte ?? ""} data-tarjeta={p.tarjeta ?? ""}><button data-tab-hablar="" onClick={p.onHablar} /><button data-tab-ver-len="" onClick={() => p.onVerLen("p1")} /><Montado /></div> }; function Montado() { useEffect(() => { montajes.n++; }, []); return null; } });
 vi.mock("../viewer/phone-viewer", () => ({ PhoneViewer: ({ file }: { file: { name: string; preview?: string } }) => <div data-viewer={file.name} data-preview={file.preview ?? ""} /> }));
 vi.mock("../cara", () => ({ Cara: () => null }));
 // The welcome creator has its own test (../asistente/welcome-creator.test.tsx): here, when it shows and on what.
@@ -1218,5 +1218,55 @@ describe("the home is the chat (Review Focus)", () => {
     await act(async () => host.querySelector<HTMLButtonElement>('[data-sugerencia="pagina"]')!.click());
     expect((chatProps.len!.borrador as { texto: string }).texto).toBe("sugCambiarPaginaTexto");
     expect(chats.mandarALen).not.toHaveBeenCalled();
+  });
+});
+
+// Final whole-branch review (28/11): what the reviewer found, each pinned before its fix.
+describe("final review of the home as Gemini", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
+  afterEach(() => { vi.unstubAllGlobals(); aviso.recibido = null; });
+  const uno = { id: "p1", title: "Página uno", subdomain: null, publishedAt: null, updatedAt: "2026-11-28", chatHistory: [] };
+  const LUCIA = { id: "a1", name: "Lucía", slug: "lucia", look: { v: 1, shape: "drop", color: "#f4a48b", eyes: "oval", eyewear: "none", accessory: "none" } as const, color: "#f4a48b", tone: "friendly", projectId: "p1", projectIds: ["p1"] };
+  async function paint(asistentes: unknown[]) {
+    const pedir = vi.fn(async (ruta: string) =>
+      ruta === "/api/projects" ? Response.json({ projects: [uno] })
+        : ruta.endsWith("/preview") ? Response.json({ enabled: true, token: "vista" })
+          : ruta === "/api/assistants" ? Response.json({ enabled: true, agents: false, assistants: asistentes })
+            : ruta.startsWith("/api/assistants/a1/chat") ? Response.json({ chatHistory: [] })
+              : ruta.startsWith("/api/tools?") ? Response.json({ tools: [], paid: true, person: { name: "Ana" } })
+                : Response.json({ project: uno }),
+    );
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => root.render(<PantallaPrincipal cliente={{ pedir, avisarAlCerrar: vi.fn() }} idioma="es" onSalir={vi.fn()} />));
+    await act(async () => {});
+  }
+
+  it("🔴 I1: a notice received with the app open shows on the home, not only inside the account menu", async () => {
+    aviso.recibido = { titulo: "Len terminó", cuerpo: "Tu página" };
+    await paint([LUCIA]);
+    expect(host.querySelector(".ini-aviso-recibido .len-avisos-recibido")?.textContent).toContain("Len terminó");
+  });
+
+  it("🔴 I2: her tab over the home chat is not covered (her figure moves)", async () => {
+    await paint([LUCIA]);
+    await abrirMenu();
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-menu-ella]")!.click());
+    expect(host.querySelector('[data-assistant-tab="a1"]')!.getAttribute("data-cubierta")).toBe("false");
+  });
+
+  it("🔴 I4: a push that names a page and no panel opens that page's screen", async () => {
+    await paint([LUCIA]);
+    await act(async () => aviso.abrir!("p1"));
+    await act(async () => {});
+    expect(host.querySelector(".ini-pagina.is-on")).not.toBeNull();
+  });
+
+  it("🔴 I5: «Conoce a tu asistente» stays in the side menu while the welcome was set aside", async () => {
+    localStorage.setItem("len-bienvenida", "1");
+    await paint([]);
+    await abrirMenu();
+    expect(host.querySelector('[data-menu-entrada="conocer"]')).not.toBeNull();
   });
 });

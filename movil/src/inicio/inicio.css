@@ -4,6 +4,8 @@
 /* The chat's header holds the bar: one row, ☰ · name ▾ · (tools/call) · (J). */
 .app-lienzo .ch-top.ch-top-inicio{display:flex;align-items:center;gap:4px;padding-bottom:8px}
 .ini-barra{display:contents}
+/* A notice received with the app open (final review I1): over the home chat, under its bar. */
+.ini-aviso-recibido{position:absolute;left:12px;right:12px;top:calc(var(--app-arriba,24px) + 64px);z-index:30}
 .ini-icono{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--c-ink);cursor:pointer}
 .ini-icono svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .ini-quien{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0;border:0;background:none;color:var(--c-ink);padding:4px 6px;cursor:pointer;text-align:left}

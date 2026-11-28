@@ -68,3 +68,15 @@ it("without onCrearAgente there is no «Crear un agente» row; ☰ calls onMenu"
   act(() => host.querySelector<HTMLButtonElement>("[data-menu]")!.click());
   expect(p.onMenu).toHaveBeenCalled();
 });
+
+// Final review I3: the header's backdrop-filter traps a fixed scrim inside it, so a tap on the chat must close the list.
+it("🔴 a tap anywhere outside closes «Nombre ▾» and the account menu", () => {
+  pintar();
+  abrirQuien();
+  expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+  act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+  expect(host.querySelector('[role="listbox"]')).toBeNull();
+  act(() => host.querySelector<HTMLButtonElement>("[data-cuenta]")!.click());
+  act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+  expect(host.querySelector("[data-salir]")).toBeNull();
+});
