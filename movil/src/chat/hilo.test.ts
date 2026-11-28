@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_LOOK } from "@/lib/figure/look";
 import type { StoredChatTurn } from "@/lib/projects/types";
 import { widgetIdOf } from "@/lib/visuals/widget-id";
 import {
@@ -109,6 +110,13 @@ describe("hiloDesdeElHistorial", () => {
   it("varias fotos de un mensaje van todas en tu burbuja, en su orden", () => {
     const h = hiloDesdeElHistorial([turno({ id: "a", userText: "Estas", attachedImages: [{ url: "https://x/1.jpg" }, { url: "https://x/2.jpg" }], assistantReasoning: "Vistas.", appliedAt: 1 })], 9);
     expect(h[0]).toMatchObject({ tipo: "tu", texto: "Estas", fotos: ["https://x/1.jpg", "https://x/2.jpg"] });
+  });
+  it("la tarjeta create_assistant de Len en tu espacio trae el fichero del agente y la figura que sugirió", () => {
+    const look = DEFAULT_LOOK;
+    const summary = "create_assistant " + JSON.stringify({ ...look, agent: "english-teacher", noPage: true });
+    const h = hiloDesdeElHistorial([turno({ id: "a", userText: "Quiero un profe de inglés", assistantReasoning: "Listo.", noDocChange: true, actions: [{ tool: "create_assistant", status: "done", summary }], appliedAt: 1 })], 9);
+    const c = h.find((e) => e.tipo === "crearAgente");
+    expect(c).toMatchObject({ tipo: "crearAgente", agent: "english-teacher", look: DEFAULT_LOOK });
   });
   it("una respuesta sin cambio en la página no ofrece verla", () => {
     const h = hiloDesdeElHistorial([turno({ id: "a", userText: "¿Cómo va?", assistantReasoning: "Bien.", noDocChange: true, appliedAt: 1 })], 9);

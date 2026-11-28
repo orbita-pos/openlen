@@ -33,10 +33,10 @@ import { LenTurnView } from "../asistente/len-turn-view";
 import { useLenRequests } from "../asistente/use-len-requests";
 import { pasosDelTrabajo } from "../entrega/progreso";
 import type { ElementoDelHilo } from "../chat/hilo";
-import { leerSuChatYSuInicio, listarAsistentes, readAssistants, serveProject } from "../api/asistente";
+import { abrirEspacio, leerSuChatYSuInicio, listarAsistentes, readAssistants, serveProject } from "../api/asistente";
 import { projectStatusOf } from "../asistente/project-status";
 import { appModeOf, dismissWelcome, readChosen, readWelcomeDismissed, saveChosen } from "../asistente/app-mode";
-import { WelcomeCreator } from "../asistente/welcome-creator";
+import { WelcomeCreator, type AgentToCreate } from "../asistente/welcome-creator";
 import { alRestaurarFoto } from "../chat/camara";
 import { applyHerColor } from "../asistente/color";
 import type { ParteDeLaAsistente } from "../avisos/controlador";
@@ -118,11 +118,23 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   // Len móvil is her app (spec local 2026-11-16-movil-es-tu-asistente, §5.1): assistants on at all, the one chosen on
   // this phone, and whether the welcome was dismissed.
   const [asistentesOn, setAsistentesOn] = useState(true);
-  // Whether agents can be made (spec local 2026-11-19-agentes-para-todos, §6.8): «Crear un agente» opens the web's home on
-  // the agent kind, where Len makes them (§6.3) — only when the server says it can.
+  // Whether agents can be made (spec local 2026-11-19-agentes-para-todos, §6.8) — only when the server says it can.
   const [agentesOn, setAgentesOn] = useState(false);
-  // A browser that didn't open says so, as «Abrir OpenLen» does (delivery 4's M4).
-  const crearAgente = useCallback(() => void plataforma.abrirNavegador(`${BASE}/?kind=agent`).catch(() => setSinRed(true)), []);
+  // CREATING AN AGENT ON THE PHONE (28/11, Jesús: «no puedo crear agente desde el celular»): as on the web, you ask Len in
+  // your space (§6.3) — his chat with your space opens here —, he writes the agent and leaves his create_assistant card,
+  // and the card opens the creator (name, figure, tone) that makes it. It used to open the web in the browser.
+  const [espacio, setEspacio] = useState<{ readonly id: string; readonly historial: StoredChatTurn[] } | null>(null);
+  const [espacioAbierto, setEspacioAbierto] = useState(false);
+  const [agenteACrear, setAgenteACrear] = useState<AgentToCreate | null>(null);
+  const crearAgente = useCallback(() => {
+    void abrirEspacio(cliente).then(async (eid) => {
+      const leido = await leerProyecto(cliente, eid).catch(() => null);
+      setEspacio({ id: eid, historial: leido?.historial ?? [] });
+      setPanel(null);
+      setChatAbierto(false);
+      setEspacioAbierto(true);
+    }, () => setSinRed(true));
+  }, [cliente]);
   // Read at least once (final review, I6): until then, no welcome.
   const [asistentesLeidas, setAsistentesLeidas] = useState(false);
   // Their read failed (and none has succeeded since): with no pages, today's empty screen instead of waiting forever.
@@ -450,6 +462,20 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
     alCambiarLaPagina: recargar,
     textoDeArchivoSolo: ta("archivoSolo"),
   });
+  const espacioId = espacio?.id ?? null;
+  const recargarEspacio = useCallback(() => {
+    if (!espacioId) return;
+    void leerProyecto(cliente, espacioId).then((x) => setEspacio((e) => (e?.id === espacioId ? { id: espacioId, historial: x.historial } : e)), () => {});
+  }, [cliente, espacioId]);
+  const chatDelEspacio = useChat({
+    cliente,
+    base: BASE,
+    projectId: espacioId,
+    idioma,
+    historial: espacio?.historial ?? SIN_HISTORIAL,
+    alCambiarLaPagina: recargarEspacio,
+    textoDeArchivoSolo: ta("archivoSolo"),
+  });
   const chatDeElla = useChat({
     cliente,
     base: BASE,
@@ -526,12 +552,38 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
   });
 
   if (sinRed) return <SinRed onReintentar={() => void cargar()} />;
+  const espacioUI = (
+    <>
+      {espacio && (
+        <PantallaChat
+          abierto={espacioAbierto}
+          chat={chatDelEspacio}
+          cliente={cliente}
+          projectId={espacio.id}
+          idioma={idioma}
+          conPip={false}
+          onCerrar={() => setEspacioAbierto(false)}
+          pista={tas("espacioPista")}
+          onCrearAgente={setAgenteACrear}
+        />
+      )}
+      {agenteACrear && (
+        <WelcomeCreator
+          cliente={cliente}
+          agente={agenteACrear}
+          idioma={idioma}
+          onCreated={(nueva) => { setAgenteACrear(null); setEspacioAbierto(false); yaNacio(nueva); setPanel(null); setChatAbierto(true); }}
+          onNotNow={() => setAgenteACrear(null)}
+        />
+      )}
+    </>
+  );
   if (!lista) return <Cargando mensaje={ti("cargandoPaginas")} />;
   // NO PAGES (spec local 2026-11-19-agentes-para-todos, §1, §6.8): their agents, once read, are the app; until they are
   // known, loading — never «no pages» to someone who has agents —; with none (or their read failed), today's screen.
   const sinPaginas = lista.length === 0;
   if (sinPaginas && !asistentesLeidas && !asistentesFallaron) return <Cargando mensaje={ti("cargandoPaginas")} />;
-  if (sinPaginas && modo.kind !== "assistant") return <section className="ent-empty lm-layer lm-chat is-on"><Cara estado="reposo" className="app-cargando-cara" /><p>{tv("sinPaginas")}</p><div className="app-vacio-acciones"><button className="app-vacio-abrir" type="button" onClick={() => void plataforma.abrirNavegador(BASE).catch(() => setSinRed(true))}>{ti("abrirOpenLen")}</button>{agentesOn && <button type="button" data-crear-agente="" onClick={crearAgente}>{tas("crearAgente")}</button>}<button type="button" onClick={() => { void cargar(); setRecarga((n) => n + 1); }}>{ti("actualizarPaginas")}</button></div><ControlAvisos avisos={avisos} /><button className="lm-btn lm-sec" onClick={onSalir}>{t("salir")}</button></section>;
+  if (sinPaginas && modo.kind !== "assistant") return <><section className="ent-empty lm-layer lm-chat is-on"><Cara estado="reposo" className="app-cargando-cara" /><p>{tv("sinPaginas")}</p><div className="app-vacio-acciones"><button className="app-vacio-abrir" type="button" onClick={() => void plataforma.abrirNavegador(BASE).catch(() => setSinRed(true))}>{ti("abrirOpenLen")}</button>{agentesOn && <button type="button" data-crear-agente="" onClick={crearAgente}>{tas("crearAgente")}</button>}<button type="button" onClick={() => { void cargar(); setRecarga((n) => n + 1); }}>{ti("actualizarPaginas")}</button></div><ControlAvisos avisos={avisos} /><button className="lm-btn lm-sec" onClick={onSalir}>{t("salir")}</button></section>{espacioUI}</>;
   if (!sinPaginas && !id) return <Cargando mensaje={ti("cargandoPaginas")} />;
 
   if (!sinPaginas && !p) return <Cargando mensaje={ti("cargandoPagina")} />;
@@ -761,6 +813,7 @@ export function PantallaPrincipal({ cliente, idioma, onSalir }: { cliente: Clien
       {modo.kind === "welcome" && casaDeLaBienvenida && (
         <WelcomeCreator cliente={cliente} projectId={casaDeLaBienvenida} idioma={idioma} onCreated={yaNacio} onNotNow={() => { dismissWelcome(); setBienvenidaCerrada(true); }} />
       )}
+      {espacioUI}
       {archivoDelAviso && createPortal(<PhoneViewer cliente={cliente} file={archivoDelAviso} onClose={() => setArchivoDelAviso(null)} />, document.body)}
 
       {llamada && !ella && id && (

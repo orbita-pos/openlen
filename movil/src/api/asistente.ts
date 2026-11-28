@@ -61,10 +61,11 @@ export async function serveProject(c: ClienteDeOpenLen, id: string, projectId: s
  *  home, with her bubble off. A refusal says which field (`field`) or why (`error`). */
 export async function createAssistantFromPhone(
   c: ClienteDeOpenLen,
-  body: { projectId: string; name: string; look: FigureLook; tone: AssistantTone; locale: string },
+  /** `projectId`: her home page (the welcome); none for an agent Len wrote in your space (`agentType`, its file). */
+  body: { projectId?: string; agentType?: string; name: string; look: FigureLook; tone: AssistantTone; locale: string },
 ): Promise<{ ok: true; id: string } | { ok: false; field?: string; error?: string }> {
   const res = await c
-    .pedir("/api/assistants", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, onPage: false }) })
+    .pedir("/api/assistants", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, ...(body.projectId ? { onPage: false } : {}) }) })
     .catch(() => null);
   const json = (await res?.json().catch(() => null)) as { id?: unknown; field?: unknown; error?: unknown } | null;
   if (res?.ok && typeof json?.id === "string") return { ok: true, id: json.id };
@@ -76,6 +77,14 @@ export const leerSuChat = (c: ClienteDeOpenLen, id: string) => leer<StoredChatTu
 
 /** Her conversation and, for an agent whose conversation hasn't started, the first message she opens with (spec local
  *  2026-11-19-agentes-para-todos, §6.4): the phone sends it as her place on the web does. */
+/** The person's space (spec local 2026-11-19-agentes-para-todos, §6.3): where Len writes an agent, found or born. */
+export async function abrirEspacio(c: ClienteDeOpenLen): Promise<string> {
+  const r = await c.pedir("/api/space", { method: "POST" });
+  const j = (await r.json().catch(() => null)) as { id?: unknown } | null;
+  if (!r.ok || typeof j?.id !== "string") throw new Error(String(r.status));
+  return j.id;
+}
+
 export async function leerSuChatYSuInicio(c: ClienteDeOpenLen, id: string): Promise<{ historial: StoredChatTurn[]; inicio: string | null }> {
   const res = await c.pedir(suya(id, "/chat"));
   const body = (await res.json().catch(() => null)) as { chatHistory?: unknown; startsWith?: unknown } | null;

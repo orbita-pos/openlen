@@ -21,6 +21,7 @@ import type { Chat } from "./use-chat";
 import { ElegirAdjunto } from "./elegir-adjunto";
 import { achicarFoto, MAX_FOTOS } from "./foto";
 import { alRestaurarFoto, tomarFotoRestaurada } from "./camara";
+import type { AgentToCreate } from "../asistente/welcome-creator";
 import { tamanoArchivo } from "./archivos";
 import { useSeguirChat } from "./use-seguir-chat";
 import { DeliveredCards } from "./delivered-cards";
@@ -39,7 +40,7 @@ import { TextoDeLen } from "./texto-de-len";
 
 const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const ladoDe = (e: ElementoDelHilo): "me" | "len" | null =>
-  e.tipo === "tu" || e.tipo === "voz" ? "me" : e.tipo === "len" || e.tipo === "visual" || e.tipo === "verEnTuPagina" || e.tipo === "fallo" || e.tipo === "tarjeta" ? "len" : null;
+  e.tipo === "tu" || e.tipo === "voz" ? "me" : e.tipo === "len" || e.tipo === "visual" || e.tipo === "verEnTuPagina" || e.tipo === "fallo" || e.tipo === "tarjeta" || e.tipo === "crearAgente" ? "len" : null;
 
 interface Props {
   abierto: boolean;
@@ -50,7 +51,8 @@ interface Props {
   /** La llamada pequeña flota encima: el hilo le deja sitio (.has-pip del prototipo). */
   conPip: boolean;
   onCerrar: () => void;
-  onLlamar: () => void;
+  /** Absent: no call button (Len's chat in your space). */
+  onLlamar?: () => void;
   /** Absent: there is no page to look at (no pages, only your agents): a turn that changed something doesn't offer it. */
   onVerPagina?: () => void;
   onEquipo?: () => void;
@@ -86,9 +88,13 @@ interface Props {
     readonly onPublish: (ref: LenRequestRef) => void;
     readonly onOpen?: (ref: LenRequestRef) => void;
   };
+  /** Len's chat in your space (28/11): his `create_assistant` card opens the creator here. */
+  onCrearAgente?: (a: AgentToCreate) => void;
+  /** Shown while the conversation is empty (your space: what to ask Len for). */
+  pista?: string;
 }
 
-export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip, onCerrar, onLlamar, onVerPagina, onEquipo, enfocar, onEnfocado, resaltarAviso, borrador, onAbrirHerramienta, onAbrirProyecto, onHerramientasCambiaron, asistente, persona, cardsProjectId, lenCards }: Props) {
+export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip, onCerrar, onLlamar, onVerPagina, onEquipo, enfocar, onEnfocado, resaltarAviso, borrador, onAbrirHerramienta, onAbrirProyecto, onHerramientasCambiaron, asistente, persona, cardsProjectId, lenCards, onCrearAgente, pista }: Props) {
   // Whose cards: Len's chat, its project's; her chat, the project on the phone's screen (none: no cards).
   const proyectoDeLasTarjetas = asistente ? cardsProjectId ?? null : projectId;
   const t = useTranslations("movil.chat");
@@ -292,7 +298,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
       );
     }
     const quien = ladoDe(e) ?? "len";
-    const cls = ["ch-row", `is-${quien}`, previo === quien && "is-cont", i >= vistos.current && "is-new", (e.tipo === "verEnTuPagina" || e.tipo === "tarjeta") && "is-card", e.tipo === "visual" && "is-visual"]
+    const cls = ["ch-row", `is-${quien}`, previo === quien && "is-cont", i >= vistos.current && "is-new", (e.tipo === "verEnTuPagina" || e.tipo === "tarjeta" || e.tipo === "crearAgente") && "is-card", e.tipo === "visual" && "is-visual"]
       .filter(Boolean)
       .join(" ");
     previo = quien;
@@ -300,7 +306,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
     const leido = i === ultimoMio && recibido && (!!chat.turnoId || chat.elementos.slice(i + 1).some(x => x.tipo === "len" || x.tipo === "visual" || x.tipo === "verEnTuPagina"));
     return (
       <div key={e.clave} className={cls} data-clave={e.clave}>
-        <Burbuja e={e} chat={chat} cliente={cliente} projectId={projectId} idioma={idioma} onVerPagina={onVerPagina} onInstalada={() => onHerramientasCambiaron?.()} onPromptVisual={(text) => { alFinal(); chat.mandar(text); }} />
+        <Burbuja e={e} chat={chat} cliente={cliente} projectId={projectId} idioma={idioma} onVerPagina={onVerPagina} onCrearAgente={onCrearAgente} onInstalada={() => onHerramientasCambiaron?.()} onPromptVisual={(text) => { alFinal(); chat.mandar(text); }} />
         {leido && <span className="ch-rcpt">{t("leido")}</span>}
       </div>
     );
@@ -325,7 +331,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
           <b className="ch-name">{asistente?.name ?? "Len"}</b>
           <span className={`ch-st${linea ? " is-on" : ""}${chat.trabajando ? " ch-live" : ""}`}>{linea}</span>
         </div>
-        {!asistente && (
+        {!asistente && onLlamar && (
           <button type="button" className="ch-btn" aria-label={tp("llamar")} onClick={onLlamar}>
             <Icono nombre="phone" />
           </button>
@@ -364,6 +370,7 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
       />}
       <div className="ch-log" ref={log} role="log" aria-live="polite" aria-relevant="additions text">
         <div className="ch-contenido" ref={contenido}>
+        {pista && chat.elementos.length === 0 && !chat.trabajando && <p className="ch-pista">{pista}</p>}
         {filas}
         {chat.trabajando && (
           <div className={`ch-row is-len${previo === "len" ? " is-cont" : ""}`}>
@@ -460,13 +467,14 @@ export function PantallaChat({ abierto, chat, cliente, projectId, idioma, conPip
   );
 }
 
-function Burbuja({ e, chat, cliente, projectId, idioma, onVerPagina, onInstalada, onPromptVisual }: {
+function Burbuja({ e, chat, cliente, projectId, idioma, onVerPagina, onCrearAgente, onInstalada, onPromptVisual }: {
   e: ElementoDelHilo;
   chat: Chat;
   cliente: ClienteDeOpenLen;
   projectId: string;
   idioma: string;
   onVerPagina?: () => void;
+  onCrearAgente?: (a: AgentToCreate) => void;
   /** A tool installed from a card here: the app reads the person's tools again. */
   onInstalada: () => void;
   /** A visual's `sendPrompt`: goes as the person's message (or correction while a turn runs). */
@@ -475,6 +483,7 @@ function Burbuja({ e, chat, cliente, projectId, idioma, onVerPagina, onInstalada
   const t = useTranslations("movil.chat");
   const ta = useTranslations("movil.adjuntos");
   const estado = useTranslations("movil.tarjetas");
+  const tas = useTranslations("movil.asistente");
   const otraVez = (
     <>
       {" "}
@@ -553,6 +562,18 @@ function Burbuja({ e, chat, cliente, projectId, idioma, onVerPagina, onInstalada
       return (
         <div className="ch-card">
           <TarjetaDeLaApp x={e.tarjeta} cliente={cliente} projectId={projectId} idioma={idioma} onInstalada={onInstalada} />
+        </div>
+      );
+    case "crearAgente":
+      return (
+        <div className="ch-card">
+          <p className="ch-card-txt">{tas("agenteListo")}</p>
+          {onCrearAgente && (
+            <button type="button" className="ch-card-act" data-crear-este-agente="" onClick={() => onCrearAgente({ agent: e.agent, ...(e.look ? { look: e.look } : {}) })}>
+              {tas("crearElAgente")}
+              <Icono nombre="arrowR" />
+            </button>
+          )}
         </div>
       );
     case "entregado":

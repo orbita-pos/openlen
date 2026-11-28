@@ -17,7 +17,7 @@ vi.mock("../viewer/phone-viewer", () => ({ PhoneViewer: ({ file }: { file: { nam
 vi.mock("../cara", () => ({ Cara: () => null }));
 // The welcome creator has its own test (../asistente/welcome-creator.test.tsx): here, when it shows and on what.
 const bienvenida = vi.hoisted(() => ({ props: null as null | { projectId: string; onCreated: (id: string) => void; onNotNow: () => void } }));
-vi.mock("../asistente/welcome-creator", () => ({ WelcomeCreator: (p: { projectId: string; onCreated: (id: string) => void; onNotNow: () => void }) => { bienvenida.props = p; return <div data-welcome={p.projectId} />; } }));
+vi.mock("../asistente/welcome-creator", () => ({ WelcomeCreator: (p: { projectId: string; agente?: { agent: string | null }; onCreated: (id: string) => void; onNotNow: () => void }) => { bienvenida.props = p; return <div data-welcome={p.projectId} data-welcome-agente={p.agente?.agent ?? undefined} />; } }));
 // What Len did has its own test (../asistente/len-turn-view.test.tsx): here, which row opens.
 vi.mock("../asistente/len-turn-view", () => ({ LenTurnView: (p: { fila: string; projectTitle: string; onAnswer?: (text: string) => void }) => <div data-len-turn={p.fila} data-len-turn-project={p.projectTitle}>{p.onAnswer && <button data-len-turn-answer="" onClick={() => p.onAnswer!("Azul")} />}</div> }));
 // Delivered has its own test: here, where «Ver en el chat» leads.
@@ -27,8 +27,9 @@ const hoja = vi.hoisted(() => ({ alMedir: null as null | ((visibleEncogida: numb
 vi.mock("../hoja-deslizable", () => ({ useHojaDeslizable: (o: { alMedir?: (v: number) => void }) => { hoja.alMedir = o.alMedir ?? null; return null; } }));
 vi.mock("../atras", () => ({ useAtras: () => {} }));
 vi.mock("../llamada/llamada", () => ({ Llamada: ({ projectId }: { projectId: string }) => <div data-llamada={projectId} /> }));
-const chatProps: { ultimo: Record<string, unknown> | null; ella: Record<string, unknown> | null; len: Record<string, unknown> | null } = { ultimo: null, ella: null, len: null };
-vi.mock("../chat/chat", () => ({ PantallaChat: (p: Record<string, unknown>) => { chatProps.ultimo = p; if (p.asistente) chatProps.ella = p; else chatProps.len = p; return null; } }));
+const chatProps: { ultimo: Record<string, unknown> | null; ella: Record<string, unknown> | null; len: Record<string, unknown> | null; espacio: Record<string, unknown> | null } = { ultimo: null, ella: null, len: null, espacio: null };
+// Len's chat in your space (28/11) is told apart by its hint: it never replaces Len's chat of the page.
+vi.mock("../chat/chat", () => ({ PantallaChat: (p: Record<string, unknown>) => { if (p.pista) { chatProps.espacio = p; return null; } chatProps.ultimo = p; if (p.asistente) chatProps.ella = p; else chatProps.len = p; return null; } }));
 // The tool's screen is its own test's (tool-screen.test.tsx): here, which tool opened, where, and its `sendPrompt`.
 vi.mock("../herramientas/tool-screen", () => ({
   PantallaHerramienta: ({ tool, proyecto, onPrompt, onCerrar }: { tool: { id: string }; proyecto: { id: string } | null; onPrompt: ((d: string) => void) | null; onCerrar: () => void }) => (
@@ -225,6 +226,7 @@ describe("Herramientas in the selector", () => {
 // A project's tools beside its chat (§4.14): one button each in the sheet's row; a rail tool is the tab's, not here.
 describe("a project's tools beside the chat", () => {
   // Closing a panel animates its exit, which asks matchMedia (jsdom has none).
+  beforeEach(() => { chatProps.espacio = null; });
   beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
   afterEach(() => vi.unstubAllGlobals());
   const proyecto = { id: "p1", title: "Página", subdomain: null, publishedAt: null, updatedAt: "2026-11-05", chatHistory: [] };
@@ -337,6 +339,7 @@ it("the push of a finished task opens the delivered file in the viewer, with its
 // «Entregado» and «Tareas», only when she exists; her notices open her tab.
 describe("her tab in the selector", () => {
   // Closing a panel (the list of agents, on choosing one) animates its exit, which asks matchMedia (jsdom has none).
+  beforeEach(() => { chatProps.espacio = null; });
   beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })));
   const proyecto = { id: "p1", title: "Página", subdomain: null, publishedAt: null, updatedAt: "2026-11-09", chatHistory: [] };
   const LUCIA = { id: "a1", name: "Lucía", slug: "lucia", look: { v: 1, shape: "drop", color: "#f4a48b", eyes: "oval", eyewear: "none", accessory: "none" } as const, color: "#f4a48b", tone: "friendly", projectId: "p1", projectIds: ["p1"] };
@@ -350,7 +353,9 @@ describe("her tab in the selector", () => {
             ? Response.json({ enabled: true, agents, assistants: asistentes })
             : ruta.startsWith("/api/tools?")
               ? Response.json({ tools: [], paid: true, person: { name: "Ana" } })
-              : Response.json({ project: proyecto }),
+              : ruta === "/api/space"
+                ? Response.json({ id: "space-1" })
+                : Response.json({ project: proyecto }),
     );
     host = document.createElement("div");
     document.body.append(host);
@@ -395,13 +400,20 @@ describe("her tab in the selector", () => {
     expect(chatProps.ella).toMatchObject({ abierto: true, asistente: { name: "Marta" } });
   });
 
-  it("«Crear un agente» opens OpenLen's home on the agent kind; with agents off it isn't there", async () => {
+  // 28/11 (Jesús: «no puedo crear agente desde el celular»): it no longer opens the web — Len's chat with your space opens
+  // here, and his create_assistant card opens the creator for the agent he wrote.
+  it("«Crear un agente» opens Len's chat in your space, and his card opens the creator; with agents off it isn't there", async () => {
     const MARTA = { ...LUCIA, id: "a2", name: "Marta", slug: "marta" };
     const abrir = vi.spyOn(plataforma, "abrirNavegador").mockResolvedValue(undefined);
-    const { botones } = await paint([LUCIA, MARTA]);
+    const { pedir, botones } = await paint([LUCIA, MARTA]);
     await act(async () => botones().find((x) => x.hasAttribute("data-agentes"))!.click());
     await act(async () => host.querySelector<HTMLButtonElement>("[data-crear-agente]")!.click());
-    expect(abrir).toHaveBeenCalledWith(`${BASE}/?kind=agent`);
+    expect(abrir).not.toHaveBeenCalled();
+    expect(pedir).toHaveBeenCalledWith("/api/space", { method: "POST" });
+    expect(chatProps.espacio).toMatchObject({ abierto: true, projectId: "space-1", pista: "espacioPista" });
+    expect(chatProps.espacio).not.toHaveProperty("onLlamar");
+    await act(async () => (chatProps.espacio!.onCrearAgente as (a: { agent: string }) => void)({ agent: "english-teacher" }));
+    expect(host.querySelector('[data-welcome-agente="english-teacher"]')).not.toBeNull();
     act(() => root.unmount());
     host.remove();
     const off = await paint([LUCIA, MARTA], { agents: false });
@@ -428,15 +440,16 @@ describe("her tab in the selector", () => {
   });
 
   // Delivery 4's deferred minor M4: a browser that didn't open said nothing; «Abrir OpenLen» shows the no-network screen.
-  it("🔴 «Crear un agente» that can't open the browser says so, as «Abrir OpenLen» does", async () => {
+  it("🔴 «Crear un agente» that can't reach your space says so, as «Abrir OpenLen» does", async () => {
     const MARTA = { ...LUCIA, id: "a2", name: "Marta", slug: "marta" };
-    const abrir = vi.spyOn(plataforma, "abrirNavegador").mockRejectedValue(new Error("no browser"));
-    const { botones } = await paint([LUCIA, MARTA]);
+    const { pedir, botones } = await paint([LUCIA, MARTA]);
+    const antes = pedir.getMockImplementation()!;
+    pedir.mockImplementation(async (ruta: string) => (ruta === "/api/space" ? new Response(null, { status: 500 }) : antes(ruta)));
     await act(async () => botones().find((x) => x.hasAttribute("data-agentes"))!.click());
     await act(async () => host.querySelector<HTMLButtonElement>("[data-crear-agente]")!.click());
     await act(async () => {});
     expect(host.textContent).toContain("sinRed");
-    abrir.mockRestore();
+    expect(chatProps.espacio).toBeNull();
   });
 
   it("with no assistant, the app keeps Len's orange", async () => {

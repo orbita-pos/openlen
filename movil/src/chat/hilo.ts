@@ -17,6 +17,8 @@ import { mcpApprovalFrom } from "@/lib/mcp-connectors/approval-card";
 import { splitReplyAtWidgets, type ReplyWidget } from "@/lib/visuals/split-reply";
 import { widgetIdOf } from "@/lib/visuals/widget-id";
 import { createWidgetOffsets } from "@/lib/visuals/widget-offsets";
+import { suggestedAgentOf, suggestedLookOf } from "@/lib/assistants/suggested-look";
+import type { FigureLook } from "@/lib/figure/look";
 
 export type EstadoLocal = "ok" | "enviando" | "noSeEnvio" | "noSeSubio" | "transcribiendo" | "noSeEntendio";
 
@@ -41,6 +43,9 @@ export type ElementoDelHilo =
   | { clave: string; t: number; tipo: "verEnTuPagina" }
   | { clave: string; t: number; tipo: "fallo" }
   | { clave: string; t: number; tipo: "tarjeta"; tarjeta: TarjetaDeLlamada }
+  // Len's `create_assistant` (spec local 2026-11-19-agentes-para-todos, §6.3), as the web's card: the agent file he
+  // wrote and the figure he suggested; tapping it opens the creator on the phone (28/11).
+  | { clave: string; t: number; tipo: "crearAgente"; agent: string | null; look?: FigureLook }
   | { clave: string; t: number; tipo: "llamada"; segundos: number }
   | { clave: string; t: number; tipo: "aviso"; aviso: "sinMicro" | "tope" }
   | { clave: string; t: number; tipo: "dia"; dia: string }
@@ -103,6 +108,14 @@ export function lenRequestRefsOf(actions: StoredChatTurn["actions"] | undefined)
 }
 
 /** What `present` delivered in a turn's cards, only where its route serves it (`deliveredFrom`). */
+/** The last `create_assistant` Len left in a turn (the web's card reads the last one too), or null. */
+export function crearAgenteOf(actions: StoredChatTurn["actions"] | undefined): { agent: string | null; look?: FigureLook } | null {
+  const last = (actions ?? []).filter((a) => a.tool === "create_assistant" && a.status === "done").at(-1);
+  if (!last) return null;
+  const look = suggestedLookOf(last.summary);
+  return { agent: suggestedAgentOf(last.summary).agent, ...(look ? { look } : {}) };
+}
+
 function deliveredOf(actions: StoredChatTurn["actions"] | undefined): DeliveredFile[] {
   return (actions ?? []).filter((a) => a.tool === "present").flatMap((a) => deliveredFrom(a.delivered) ?? []);
 }
@@ -177,6 +190,8 @@ export function hiloDesdeElHistorial(turnos: StoredChatTurn[], ahora: number): E
     if (pedidos.length) salida.push({ clave: `${turno.id}:lenPedidos`, t, tipo: "lenPedidos", refs: pedidos });
     const entregado = deliveredOf(turno.actions);
     if (entregado.length) salida.push({ clave: `${turno.id}:entregado`, t, tipo: "entregado", archivos: entregado });
+    const crear = crearAgenteOf(turno.actions);
+    if (crear) salida.push({ clave: `${turno.id}:crearAgente`, t, tipo: "crearAgente", ...crear });
     if (turno.status === "error") salida.push({ clave: `${turno.id}:fallo`, t, tipo: "fallo" });
     else if (turno.status === "applied" && !turno.noDocChange) salida.push({ clave: `${turno.id}:ver`, t, tipo: "verEnTuPagina" });
   }
@@ -286,6 +301,8 @@ export function elementosDelTurno(v: TurnoEnVivo, t: number): ElementoDelHilo[] 
   if (pedidos.length) s.push({ clave: "vivo:lenPedidos", t, tipo: "lenPedidos", refs: pedidos });
   const entregado = deliveredOf(v.acciones);
   if (entregado.length) s.push({ clave: "vivo:entregado", t, tipo: "entregado", archivos: entregado });
+  const crear = crearAgenteOf(v.acciones);
+  if (crear) s.push({ clave: "vivo:crearAgente", t, tipo: "crearAgente", ...crear });
   v.tarjetas.forEach((tarjeta, i) => s.push({ clave: `vivo:tarjeta:${i}`, t, tipo: "tarjeta", tarjeta }));
   if (v.error) s.push({ clave: "vivo:fallo", t, tipo: "fallo" });
   else if (v.terminado && v.cambioLaPagina) s.push({ clave: "vivo:ver", t, tipo: "verEnTuPagina" });

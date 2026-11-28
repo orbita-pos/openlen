@@ -18,21 +18,25 @@ import { useAtras } from "../atras";
 import "./welcome-creator.css";
 
 type Failure = "name" | "nameTaken" | "projectHas" | "ownerOnly" | "generic";
+/** An agent Len wrote in your space (28/11): its file, and the figure he suggested. */
+export interface AgentToCreate { readonly agent: string | null; readonly look?: FigureLook }
 const FAILURE_OF_CODE: Readonly<Record<string, Failure>> = { name_taken: "nameTaken", project_has_assistant: "projectHas", solo_dueno: "ownerOnly" };
 const CATEGORIES: readonly FigureCategory[] = ["shape", "eyes", "eyewear", "accessory"];
 const seed = () => Math.floor(Math.random() * 0xffffffff);
 
-export function WelcomeCreator({ cliente, projectId, idioma, onCreated, onNotNow }: {
+export function WelcomeCreator({ cliente, projectId, agente, idioma, onCreated, onNotNow }: {
   cliente: ClienteDeOpenLen;
-  /** Her home: the project on screen if it is yours, or your newest. */
-  projectId: string;
+  /** Her home: the project on screen if it is yours, or your newest. Absent with `agente`: its home is your space. */
+  projectId?: string;
+  /** Present: the creator of the agent Len's card offers, not the first welcome. */
+  agente?: AgentToCreate;
   idioma: string;
   onCreated: (id: string) => void;
   onNotNow: () => void;
 }) {
   const t = useTranslations("movil.asistente");
   const [name, setName] = useState("");
-  const [look, setLook] = useState<FigureLook>(() => curatedLook(seed()));
+  const [look, setLook] = useState<FigureLook>(() => agente?.look ?? curatedLook(seed()));
   const [tone, setTone] = useState<AssistantTone>("friendly");
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -47,7 +51,9 @@ export function WelcomeCreator({ cliente, projectId, idioma, onCreated, onNotNow
   const create = async () => {
     setSaving(true);
     setFailure(null);
-    const r = await createAssistantFromPhone(cliente, { projectId, name, look, tone, locale: idioma });
+    const r = await createAssistantFromPhone(cliente, agente
+      ? { ...(agente.agent ? { agentType: agente.agent } : {}), name, look, tone, locale: idioma }
+      : { ...(projectId ? { projectId } : {}), name, look, tone, locale: idioma });
     setSaving(false);
     if (r.ok) { onCreated(r.id); return; }
     setFailure(r.field === "name" ? "name" : (r.error && FAILURE_OF_CODE[r.error]) || "generic");
@@ -58,8 +64,8 @@ export function WelcomeCreator({ cliente, projectId, idioma, onCreated, onNotNow
   return (
     <section className="welcome lm-m lm-marca" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
       <header className="welcome-hero" style={{ background: `radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, ${look.color} 24%, transparent), transparent 72%)` }}>
-        <h1 id="welcome-title">{t("bienvenidaTitulo")}</h1>
-        <p>{t("bienvenidaTexto")}</p>
+        <h1 id="welcome-title">{t(agente ? "agenteTitulo" : "bienvenidaTitulo")}</h1>
+        <p>{t(agente ? "agenteTexto" : "bienvenidaTexto")}</p>
         <LiveFigure look={look} size={132} ask={ask} label={name.trim() || undefined} />
         <button type="button" className="welcome-surprise" style={onHer} onClick={() => setLook(curatedLook(seed()))}>{t("own.creator.surprise")}</button>
       </header>
@@ -102,7 +108,7 @@ export function WelcomeCreator({ cliente, projectId, idioma, onCreated, onNotNow
       </div>
       <footer className="welcome-foot">
         {failure && <p role="alert">{t(`own.errors.${failure}`)}</p>}
-        <button type="button" className="lm-btn lm-sec" data-welcome-not-now="" disabled={saving} onClick={onNotNow}>{t("ahoraNo")}</button>
+        <button type="button" className="lm-btn lm-sec" data-welcome-not-now="" disabled={saving} onClick={onNotNow}>{t(agente ? "cerrar" : "ahoraNo")}</button>
         <button type="button" className="lm-btn lm-pri" data-assistant-done="" style={onHer} disabled={saving || name.trim() === ""} onClick={() => void create()}>{t("own.creator.done")}</button>
       </footer>
     </section>

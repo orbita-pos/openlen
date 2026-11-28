@@ -21,3 +21,6 @@
 .ch-entregado-card{display:flex;flex-direction:column;gap:3px;text-align:left;min-height:44px;padding:10px 14px;border:1px solid var(--c-line);border-radius:14px;background:var(--c-field);color:var(--c-ink);font:inherit;overflow-wrap:anywhere}
 .ch-entregado-card b{font-size:14px}.ch-entregado-card small{font-size:11px;opacity:.75}
 .ch-entregado-card:active,.ch-entregado-card:focus-visible{background:var(--c-qr-bg);outline:2px solid var(--c-line)}
+/* Len's chat in your space (28/11): what to ask him for, while it is empty; his create_assistant card's line. */
+.ch-pista{margin:24px 20px;text-align:center;color:var(--lm-muted);font:400 15px/1.45 Inter,sans-serif}
+.ch-card-txt{margin:4px 8px;font:500 15px/1.4 Inter,sans-serif}
