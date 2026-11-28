@@ -3,8 +3,8 @@
 // and each theme's title and blurb live in `locale/<lang>.json` → `themes.<id>.title|blurb`, as a tool's display record
 // lives under `meta` (`lib/tools/manifest.ts`, whose way of reading these files this copies).
 //
-// The limits are Claude Code's own, read from its binary (2.1.332, the validation of `$.theme.set`) and its published
-// types: the glass (`blur` 0–64, `opacity` 0–1, `tint` a raw colour, default `{ blur: 16, opacity: 0.6 }`), the still
+// The limits follow Claude Code's custom themes, as its published plugin `theme-examples` and its documentation
+// describe them: the glass (`blur` 0–64, `opacity` 0–1, `tint` a raw colour, default `{ blur: 16, opacity: 0.6 }`), the still
 // grounds (`color`, `gradient`, `vector`; none of them with glass; no picture), the palette's colours (raw ones only)
 // and the font (one generic). Where Claude Code's palette is open ("a whole palette"), this one is the closed list
 // `THEME_TOKENS`: nothing a theme says is ever CSS, only numbers, those names and raw colours — they reach the

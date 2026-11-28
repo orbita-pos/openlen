@@ -1,5 +1,5 @@
 /**
- * THE CONNECTOR TOOLS DELTA — what Claude Code does when the tools change mid-conversation (in 2.1.330: a message that
+ * THE CONNECTOR TOOLS DELTA — what Claude Code does when the tools change mid-conversation (a message that
  * names the tools that became available, the ones no longer available and the ones back, never a silent change of the
  * declarations), for the tools a person's connectors give a turn (lib/mcp-connectors/turn.ts): a server signs in or is
  * removed, a sign-in lapses, the project is shared and they all go. Those change only between turns, and the

@@ -2,7 +2,7 @@
 // loses fur layers and resolution before it loses smoothness, down to the lowest tier, and stays there however slow.
 // Slowness never takes her figure away (11/11, after real turns: a busy page — her answer arriving, React in
 // development, a page loading beside her — made a healthy figure go flat for the rest of the visit). OpenAI's figures
-// do the same (Codex 26.1103): frame times are telemetry there, and only a real failure — a lost context, an error
+// do the same: frame times are telemetry there, and only a real failure — a lost context, an error
 // drawing — falls back to the still image. Pure: the engine measures, this decides.
 //
 // What "slow" means matters more than the thresholds. The time between two frames is the SCREEN's pace before it
