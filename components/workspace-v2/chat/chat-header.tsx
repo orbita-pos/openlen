@@ -8,7 +8,7 @@
 // como el /memory de Claude Code, que sólo abre los ficheros.
 
 import { useTranslations } from "next-intl";
-import { Minimize2, PanelLeft, PictureInPicture2, X } from "lucide-react";
+import { Minimize2, PanelLeft, PanelLeftOpen, PictureInPicture2, X } from "lucide-react";
 
 import { ScheduledTasksMenu, type ScheduledTasks } from "./scheduled-tasks-menu";
 import type { ChatLayout } from "./use-chat-version";
@@ -20,7 +20,12 @@ export function ChatHeader({
   closeLabel,
   noFloat = false,
   scheduled,
+  onShowChats,
+  showChatsLabel,
 }: {
+  /** The «Chats» column is hidden: this shows it again (absent while it shows). */
+  onShowChats?: () => void;
+  showChatsLabel?: string;
   /** The project's scheduled tasks: the clock shows only when there are some. */
   scheduled?: ScheduledTasks;
   /** Anclado, flotante o minimizado (del mock). */
@@ -35,7 +40,19 @@ export function ChatHeader({
   const t = useTranslations("panelsChat");
 
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1.5 border-b bd pl-4 pr-2.5 text-[13px]">
+    <div className={`flex h-11 shrink-0 items-center gap-1.5 border-b bd ${onShowChats ? "pl-2" : "pl-4"} pr-2.5 text-[13px]`}>
+      {onShowChats && (
+        <button
+          type="button"
+          data-chat-sidebar-show=""
+          onClick={onShowChats}
+          aria-label={showChatsLabel}
+          title={showChatsLabel}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
+        >
+          <PanelLeftOpen size={15} />
+        </button>
+      )}
       {/* Una sola frase con la parte en negrita marcada: el orden lo pone cada
           idioma («Chat con Len», «Len とチャット»). */}
       <span className="fg-muted">

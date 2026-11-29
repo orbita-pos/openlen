@@ -1,15 +1,19 @@
 "use client";
 
-// THE «CHATS» LIST (spec local 2026-11-28-varios-chats-como-claude-code), like Claude Code's sessions: ✎ a new chat
-// first, then each chat — its short title (or «Chat nuevo»), when it was last active, a dot while it works —, the open
-// one marked. «…» per row: rename in place (Enter saves, Esc cancels) and delete (asked first; a chat Len is working
-// in says so). Collapsible, so it never takes the chat's room.
+// THE «CHATS» SIDEBAR (spec local 2026-11-28-varios-chats-como-claude-code), like Claude Code's and Gemini's session
+// sidebar (Jesús, 29/11: «deben de estar en el sidebar a lado»): a column beside the chat, ✎ a new chat on top, then each
+// chat — its short title (or «Chat nuevo»), when it was last active, a dot while it works —, the open one marked. «…» per
+// row: rename in place (Enter saves, Esc cancels) and delete (asked first; a chat Len is working in says so). It hides
+// with its own button and the chat's header opens it again.
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight, MoreHorizontal, SquarePen } from "lucide-react";
+import { MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
 
 import { useMandoDesplegable } from "../use-mando-desplegable";
 import type { ChatSessionView } from "./use-chat-sessions";
+
+/** The column's width, added to the chat panel's own (never taken from it). */
+export const CHATS_SIDEBAR_WIDTH = 240;
 
 export function ChatSessionsList({
   sessions,
@@ -18,6 +22,7 @@ export function ChatSessionsList({
   onCreate,
   onRename,
   onDelete,
+  onHide,
   relativeTime,
 }: {
   readonly sessions: readonly ChatSessionView[] | null;
@@ -26,13 +31,14 @@ export function ChatSessionsList({
   readonly onCreate: () => void;
   readonly onRename: (id: string, title: string) => Promise<void>;
   readonly onDelete: (id: string) => Promise<"ok" | "busy" | "error">;
+  /** Hides the column (the chat's header shows it again). */
+  readonly onHide: () => void;
   readonly relativeTime: (ms: number) => string;
 }) {
   const t = useTranslations("panelsChat");
-  const [folded, setFolded] = useState(false);
   return (
-    <section className="shrink-0 border-b bd px-2 py-1.5 text-[13px]" data-chat-sessions="">
-      <div className="flex items-center gap-1">
+    <nav className="flex h-full min-h-0 flex-col text-[13px]" data-chat-sessions="" aria-label={t("chats.title")}>
+      <div className="flex h-11 shrink-0 items-center gap-1 px-2">
         <button
           type="button"
           data-chat-new=""
@@ -44,18 +50,18 @@ export function ChatSessionsList({
         </button>
         <button
           type="button"
-          onClick={() => setFolded((f) => !f)}
-          aria-expanded={!folded}
-          aria-label={t("chats.title")}
-          title={t("chats.title")}
-          className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] fg-muted hover:bg-elev hover:fg"
+          data-chat-sidebar-hide=""
+          onClick={onHide}
+          aria-label={t("chats.hide")}
+          title={t("chats.hide")}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
         >
-          {t("chats.title")}
-          {folded ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          <PanelLeftClose size={15} />
         </button>
       </div>
-      {!folded && sessions && sessions.length > 0 && (
-        <ul className="mt-0.5 max-h-[38vh] overflow-y-auto" role="list">
+      <p className="px-4 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide fg-faint">{t("chats.title")}</p>
+      {sessions && sessions.length > 0 && (
+        <ul className="nice-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
           {sessions.map((s) => (
             <ChatRow
               key={s.id}
@@ -69,7 +75,7 @@ export function ChatSessionsList({
           ))}
         </ul>
       )}
-    </section>
+    </nav>
   );
 }
 

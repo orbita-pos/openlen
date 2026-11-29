@@ -1118,6 +1118,8 @@
     "deleteConfirm": "¿Borrar este chat? No se puede deshacer.",
     "busy": "Len está trabajando en este chat. Espera a que termine.",
     "failed": "No se pudo. Inténtalo de nuevo.",
-    "working": "Trabajando"
+    "working": "Trabajando",
+    "hide": "Ocultar chats",
+    "show": "Mostrar chats"
   }
 }

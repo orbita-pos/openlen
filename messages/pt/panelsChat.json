@@ -1118,6 +1118,8 @@
     "deleteConfirm": "Apagar este chat? Não dá para desfazer.",
     "busy": "O Len está trabalhando neste chat. Espere ele terminar.",
     "failed": "Não deu certo. Tente de novo.",
-    "working": "Trabalhando"
+    "working": "Trabalhando",
+    "hide": "Ocultar chats",
+    "show": "Mostrar chats"
   }
 }

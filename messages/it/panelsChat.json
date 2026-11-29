@@ -1118,6 +1118,8 @@
     "deleteConfirm": "Eliminare questa chat? Non si può annullare.",
     "busy": "Len sta lavorando in questa chat. Aspetta che finisca.",
     "failed": "Non è andata. Riprova.",
-    "working": "Al lavoro"
+    "working": "Al lavoro",
+    "hide": "Nascondi chat",
+    "show": "Mostra chat"
   }
 }

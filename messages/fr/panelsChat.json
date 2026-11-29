@@ -1118,6 +1118,8 @@
     "deleteConfirm": "Supprimer ce chat ? C’est définitif.",
     "busy": "Len travaille dans ce chat. Attends qu’il ait fini.",
     "failed": "Ça n’a pas marché. Réessaie.",
-    "working": "En cours"
+    "working": "En cours",
+    "hide": "Masquer les chats",
+    "show": "Afficher les chats"
   }
 }

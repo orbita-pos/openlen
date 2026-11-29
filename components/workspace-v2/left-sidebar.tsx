@@ -26,7 +26,8 @@ import { useIsMobile } from "./use-is-mobile";
 import { NewChatPanel } from "./chat/new-chat-panel";
 import type { IncomingMention } from "@/lib/mentions/types";
 import type { PendingAttachments } from "./chat/use-agent-chat";
-import { CHAT_WIDTH_DEFAULT, setChatLayout, useChatLayout, useChatVersion, useChatWidth } from "./chat/use-chat-version";
+import { CHAT_WIDTH_DEFAULT, setChatLayout, useChatLayout, useChatsSidebarOpen, useChatVersion, useChatWidth } from "./chat/use-chat-version";
+import { CHATS_SIDEBAR_WIDTH } from "./chat/chat-sessions-list";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { PastePanel } from "./panels/paste-panel";
 import type { SitePageSummary } from "@/lib/projects/site-pages";
@@ -430,6 +431,9 @@ export function LeftSidebar({
   const chatOut = newChat && chatLayout !== "docked" && !isMobileLayout && !fillWidth;
   const filling = Boolean(fillWidth) && newChat && !isMobileLayout;
   const [chatWidth, setChatWidth] = useChatWidth();
+  // The «Chats» column beside the chat adds its width to the panel: the chat keeps the width it had.
+  const chatsSidebarOpen = useChatsSidebarOpen();
+  const panelWidth = chatWidth + (chatsSidebarOpen ? CHATS_SIDEBAR_WIDTH : 0);
   const [dragging, setDragging] = useState(false);
   const dragFrom = useRef<{ x: number; w: number } | null>(null);
   const startDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -552,7 +556,7 @@ export function LeftSidebar({
       </div>
       <div
         className={`${newChat ? "relative" : "w-[272px]"} max-md:w-auto max-md:flex-1 ${filling ? "flex-1" : "shrink-0"} flex flex-col min-w-0`}
-        style={chatOut ? { width: 0 } : newChat && !isMobileLayout && !filling ? { width: chatWidth } : undefined}
+        style={chatOut ? { width: 0 } : newChat && !isMobileLayout && !filling ? { width: panelWidth } : undefined}
       >
       {newChat && !isMobileLayout && !chatOut && !filling && (
         // El borde del chat se estira: invisible hasta que pasas por encima.

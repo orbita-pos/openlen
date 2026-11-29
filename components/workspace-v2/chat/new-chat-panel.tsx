@@ -20,6 +20,7 @@ import {
 } from "react";
 import type { MenuSkill } from "./skill-menu";
 import { useTranslations } from "next-intl";
+import { PanelLeftOpen } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import { CaraDeLen } from "@/components/llamada/cara-de-len";
@@ -37,7 +38,7 @@ import { SecretDialog } from "./secret-dialog";
 import { functionSecretsAvailable } from "@/lib/workspace-v2/function-secrets-request";
 import type { FoundSecret } from "@/lib/apps/env/secret-patterns";
 import { ChatHeader } from "./chat-header";
-import { ChatSessionsList } from "./chat-sessions-list";
+import { CHATS_SIDEBAR_WIDTH, ChatSessionsList } from "./chat-sessions-list";
 import { useChatSessions, type ChatSessions } from "./use-chat-sessions";
 import { ScheduledTasksMenu } from "./scheduled-tasks-menu";
 import { inicialDe, LenTurn, UserMessage } from "./chat-turn";
@@ -48,7 +49,7 @@ import { useAgentChat, type PendingAttachments } from "./use-agent-chat";
 import { useMentionIndex } from "./use-mention-index";
 import type { IncomingMention } from "@/lib/mentions/types";
 import { useScheduledTasks } from "./use-scheduled-tasks";
-import { setChatLayout, useChatLayout, useFloatBox, type FloatBox } from "./use-chat-version";
+import { setChatLayout, setChatsSidebarOpen, useChatLayout, useChatsSidebarOpen, useFloatBox, type FloatBox } from "./use-chat-version";
 import type { LiveStatus } from "./live-status";
 import { subagentsLive } from "./subagents-live";
 import { useIsMobile } from "../use-is-mobile";
@@ -428,6 +429,12 @@ function AgentChatView({
   const flotante = layout === "floating";
   const [historiaAbierta, setHistoriaAbierta] = useState(false);
   const plegado = flotante && !historiaAbierta;
+  // The «Chats» column: remembered on a computer, closed by default on a phone (it would cover the chat).
+  const chatsSidebarStored = useChatsSidebarOpen();
+  const [chatsOnPhone, setChatsOnPhone] = useState(false);
+  const sidebarShown = !plegado && (isMobile ? chatsOnPhone : chatsSidebarStored);
+  const showChats = () => (isMobile ? setChatsOnPhone(true) : setChatsSidebarOpen(true));
+  const hideChats = () => (isMobile ? setChatsOnPhone(false) : setChatsSidebarOpen(false));
   // Sólo avisa de un turno que se vio correr en esta pestaña: el último de una
   // charla vieja, al recargar, no es noticia.
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
@@ -560,9 +567,9 @@ function AgentChatView({
   });
   const herFigureOn = !figurePaused && !plegado;
 
-  const body = (
+  const chatColumn = (
     <div
-      className={`nc relative flex h-full min-h-0 flex-col bg-side ${flotante ? "rounded-[22px]" : ""} ${assistant ? "assistant-tint" : ""}`}
+      className={`nc relative flex h-full min-h-0 flex-col bg-side ${flotante && !sidebarShown ? "rounded-[22px]" : ""} ${assistant ? "assistant-tint" : ""}`}
       // Her color tints her chat (§2.4): her owner's bubbles, the send button and this header (tokens.css).
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
@@ -573,6 +580,18 @@ function AgentChatView({
         // only what she scheduled (spec local 2026-11-19-agentes-para-todos, §6.4), and shows only when there is something.
         // Her figure heads the chat, alive, the only live one of the screen; under it her name and what she is doing.
         <div className="relative flex shrink-0 flex-col items-center px-4 pb-3 pt-4 text-center" data-assistant-header="">
+          {!sidebarShown && (
+            <button
+              type="button"
+              data-chat-sidebar-show=""
+              onClick={showChats}
+              aria-label={t("chats.show")}
+              title={t("chats.show")}
+              className="absolute left-3 top-3 grid h-7 w-7 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
+            >
+              <PanelLeftOpen size={15} />
+            </button>
+          )}
           <div className="absolute right-3 top-3">
             <ScheduledTasksMenu scheduled={scheduled} agentName={assistant.name} />
           </div>
@@ -590,17 +609,8 @@ function AgentChatView({
           closeLabel={tSidebar("sidebar.collapsePanel")}
           noFloat={centered}
           scheduled={scheduled}
-        />
-      )}
-      {!plegado && (
-        <ChatSessionsList
-          sessions={chats.sessions}
-          current={chats.open.id}
-          onOpen={(id) => void chats.openChat(id)}
-          onCreate={() => void chats.create()}
-          onRename={chats.rename}
-          onDelete={chats.remove}
-          relativeTime={relativeTime}
+          onShowChats={sidebarShown ? undefined : showChats}
+          showChatsLabel={t("chats.show")}
         />
       )}
       {equipo.compartido && !plegado && !assistant && (
@@ -827,6 +837,42 @@ function AgentChatView({
           chat.setImageModalOpen(false);
         }}
       />
+    </div>
+  );
+
+  // THE «CHATS» COLUMN beside the chat (Jesús, 29/11: «deben de estar en el sidebar a lado»), like Claude Code's and
+  // Gemini's session sidebar. Its width is added to the panel's (left-sidebar.tsx), never taken from the chat; on a
+  // phone it opens over the chat and closes when a chat is picked.
+  const body = (
+    <div className={`relative flex h-full min-h-0 bg-side ${flotante ? "overflow-hidden rounded-[22px]" : ""}`}>
+      {sidebarShown && (
+        <>
+          {isMobile && <button type="button" aria-label={t("chats.hide")} className="absolute inset-0 z-20 bg-black/30" onClick={hideChats} />}
+          <aside
+            data-chats-sidebar=""
+            style={isMobile ? undefined : { width: CHATS_SIDEBAR_WIDTH }}
+            className={isMobile ? "absolute inset-y-0 left-0 z-30 w-[82%] max-w-[300px] border-r bd bg-side shadow-xl" : "shrink-0 border-r bd"}
+          >
+            <ChatSessionsList
+              sessions={chats.sessions}
+              current={chats.open.id}
+              onOpen={(id) => {
+                void chats.openChat(id);
+                if (isMobile) hideChats();
+              }}
+              onCreate={() => {
+                void chats.create();
+                if (isMobile) hideChats();
+              }}
+              onRename={chats.rename}
+              onDelete={chats.remove}
+              onHide={hideChats}
+              relativeTime={relativeTime}
+            />
+          </aside>
+        </>
+      )}
+      <div className="h-full min-w-0 flex-1">{chatColumn}</div>
     </div>
   );
 

@@ -130,6 +130,49 @@ export function useChatLayout(): ChatLayout {
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// LA COLUMNA «CHATS» A UN LADO (spec local 2026-11-28-varios-chats-como-claude-code; Jesús, 29/11: «deben de estar en
+// el sidebar a lado»), como la barra de sesiones de Claude Code y la de Gemini: abierta de entrada, se oculta con su
+// botón y se recuerda en este navegador. La leen el panel (la pinta) y la barra lateral (suma su ancho al del chat).
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CHATS_SIDEBAR_KEY = "ol:chats-sidebar";
+const chatsSidebarListeners = new Set<() => void>();
+let chatsSidebarValue: boolean | null = null;
+
+function readChatsSidebar(): boolean {
+  if (chatsSidebarValue !== null) return chatsSidebarValue;
+  try {
+    chatsSidebarValue = window.localStorage.getItem(CHATS_SIDEBAR_KEY) !== "closed";
+  } catch {
+    chatsSidebarValue = true;
+  }
+  return chatsSidebarValue;
+}
+
+export function setChatsSidebarOpen(open: boolean): void {
+  chatsSidebarValue = open;
+  try {
+    window.localStorage.setItem(CHATS_SIDEBAR_KEY, open ? "open" : "closed");
+  } catch {
+    // Sólo para esta carga.
+  }
+  chatsSidebarListeners.forEach((l) => l());
+}
+
+export function useChatsSidebarOpen(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      chatsSidebarListeners.add(l);
+      return () => {
+        chatsSidebarListeners.delete(l);
+      };
+    },
+    readChatsSidebar,
+    () => true,
+  );
+}
+
 /** La caja del chat flotante: dónde y de qué tamaño. */
 export interface FloatBox {
   readonly x: number;

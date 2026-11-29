@@ -1118,6 +1118,8 @@
     "deleteConfirm": "Diesen Chat löschen? Das lässt sich nicht rückgängig machen.",
     "busy": "Len arbeitet gerade in diesem Chat. Warte, bis er fertig ist.",
     "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
-    "working": "Arbeitet"
+    "working": "Arbeitet",
+    "hide": "Chats ausblenden",
+    "show": "Chats einblenden"
   }
 }

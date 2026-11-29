@@ -43,6 +43,7 @@ function lista(o: Partial<Parameters<typeof ChatSessionsList>[0]> = {}) {
     onCreate: vi.fn(),
     onRename: vi.fn(async () => {}),
     onDelete: vi.fn(async (): Promise<"ok" | "busy" | "error"> => "ok"),
+    onHide: vi.fn(),
     relativeTime: () => "ahora",
     ...o,
   };
@@ -73,6 +74,15 @@ describe("ChatSessionsList", () => {
     expect(props.onOpen).toHaveBeenCalledWith("b");
     act(() => (host.querySelector("[data-chat-new]") as HTMLButtonElement).click());
     expect(props.onCreate).toHaveBeenCalled();
+  });
+
+  // Jesús, 29/11: the chats live in a column beside the chat, like Claude Code's sidebar — it hides with its own button.
+  it("the column's button hides it, and every chat is listed (no folding)", () => {
+    const { host, props } = lista();
+    expect(host.querySelector("[data-chat-sessions]")?.tagName).toBe("NAV");
+    act(() => (host.querySelector("[data-chat-sidebar-hide]") as HTMLButtonElement).click());
+    expect(props.onHide).toHaveBeenCalled();
+    expect(filas(host)).toHaveLength(2);
   });
 
   it("a working chat shows the dot", () => {

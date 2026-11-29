@@ -1118,6 +1118,8 @@
     "deleteConfirm": "Deze chat verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "busy": "Len is bezig in deze chat. Wacht tot hij klaar is.",
     "failed": "Dat lukte niet. Probeer het opnieuw.",
-    "working": "Bezig"
+    "working": "Bezig",
+    "hide": "Chats verbergen",
+    "show": "Chats tonen"
   }
 }

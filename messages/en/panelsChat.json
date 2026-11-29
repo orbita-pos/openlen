@@ -1118,6 +1118,8 @@
     "deleteConfirm": "Delete this chat? This can't be undone.",
     "busy": "Len is working in this chat. Wait until it finishes.",
     "failed": "That didn't work. Try again.",
-    "working": "Working"
+    "working": "Working",
+    "hide": "Hide chats",
+    "show": "Show chats"
   }
 }
