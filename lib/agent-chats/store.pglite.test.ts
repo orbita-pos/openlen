@@ -57,6 +57,26 @@ describe("agent chats store", () => {
     expect((await store.fallbackChat(LEN, "u1")).id).toBe("person");
   });
 
+  it("findFallbackChat only reads: none is null and nothing is created", async () => {
+    await chat({ id: "server", lastActive: 8, lastPerson: null });
+    expect(await store.findFallbackChat(LEN)).toBeNull();
+    expect(await store.listChats(LEN)).toHaveLength(1);
+    await chat({ id: "person", lastActive: 2, lastPerson: 2 });
+    expect((await store.findFallbackChat(LEN))!.id).toBe("person");
+  });
+
+  it("resolveChat: a named chat must be that owner's; none named is the fallback", async () => {
+    await chat({ id: "len", lastActive: 1, lastPerson: 1 });
+    await chat({ id: "hers", lastActive: 2, assistantId: "x" });
+    await chat({ id: "gone", lastActive: 3, deleted: true });
+    expect((await store.resolveChat(LEN, "len", "u1"))!.id).toBe("len");
+    expect(await store.resolveChat(LEN, "hers", "u1")).toBeNull();
+    expect(await store.resolveChat({ projectId: "p1", assistantId: "x" }, "len", "u1")).toBeNull();
+    expect(await store.resolveChat(LEN, "gone", "u1")).toBeNull();
+    expect(await store.resolveChat(LEN, "nope", "u1")).toBeNull();
+    expect((await store.resolveChat(LEN, undefined, "u1"))!.id).toBe("len");
+  });
+
   it("fallback creates one when there is none", async () => {
     await chat({ id: "server", lastActive: 8, lastPerson: null });
     const c = await store.fallbackChat(LEN, "u1");

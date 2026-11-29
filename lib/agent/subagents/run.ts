@@ -130,9 +130,9 @@ export interface SubagentRunStore {
   /** A settled run runs again, as `personId` (who woke it): true only for the call that reopened it. */
   reopenRun(id: string, personId: string): Promise<boolean>;
   /** Len's children: the runs of the project's current conversation, with only what his list needs. */
-  runsOfCurrentConversation(projectId: string): Promise<ConversationRun[]>;
+  runsOfCurrentConversation(projectId: string, chatRowId: string): Promise<ConversationRun[]>;
   /** One of them, whole (its transcript); null when it is not his. */
-  runOfCurrentConversation(projectId: string, id: string): Promise<SubagentRunRow | null>;
+  runOfCurrentConversation(projectId: string, chatRowId: string, id: string): Promise<SubagentRunRow | null>;
   /** Phase 4: an isolated child's copy, and how it came back. */
   setWorktree?(id: string, w: AgentWorktree): Promise<void>;
   setWorktreeOutcome?(id: string, o: WorktreeOutcome): Promise<void>;
@@ -731,7 +731,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
 
   /** Len's message for one of his children: into its inbox if it works, or it wakes from its transcript. */
   async function resume(id: string, texts: readonly string[]): Promise<SendResult> {
-    const first = await io.store.runOfCurrentConversation(ctx.projectId, id);
+    const first = await io.store.runOfCurrentConversation(ctx.projectId, ctx.chatRowId, id);
     if (!first) return { ok: false, code: "unavailable", message: unavailableError(id) };
     // A hidden type (the «Crear» card's creator) reports to whoever launched it, never to Len: woken by a message it
     // would run without its output schema and its hand-back, and the card would never hear.
@@ -784,7 +784,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     try { if (w) await io.store.setWorktree?.(id, w); }
     catch (error) { if (w) await discardUnused(id, w, first.description); await failUnstarted(id, first); release(ctx.projectId, id); throw error; }
     // Read again now that it is ours: what a stop kept in its transcript while this message was on its way.
-    const row = (await io.store.runOfCurrentConversation(ctx.projectId, id).catch(() => null)) ?? first;
+    const row = (await io.store.runOfCurrentConversation(ctx.projectId, ctx.chatRowId, id).catch(() => null)) ?? first;
     const transcript = (row.transcript as Message[] | null) ?? [];
     // A run saved before its task was kept in its transcript (phase 1 kept only its own messages, which open with its
     // first answer), or cut before its first save: its task goes first, as it started. Without an <original_task>: what
@@ -831,7 +831,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
   }
 
   /** Whether `id` is one of Len's children: a run of the project's current conversation. */
-  const ofThisConversation = async (id: string) => (await io.store.runsOfCurrentConversation(ctx.projectId)).some((r) => r.id === id);
+  const ofThisConversation = async (id: string) => (await io.store.runsOfCurrentConversation(ctx.projectId, ctx.chatRowId)).some((r) => r.id === id);
 
   /** Phase 4: whether this run works in its own copy — asked by the call or by its type's file, dropped (and logged)
    *  for a child that can't write, without git, or without the copy's parts. */
@@ -962,7 +962,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       return isLive(ctx.projectId, id) && (await ofThisConversation(id)) && stop(id);
     },
     async list() {
-      return (await io.store.runsOfCurrentConversation(ctx.projectId)).map((r) => ({
+      return (await io.store.runsOfCurrentConversation(ctx.projectId, ctx.chatRowId)).map((r) => ({
         id: r.id,
         label: r.description,
         status: isLive(ctx.projectId, r.id) ? ("running" as const) : ("inactive" as const),

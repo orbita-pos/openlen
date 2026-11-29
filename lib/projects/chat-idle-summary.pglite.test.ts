@@ -28,7 +28,7 @@ vi.mock("@/lib/db", async () => {
   };
 });
 
-const { clearPendingIdleSummaries, isLastModelTurn, promoteIdleSummary, savePendingIdleSummary, startNewConversation, turnosParaElHistorial } = await import("./chat");
+const { clearPendingIdleSummaries, isLastModelTurn, promoteIdleSummary, savePendingIdleSummary, turnosParaElHistorial } = await import("./chat");
 
 const T0 = Date.UTC(2026, 10, 13, 9, 0, 0);
 const transcriptOf = (answer: string) => ({ mensajes: [{ role: "assistant", content: answer }], leidos: [] });
@@ -52,7 +52,7 @@ async function row(o: { id: string; minute: number; transcript?: unknown; conver
       `ask ${o.id}`,
       o.status ?? "applied",
       new Date(T0 + o.minute * 60_000),
-      o.conversation ?? null,
+      o.conversation ?? "c0",
       o.transcript === undefined ? null : JSON.stringify(o.transcript),
       o.compaction === undefined ? null : JSON.stringify(o.compaction),
     ],
@@ -85,11 +85,11 @@ beforeEach(async () => {
 
 describe("a summary written while idle waits on its row", () => {
   it("is saved next to the transcript, and the history still sends the conversation whole", async () => {
-    const before = historialDesdeLaBase(await turnosParaElHistorial("p1"));
+    const before = historialDesdeLaBase(await turnosParaElHistorial("p1", "c0"));
     await savePendingIdleSummary("p1", "t2", PENDING);
     expect((await stored("t2")).transcript).toMatchObject({ idleSummary: PENDING, mensajes: [{ role: "assistant", content: "second" }] });
     expect((await stored("t2")).compaction).toBeNull();
-    const rows = await turnosParaElHistorial("p1");
+    const rows = await turnosParaElHistorial("p1", "c0");
     expect(rows).toHaveLength(2);
     expect(historialDesdeLaBase(rows)).toEqual(before);
   });
@@ -112,26 +112,26 @@ describe("a summary written while idle waits on its row", () => {
 describe("a cold turn promotes the summary that was waiting", () => {
   it("the row gets the mark, the pending copy goes, and the history starts at the summary", async () => {
     await savePendingIdleSummary("p1", "t2", PENDING);
-    expect(await promoteIdleSummary("p1")).toBe(true);
+    expect(await promoteIdleSummary("p1", "c0")).toBe(true);
     expect((await stored("t2")).compaction).toEqual(MARK);
     expect((await stored("t2")).transcript).not.toHaveProperty("idleSummary");
-    const rows = await turnosParaElHistorial("p1");
+    const rows = await turnosParaElHistorial("p1", "c0");
     expect(rows).toHaveLength(1);
     const history = historialDesdeLaBase(rows);
     expect(history).toHaveLength(1);
     expect(history[0]!.content).toContain(SUMMARY_OPEN_TAG);
     // Nothing left to promote.
-    expect(await promoteIdleSummary("p1")).toBe(false);
+    expect(await promoteIdleSummary("p1", "c0")).toBe(false);
   });
 
   it("nothing waiting: nothing changes", async () => {
-    expect(await promoteIdleSummary("p1")).toBe(false);
-    expect(await turnosParaElHistorial("p1")).toHaveLength(2);
+    expect(await promoteIdleSummary("p1", "c0")).toBe(false);
+    expect(await turnosParaElHistorial("p1", "c0")).toHaveLength(2);
   });
 
   it("a summary waiting on a row that is no longer the last turn is not promoted", async () => {
     await savePendingIdleSummary("p1", "t1", PENDING);
-    expect(await promoteIdleSummary("p1")).toBe(false);
+    expect(await promoteIdleSummary("p1", "c0")).toBe(false);
     expect((await stored("t1")).compaction).toBeNull();
     expect((await stored("t1")).transcript).toMatchObject({ idleSummary: PENDING });
   });
@@ -141,23 +141,23 @@ describe("a cold turn promotes the summary that was waiting", () => {
     await row({ id: "pub-1", minute: 20 });
     await row({ id: "state", minute: 21, transcript: { mensajes: [], leidos: [], planMode: true } });
     await row({ id: "working", minute: 22, transcript: { ...transcriptOf("…"), partial: true }, status: "en_curso" });
-    expect(await promoteIdleSummary("p1")).toBe(true);
-    const history = historialDesdeLaBase(await turnosParaElHistorial("p1"));
+    expect(await promoteIdleSummary("p1", "c0")).toBe(true);
+    const history = historialDesdeLaBase(await turnosParaElHistorial("p1", "c0"));
     expect(history[0]!.content).toContain(SUMMARY_OPEN_TAG);
     expect(history.map((m) => m.content)).toContain("ask pub-1");
   });
 
-  it("after «start from scratch» the old conversation's summary is not promoted into the new one", async () => {
+  it("a new chat does not promote the old chat's summary", async () => {
     await savePendingIdleSummary("p1", "t2", PENDING);
-    await startNewConversation("p1");
-    expect(await promoteIdleSummary("p1")).toBe(false);
+    // «Start from scratch» is a new chat: another id (spec local 2026-11-28-varios-chats-como-claude-code).
+    expect(await promoteIdleSummary("p1", "c1")).toBe(false);
     expect((await stored("t2")).compaction).toBeNull();
   });
 
   it("the assistant's conversation promotes its own, not the project chat's", async () => {
     await row({ id: "luc1", minute: 5, transcript: transcriptOf("hola"), conversation: "assistant:a1" });
     await savePendingIdleSummary("p1", "luc1", PENDING);
-    expect(await promoteIdleSummary("p1")).toBe(false);
+    expect(await promoteIdleSummary("p1", "c0")).toBe(false);
     expect(await promoteIdleSummary("p1", "assistant:a1")).toBe(true);
     expect((await stored("luc1")).compaction).toEqual(MARK);
     expect((await stored("t2")).compaction).toBeNull();
@@ -165,8 +165,8 @@ describe("a cold turn promotes the summary that was waiting", () => {
 
   it("something waiting that is not a mark is never promoted", async () => {
     await pg.query(`update "projectChatMessages" set "transcript" = jsonb_set("transcript", '{idleSummary}', '{"mark":{"trigger":"idle"},"writtenAt":"x"}'::jsonb) where "id" = 't2'`);
-    expect(await promoteIdleSummary("p1")).toBe(false);
-    expect(await turnosParaElHistorial("p1")).toHaveLength(2);
+    expect(await promoteIdleSummary("p1", "c0")).toBe(false);
+    expect(await turnosParaElHistorial("p1", "c0")).toHaveLength(2);
   });
 });
 
@@ -183,7 +183,7 @@ describe("written while idle, ignored while warm, applied cold, and the turn aft
     await pg.query(`delete from "projectChatMessages"`);
     const first = { mensajes: [...reads(1), { role: "assistant", content: "Hecho." }], leidos: [], memoria: "Contents of /LEN.md: be brief", memoriaHuellas: { "/LEN.md": "abc" }, skillsLoaded: ["game-development"], contexto: "CONTEXT 1" };
     await row({ id: "a1", minute: 0, transcript: first });
-    const before = historialDesdeLaBase(await turnosParaElHistorial("p1"));
+    const before = historialDesdeLaBase(await turnosParaElHistorial("p1", "c0"));
 
     // The timer fires: the request is what the turn sent, and its summary waits on the row.
     let asked: Message[] = [];
@@ -195,7 +195,7 @@ describe("written while idle, ignored while warm, applied cold, and the turn aft
         transcriptLength: first.mensajes.length,
         minTokens: 1_000,
         // The real question, against the real row.
-        stillCurrent: () => isLastModelTurn("p1", null, "a1"),
+        stillCurrent: () => isLastModelTurn("p1", "c0", "a1"),
         canAfford: async () => true,
         summarize: async (request) => ((asked = request), { text: "## Primary Request and Intent\n- read six files", usage: null }),
         charge: async () => {},
@@ -207,11 +207,11 @@ describe("written while idle, ignored while warm, applied cold, and the turn aft
     expect(asked.slice(0, -1)).toEqual([...HEAD, ...before].slice(0, asked.length - 1));
 
     // While warm: the conversation goes on whole, byte for byte.
-    expect(historialDesdeLaBase(await turnosParaElHistorial("p1"))).toEqual(before);
+    expect(historialDesdeLaBase(await turnosParaElHistorial("p1", "c0"))).toEqual(before);
 
     // A turn comes back cold: it starts from the summary, and nothing of the row is believed to be in view.
-    expect(await promoteIdleSummary("p1")).toBe(true);
-    const coldRows = await turnosParaElHistorial("p1");
+    expect(await promoteIdleSummary("p1", "c0")).toBe(true);
+    const coldRows = await turnosParaElHistorial("p1", "c0");
     const sentByColdTurn = historialDesdeLaBase(coldRows);
     expect(sentByColdTurn[0]!.content).toContain(SUMMARY_OPEN_TAG);
     expect(sentByColdTurn.length).toBeLessThan(before.length);
@@ -221,7 +221,7 @@ describe("written while idle, ignored while warm, applied cold, and the turn aft
 
     // And the turn after it starts with the very bytes the cold turn sent.
     await row({ id: "a2", minute: 180, transcript: { mensajes: [{ role: "assistant", content: "Sigo." }], leidos: [], contexto: "CONTEXT 2" } });
-    const next = historialDesdeLaBase(await turnosParaElHistorial("p1"));
+    const next = historialDesdeLaBase(await turnosParaElHistorial("p1", "c0"));
     expect(next.slice(0, sentByColdTurn.length)).toEqual(sentByColdTurn);
   });
 });
@@ -230,24 +230,24 @@ describe("written while idle, ignored while warm, applied cold, and the turn aft
 // still the conversation's last model turn?
 describe("isLastModelTurn", () => {
   it("the last finished turn with messages is; an older one is not", async () => {
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(true);
-    expect(await isLastModelTurn("p1", null, "t1")).toBe(false);
+    expect(await isLastModelTurn("p1", "c0", "t2")).toBe(true);
+    expect(await isLastModelTurn("p1", "c0", "t1")).toBe(false);
   });
 
   it("a published note behind it changes nothing; a newer turn does", async () => {
     await row({ id: "pub-1", minute: 20 });
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(true);
+    expect(await isLastModelTurn("p1", "c0", "t2")).toBe(true);
     await row({ id: "t3", minute: 30, transcript: transcriptOf("third") });
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(false);
+    expect(await isLastModelTurn("p1", "c0", "t2")).toBe(false);
   });
 
   // Len Watch works in a copy and writes its row in the parent's chat: its turn does not cancel the parent's timer.
   it("not while another turn of the conversation is running: its row will come after this one", async () => {
     await row({ id: "watch-1", minute: 30, status: "en_curso" });
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(false);
+    expect(await isLastModelTurn("p1", "c0", "t2")).toBe(false);
     // A turn running in another conversation of the project is not this one's business.
     await pg.query(`update "projectChatMessages" set "conversation" = 'assistant:a1' where "id" = 'watch-1'`);
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(true);
+    expect(await isLastModelTurn("p1", "c0", "t2")).toBe(true);
   });
 
   it("not after «start from scratch», not once its row is gone, not when it already has a mark", async () => {
@@ -256,10 +256,9 @@ describe("isLastModelTurn", () => {
     await pg.query(`delete from "projectChatMessages" where "id" = 'luc1'`);
     expect(await isLastModelTurn("p1", "assistant:a1", "luc1")).toBe(false);
     await pg.query(`update "projectChatMessages" set "compaction" = $1::jsonb where "id" = 't2'`, [JSON.stringify(MARK)]);
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(false);
+    expect(await isLastModelTurn("p1", "c0", "t2")).toBe(false);
     await pg.query(`update "projectChatMessages" set "compaction" = null where "id" = 't2'`);
-    await startNewConversation("p1");
-    expect(await isLastModelTurn("p1", null, "t2")).toBe(false);
+    expect(await isLastModelTurn("p1", "c1", "t2")).toBe(false);
   });
 });
 
@@ -272,7 +271,7 @@ describe("clearPendingIdleSummaries", () => {
     await savePendingIdleSummary("p1", "t1", PENDING);
     await savePendingIdleSummary("p1", "t2", PENDING);
     await savePendingIdleSummary("p1", "luc1", PENDING);
-    await clearPendingIdleSummaries("p1");
+    await clearPendingIdleSummaries("p1", "c0");
     expect((await stored("t1")).transcript).toEqual(transcriptOf("first"));
     expect((await stored("t2")).transcript).toEqual(transcriptOf("second"));
     // Another conversation's is not this turn's business.

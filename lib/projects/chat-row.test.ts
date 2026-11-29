@@ -75,7 +75,7 @@ beforeEach(() => {
 
 describe("getChatMessages y el estado de la charla", () => {
   it("la consulta del panel no lee la transcripción", async () => {
-    await getChatMessages("p1");
+    await getChatMessages("p1", { conversationId: "c0" });
     const panel = consultas.find((c) => c.limite === CHAT_LIMIT);
     expect(panel).toBeDefined();
     expect(Object.keys(panel!.columnas)).not.toContain("transcript");
@@ -85,7 +85,7 @@ describe("getChatMessages y el estado de la charla", () => {
 
   it("el modo plan sale de UNA fila y lo lleva el último turno cerrado", async () => {
     respuestas.estado = [{ planMode: "true", goal: null }];
-    const turnos = await getChatMessages("p1");
+    const turnos = await getChatMessages("p1", { conversationId: "c0" });
     expect(consultas.find((c) => "planMode" in c.columnas)?.limite).toBe(1);
     expect(turnos.map((t) => t.planMode)).toEqual([true, undefined]);
   });
@@ -93,7 +93,7 @@ describe("getChatMessages y el estado de la charla", () => {
   it("pieza 8: el encargo también, en la MISMA consulta, con la activación del proceso", async () => {
     respuestas.estado = [{ planMode: null, goal: encargo }];
     armGoal("p1", "goal-1");
-    const turnos = await getChatMessages("p1");
+    const turnos = await getChatMessages("p1", { conversationId: "c0" });
     expect(consultas.filter((c) => c.limite === 1)).toHaveLength(1);
     expect(turnos[0]!.goal).toEqual({ ...encargo, activation: "armed" });
     expect(turnos[1]).not.toHaveProperty("goal");
@@ -105,20 +105,20 @@ describe("getChatMessages y el estado de la charla", () => {
       { id: "dueno", name: "Jesús", email: "j@x", duenoId: "dueno" },
       { id: "ana", name: null, email: "ana@x", duenoId: "dueno" },
     ];
-    const turnos = await getChatMessages("p1");
+    const turnos = await getChatMessages("p1", { conversationId: "c0" });
     expect(turnos.map((t) => t.autor)).toEqual(["Jesús", "ana@x"]);
   });
 
   it("sin el encargo armado en este proceso (tras un reinicio), desarmado", async () => {
     respuestas.estado = [{ planMode: null, goal: encargo }];
-    const turnos = await getChatMessages("p1");
+    const turnos = await getChatMessages("p1", { conversationId: "c0" });
     expect(turnos[0]!.goal?.activation).toBe("disarmed");
   });
 
   it("sin la foto (o con otra cosa), ningún turno trae ni modo plan ni encargo", async () => {
     for (const estado of [[], [{ planMode: null, goal: null }], [{ planMode: "false", goal: "roto" }]]) {
       respuestas.estado = estado;
-      const turnos = await getChatMessages("p1");
+      const turnos = await getChatMessages("p1", { conversationId: "c0" });
       expect(turnos.some((t) => "planMode" in t || "goal" in t)).toBe(false);
     }
   });
@@ -126,7 +126,7 @@ describe("getChatMessages y el estado de la charla", () => {
   it("si la consulta del estado falla, la charla se carga igual", async () => {
     respuestas.estado = new Error("columna rara");
     const avisos = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const turnos = await getChatMessages("p1");
+    const turnos = await getChatMessages("p1", { conversationId: "c0" });
     expect(turnos.map((t) => t.id)).toEqual(["t1", "t2"]);
     expect(turnos.some((t) => "planMode" in t || "goal" in t)).toBe(false);
     avisos.mockRestore();

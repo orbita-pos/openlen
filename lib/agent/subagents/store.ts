@@ -130,25 +130,32 @@ export async function reopenRun(id: string, personId: string): Promise<boolean> 
   return reopened.length > 0;
 }
 
-/** Len's children: the runs launched from rows of the project's current conversation, oldest first. */
-export async function runsOfCurrentConversation(projectId: string): Promise<ConversationRun[]> {
+/** The chat (an `agentChats` id) the row `chatRowId` is in: a turn's children are those of its own chat (spec local
+ *  2026-11-28-varios-chats-como-claude-code). */
+function sameChatAs(chatRowId: string) {
+  const m = schema.projectChatMessages;
+  return sql`${m.conversation} = (select c."conversation" from "projectChatMessages" c where c."id" = ${chatRowId})`;
+}
+
+/** Len's children: the runs launched from rows of the chat the turn's row `chatRowId` is in, oldest first. */
+export async function runsOfCurrentConversation(projectId: string, chatRowId: string): Promise<ConversationRun[]> {
   const m = schema.projectChatMessages;
   return (await db
     .select({ id: t.id, description: t.description, preset: t.preset })
     .from(t)
     .innerJoin(m, eq(m.id, t.chatRowId))
-    .where(and(eq(t.projectId, projectId), isNull(m.conversation)))
+    .where(and(eq(t.projectId, projectId), sameChatAs(chatRowId)))
     .orderBy(asc(t.createdAt), asc(t.id))) as ConversationRun[];
 }
 
-/** One of Len's children, whole (a wake reads its transcript); null when it is not one of the current conversation. */
-export async function runOfCurrentConversation(projectId: string, id: string): Promise<SubagentRunRow | null> {
+/** One of Len's children, whole (a wake reads its transcript); null when it is not one of the chat of `chatRowId`. */
+export async function runOfCurrentConversation(projectId: string, chatRowId: string, id: string): Promise<SubagentRunRow | null> {
   const m = schema.projectChatMessages;
   const [r] = await db
     .select(getTableColumns(t))
     .from(t)
     .innerJoin(m, eq(m.id, t.chatRowId))
-    .where(and(eq(t.projectId, projectId), eq(t.id, id), isNull(m.conversation)))
+    .where(and(eq(t.projectId, projectId), eq(t.id, id), sameChatAs(chatRowId)))
     .limit(1);
   return (r as SubagentRunRow | undefined) ?? null;
 }
@@ -163,14 +170,14 @@ export async function unfinishedWorktreeRuns(): Promise<SubagentRunRow[]> {
   return await db.select().from(t).where(and(isNotNull(t.worktreeCopyId), or(isNull(t.worktreeOutcome), sql`${t.worktreeOutcome}->>'copyId' is not null`))) as SubagentRunRow[];
 }
 
-/** Settled runs whose notice never reached Len: a project's, or every project's (the boot cleanup). Only the current
- *  conversation's: an archived one's children are not his any more. */
+/** Settled runs whose notice never reached Len: a project's, or every project's (the boot cleanup). Only those of a
+ *  chat that still exists: a deleted chat's children are nobody's any more. */
 export async function undeliveredSettledRuns(projectId?: string): Promise<SubagentRunRow[]> {
   const m = schema.projectChatMessages;
   return (await db
     .select(getTableColumns(t))
     .from(t)
     .innerJoin(m, eq(m.id, t.chatRowId))
-    .where(and(...(projectId === undefined ? [] : [eq(t.projectId, projectId)]), ne(t.status, "running"), isNull(t.noticeDeliveredAt), isNull(m.conversation)))
+    .where(and(...(projectId === undefined ? [] : [eq(t.projectId, projectId)]), ne(t.status, "running"), isNull(t.noticeDeliveredAt), sql`exists (select 1 from "agentChats" a where a."id" = ${m.conversation} and a."deletedAt" is null)`))
     .orderBy(asc(t.settledAt), asc(t.id))) as SubagentRunRow[];
 }

@@ -4,6 +4,7 @@
 // into an app, never shared with members or through a preview link, never copied as a space, and never deleted while
 // an agent lives in it. Against real Postgres (PGlite), with the real functions behind each door.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,6 +54,8 @@ beforeEach(async () => {
     await pg.query(tableSql(t));
   await pg.query(`insert into "users" ("id", "email") values ('u1', 'ana@example.com')`);
   for (const statement of [...CREATE_ASSISTANTS, ...CREATE_SPACE]) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
   space = await ensureSpace("u1");
 });

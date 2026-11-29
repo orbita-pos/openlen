@@ -18,15 +18,15 @@ import { isLastModelTurn, savePendingIdleSummary } from "@/lib/projects/chat";
 import { sumarGasto } from "@/lib/projects/miembros";
 
 export interface IdleSummaryJobInput {
-  /** `${projectId}:${conversation ?? ""}`. */
+  /** `${projectId}:${conversation}`. */
   readonly key: string;
   /** What the turn was given plus its own transcript. */
   readonly messages: readonly Message[];
   readonly transcriptLength: number;
   readonly minTokens: number;
-  /** The project whose chat holds the turn's row, and the conversation in it (`null` = Len's). */
+  /** The project whose chat holds the turn's row, and the chat (an `agentChats` id) in it. */
   readonly projectId: string;
-  readonly conversation: string | null;
+  readonly conversation: string;
   readonly rowId: string;
   /** Who pays: the project's owner. */
   readonly ownerId: string;

@@ -5,6 +5,7 @@
 // what she noted from each and a read mark like the page's inbox. Against real Postgres (PGlite), with the tables as
 // `npm run assistants:migrate` creates them.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,6 +52,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1'), ('u2')`);
   await pg.query(`insert into "projects" ("id", "userId", "title") values ('p1', 'u1', 'Pastelería Canela'), ('p2', 'u1', 'Canela Tienda'), ('p3', 'u2', 'Otra')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
   const lucia = await createAssistant({ personId: "u1", projectId: "p1", input: { name: "Lucía", look: { v: 1, shape: "drop", color: "#f4a48b", eyes: "oval", eyewear: "none", accessory: "none" }, tone: "friendly" } });
   const otra = await createAssistant({ personId: "u2", projectId: "p3", input: { name: "Bruno", look: { v: 1, shape: "drop", color: "#88aaff", eyes: "oval", eyewear: "none", accessory: "none" }, tone: "formal" } });

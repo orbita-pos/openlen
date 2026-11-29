@@ -6,6 +6,7 @@
 // marks and the bus follow a real write. Real Postgres (PGlite) with the tables as `npm run assistants:migrate` creates
 // them; the space's files and the version table are fakes (they are not what is under test). Run it alone.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,6 +62,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1'), ('u2')`);
   await pg.query(`insert into "projects" values ('space', 'u1'), ('other-space', 'u2')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   for (const [id, person, project, slug] of [["teacher", "u1", "space", "ana"], ["finance", "u1", "space", "bob"], ["stranger", "u2", "other-space", "eve"]]) {
     await pg.query(
       `insert into "assistants" ("id", "personId", "name", "slug", "shape", "color", "tone", "homeProjectId") values ($1, $2, $1, $3, 'drop', '#19c3b1', 'friendly', $4)`,

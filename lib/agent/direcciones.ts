@@ -54,9 +54,9 @@ interface TurnoAbierto {
   /** Pieza 8: el proyecto del turno — quitar un encargo no puede pisar una
    *  ronda que sigue viva (`turnoVivoDelProyecto`). */
   readonly projectId?: string;
-  /** The conversation the turn writes in (null: Len's chat), for what the visuals shared (spec local
+  /** The chat the turn writes in (an `agentChats` id), for what the visuals shared (spec local
    *  2026-11-22-visuales-de-verdad): a correction's states are checked against that conversation's visuals. */
-  readonly conversation?: string | null;
+  readonly conversation?: string;
   /** What the visuals shared with the person's message, replaced by a correction or an answer that brings new ones;
    *  `read_widget_context` reads what is here now. */
   visualStates?: readonly HeldVisualState[];
@@ -109,7 +109,7 @@ export function abrirTurno(
   turnoId: string,
   userId: string,
   ahora = Date.now(),
-  extra: { readonly abortar?: () => void; readonly filaId?: string; readonly projectId?: string; readonly conversation?: string | null } = {},
+  extra: { readonly abortar?: () => void; readonly filaId?: string; readonly projectId?: string; readonly conversation?: string } = {},
 ): void {
   barrer(ahora);
   abiertos.set(turnoId, {

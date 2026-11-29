@@ -4,6 +4,7 @@
 // (PGlite), a person's write shows up in `changedSince` until `markMakerSeen` moves past it; an agent's own write never
 // does; and a deletion-only change names the tool without collections.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +35,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1')`);
   await pg.query(`insert into "projects" values ('space', 'u1'), ('p1', 'u1')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   await pg.query(
     `insert into "assistants" ("id", "personId", "name", "slug", "shape", "color", "tone", "homeProjectId") values ('ana', 'u1', 'Ana', 'ana', 'drop', '#19c3b1', 'friendly', 'space')`,
   );

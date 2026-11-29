@@ -9,6 +9,12 @@ vi.mock("@/lib/projects/hilos", () => ({ MAX_TEXTO_DEL_HILO: 4000, personasDelPr
   mencionesValidas: (ids: string[], gente: { userId: string }[], yo: string) => [...new Set(ids)].filter(id => id !== yo && gente.some(p => p.userId === id)),
 }));
 vi.mock("@/lib/notifications/dispatch", () => ({ scheduleNotification: m.aviso }));
+// The installed phone names no chat: the fallback «c0» (spec local 2026-11-28-varios-chats-como-claude-code).
+vi.mock("@/lib/agent-chats/store", () => ({
+  fallbackChat: async () => ({ id: "c0" }),
+  findFallbackChat: async () => ({ id: "c0" }),
+  touchChat: async () => {},
+}));
 vi.mock("@/app/api/projects/[id]/hilos/_comun", () => ({ avisarMenciones: m.avisosHilo, pedirleALen: m.len }));
 import { GET, POST, OPTIONS } from "./route";
 

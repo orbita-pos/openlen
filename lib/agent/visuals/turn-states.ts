@@ -18,7 +18,7 @@ export async function visualStatesForOpenTurn(turnoId: string, userId: string, r
   const states = cleanVisualStates(raw);
   if (states.length === 0) return [];
   const known = new Map(widgetsDrawnBy(turnoId));
-  if (open.projectId) {
+  if (open.projectId && open.conversation) {
     const stored = await widgetsOfConversation(open.projectId, open.conversation).catch(() => new Map<string, string | null>());
     for (const [id, title] of stored) if (!known.has(id)) known.set(id, title);
   }

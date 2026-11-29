@@ -21,7 +21,7 @@ const task = (over: Partial<EventTaskRow> = {}): EventTaskRow => ({
   id: "t1", projectId: "p1", createdBy: "u1", locale: "es", timeZone: "America/Mexico_City", title: "Reservas que chocan",
   prompt: "Avísame si una reserva choca con otra: misma fecha, hora y mesa.", source: "app_rows", params: { table: "reservas", created_column: "created_at" },
   state: { cursor: { at: "a", key: "k" }, key_column: "id" }, status: "active", pausedAt: null, nextCheckAt: NOW, lastCheckedAt: null,
-  judgeDay: null, judgesThatDay: 0, transcript: null, lastJudgedAt: null, createdAt: NOW, updatedAt: NOW, ...over,
+  judgeDay: null, judgesThatDay: 0, transcript: null, lastJudgedAt: null, conversationId: null, createdAt: NOW, updatedAt: NOW, ...over,
 });
 
 const record = (note = "ventana, por favor"): EventTaskRecordRow => ({

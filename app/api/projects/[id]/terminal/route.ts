@@ -12,10 +12,11 @@
 //
 // Y POST, la terminal DEL USUARIO (abajo).
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import { auth } from "@/auth";
 import { db, schema } from "@/lib/db";
+import { inLenChats } from "@/lib/agent-chats/store";
 import { terminalEncendida } from "@/lib/agent/terminal/declaracion";
 import { comandosDeLaTranscripcion } from "@/lib/agent/terminal/historial";
 import { ejecutarEnLaTerminalDelUsuario } from "@/lib/agent/terminal/terminal-del-usuario";
@@ -54,7 +55,8 @@ export async function GET(
   const filas = await db
     .select({ id: t.id, userText: t.userText, createdAt: t.createdAt, transcript: t.transcript })
     .from(t)
-    .where(and(eq(t.projectId, id), isNull(t.conversation), sql`${t.transcript}::text like '%"bash"%'`))
+    // Every Len chat of the project (spec local 2026-11-28-varios-chats-como-claude-code): the terminal is the project's.
+    .where(and(eq(t.projectId, id), inLenChats(t.conversation, id), sql`${t.transcript}::text like '%"bash"%'`))
     .orderBy(desc(t.createdAt))
     .limit(TURNOS);
 

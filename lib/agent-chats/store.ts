@@ -4,7 +4,7 @@
 // thread, the tool creator).
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { agentChats, type AgentChatRow } from "@/lib/db/schema";
@@ -59,15 +59,29 @@ export async function listChats(owner: ChatOwner, limit = CHAT_LIST_MAX): Promis
   return db.select().from(agentChats).where(ownerIs(owner)).orderBy(desc(agentChats.lastActiveAt)).limit(limit);
 }
 
-/** The chat a person wrote in last; none → a new one (which is not a person's until they write in it). */
-export async function fallbackChat(owner: ChatOwner, createdBy: string | null): Promise<AgentChatRow> {
+/** The chat a person wrote in last, or null — only reads (a page load must not create chats). */
+export async function findFallbackChat(owner: ChatOwner): Promise<AgentChatRow | null> {
   const [row] = await db
     .select()
     .from(agentChats)
     .where(and(ownerIs(owner), sql`${agentChats.lastPersonAt} is not null`))
     .orderBy(desc(agentChats.lastPersonAt))
     .limit(1);
-  return row ?? createChat(owner, { createdBy, byPerson: false });
+  return row ?? null;
+}
+
+/** The chat a person wrote in last; none → a new one (which is not a person's until they write in it). */
+export async function fallbackChat(owner: ChatOwner, createdBy: string | null): Promise<AgentChatRow> {
+  return (await findFallbackChat(owner)) ?? createChat(owner, { createdBy, byPerson: false });
+}
+
+/** The chat a request names, if it is that owner's and not deleted (null otherwise: the caller answers 404); a request
+ *  that names none (an old client) gets the fallback chat. */
+export async function resolveChat(owner: ChatOwner, conversationId: string | undefined, createdBy: string | null): Promise<AgentChatRow | null> {
+  if (conversationId === undefined) return fallbackChat(owner, createdBy);
+  const row = await getChat(conversationId);
+  if (!row || row.projectId !== owner.projectId || row.assistantId !== owner.assistantId) return null;
+  return row;
 }
 
 export async function touchChat(id: string, by: "person" | "server"): Promise<void> {
@@ -122,4 +136,14 @@ export async function canUseChat(
 ): Promise<boolean> {
   if (row.assistantId !== null) return (await who.assistantPersonId(row.assistantId)) === who.personId;
   return who.canReadProject(row.projectId);
+}
+
+/** A row's chat is one of this agent's (any of them). For queries over `projectChatMessages.conversation`. */
+export function inAgentChats(conversation: AnyColumn, assistantId: string): SQL {
+  return sql`${conversation} in (select c."id" from "agentChats" c where c."assistantId" = ${assistantId})`;
+}
+
+/** A row's chat is one of Len's chats of this project. */
+export function inLenChats(conversation: AnyColumn, projectId: string): SQL {
+  return sql`${conversation} in (select c."id" from "agentChats" c where c."projectId" = ${projectId} and c."assistantId" is null)`;
 }

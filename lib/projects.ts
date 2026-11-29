@@ -30,6 +30,7 @@ import { copyFolderForDuplicate, listProjectFiles } from "@/lib/backend/files";
 import { folderFingerprint } from "@/lib/projects/files-hash";
 import { actualizarData } from "@/lib/projects/escribir-data";
 import { getChatMessages } from "@/lib/projects/chat";
+import { findFallbackChat } from "@/lib/agent-chats/store";
 import { titleFromHtml, UNTITLED_PROJECT_TITLE } from "@/lib/projects/titulo-del-html";
 import { isBlankProject } from "@/lib/projects/blank";
 import {
@@ -261,6 +262,9 @@ export interface ProjectFull extends ProjectSummary {
   /** Persisted Chat-tab transcript — seeds the chat on load. Empty array
    *  when the project has never been chatted (column NULL). */
   chatHistory: StoredChatTurn[];
+  /** The Len chat `chatHistory` is of: the one a person wrote in last, or null if none yet (spec local
+   *  2026-11-28-varios-chats-como-claude-code). */
+  chatId: string | null;
 }
 
 /** Cheap section count for the project-list cards — counts <section> tags. */
@@ -513,8 +517,10 @@ export async function getProject(
   // every project load, chat or not). Fall back to an empty transcript and
   // keep serving the project — never swallow silently, always log.
   let chatHistory: StoredChatTurn[] = [];
+  let chatId: string | null = null;
   try {
-    chatHistory = await getChatMessages(projectId);
+    chatId = (await findFallbackChat({ projectId, assistantId: null }))?.id ?? null;
+    chatHistory = chatId ? await getChatMessages(projectId, { conversationId: chatId }) : [];
   } catch (err) {
     console.error("[getProject] chat history failed", err);
   }
@@ -563,6 +569,7 @@ export async function getProject(
     updatedAt: row.updatedAt,
     data,
     chatHistory,
+    chatId,
   };
 }
 

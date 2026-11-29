@@ -12,7 +12,7 @@ import { and, asc, eq, gt, gte, inArray, isNull, lt, max, ne, notInArray, or, sq
 
 import { db, schema } from "@/lib/db";
 
-import { assistantConversationKey } from "../conversation";
+import { inAgentChats, inLenChats } from "@/lib/agent-chats/store";
 import { HELD_DAYS, RESUME_HOURS, type HeldReason, type MessageDirection, type MessageStatus } from "./policy";
 
 export type { HeldReason, MessageDirection, MessageStatus };
@@ -79,8 +79,8 @@ export async function lastPersonMessageAt(assistantId: string, projectId: string
       and(
         isNull(chat.origen),
         or(
-          and(eq(chat.projectId, projectId), isNull(chat.conversation)),
-          and(eq(chat.projectId, homeProjectId), eq(chat.conversation, assistantConversationKey(assistantId))),
+          and(eq(chat.projectId, projectId), inLenChats(chat.conversation, projectId)),
+          and(eq(chat.projectId, homeProjectId), inAgentChats(chat.conversation, assistantId)),
         ),
       ),
     );

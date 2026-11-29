@@ -4,6 +4,7 @@
 // small database they share with the agent, against real Postgres (PGlite) with the tables as `npm run
 // assistants:migrate` creates them over minimal users and projects.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -93,6 +94,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1'), ('u2')`);
   await pg.query(`insert into "projects" values ('space', 'u1'), ('other-space', 'u2'), ('site', 'u1'), ('site-2', 'u1')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   for (const statement of CREATE_TOOLS) await pg.query(statement);
   for (const [id, person, project, slug] of [["teacher", "u1", "space", "teacher"], ["finance", "u1", "space", "finance"], ["stranger", "u2", "other-space", "stranger"]]) {
     await pg.query(

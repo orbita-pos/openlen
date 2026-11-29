@@ -13,7 +13,7 @@ const PROBE = "SONDA-DEL-VISITANTE-7f3a";
 const task: EventTaskRow = {
   id: "t1", projectId: "p1", createdBy: "u1", locale: "es", timeZone: "America/Mexico_City", title: "Reservas que chocan", prompt: "Avísame si choca.",
   source: "app_rows", params: {}, state: {}, status: "active", pausedAt: null, nextCheckAt: NOW, lastCheckedAt: null, judgeDay: null, judgesThatDay: 0,
-  transcript: [{ role: "user", content: `nota: ${PROBE}` }], lastJudgedAt: null, createdAt: NOW, updatedAt: NOW,
+  transcript: [{ role: "user", content: `nota: ${PROBE}` }], lastJudgedAt: null, conversationId: null, createdAt: NOW, updatedAt: NOW,
 };
 const card = (over: Partial<EventTaskCardRow> = {}): EventTaskCardRow => ({
   id: "c1", taskId: "t1", projectId: "p1", recordId: "r1", title: "Choca la mesa 4", summary: `Ana escribió ${PROBE}`, proposedAction: "Escribirle a Luis para ofrecerle la mesa 6.",

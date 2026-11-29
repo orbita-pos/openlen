@@ -28,8 +28,8 @@ let pg: PGlite;
 
 async function row(o: { id: string; minute: number; durationMs?: number | null; tipo?: string | null; autorId?: string | null }) {
   await pg.query(
-    `insert into "projectChatMessages" ("id", "projectId", "userText", "assistantReasoning", "status", "createdAt", "transcript", "tipo", "durationMs", "autorId")
-     values ($1, 'p1', 'x', 'ok', 'applied', $2, $3::jsonb, $4, $5, $6)`,
+    `insert into "projectChatMessages" ("id", "projectId", "userText", "assistantReasoning", "status", "createdAt", "transcript", "tipo", "durationMs", "autorId", "conversation")
+     values ($1, 'p1', 'x', 'ok', 'applied', $2, $3::jsonb, $4, $5, $6, 'c0')`,
     [o.id, new Date(T0 + o.minute * 60_000), JSON.stringify(TRANSCRIPT), o.tipo ?? null, o.durationMs ?? null, o.autorId ?? null],
   );
 }
@@ -55,12 +55,12 @@ beforeEach(async () => {
 
 describe("the rows of the history say when their turn ended", () => {
   it("when it started plus how long it took; without a duration, when it started", async () => {
-    expect((await turnosParaElHistorial("p1")).map((f) => f.endedAt)).toEqual([T0 + 40_000, T0 + 10 * 60_000]);
+    expect((await turnosParaElHistorial("p1", "c0")).map((f) => f.endedAt)).toEqual([T0 + 40_000, T0 + 10 * 60_000]);
   });
 
   it("the rows of a shared project carry it too", async () => {
     await row({ id: "ana", minute: 5, tipo: "persona" });
-    const rows = await filasParaElHistorialConEquipo("p1");
+    const rows = await filasParaElHistorialConEquipo("p1", "c0");
     expect(rows.filter((r) => r.tipo === null).map((r) => r.fila.endedAt)).toEqual([T0 + 40_000, T0 + 10 * 60_000]);
   });
 });
@@ -70,12 +70,12 @@ describe("the rows of the history say when their turn ended", () => {
 describe("the rows of the history say who asked their turn", () => {
   it("a member's turn carries its author; the owner's, none", async () => {
     await row({ id: "t3", minute: 20, autorId: "eli" });
-    expect((await turnosParaElHistorial("p1")).map((f) => f.authorId)).toEqual([null, null, "eli"]);
+    expect((await turnosParaElHistorial("p1", "c0")).map((f) => f.authorId)).toEqual([null, null, "eli"]);
   });
 
   it("the rows of a shared project carry it too", async () => {
     await row({ id: "t3", minute: 20, autorId: "eli" });
-    const rows = await filasParaElHistorialConEquipo("p1");
+    const rows = await filasParaElHistorialConEquipo("p1", "c0");
     expect(rows.filter((r) => r.tipo === null).map((r) => r.fila.authorId)).toEqual([null, null, "eli"]);
   });
 });

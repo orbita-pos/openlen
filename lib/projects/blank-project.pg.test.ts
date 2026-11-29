@@ -6,6 +6,7 @@ import { db, schema } from "@/lib/db";
 import { exigirBaseLocal } from "@/lib/len-bench/entorno";
 import { adoptPlaceholderTitle, createProject, findOrCreateBlankProject, listProjects, renameProject } from "@/lib/projects";
 import { abrirFilaDelTurno } from "@/lib/projects/chat";
+import { createChat } from "@/lib/agent-chats/store";
 import { UNTITLED_PROJECT_TITLE } from "@/lib/projects/titulo-del-html";
 
 const USER = "prueba-crear-es-len-user";
@@ -54,7 +55,7 @@ describe("findOrCreateBlankProject", () => {
   it("🔴 uno con conversación ya no cuenta: se crea otro", async () => {
     const a = await findOrCreateBlankProject(USER);
     // La fila que la ruta de Len abre al empezar un turno (lib/projects/chat.ts).
-    await abrirFilaDelTurno(a, { id: `t-${a}`, userText: "hola", page: null });
+    await abrirFilaDelTurno(a, { id: `t-${a}`, userText: "hola", page: null }, (await createChat({ projectId: a, assistantId: null }, { createdBy: USER, byPerson: true })).id);
     const b = await findOrCreateBlankProject(USER);
     expect(b).not.toBe(a);
   });
@@ -68,7 +69,7 @@ describe("findOrCreateBlankProject", () => {
     const id = await findOrCreateBlankProject(USER);
     const lista = await listProjects(USER);
     expect(lista.find((p) => p.id === id)!.isBlank).toBe(true);
-    await abrirFilaDelTurno(id, { id: `t2-${id}`, userText: "hola", page: null });
+    await abrirFilaDelTurno(id, { id: `t2-${id}`, userText: "hola", page: null }, (await createChat({ projectId: id, assistantId: null }, { createdBy: USER, byPerson: true })).id);
     expect((await listProjects(USER)).find((p) => p.id === id)!.isBlank).toBe(false);
   });
 });

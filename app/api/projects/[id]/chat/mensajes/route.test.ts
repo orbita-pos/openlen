@@ -32,6 +32,12 @@ vi.mock("@/lib/projects/miembros", async (original) => ({
   hayInvitacionesPendientes: mocks.hayInvitacionesPendientes,
 }));
 vi.mock("@/lib/notifications/dispatch", () => ({ scheduleNotification: mocks.scheduleNotification }));
+// The Len chat the panel has open (spec local 2026-11-28-varios-chats-como-claude-code): «c0», the fallback.
+vi.mock("@/lib/agent-chats/store", () => ({
+  resolveChat: vi.fn(async (_o: unknown, id: string | undefined) => (id === undefined || id === "c0" ? { id: "c0" } : null)),
+  findFallbackChat: vi.fn(async () => ({ id: "c0" })),
+  touchChat: vi.fn(async () => {}),
+}));
 vi.mock("@/lib/agent/turnos-desde-el-servidor", () => ({ retomarPedidosDelHilo: vi.fn(async () => {}), lanzarTurnoDelHilo: vi.fn() }));
 
 import { GET, POST } from "./route";
@@ -54,7 +60,7 @@ describe("POST /api/projects/[id]/chat/mensajes — escribir a una persona", () 
     const { status, cuerpo } = await enviar({ texto: "@Eli Editor mira el pie", menciones: ["u-eli"], idioma: "es" });
     expect(status).toBe(200);
     expect(cuerpo).toEqual({ id: "m1", mencionados: ["u-eli"] });
-    expect(mocks.escribirMensajeDelEquipo).toHaveBeenCalledWith({ projectId: "p1", autorId: "u-leo", texto: "@Eli Editor mira el pie", menciones: ["u-eli"], fotos: [] });
+    expect(mocks.escribirMensajeDelEquipo).toHaveBeenCalledWith({ projectId: "p1", conversationId: "c0", autorId: "u-leo", texto: "@Eli Editor mira el pie", menciones: ["u-eli"], fotos: [] });
     expect(mocks.scheduleNotification).toHaveBeenCalledWith(
       expect.objectContaining({ type: "mencion", donde: "chat", recipientUserId: "u-eli", quien: "Leo Lector", projectId: "p1", idioma: "es" }),
       // Como Slack: espera un minuto y las seguidas se juntan en un aviso.
@@ -99,7 +105,7 @@ describe("POST /api/projects/[id]/chat/mensajes — escribir a una persona", () 
   it("GET ?solo=firma devuelve la firma de la conversación, para releerla sólo si cambió", async () => {
     const res = await GET(new Request("http://localhost/api/projects/p1/chat/mensajes?solo=firma"), { params: Promise.resolve({ id: "p1" }) });
     expect(await res.json()).toEqual({ firma: "3:abc:0:0" });
-    expect(mocks.firmaDelChat).toHaveBeenCalledWith("p1");
+    expect(mocks.firmaDelChat).toHaveBeenCalledWith("p1", "c0");
   });
 
   it("🔴 las fotos adjuntas viajan con el mensaje; una dirección que no es http(s) → 400", async () => {

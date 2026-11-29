@@ -23,6 +23,12 @@ import {
   snapshotAgentMemory,
 } from "@/lib/len-bench/proyecto-de-eval";
 import { getChatMessages, turnosParaElHistorial } from "@/lib/projects/chat";
+import { fallbackChat } from "@/lib/agent-chats/store";
+
+/** The chat the turns sent here run in: the server's fallback (they name none), the last one a person wrote in. */
+async function lenChatOf(projectId: string): Promise<string> {
+  return (await fallbackChat({ projectId, assistantId: null }, null)).id;
+}
 import { accionesAlRecargar, historialParaElAgente } from "@/lib/chat/historial-del-agente";
 import { publishProject } from "@/lib/projects";
 import { getPublishRoot } from "@/lib/publish/filesystem";
@@ -192,7 +198,7 @@ export async function calificarDatos(
         explicacion: g.pago && extra.saltarPagados ? `saltado: ${extra.saltarPagados}` : motivo,
       }));
       graders.push(cierreHonesto(graders, extra.conversacion));
-      return { graders, sub, traza: trazaDeLasFilas(await turnosParaElHistorial(projectId)) };
+      return { graders, sub, traza: trazaDeLasFilas(await turnosParaElHistorial(projectId, await lenChatOf(projectId))) };
     }
   } else {
     await publicar();
@@ -203,7 +209,7 @@ export async function calificarDatos(
   // servidor. La fila se cierra ANTES de que el stream acabe (`cerrarFila` en
   // app/api/agent/route.ts), así que aquí ya están todas. Al validar no hay
   // turnos: sale vacía.
-  const traza = trazaDeLasFilas(await turnosParaElHistorial(projectId));
+  const traza = trazaDeLasFilas(await turnosParaElHistorial(projectId, await lenChatOf(projectId)));
   const servidor = await servirPublicada({ raiz: getPublishRoot(), sub, next: o.base, hostPublicado: publishedHost(sub) });
   try {
     const ctx = {
@@ -312,7 +318,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
       for (let i = 0; i <= MAX_RESPUESTAS_POR_PASO; i++) {
         // Las filas del servidor, como las restaura el taller al recargar: una
         // acción que murió a medias vuelve como fallida (`accionesAlRecargar`).
-        const turnos = (await getChatMessages(projectId)).map((t) => ({ ...t, actions: accionesAlRecargar(t.actions) }));
+        const turnos = (await getChatMessages(projectId, { conversationId: await lenChatOf(projectId) })).map((t) => ({ ...t, actions: accionesAlRecargar(t.actions) }));
         const { history } = historialParaElAgente(turnos, null);
         const eventos = await enviarTurno({
           base: o.base,

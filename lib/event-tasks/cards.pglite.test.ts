@@ -18,6 +18,7 @@ vi.mock("@/lib/db", async () => ({
 }));
 
 const { CREATE_SCHEDULED_TASKS, CREATE_EVENT_TASKS, ALTER_EVENT_TASK_CARDS } = await import("@/scripts/scheduled-tasks-migrate-sql");
+const { CONVERSATION_COLUMNS } = await import("@/scripts/agent-chats-migrate-sql");
 const store = await import("./store");
 const cards = await import("./cards");
 const { breaksQuietHours } = await import("@/lib/notifications/urgency");
@@ -31,7 +32,7 @@ beforeEach(async () => {
   pg = new PGlite();
   await pg.exec(`CREATE TABLE "users" ("id" text PRIMARY KEY); CREATE TABLE "projects" ("id" text PRIMARY KEY);
     INSERT INTO "users" VALUES ('u1'); INSERT INTO "projects" VALUES ('p1');`);
-  for (const statement of [...CREATE_SCHEDULED_TASKS, ...CREATE_EVENT_TASKS, ...ALTER_EVENT_TASK_CARDS]) await pg.query(statement);
+  for (const statement of [...CREATE_SCHEDULED_TASKS, ...CREATE_EVENT_TASKS, ...ALTER_EVENT_TASK_CARDS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
 });
 

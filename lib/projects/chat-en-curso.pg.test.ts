@@ -28,6 +28,7 @@ import {
 
 const USUARIO = "prueba-fila-en-curso-user";
 const OTRO = "prueba-fila-en-curso-otro";
+const CHAT = "chat-en-curso-chat";
 const PROYECTO = "prueba-fila-en-curso";
 
 beforeAll(async () => {
@@ -49,6 +50,8 @@ beforeAll(async () => {
       data: { html: "<!doctype html><html><body><h1>uno</h1></body></html>" },
     })
     .onConflictDoNothing();
+  // Its chat (spec local 2026-11-28-varios-chats-como-claude-code).
+  await db.insert(schema.agentChats).values({ id: CHAT, projectId: PROYECTO }).onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -72,7 +75,7 @@ const final = (id: string, texto: string) => ({
 
 describe("la fila del turno en curso, contra Postgres", () => {
   it("se abre en curso y la lee su dueño, no otro", async () => {
-    await abrirFilaDelTurno(PROYECTO, { id: "fila-a", userText: "hazme la tienda", page: null });
+    await abrirFilaDelTurno(PROYECTO, { id: "fila-a", userText: "hazme la tienda", page: null }, CHAT);
     const mia = await leerTurnoDelUsuario("fila-a", USUARIO);
     expect(mia?.enCurso).toBe(true);
     expect(mia?.status).toBe("applied");
@@ -91,14 +94,14 @@ describe("la fila del turno en curso, contra Postgres", () => {
     expect(leida?.userText).toBe("hazme la tienda\n↳ sin carrito");
     expect(leida?.actions).toHaveLength(1);
 
-    const conversacion = await getChatMessages(PROYECTO);
+    const conversacion = await getChatMessages(PROYECTO, { conversationId: CHAT });
     expect(conversacion.find((t) => t.id === "fila-a")?.enCurso).toBe(true);
-    const historial = await turnosParaElHistorial(PROYECTO);
+    const historial = await turnosParaElHistorial(PROYECTO, CHAT);
     expect(historial.some((f) => f.assistantReasoning === "Empiezo por el catálogo…")).toBe(false);
   });
 
   it("🔴 el cierre la deja entera y fuera de curso, y un avance tardío ya no la toca", async () => {
-    await registrarTurnoDelServidor(PROYECTO, final("fila-a", "Listo: la tienda tiene catálogo."));
+    await registrarTurnoDelServidor(PROYECTO, final("fila-a", "Listo: la tienda tiene catálogo."), CHAT);
     const cerrada = await leerTurnoDelUsuario("fila-a", USUARIO);
     expect(cerrada?.enCurso).toBeUndefined();
     expect(cerrada?.assistantReasoning).toBe("Listo: la tienda tiene catálogo.");
@@ -106,7 +109,7 @@ describe("la fila del turno en curso, contra Postgres", () => {
     await avanceDelTurno(PROYECTO, "fila-a", { userText: "x", assistantReasoning: "tarde", actions: [] });
     expect((await leerTurnoDelUsuario("fila-a", USUARIO))?.assistantReasoning).toBe("Listo: la tienda tiene catálogo.");
     // Y ahora sí es historia.
-    const historial = await turnosParaElHistorial(PROYECTO);
+    const historial = await turnosParaElHistorial(PROYECTO, CHAT);
     expect(historial.some((f) => f.assistantReasoning === "Listo: la tienda tiene catálogo.")).toBe(true);
   });
 
@@ -114,13 +117,13 @@ describe("la fila del turno en curso, contra Postgres", () => {
     await quitarFilaDelTurno(PROYECTO, "fila-a");
     expect(await leerTurnoDelUsuario("fila-a", USUARIO)).not.toBeNull();
 
-    await abrirFilaDelTurno(PROYECTO, { id: "fila-vacia", userText: "hola", page: null });
+    await abrirFilaDelTurno(PROYECTO, { id: "fila-vacia", userText: "hola", page: null }, CHAT);
     await quitarFilaDelTurno(PROYECTO, "fila-vacia");
     expect(await leerTurnoDelUsuario("fila-vacia", USUARIO)).toBeNull();
   });
 
   it("una huérfana pasa a cortada; una cerrada no se toca", async () => {
-    await abrirFilaDelTurno(PROYECTO, { id: "fila-huerfana", userText: "hazme el menú", page: null });
+    await abrirFilaDelTurno(PROYECTO, { id: "fila-huerfana", userText: "hazme el menú", page: null }, CHAT);
     await marcarCortadaSiSigueEnCurso("fila-huerfana");
     const huerfana = await leerTurnoDelUsuario("fila-huerfana", USUARIO);
     expect(huerfana?.cortado).toBe(true);
@@ -131,24 +134,24 @@ describe("la fila del turno en curso, contra Postgres", () => {
   });
 
   it("sin fila abierta, el cierre la inserta como siempre (el camino de antes de 2.1)", async () => {
-    await registrarTurnoDelServidor(PROYECTO, final("fila-sin-abrir", "Hecho."));
+    await registrarTurnoDelServidor(PROYECTO, final("fila-sin-abrir", "Hecho."), CHAT);
     const leida = await leerTurnoDelUsuario("fila-sin-abrir", USUARIO);
     expect(leida?.assistantReasoning).toBe("Hecho.");
     expect(leida?.enCurso).toBeUndefined();
   });
 
   it("A · el historial del modelo trae la foto de cada turno", async () => {
-    await abrirFilaDelTurno(PROYECTO, { id: "fila-foto", userText: "¿dónde la pondrías?", page: null, attachedImage: { url: "https://u/f.jpg" } });
-    await registrarTurnoDelServidor(PROYECTO, { ...final("fila-foto", "1. En la portada"), userText: "¿dónde la pondrías?" });
-    const historial = await turnosParaElHistorial(PROYECTO);
+    await abrirFilaDelTurno(PROYECTO, { id: "fila-foto", userText: "¿dónde la pondrías?", page: null, attachedImage: { url: "https://u/f.jpg" } }, CHAT);
+    await registrarTurnoDelServidor(PROYECTO, { ...final("fila-foto", "1. En la portada"), userText: "¿dónde la pondrías?" }, CHAT);
+    const historial = await turnosParaElHistorial(PROYECTO, CHAT);
     expect(historial.find((f) => f.userText === "¿dónde la pondrías?")?.attachedImage).toEqual({ url: "https://u/f.jpg" });
     // Y un turno sin foto la trae vacía, no inventada.
     expect(historial.find((f) => f.assistantReasoning === "Hecho.")?.attachedImage).toBeNull();
   });
 
   it("🔴 cada turno dice quién lo pidió: el miembro que lo pidió, o el dueño si no lo dice", async () => {
-    await abrirFilaDelTurno(PROYECTO, { id: "fila-de-otro", userText: "el miembro pide", page: null, autorId: OTRO });
-    const conversacion = await getChatMessages(PROYECTO);
+    await abrirFilaDelTurno(PROYECTO, { id: "fila-de-otro", userText: "el miembro pide", page: null, autorId: OTRO }, CHAT);
+    const conversacion = await getChatMessages(PROYECTO, { conversationId: CHAT });
     expect(conversacion.find((t) => t.id === "fila-de-otro")?.autor).toBe(`${OTRO}@ejemplo.invalido`);
     expect(conversacion.find((t) => t.id === "fila-a")?.autor).toBe(`${USUARIO}@ejemplo.invalido`);
   });

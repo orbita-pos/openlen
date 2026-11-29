@@ -5,6 +5,7 @@
 // with her owner lives) moves with her when it goes. Against real Postgres (PGlite), with the tables as
 // `npm run assistants:migrate` creates them, and the real deleteProject.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,6 +56,8 @@ beforeEach(async () => {
     `insert into "projects" ("id", "userId", "title", "subdomain") values ('p1', 'u1', 'Pastelería Canela', 'canela'), ('p2', 'u1', 'Canela Tienda', 'canela-tienda'), ('p3', 'u1', 'Canela Reservas', null), ('p4', 'u1', 'Otra', 'otra')`,
   );
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
   const r = await createAssistant({ personId: "u1", projectId: "p1", input: { name: "Lucía", look: { v: 1, shape: "drop", color: "#f4a48b", eyes: "oval", eyewear: "none", accessory: "none" }, tone: "friendly" } });
   if (!r.ok) throw new Error("setup");

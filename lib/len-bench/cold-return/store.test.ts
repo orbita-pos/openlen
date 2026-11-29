@@ -15,7 +15,7 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const built = (caseId: string, tokens: number): BuiltCase => ({ caseId, projectId: `p-${caseId}`, assistantId: null, conversation: null, tokens, turns: 4, spentUsd: 0.1, builtAt: "2026-11-14T00:00:00.000Z" });
+const built = (caseId: string, tokens: number): BuiltCase => ({ caseId, projectId: `p-${caseId}`, assistantId: null, conversation: "chat-len", tokens, turns: 4, spentUsd: 0.1, builtAt: "2026-11-14T00:00:00.000Z" });
 const run = (caseId: string, n: number, infra?: string): RunResult => ({ caseId, arm: "trim", run: n, questions: [], ...(infra ? { infra } : {}), costUsd: 0.01, firstCallTokens: 50_000, spentUsd: 0.01, seconds: 30 });
 
 describe("what the bench keeps", () => {

@@ -158,9 +158,9 @@ function setup(
         rows.set(id, { ...r, status: "running", personId });
         return true;
       },
-      runsOfCurrentConversation: async (projectId) =>
+      runsOfCurrentConversation: async (projectId, _chatRowId) =>
         [...rows.values()].filter((r) => r.projectId === projectId && !o.archived?.includes(String(r.id))) as unknown as ConversationRun[],
-      runOfCurrentConversation: async (projectId, id) => {
+      runOfCurrentConversation: async (projectId, _chatRowId, id) => {
         const r = rows.get(id);
         return r && r.projectId === projectId && !o.archived?.includes(id) ? (r as unknown as SubagentRunRow) : null;
       },

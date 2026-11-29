@@ -3,6 +3,7 @@
 // THE MORNING SUMMARY'S COUNTS (spec local 2026-11-06-asistente-propio, §6.9, phase 4D), against real Postgres
 // (PGlite) with the tables as `npm run assistants:migrate` creates them: what happened YESTERDAY, nothing else.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +33,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1')`);
   await pg.query(`insert into "projects" values ('p1', 'u1'), ('p2', 'u1'), ('p3', 'u1')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   await pg.query(`insert into "assistants" ("id", "personId", "name", "slug", "shape", "color", "tone", "homeProjectId") values ('a1', 'u1', 'Lucía', 'lucia', 'blob', '#F4A48B', 'friendly', 'p1'), ('a2', 'u1', 'Ana', 'ana', 'blob', '#F4A48B', 'friendly', 'p3')`);
   base.db = drizzle(pg, { schema });
 });

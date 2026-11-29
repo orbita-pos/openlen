@@ -15,6 +15,9 @@ export const TIPO_PERSONA = "persona";
 
 export async function escribirMensajeDelEquipo(p: {
   projectId: string;
+  /** The Len chat it is written in (an `agentChats` id): the one the panel has open (spec local
+   *  2026-11-28-varios-chats-como-claude-code). */
+  conversationId: string;
   autorId: string;
   texto: string;
   menciones: readonly string[];
@@ -26,6 +29,7 @@ export async function escribirMensajeDelEquipo(p: {
   await db.insert(schema.projectChatMessages).values({
     id,
     projectId: p.projectId,
+    conversation: p.conversationId,
     userText: p.texto.slice(0, MAX_TEXTO_DEL_HILO),
     assistantReasoning: "",
     status: "applied",
@@ -65,11 +69,11 @@ export async function marcarChatVisto(projectId: string, userId: string): Promis
     .where(and(eq(schema.projectChatMentions.projectId, projectId), eq(schema.projectChatMentions.userId, userId), isNull(schema.projectChatMentions.vistaAt)));
 }
 
-/** LA FIRMA DE LA CONVERSACIÓN EN CURSO, para que un chat compartido abierto la
+/** LA FIRMA DE UN CHAT, para que un chat compartido abierto la
  *  relea sólo si cambió (y no el proyecto entero cada 10 s): cuántas filas, la
  *  más nueva, y cuántas siguen en curso o están deshechas —un turno que termina
  *  o se deshace cambia la firma sin añadir filas—. */
-export async function firmaDelChat(projectId: string): Promise<string> {
+export async function firmaDelChat(projectId: string, conversationId: string): Promise<string> {
   const t = schema.projectChatMessages;
   const [r] = await db
     .select({
@@ -79,7 +83,7 @@ export async function firmaDelChat(projectId: string): Promise<string> {
       deshechas: sql<number>`(count(*) filter (where ${t.status} = 'reverted'))::int`,
     })
     .from(t)
-    .where(and(eq(t.projectId, projectId), isNull(t.conversation)));
+    .where(and(eq(t.projectId, projectId), eq(t.conversation, conversationId)));
   return `${r?.n ?? 0}:${r?.ultima ?? ""}:${r?.enCurso ?? 0}:${r?.deshechas ?? 0}`;
 }
 

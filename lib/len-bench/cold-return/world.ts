@@ -16,7 +16,7 @@ import { runIdleSummary } from "@/lib/agent/idle-summary";
 import { idleSummaryCaptureFile } from "@/lib/agent/idle-summary-capture";
 import { idleSummaryJobFor, type IdleSummaryJobInput } from "@/lib/agent/idle-summary-job";
 import { WHOLE_HISTORY, historialDesdeLaBase } from "@/lib/agent/transcripcion";
-import { assistantConversationKey } from "@/lib/assistants/conversation";
+import { createChat } from "@/lib/agent-chats/store";
 import { createAssistant } from "@/lib/assistants/store";
 import { db, schema } from "@/lib/db";
 import { DEFAULT_LOOK } from "@/lib/figure/look";
@@ -131,8 +131,8 @@ interface StepRow {
 export function createWorld(o: WorldOptions): World {
   const { sql, owner, cookie } = o.session;
   const webFile = (projectId: string) => ficheroDeLaWeb(path.join(process.cwd(), DIR_WEB), projectId);
-  const captureFile = (t: Target) => idleSummaryCaptureFile(capturesDir(o.dir), `${t.projectId}:${t.conversation ?? ""}`);
-  const rowsOf = (t: Target) => turnosParaElHistorial(t.projectId, ...(t.conversation ? [t.conversation] : []));
+  const captureFile = (t: Target) => idleSummaryCaptureFile(capturesDir(o.dir), `${t.projectId}:${t.conversation}`);
+  const rowsOf = (t: Target) => turnosParaElHistorial(t.projectId, t.conversation);
   const stepsAfter = (t: Target, mark: string) =>
     sql.query<StepRow>(
       `select "step", "provider", "inputTokens", "cachedTokens", "outputTokens" from "agentRequestSteps" where "projectId" = $1 and "createdAt" > $2::timestamp order by "createdAt", "step"`,
@@ -142,7 +142,7 @@ export function createWorld(o: WorldOptions): World {
   const lastRow = async (t: Target) =>
     (
       await sql.query<{ id: string; endReason: string | null }>(
-        `select "id", "endReason" from "projectChatMessages" where "projectId" = $1 and "conversation" is not distinct from $2 order by "createdAt" desc limit 1`,
+        `select "id", "endReason" from "projectChatMessages" where "projectId" = $1 and "conversation" = $2 order by "createdAt" desc limit 1`,
         [t.projectId, t.conversation],
       )
     )[0] ?? null;
@@ -161,13 +161,15 @@ export function createWorld(o: WorldOptions): World {
         fs.mkdirSync(path.dirname(webFile(projectId)), { recursive: true });
         fs.writeFileSync(webFile(projectId), JSON.stringify(webASerializable(c.web)));
       }
-      if (!c.assistant) return { projectId, assistantId: null, conversation: null };
+      // Each case is held in ONE chat, made here and named in every turn (spec local 2026-11-28-varios-chats-como-claude-code).
+      if (!c.assistant) return { projectId, assistantId: null, conversation: (await createChat({ projectId, assistantId: null }, { createdBy: owner.id, byPerson: true })).id };
       const made = await createAssistant({ personId: owner.id, projectId, input: { name: c.assistant.name, look: DEFAULT_LOOK, tone: "friendly" } });
       if (!made.ok) {
         await deleteThrowawayProject(projectId);
         throw new Error(`${c.id}: the assistant «${c.assistant.name}» could not be created (${made.code}) — an earlier build of this case may still be there`);
       }
-      return { projectId, assistantId: made.assistant.id, conversation: assistantConversationKey(made.assistant.id) };
+      const chat = await createChat({ projectId, assistantId: made.assistant.id }, { createdBy: owner.id, byPerson: true });
+      return { projectId, assistantId: made.assistant.id, conversation: chat.id };
     },
 
     allow: (usd) => lowerBalance(sql, owner.id, usd),
@@ -179,7 +181,7 @@ export function createWorld(o: WorldOptions): World {
         const events = await enviarTurno({
           base: o.base,
           cookie,
-          cuerpo: { projectId: target.projectId, prompt, turnId: crypto.randomUUID(), history: [], esfuerzo: "auto", zonaHoraria: ZONE, ...(target.assistantId ? { assistantId: target.assistantId } : {}) },
+          cuerpo: { projectId: target.projectId, prompt, turnId: crypto.randomUUID(), history: [], esfuerzo: "auto", zonaHoraria: ZONE, conversationId: target.conversation, ...(target.assistantId ? { assistantId: target.assistantId } : {}) },
           timeoutMs: opts?.slow ? o.timeoutBuildMs : o.timeoutTurnMs,
         });
         answer = textoDeLen(events);

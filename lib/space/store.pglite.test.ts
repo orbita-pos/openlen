@@ -4,6 +4,7 @@
 // agents, as Claude Code's agents work in the person's folder. Against real Postgres (PGlite), with the index
 // `npm run assistants:migrate` creates.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,6 +34,8 @@ beforeEach(async () => {
   await pg.query(projectsTableSql());
   await pg.query(`insert into "users" values ('u1'), ('u2')`);
   for (const statement of [...CREATE_ASSISTANTS, ...CREATE_SPACE]) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
 });
 

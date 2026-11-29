@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as schema from "@/lib/db/schema";
+import { CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 
 const base = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", async () => {
@@ -32,7 +33,10 @@ beforeEach(async () => {
   for (const statement of [...CREATE_SUBAGENTS, ...ALTER_SUBAGENT_RUNS]) await pg.query(statement);
   // The chat rows a run hangs from, with only what the conversation filter reads.
   await pg.query(`CREATE TABLE "projectChatMessages" ("id" text PRIMARY KEY, "projectId" text NOT NULL, "conversation" text)`);
-  await pg.query(`INSERT INTO "projectChatMessages" VALUES ('row1', 'p1', NULL), ('row-old', 'p1', 'archived-1')`);
+  await pg.query(`INSERT INTO "projectChatMessages" VALUES ('row1', 'p1', 'c1'), ('row-old', 'p1', 'archived-1')`);
+  // Two chats (spec local 2026-11-28-varios-chats-como-claude-code): row1's, and a DELETED one row-old hangs from.
+  for (const statement of CREATE_AGENT_CHATS) await pg.query(statement);
+  await pg.query(`INSERT INTO "agentChats" ("id", "projectId", "deletedAt") VALUES ('c1', 'p1', NULL), ('archived-1', 'p1', now())`);
   base.db = drizzle(pg, { schema });
 });
 
@@ -121,11 +125,11 @@ describe("subagentRuns", () => {
     expect(cols.rows.map((r) => r.column_name).sort()).toEqual(["worktreeBase", "worktreeBranch", "worktreeCopyId", "worktreeOutcome"]);
   });
 
-  it("lists only the current conversation's runs, oldest first", async () => {
+  it("lists only the runs of the row's own chat, oldest first", async () => {
     await store.createRun({ id: "r1", ...RUN });
     await store.createRun({ id: "r2", ...RUN, chatRowId: "row-old" });
     await store.createRun({ id: "r3", ...RUN });
-    expect((await store.runsOfCurrentConversation("p1")).map((r) => r.id)).toEqual(["r1", "r3"]);
+    expect((await store.runsOfCurrentConversation("p1", "row1")).map((r) => r.id)).toEqual(["r1", "r3"]);
   });
 
   it("reopens a settled run once; a running or unknown one stays as it is", async () => {
@@ -150,16 +154,16 @@ describe("subagentRuns", () => {
     await store.createRun({ id: "r1", ...RUN });
     await store.settleRun("r1", { status: "completed", ...SETTLED });
     await store.createRun({ id: "r2", ...RUN, chatRowId: "row-old" });
-    const light = [...(await store.runsOfCurrentConversation("p1")), ...(await store.runsOfRow("p1", "row1")), ...(await store.runsByIds("p1", ["r1", "r2"]))];
+    const light = [...(await store.runsOfCurrentConversation("p1", "row1")), ...(await store.runsOfRow("p1", "row1")), ...(await store.runsByIds("p1", ["r1", "r2"]))];
     expect(light).toHaveLength(4);
     for (const r of light) {
       expect(r).not.toHaveProperty("transcript");
       expect(r).not.toHaveProperty("prompt");
     }
-    expect(await store.runsOfCurrentConversation("p1")).toEqual([{ id: "r1", description: "Find the menu", preset: "Explore" }]);
-    expect(await store.runOfCurrentConversation("p1", "r1")).toMatchObject({ id: "r1", transcript: SETTLED.transcript, prompt: "Where is it?", forked: false });
-    expect(await store.runOfCurrentConversation("p1", "r2")).toBeNull();
-    expect(await store.runOfCurrentConversation("p2", "r1")).toBeNull();
+    expect(await store.runsOfCurrentConversation("p1", "row1")).toEqual([{ id: "r1", description: "Find the menu", preset: "Explore" }]);
+    expect(await store.runOfCurrentConversation("p1", "row1", "r1")).toMatchObject({ id: "r1", transcript: SETTLED.transcript, prompt: "Where is it?", forked: false });
+    expect(await store.runOfCurrentConversation("p1", "row1", "r2")).toBeNull();
+    expect(await store.runOfCurrentConversation("p2", "row1", "r1")).toBeNull();
   });
 
   it("runs are found by their ids, only in their project", async () => {
@@ -178,7 +182,7 @@ describe("subagentRuns", () => {
     expect((await store.runById("r1"))!.noticeDeliveredAt).toBeNull();
   });
 
-  it("the settled runs of an archived conversation are never told to Len again", async () => {
+  it("the settled runs of a deleted chat are never told to Len again", async () => {
     await store.createRun({ id: "r1", ...RUN });
     await store.createRun({ id: "r2", ...RUN, chatRowId: "row-old" });
     for (const id of ["r1", "r2"]) await store.settleRun(id, { status: "completed", ...SETTLED });
@@ -189,7 +193,7 @@ describe("subagentRuns", () => {
   it("the scope it started with (plan mode) is recorded, and progress keeps its duration", async () => {
     await store.createRun({ id: "r1", ...RUN, planMode: true });
     await store.saveProgress("r1", { transcript: [], actions: [], toolUses: 1, durationMs: 1234 });
-    expect(await store.runOfCurrentConversation("p1", "r1")).toMatchObject({ planMode: true, durationMs: 1234, toolUses: 1 });
+    expect(await store.runOfCurrentConversation("p1", "row1", "r1")).toMatchObject({ planMode: true, durationMs: 1234, toolUses: 1 });
   });
 
   it("a fork is recorded as forked", async () => {

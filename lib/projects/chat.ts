@@ -22,7 +22,6 @@ import { turnosDeshacibles } from "@/lib/projects/deshacer-turno";
 import type { CompactionMark } from "@/lib/agent/compaction/mark";
 import type { PendingIdleSummary } from "@/lib/agent/idle-summary";
 import type { AgentErrorCode } from "@/lib/agent/loop";
-import { ASSISTANT_CONVERSATION_PREFIX, isAssistantConversation } from "@/lib/assistants/conversation";
 import { connectorCallsIn } from "@/lib/mcp-connectors/connector-results";
 import { SHOW_WIDGET } from "@/lib/agent/visuals/widget";
 import { widgetIdOf } from "@/lib/visuals/widget-id";
@@ -58,16 +57,16 @@ export { ESTADO_EN_CURSO };
  *  `before` (its id); the chat asks for the earlier ones when it reaches the top. */
 export async function getChatMessages(
   projectId: string,
-  page: { before?: string; limit?: number; charla?: string | null } = {},
+  page: { conversationId: string; before?: string; limit?: number },
 ): Promise<StoredChatTurn[]> {
   const t = schema.projectChatMessages;
-  const charla = page.charla ?? null;
+  const charla = page.conversationId;
   // El cursor es la FILA, como el `uuid` de cada mensaje de Claude Code: su hora
   // y, a igual hora, su id. Una hora del navegador (milisegundos) no distingue
   // filas que la base guarda con microsegundos. Una fila que no es de esta
   // charla no trae nada (la comparación con NULL no es cierta).
   const antesDe = page.before
-    ? sql`(${t.createdAt}, ${t.id}) < (select c."createdAt", c."id" from "projectChatMessages" c where c."id" = ${page.before} and c."projectId" = ${projectId} and c."conversation" is not distinct from ${charla})`
+    ? sql`(${t.createdAt}, ${t.id}) < (select c."createdAt", c."id" from "projectChatMessages" c where c."id" = ${page.before} and c."projectId" = ${projectId} and c."conversation" = ${charla})`
     : undefined;
   const [rows, estado] = await Promise.all([
     db
@@ -79,13 +78,12 @@ export async function getChatMessages(
       .orderBy(desc(t.createdAt), desc(t.id))
       .limit(page.limit ?? CHAT_LIMIT)
       .then((filas) => filas.reverse()),
-    // El modo plan y el encargo van en el último turno: una página de antes no lo trae. Son de Len: la charla
-    // del asistente no los tiene.
-    page.before || charla !== null ? Promise.resolve({ planMode: false, goal: null }) : conversationStateOf(projectId),
+    // El modo plan y el encargo van en el último turno: una página de antes no lo trae. Cada chat tiene los suyos.
+    page.before ? Promise.resolve({ planMode: false, goal: null }) : conversationStateOf(projectId, charla),
   ]);
-  // Lo que se deshace es lo que cambió un turno de Len; el asistente no cambia nada.
+  // Lo que se deshace es lo que cambió un turno de Len; un agente no cambia nada (y no tiene filas que deshacer).
   const conAutor = await conAutores(projectId, rows);
-  const turns = charla === null ? await conDeshacibles(projectId, conAutor) : conAutor;
+  const turns = await conDeshacibles(projectId, conAutor);
   // Piezas 7 y 8: la foto va en el último turno cerrado, que es donde la busca
   // el chat (`lastPlanMode`, el encargo).
   if (estado.planMode || estado.goal) {
@@ -169,7 +167,7 @@ function conActivacion(projectId: string, goal: GoalSnapshot): StoredChatTurn["g
  * panel eran megas en cada carga de proyecto. Si falla, la charla se carga
  * igual, sin los dos: el turno siguiente los dice (`plan`, `goal`).
  */
-async function conversationStateOf(projectId: string): Promise<{ planMode: boolean; goal: GoalSnapshot | null }> {
+async function conversationStateOf(projectId: string, conversationId: string): Promise<{ planMode: boolean; goal: GoalSnapshot | null }> {
   const t = schema.projectChatMessages;
   try {
     const rows = await db
@@ -178,7 +176,7 @@ async function conversationStateOf(projectId: string): Promise<{ planMode: boole
         goal: sql<unknown>`${t.transcript}->'goal'`,
       })
       .from(t)
-      .where(and(enCurso(projectId), ne(t.status, ESTADO_EN_CURSO), sql`jsonb_typeof(${t.transcript}) = 'object'`))
+      .where(and(enCurso(projectId, conversationId), ne(t.status, ESTADO_EN_CURSO), sql`jsonb_typeof(${t.transcript}) = 'object'`))
       .orderBy(desc(t.createdAt))
       .limit(1);
     return { planMode: rows[0]?.planMode === "true", goal: parseGoalSnapshot(rows[0]?.goal) };
@@ -192,12 +190,12 @@ async function conversationStateOf(projectId: string): Promise<{ planMode: boole
  * The goal of the project's conversation and when its row was saved (spec local 2026-10-31-len-movil,
  * §5.4): the same fold as `conversationStateOf`, for the phone's «Tareas». Null without one.
  */
-export async function goalOfProject(projectId: string): Promise<{ goal: GoalSnapshot; at: Date } | null> {
+export async function goalOfProject(projectId: string, conversationId: string): Promise<{ goal: GoalSnapshot; at: Date } | null> {
   const t = schema.projectChatMessages;
   const rows = await db
     .select({ goal: sql<unknown>`${t.transcript}->'goal'`, at: t.createdAt })
     .from(t)
-    .where(and(enCurso(projectId), ne(t.status, ESTADO_EN_CURSO), sql`jsonb_typeof(${t.transcript}) = 'object'`))
+    .where(and(enCurso(projectId, conversationId), ne(t.status, ESTADO_EN_CURSO), sql`jsonb_typeof(${t.transcript}) = 'object'`))
     .orderBy(desc(t.createdAt))
     .limit(1);
   const goal = parseGoalSnapshot(rows[0]?.goal);
@@ -210,13 +208,13 @@ export async function goalOfProject(projectId: string): Promise<{ goal: GoalSnap
  * carry no author (older rows, and the owner's own); a member only ever gets rows with their id.
  * Only `actions` and `createdAt`: never the transcript.
  */
-export async function lastFinishedTurnOf(projectId: string, userId: string, isOwner: boolean): Promise<{ id: string; actions: StoredChatTurn["actions"] | null; createdAt: Date } | null> {
+export async function lastFinishedTurnOf(projectId: string, conversationId: string, userId: string, isOwner: boolean): Promise<{ id: string; actions: StoredChatTurn["actions"] | null; createdAt: Date } | null> {
   const t = schema.projectChatMessages;
   const mine = isOwner ? or(eq(t.autorId, userId), isNull(t.autorId)) : eq(t.autorId, userId);
   const [row] = await db
     .select({ id: t.id, actions: t.actions, createdAt: t.createdAt })
     .from(t)
-    .where(and(enCurso(projectId), ne(t.status, ESTADO_EN_CURSO), mine))
+    .where(and(enCurso(projectId, conversationId), ne(t.status, ESTADO_EN_CURSO), mine))
     .orderBy(desc(t.createdAt))
     .limit(1);
   return row ? { id: row.id, actions: (row.actions as StoredChatTurn["actions"]) ?? null, createdAt: row.createdAt } : null;
@@ -229,7 +227,7 @@ export async function lastFinishedTurnOf(projectId: string, userId: string, isOw
  * deja de verlo. Comprueba el dueño del proyecto; quien llama comprueba que no
  * corre ningún turno (que al cerrar escribiría su foto).
  */
-export async function quitarEncargo(projectId: string, userId: string): Promise<"ok" | "no_encontrado"> {
+export async function quitarEncargo(projectId: string, conversationId: string, userId: string): Promise<"ok" | "no_encontrado"> {
   const t = schema.projectChatMessages;
   const propio = await db
     .select({ id: schema.projects.id })
@@ -240,7 +238,7 @@ export async function quitarEncargo(projectId: string, userId: string): Promise<
   const ultima = await db
     .select({ id: t.id })
     .from(t)
-    .where(and(enCurso(projectId), ne(t.status, ESTADO_EN_CURSO), sql`jsonb_typeof(${t.transcript}) = 'object'`))
+    .where(and(enCurso(projectId, conversationId), ne(t.status, ESTADO_EN_CURSO), sql`jsonb_typeof(${t.transcript}) = 'object'`))
     .orderBy(desc(t.createdAt))
     .limit(1);
   if (ultima[0]) {
@@ -256,13 +254,13 @@ export async function quitarEncargo(projectId: string, userId: string): Promise<
  *  que sigue trabajando no lo es: otra pestaña leería su texto a medias como lo
  *  que Len contestó) y no un mensaje entre personas (lib/projects/chat-equipo.ts:
  *  si los miembros se fueron, siguen en la base y no deben volver a Len). */
-function turnoDeLaHistoria(projectId: string, charla: string | null = null) {
+function turnoDeLaHistoria(projectId: string, charla: string) {
   return and(enCurso(projectId, charla), ne(schema.projectChatMessages.status, ESTADO_EN_CURSO), isNull(schema.projectChatMessages.tipo));
 }
 
 /** A11 · desde cuándo cuenta el historial: la fila de la ÚLTIMA marca de resumen
  *  (el `compact_boundary` de Claude Code), o `null` = desde el principio. */
-async function desdeLaUltimaMarca(projectId: string, charla: string | null = null): Promise<Date | null> {
+async function desdeLaUltimaMarca(projectId: string, charla: string): Promise<Date | null> {
   const [fila] = await db
     .select({ at: schema.projectChatMessages.createdAt })
     .from(schema.projectChatMessages)
@@ -277,7 +275,7 @@ async function desdeLaUltimaMarca(projectId: string, charla: string | null = nul
  *  card with a `widget` in its rows, the id as the screens compute it (`widgetIdOf(row, k)`, k counting only those
  *  cards). Every row counts, not only since the last summary: the person still sees those visuals. Ownership, as
  *  everywhere here, is the caller's. */
-export async function widgetsOfConversation(projectId: string, charla: string | null = null): Promise<Map<string, string | null>> {
+export async function widgetsOfConversation(projectId: string, charla: string): Promise<Map<string, string | null>> {
   const rows = await db
     .select({ id: schema.projectChatMessages.id, actions: schema.projectChatMessages.actions })
     .from(schema.projectChatMessages)
@@ -292,7 +290,7 @@ export async function widgetsOfConversation(projectId: string, charla: string | 
   return known;
 }
 
-export async function lastTurnOfTheConversation(projectId: string, charla: string | null = null): Promise<{ createdAt: Date; durationMs: number | null } | null> {
+export async function lastTurnOfTheConversation(projectId: string, charla: string): Promise<{ createdAt: Date; durationMs: number | null } | null> {
   const [fila] = await db
     .select({ createdAt: schema.projectChatMessages.createdAt, durationMs: schema.projectChatMessages.durationMs })
     .from(schema.projectChatMessages)
@@ -309,7 +307,7 @@ export async function lastTurnOfTheConversation(projectId: string, charla: strin
  * la base y lo escribió el servidor: nada de aquí lo pone el navegador.
  * Ownership, como arriba, del llamador.
  */
-export async function turnosParaElHistorial(projectId: string, charla: string | null = null): Promise<FilaDelHistorial[]> {
+export async function turnosParaElHistorial(projectId: string, charla: string): Promise<FilaDelHistorial[]> {
   const desde = await desdeLaUltimaMarca(projectId, charla);
   const rows = await db
     .select({
@@ -361,7 +359,7 @@ function cutOffOf(status: string): { cutOff?: true } {
  * del historial si hace falta. Ni de un turno en curso ni de uno DESHECHO: su
  * trabajo ya no está, y su lista tampoco vale.
  */
-export async function latestTodoListForChat(projectId: string, charla: string | null = null): Promise<TodoItem[] | null> {
+export async function latestTodoListForChat(projectId: string, charla: string): Promise<TodoItem[] | null> {
   const t = schema.projectChatMessages;
   const rows = await db
     .select({ actions: t.actions })
@@ -391,7 +389,7 @@ export interface FilaCruda {
 
 /** Como `turnosParaElHistorial`, con las filas de persona incluidas (el chat del
  *  equipo): desde la última marca de resumen, de la más vieja a la más reciente. */
-export async function filasParaElHistorialConEquipo(projectId: string, charla: string | null = null): Promise<FilaCruda[]> {
+export async function filasParaElHistorialConEquipo(projectId: string, charla: string): Promise<FilaCruda[]> {
   const t = schema.projectChatMessages;
   const columnas = {
     tipo: t.tipo,
@@ -503,9 +501,10 @@ export async function transcripcionDeLaFila(projectId: string, id: string): Prom
   return rows[0]?.transcript ?? null;
 }
 
-/** A row outside every assistant's conversation (`assistant:<id>`); Len's current and archived chats pass. */
+/** A row of one of Len's chats — never an agent's (spec local 2026-11-28-varios-chats-como-claude-code: the chat says
+ *  whose it is, `agentChats.assistantId`). */
 function noEsDelAsistente(conversation: typeof schema.projectChatMessages.conversation) {
-  return sql`coalesce(${conversation}, '') NOT LIKE ${`${ASSISTANT_CONVERSATION_PREFIX}%`}`;
+  return sql`exists (select 1 from "agentChats" a where a."id" = ${conversation} and a."assistantId" is null)`;
 }
 
 /**
@@ -532,6 +531,7 @@ function fotosDelTurno(turn: Pick<StoredChatTurn, "attachedImage" | "attachedIma
  *  idempotent no-op. Then drops the conversations older than CHAT_RETENTION_DAYS (A11). */
 export async function appendChatMessage(
   projectId: string,
+  conversationId: string,
   turn: StoredChatTurn,
 ): Promise<void> {
   await db
@@ -539,6 +539,8 @@ export async function appendChatMessage(
     .values({
       id: turn.id,
       projectId,
+      // Only on insert: a row the turn already opened keeps its chat.
+      conversation: conversationId,
       userText: turn.userText.slice(0, 4000),
       attachedImage: fotosDelTurno(turn),
       assistantReasoning: turn.assistantReasoning.slice(0, 20_000),
@@ -568,7 +570,13 @@ export async function appendChatMessage(
         noDocChange: turn.noDocChange ?? null,
       },
     });
+  await chatWasActive(conversationId);
   await pruneOldConversations(projectId);
+}
+
+/** The chat had a row just now: what the list orders by and the retention counts from. */
+async function chatWasActive(conversationId: string): Promise<void> {
+  await db.update(schema.agentChats).set({ lastActiveAt: new Date() }).where(eq(schema.agentChats.id, conversationId));
 }
 
 /**
@@ -605,8 +613,8 @@ export async function registrarTurnoDelServidor(
     centicredits?: number | null;
     durationMs?: number | null;
   },
-  /** La charla de la fila si hay que crearla aquí (no se abrió): NULL, la de Len; `assistant:<id>`, la del asistente. */
-  charla: string | null = null,
+  /** El chat de la fila si hay que crearla aquí (no se abrió): un id de `agentChats`. */
+  charla: string,
 ): Promise<void> {
   const toolResults = turn.toolResults ?? null;
   const endReason = turn.endReason ?? null;
@@ -668,6 +676,7 @@ export async function registrarTurnoDelServidor(
       target: schema.projectChatMessages.id,
       set: { toolResults, transcript, compaction, centicredits, durationMs, endReason },
     });
+  await chatWasActive(charla);
   await pruneOldConversations(projectId);
 }
 
@@ -697,8 +706,8 @@ export async function abrirFilaDelTurno(
     /** Pedido con `@Len` desde un hilo del código: de dónde (el chat lo enseña). */
     readonly origen?: TurnOrigin | null;
   },
-  /** La charla de la fila: NULL, la de Len; `assistant:<id>`, la del asistente propio. */
-  charla: string | null = null,
+  /** El chat de la fila: un id de `agentChats` (de Len o de un agente). */
+  charla: string,
 ): Promise<void> {
   await db
     .insert(schema.projectChatMessages)
@@ -716,6 +725,7 @@ export async function abrirFilaDelTurno(
       status: ESTADO_EN_CURSO,
     })
     .onConflictDoNothing({ target: schema.projectChatMessages.id });
+  await chatWasActive(charla);
   await pruneOldConversations(projectId);
 }
 
@@ -821,7 +831,7 @@ export async function guardarMarcaDelTurno(projectId: string, id: string, compac
 
 /** A finished turn of the conversation whose transcript has messages of its own: the rows
  *  `lastModelCallEndedAt` counts. Not the «published» note, nor a turn that died saving only its state. */
-function modelTurn(projectId: string, charla: string | null = null) {
+function modelTurn(projectId: string, charla: string) {
   const t = schema.projectChatMessages;
   return and(turnoDeLaHistoria(projectId, charla), sql`jsonb_typeof(${t.transcript}->'mensajes') = 'array'`, sql`jsonb_array_length(${t.transcript}->'mensajes') > 0`);
 }
@@ -847,7 +857,7 @@ export async function savePendingIdleSummary(projectId: string, rowId: string, p
  * statement. Only that row: a summary waiting on an older turn is not promoted (it no longer covers what
  * came after), and neither is one from a conversation that was archived. Returns whether it promoted.
  */
-export async function promoteIdleSummary(projectId: string, charla: string | null = null): Promise<boolean> {
+export async function promoteIdleSummary(projectId: string, charla: string): Promise<boolean> {
   const t = schema.projectChatMessages;
   const lastModelTurn = db
     .select({ id: t.id })
@@ -878,7 +888,7 @@ export async function promoteIdleSummary(projectId: string, charla: string | nul
  * the row is gone, or when a turn came after it — or is running right now — that this process did not
  * cancel the timer for (Len Watch writes its row in the parent's chat).
  */
-export async function isLastModelTurn(projectId: string, charla: string | null, rowId: string): Promise<boolean> {
+export async function isLastModelTurn(projectId: string, charla: string, rowId: string): Promise<boolean> {
   const t = schema.projectChatMessages;
   const [running] = await db
     .select({ id: t.id })
@@ -901,7 +911,7 @@ export async function isLastModelTurn(projectId: string, charla: string | null, 
  * request arrives — left there, it would be read from the base with every later turn (16.000 tokens or
  * more) for nothing.
  */
-export async function clearPendingIdleSummaries(projectId: string, charla: string | null = null): Promise<void> {
+export async function clearPendingIdleSummaries(projectId: string, charla: string): Promise<void> {
   const t = schema.projectChatMessages;
   await db
     .update(t)
@@ -961,148 +971,65 @@ export async function updateChatMessageStatus(
     );
 }
 
-/** A11 · LA RETENCIÓN de Claude Code (`cleanupPeriodDays`): borra entera cada
- *  charla del proyecto —la en curso y cada archivada— cuyo último mensaje tiene
- *  más de `CHAT_RETENTION_DAYS` días. Sustituye a la poda a 50 filas y al tope de
- *  10 archivadas, que borraban lo que Len aún necesitaba para recordar. */
+/** A11 · LA RETENCIÓN de Claude Code (`cleanupPeriodDays`): borra entero cada chat del proyecto —de Len o de un
+ *  agente, también uno borrado— cuya última actividad (`agentChats.lastActiveAt`) tiene más de `CHAT_RETENTION_DAYS`
+ *  días, con sus filas. Nunca uno con una tarea programada viva: la tarea perdería su chat (spec local
+ *  2026-11-28-varios-chats-como-claude-code, «Retención»). */
 export async function pruneOldConversations(projectId: string, now: Date = new Date()): Promise<void> {
   const corte = new Date(now.getTime() - CHAT_RETENTION_DAYS * 86_400_000);
-  const t = schema.projectChatMessages;
-  const charla = sql`coalesce(${t.conversation}, '')`;
-  await db.delete(t).where(
-    and(
-      eq(t.projectId, projectId),
-      sql`${charla} in (select coalesce(c."conversation", '') from "projectChatMessages" c where c."projectId" = ${projectId} group by coalesce(c."conversation", '') having max(c."createdAt") < ${corte})`,
-    ),
+  const chats = schema.agentChats;
+  const viejos = await db
+    .select({ id: chats.id })
+    .from(chats)
+    .where(and(eq(chats.projectId, projectId), sql`${chats.lastActiveAt} < ${corte}`));
+  if (viejos.length === 0) return;
+  const conTarea = new Set(
+    (
+      await db
+        .select({ id: schema.scheduledTasks.conversationId })
+        .from(schema.scheduledTasks)
+        .where(and(inArray(schema.scheduledTasks.conversationId, viejos.map((v) => v.id)), eq(schema.scheduledTasks.status, "active")))
+    ).map((r) => r.id),
   );
+  const ids = viejos.map((v) => v.id).filter((id) => !conTarea.has(id));
+  if (ids.length === 0) return;
+  await db.delete(schema.projectChatMessages).where(and(eq(schema.projectChatMessages.projectId, projectId), inArray(schema.projectChatMessages.conversation, ids)));
+  await db.delete(chats).where(inArray(chats.id, ids));
 }
 
 function enteroONulo(n: number | null | undefined): number | null {
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
-/** Las filas de la charla EN CURSO del proyecto: `conversation` NULL. Con `charla`, las de esa otra charla: la del
- *  asistente propio del dueño (`assistant:<id>`, spec local 2026-11-06-asistente-propio), que Len nunca lee. */
-function enCurso(projectId: string, charla: string | null = null) {
-  const c = schema.projectChatMessages.conversation;
-  return and(eq(schema.projectChatMessages.projectId, projectId), charla === null ? isNull(c) : eq(c, charla));
+/** Las filas de UN chat del proyecto (un id de `agentChats`, de Len o de un agente). */
+function enCurso(projectId: string, charla: string) {
+  return and(eq(schema.projectChatMessages.projectId, projectId), eq(schema.projectChatMessages.conversation, charla));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// LAS CHARLAS (plans/new-chat/, «Empezar de cero», decisión de Jesús 03/10).
-//
-// Empezar de cero ARCHIVA la charla en curso, no la borra: sus filas reciben un
-// id de charla y dejan de leerse (panel, historial del modelo, lente Terminal).
-// Volver a una archivada la pone otra vez en curso y archiva la que hubiera, en
-// UNA sentencia: nunca hay un momento con dos charlas en curso ni con ninguna.
-// La memoria de Len y las notas de la página NO se tocan: son del usuario y de
-// la página, no de la charla (como CLAUDE.md sobrevive a un `/clear`).
-// ─────────────────────────────────────────────────────────────────────────────
-
-// ⚰️ `MAX_ARCHIVED_CONVERSATIONS` (10): con A11 las charlas se guardan por
-// tiempo (`pruneOldConversations`), no por número.
-
-export type ConversationChange =
-  | { readonly ok: true; readonly archived: string | null }
-  | { readonly ok: false; readonly reason: "busy" | "not_found" };
-
-/** ¿Hay un turno trabajando en la charla en curso? Mientras lo haya, no se
- *  cambia de charla: el turno escribiría su fila en una charla que ya no se ve. */
-async function hayTurnoEnCurso(projectId: string): Promise<boolean> {
+/** Is a turn working in this chat right now? While one is, the chat is not deleted (spec local
+ *  2026-11-28-varios-chats-como-claude-code, «APIs»). */
+export async function chatHasRunningTurn(projectId: string, conversationId: string): Promise<boolean> {
   const rows = await db
     .select({ id: schema.projectChatMessages.id })
     .from(schema.projectChatMessages)
-    .where(and(enCurso(projectId), eq(schema.projectChatMessages.status, ESTADO_EN_CURSO)))
+    .where(and(enCurso(projectId, conversationId), eq(schema.projectChatMessages.status, ESTADO_EN_CURSO)))
     .limit(1);
   return rows.length > 0;
 }
 
-/** «Empezar de cero»: archiva la charla en curso. `archived` es su id, o null
- *  si no había nada que archivar. Ownership, del llamador. */
-export async function startNewConversation(projectId: string): Promise<ConversationChange> {
-  if (await hayTurnoEnCurso(projectId)) return { ok: false, reason: "busy" };
-  const id = crypto.randomUUID();
-  const movidas = await db
-    .update(schema.projectChatMessages)
-    .set({ conversation: id })
-    .where(enCurso(projectId))
-    .returning({ id: schema.projectChatMessages.id });
-  await pruneOldConversations(projectId);
-  return { ok: true, archived: movidas.length > 0 ? id : null };
-}
-
-/** Volver a una charla archivada: la pone en curso y archiva la que hubiera. */
-export async function reopenConversation(projectId: string, conversation: string): Promise<ConversationChange> {
-  // La charla del asistente propio no es una charla archivada de Len: nunca pasa a ser la suya.
-  if (isAssistantConversation(conversation)) return { ok: false, reason: "not_found" };
-  if (await hayTurnoEnCurso(projectId)) return { ok: false, reason: "busy" };
-  // A11 · la que pasó los 30 días ya no está (como en Claude Code), antes de
-  // archivar la de ahora por ella.
-  await pruneOldConversations(projectId);
-  const c = schema.projectChatMessages.conversation;
-  const existe = await db
-    .select({ id: schema.projectChatMessages.id })
-    .from(schema.projectChatMessages)
-    .where(and(eq(schema.projectChatMessages.projectId, projectId), eq(c, conversation)))
-    .limit(1);
-  if (existe.length === 0) return { ok: false, reason: "not_found" };
-  const antes = await db
-    .select({ id: schema.projectChatMessages.id })
-    .from(schema.projectChatMessages)
-    .where(enCurso(projectId))
-    .limit(1);
-  const nueva = crypto.randomUUID();
-  // UNA sentencia: la en curso pasa a archivada y la elegida a en curso a la vez.
-  await db
-    .update(schema.projectChatMessages)
-    .set({ conversation: sql`CASE WHEN ${c} IS NULL THEN ${nueva} ELSE NULL END` })
-    .where(and(eq(schema.projectChatMessages.projectId, projectId), sql`(${c} IS NULL OR ${c} = ${conversation})`));
-  await pruneOldConversations(projectId);
-  return { ok: true, archived: antes.length > 0 ? nueva : null };
-}
-
-export interface ArchivedConversation {
-  readonly id: string;
-  /** El primer mensaje del usuario: el título de la charla. */
-  readonly title: string;
-  readonly turns: number;
-  readonly startedAt: number;
-  readonly endedAt: number;
-}
-
-/** Las charlas archivadas, de la más reciente a la más vieja. Sin las que pasaron
- *  los `CHAT_RETENTION_DAYS` (A11): se borran con la escritura siguiente. */
-export async function listArchivedConversations(projectId: string): Promise<ArchivedConversation[]> {
+/** The first thing a person wrote in each chat: the list's title until one is generated (Claude Code's `firstPrompt`). */
+export async function firstPromptsOf(projectId: string, conversationIds: readonly string[]): Promise<Map<string, string>> {
+  if (conversationIds.length === 0) return new Map();
   const t = schema.projectChatMessages;
-  const corte = new Date(Date.now() - CHAT_RETENTION_DAYS * 86_400_000);
   const rows = await db
     .select({
       id: t.conversation,
-      // Por sus turnos con Len: los mensajes del equipo (tipo «persona») no
-      // titulan ni cuentan; una charla sólo de equipo se titula con el primero.
-      title: sql<string>`coalesce((array_agg(${t.userText} ORDER BY ${t.createdAt}) FILTER (WHERE ${t.tipo} IS NULL))[1], (array_agg(${t.userText} ORDER BY ${t.createdAt}))[1])`,
-      turns: sql<number>`(count(*) FILTER (WHERE ${t.tipo} IS NULL))::int`,
-      startedAt: sql<string>`min(${t.createdAt})`,
-      endedAt: sql<string>`max(${t.createdAt})`,
+      first: sql<string | null>`coalesce((array_agg(${t.userText} ORDER BY ${t.createdAt}) FILTER (WHERE ${t.tipo} IS NULL))[1], (array_agg(${t.userText} ORDER BY ${t.createdAt}))[1])`,
     })
     .from(t)
-    // Ni la del asistente propio: es suya, no una charla de Len.
-    .where(and(eq(t.projectId, projectId), sql`${t.conversation} IS NOT NULL`, sql`${t.conversation} NOT LIKE ${`${ASSISTANT_CONVERSATION_PREFIX}%`}`))
-    .groupBy(t.conversation)
-    .having(sql`max(${t.createdAt}) >= ${corte}`)
-    .orderBy(sql`max(${t.createdAt}) DESC`);
-  const out: ArchivedConversation[] = [];
-  for (const r of rows) {
-    if (typeof r.id !== "string") continue;
-    out.push({
-      id: r.id,
-      title: (r.title ?? "").slice(0, 200),
-      turns: Number(r.turns),
-      startedAt: new Date(r.startedAt).getTime(),
-      endedAt: new Date(r.endedAt).getTime(),
-    });
-  }
-  return out;
+    .where(and(eq(t.projectId, projectId), inArray(t.conversation, [...conversationIds])))
+    .groupBy(t.conversation);
+  return new Map(rows.flatMap((r) => (r.id && r.first ? [[r.id, r.first] as const] : [])));
 }
 
 /** ¿Es este proyecto de este usuario? Las rutas de las charlas y del 👍/👎 lo

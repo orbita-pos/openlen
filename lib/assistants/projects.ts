@@ -13,7 +13,7 @@ import type { PublicTable } from "@/lib/db/schema";
 import { ESTADO_EN_CURSO } from "@/lib/projects/stored-turn";
 import { isSpaceData } from "@/lib/space/types";
 
-import { assistantConversationKey } from "./conversation";
+import { inAgentChats } from "@/lib/agent-chats/store";
 import { isUniqueViolation } from "./store";
 
 export interface ServedProject {
@@ -161,7 +161,9 @@ export async function connectProject(o: {
 async function moveHome(tx: Tx, assistantId: string, from: string, to: string): Promise<void> {
   const m = schema.projectChatMessages;
   const st = schema.scheduledTasks;
-  await tx.update(m).set({ projectId: to }).where(and(eq(m.projectId, from), eq(m.conversation, assistantConversationKey(assistantId))));
+  await tx.update(m).set({ projectId: to }).where(and(eq(m.projectId, from), inAgentChats(m.conversation, assistantId)));
+  // Her chats themselves (spec local 2026-11-28-varios-chats-como-claude-code): they live where their rows do.
+  await tx.update(schema.agentChats).set({ projectId: to }).where(and(eq(schema.agentChats.projectId, from), eq(schema.agentChats.assistantId, assistantId)));
   await tx.update(st).set({ projectId: to }).where(and(eq(st.projectId, from), eq(st.assistantId, assistantId)));
   await tx.update(a).set({ homeProjectId: to, updatedAt: new Date() }).where(eq(a.id, assistantId));
 }
@@ -184,7 +186,7 @@ async function answeringAt(tx: Tx, assistantId: string, projectId: string): Prom
   const [answering] = await tx
     .select({ id: m.id })
     .from(m)
-    .where(and(eq(m.projectId, projectId), eq(m.conversation, assistantConversationKey(assistantId)), eq(m.status, ESTADO_EN_CURSO)))
+    .where(and(eq(m.projectId, projectId), inAgentChats(m.conversation, assistantId), eq(m.status, ESTADO_EN_CURSO)))
     .limit(1);
   return Boolean(answering);
 }

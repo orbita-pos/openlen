@@ -8,7 +8,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { AssistantSettings } from "@/lib/projects/types";
 
-import { assistantConversationKey } from "./conversation";
+import { inAgentChats } from "@/lib/agent-chats/store";
 import type { FigureLook } from "@/lib/figure/look";
 import { assistantSlug, cleanAssistantName, type AssistantInput } from "./names";
 import { pruneHeard, readyNotices, type AskLenNotice, type ReadyNotice } from "./notices";
@@ -217,7 +217,7 @@ export async function claimOpening(id: string): Promise<boolean> {
         eq(a.id, id),
         sql`${a.openedAt} is null`,
         sql`${a.agentType} is not null`,
-        sql`not exists (select 1 from ${m} where ${m.projectId} = ${a.homeProjectId} and ${m.conversation} = ${assistantConversationKey(id)})`,
+        sql`not exists (select 1 from ${m} where ${m.projectId} = ${a.homeProjectId} and ${inAgentChats(m.conversation, id)})`,
       ),
     )
     .returning({ id: a.id });
@@ -246,7 +246,8 @@ export async function deleteAssistant(personId: string, id: string): Promise<boo
     const [gone] = await tx.delete(a).where(and(eq(a.id, id), eq(a.personId, personId))).returning({ homeProjectId: a.homeProjectId });
     if (!gone) return false;
     const m = schema.projectChatMessages;
-    await tx.delete(m).where(and(eq(m.projectId, gone.homeProjectId), eq(m.conversation, assistantConversationKey(id))));
+    await tx.delete(m).where(and(eq(m.projectId, gone.homeProjectId), inAgentChats(m.conversation, id)));
+    await tx.delete(schema.agentChats).where(eq(schema.agentChats.assistantId, id));
     return true;
   });
 }

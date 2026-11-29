@@ -6,6 +6,7 @@ import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { exigirAcceso, puede } from "@/lib/projects/acceso";
 import { getChatMessages } from "@/lib/projects/chat";
 import { escribirMensajeDelEquipo, marcarChatVisto } from "@/lib/projects/chat-equipo";
+import { fallbackChat, findFallbackChat, touchChat } from "@/lib/agent-chats/store";
 import { MAX_TEXTO_DEL_HILO, personasDelProyecto, listarHilos, hiloDelProyecto, responderHilo, cambiarEstado, marcarVistas, mencionesValidas } from "@/lib/projects/hilos";
 import { mencionesDe } from "@/lib/workspace-v2/menciones";
 import { scheduleNotification } from "@/lib/notifications/dispatch";
@@ -22,6 +23,12 @@ const Cuerpo = z.discriminatedUnion("accion", [
   base.extend({ accion: z.literal("estado"), hiloId: id, estado: z.enum(["abierto", "resuelto"]) }),
   base.extend({ accion: z.literal("vistas"), chat: z.boolean().default(false), hilos: z.array(id).max(500).default([]) }),
 ]);
+/** The phone names no chat: the team rows of the Len chat a person wrote in last. */
+async function lenChatToRead(projectId: string) {
+  const chat = await findFallbackChat({ projectId, assistantId: null });
+  return chat ? getChatMessages(projectId, { conversationId: chat.id }) : [];
+}
+
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
 async function usuarioMovil(req: Request) {
   if (!llaveDeLaCabecera(req.headers.get("authorization"))) return null;
@@ -36,7 +43,7 @@ export const GET = paraLaApp(async (req: Request) => {
   const acceso = await exigirAcceso(project.data, userId, "ver");
   if (acceso instanceof Response) return acceso;
   const [personas, historial, hilos] = await Promise.all([
-    personasDelProyecto(project.data), getChatMessages(project.data), listarHilos(project.data, userId),
+    personasDelProyecto(project.data), lenChatToRead(project.data), listarHilos(project.data, userId),
   ]);
   return json({
     yo: userId, rol: acceso.rol, puedeLen: puede(acceso.rol, "editar"),
@@ -78,7 +85,10 @@ export const POST = paraLaApp(async (req: Request) => {
   if (b.accion === "mensaje") {
     if (mencion.len) return json({ error: "lleva_len" }, 400);
     if (!menciones.length) return json({ error: "sin_mencion" }, 400);
-    const escrito = await escribirMensajeDelEquipo({ projectId: b.projectId, autorId: userId, texto: b.texto, menciones });
+    // The installed phone names no chat: the one a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code).
+    const chat = await fallbackChat({ projectId: b.projectId, assistantId: null }, userId);
+    const escrito = await escribirMensajeDelEquipo({ projectId: b.projectId, conversationId: chat.id, autorId: userId, texto: b.texto, menciones });
+    await touchChat(chat.id, "person");
     for (const recipientUserId of escrito.mencionados) {
       await scheduleNotification({ type: "mencion", donde: "chat", projectId: b.projectId, recipientUserId, quien, preview: b.texto.slice(0, 200), idioma: b.idioma ?? null },
         `mencion-chat:${b.projectId}:${recipientUserId}`, { retrasoMs: 60_000 }).catch(() => {});

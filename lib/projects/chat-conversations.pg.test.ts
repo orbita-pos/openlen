@@ -15,12 +15,11 @@ import { exigirBaseLocal } from "@/lib/len-bench/entorno";
 import {
   abrirFilaDelTurno,
   appendChatMessage,
+  chatHasRunningTurn,
+  firstPromptsOf,
   getChatMessages,
   isProjectOwner,
-  listArchivedConversations,
   registrarTurnoDelServidor,
-  reopenConversation,
-  startNewConversation,
   turnosParaElHistorial,
 } from "@/lib/projects/chat";
 import { listTurnFeedback, removeTurnFeedback, saveTurnFeedback } from "@/lib/chat/feedback";
@@ -28,6 +27,8 @@ import { listTurnFeedback, removeTurnFeedback, saveTurnFeedback } from "@/lib/ch
 const USUARIO = "prueba-charlas-user";
 const OTRO = "prueba-charlas-otro";
 const PROYECTO = "prueba-charlas";
+const CHAT_A = "prueba-charlas-a";
+const CHAT_B = "prueba-charlas-b";
 
 beforeAll(async () => {
   await exigirBaseLocal();
@@ -48,6 +49,7 @@ beforeAll(async () => {
       data: { html: "<!doctype html><html><body><h1>uno</h1></body></html>" },
     })
     .onConflictDoNothing();
+  await db.insert(schema.agentChats).values([{ id: CHAT_A, projectId: PROYECTO }, { id: CHAT_B, projectId: PROYECTO }]).onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -65,67 +67,37 @@ const turno = (id: string, texto: string) => ({
   page: null,
 });
 
-describe("las charlas del proyecto, contra Postgres", () => {
+describe("los chats del proyecto, contra Postgres", () => {
   it("el proyecto es de su dueño y de nadie más", async () => {
     expect(await isProjectOwner(PROYECTO, USUARIO)).toBe(true);
     expect(await isProjectOwner(PROYECTO, OTRO)).toBe(false);
   });
 
-  it("«Empezar de cero» archiva: el panel y el historial del modelo dejan de verla", async () => {
-    await appendChatMessage(PROYECTO, turno("c1-a", "pon fotos"));
-    await appendChatMessage(PROYECTO, turno("c1-b", "y un formulario"));
-    expect((await getChatMessages(PROYECTO)).map((t) => t.id)).toEqual(["c1-a", "c1-b"]);
-
-    const r = await startNewConversation(PROYECTO);
-    expect(r.ok).toBe(true);
-    expect(r.ok && r.archived).toBeTruthy();
-    expect(await getChatMessages(PROYECTO)).toEqual([]);
-    expect(await turnosParaElHistorial(PROYECTO)).toEqual([]);
-
-    const archivadas = await listArchivedConversations(PROYECTO);
-    expect(archivadas).toHaveLength(1);
-    expect(archivadas[0]?.title).toBe("pon fotos");
-    expect(archivadas[0]?.turns).toBe(2);
+  // Spec local 2026-11-28-varios-chats-como-claude-code: «Empezar de cero» es un chat nuevo; el de antes sigue entero.
+  it("dos chats: cada uno ve sólo lo suyo, en el panel y en el historial del modelo", async () => {
+    await appendChatMessage(PROYECTO, CHAT_A, turno("c1-a", "pon fotos"));
+    await appendChatMessage(PROYECTO, CHAT_A, turno("c1-b", "y un formulario"));
+    await appendChatMessage(PROYECTO, CHAT_B, turno("c2-a", "cambia el color"));
+    expect((await getChatMessages(PROYECTO, { conversationId: CHAT_A })).map((t) => t.id)).toEqual(["c1-a", "c1-b"]);
+    expect((await turnosParaElHistorial(PROYECTO, CHAT_B)).map((t) => t.userText)).toEqual(["cambia el color"]);
+    expect((await firstPromptsOf(PROYECTO, [CHAT_A, CHAT_B])).get(CHAT_A)).toBe("pon fotos");
   });
 
-  it("sin nada en curso no archiva una charla vacía", async () => {
-    const r = await startNewConversation(PROYECTO);
-    expect(r).toEqual({ ok: true, archived: null });
-    expect(await listArchivedConversations(PROYECTO)).toHaveLength(1);
-  });
-
-  it("volver a una archivada la pone en curso y archiva la que había, sin perder ninguna", async () => {
-    await appendChatMessage(PROYECTO, turno("c2-a", "cambia el color"));
-    const [vieja] = await listArchivedConversations(PROYECTO);
-    const r = await reopenConversation(PROYECTO, vieja!.id);
-    expect(r.ok).toBe(true);
-    expect((await getChatMessages(PROYECTO)).map((t) => t.id)).toEqual(["c1-a", "c1-b"]);
-    const archivadas = await listArchivedConversations(PROYECTO);
-    expect(archivadas.map((c) => c.title)).toEqual(["cambia el color"]);
-  });
-
-  it("una charla que no existe es 404, no un vacío", async () => {
-    expect(await reopenConversation(PROYECTO, "no-existe")).toEqual({ ok: false, reason: "not_found" });
-  });
-
-  it("con un turno trabajando no se cambia de charla", async () => {
-    await abrirFilaDelTurno(PROYECTO, { id: "c3-en-curso", userText: "hazme la tienda", page: null });
-    expect(await startNewConversation(PROYECTO)).toEqual({ ok: false, reason: "busy" });
-    const [archivada] = await listArchivedConversations(PROYECTO);
-    expect(await reopenConversation(PROYECTO, archivada!.id)).toEqual({ ok: false, reason: "busy" });
+  it("un turno trabajando se ve en su chat y en ningún otro", async () => {
+    await abrirFilaDelTurno(PROYECTO, { id: "c3-en-curso", userText: "hazme la tienda", page: null }, CHAT_B);
+    expect(await chatHasRunningTurn(PROYECTO, CHAT_B)).toBe(true);
+    expect(await chatHasRunningTurn(PROYECTO, CHAT_A)).toBe(false);
     await registrarTurnoDelServidor(PROYECTO, {
       ...turno("c3-en-curso", "hazme la tienda"),
       toolResults: null,
       centicredits: 118,
       durationMs: 26_400,
-    });
-    expect((await startNewConversation(PROYECTO)).ok).toBe(true);
+    }, CHAT_B);
+    expect(await chatHasRunningTurn(PROYECTO, CHAT_B)).toBe(false);
   });
 
   it("lo que cobró y tardó el turno vuelve al recargar", async () => {
-    const [archivada] = await listArchivedConversations(PROYECTO);
-    await reopenConversation(PROYECTO, archivada!.id);
-    const t = (await getChatMessages(PROYECTO)).find((x) => x.id === "c3-en-curso");
+    const t = (await getChatMessages(PROYECTO, { conversationId: CHAT_B })).find((x) => x.id === "c3-en-curso");
     expect(t?.centicredits).toBe(118);
     expect(t?.durationMs).toBe(26_400);
   });

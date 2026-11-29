@@ -93,10 +93,12 @@ describe("deshacer tras recargar", () => {
   it("🔴 la conversación cargada lo dice en cada fila (`deshacible`)", async () => {
     await db.delete(schema.projectChatMessages).where(eq(schema.projectChatMessages.projectId, PROYECTO));
     await db.insert(schema.projectChatMessages).values([
-      { id: TURNO, projectId: PROYECTO, userText: "hazme la app", assistantReasoning: "hecho", status: "applied" },
-      { id: "22222222-2222-4222-8222-222222222222", projectId: PROYECTO, userText: "hola", assistantReasoning: "hola", status: "applied" },
+      { id: TURNO, projectId: PROYECTO, conversation: `${PROYECTO}-chat`, userText: "hazme la app", assistantReasoning: "hecho", status: "applied" },
+      { id: "22222222-2222-4222-8222-222222222222", projectId: PROYECTO, conversation: `${PROYECTO}-chat`, userText: "hola", assistantReasoning: "hola", status: "applied" },
     ]);
-    const turnos = await getChatMessages(PROYECTO);
+    // Its chat (spec local 2026-11-28-varios-chats-como-claude-code).
+    await db.insert(schema.agentChats).values({ id: `${PROYECTO}-chat`, projectId: PROYECTO }).onConflictDoNothing();
+    const turnos = await getChatMessages(PROYECTO, { conversationId: `${PROYECTO}-chat` });
     expect(turnos.find((t) => t.id === TURNO)?.deshacible).toBe(true);
     expect(turnos.find((t) => t.id !== TURNO)?.deshacible).toBeUndefined();
     await db.delete(schema.projectChatMessages).where(eq(schema.projectChatMessages.projectId, PROYECTO));

@@ -33,6 +33,12 @@ import { enviarTurno, herramientasDeLen, textoDeLen } from "../lib/len-bench/ses
 import { createThrowawayProject } from "../lib/len-bench/proyecto-de-eval";
 import { ARTIFACT_SELECTION_CASES } from "../lib/len-bench/casos/artifacts";
 import { getChatMessages } from "../lib/projects/chat";
+import { fallbackChat } from "../lib/agent-chats/store";
+
+/** The chat the turns sent here run in: the server's fallback (they name none), the last one a person wrote in. */
+async function lenChatOf(projectId: string): Promise<string> {
+  return (await fallbackChat({ projectId, assistantId: null }, null)).id;
+}
 import { accionesAlRecargar, historialParaElAgente } from "../lib/chat/historial-del-agente";
 import { TRIAL_ANSWER, TRIAL_PROJECT_BRIEF, TRIAL_PROJECT_TITLE, trialApp } from "../lib/artifacts/acceptance/trial-project";
 import { createArtifactCoreRuntime } from "../lib/artifacts/runtime-core";
@@ -263,7 +269,7 @@ async function main(): Promise<number> {
       if (projected > capUsd) { stopped = `${step.id}: ${usd(projected)} with its reserve would pass the ${usd(capUsd)} cap`; break; }
       console.log(`${step.id} … ${step.title}`);
       const sendTurn = async (prompt: string) => {
-        const turns = (await getChatMessages(projectId)).map((t) => ({ ...t, actions: accionesAlRecargar(t.actions) }));
+        const turns = (await getChatMessages(projectId, { conversationId: await lenChatOf(projectId) })).map((t) => ({ ...t, actions: accionesAlRecargar(t.actions) }));
         const { history } = historialParaElAgente(turns, null);
         return enviarTurno({ base: BASE_LEN_BENCH, cookie, cuerpo: { projectId, prompt, turnId: randomUUID(), history, esfuerzo: "auto", zonaHoraria: "America/Chihuahua" }, timeoutMs: TIMEOUT_TURNO_MS });
       };

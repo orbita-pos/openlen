@@ -36,6 +36,7 @@ function rowOf(record: ScheduleRecord): TaskRow {
     status: "active",
     pausedAt: null,
     lastRunId: null,
+    conversationId: null,
     createdAt: new Date(NOW),
     updatedAt: new Date(NOW),
   };

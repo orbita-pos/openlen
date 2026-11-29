@@ -25,8 +25,8 @@ import type { Arm, QuestionResult, ReturnCase, RunResult } from "./types";
 export interface Target {
   readonly projectId: string;
   readonly assistantId: string | null;
-  /** The conversation the case is held in: the assistant's, or `null` for Len's. */
-  readonly conversation: string | null;
+  /** The chat the case is held in (an `agentChats` id, Len's or the assistant's). */
+  readonly conversation: string;
 }
 
 /** What the cold return's trim does to a conversation, read off its history without a model. */

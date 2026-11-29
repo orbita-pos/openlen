@@ -6,6 +6,7 @@
 // real `changedSince` / `artifactChangesLine` / `watchLenArtifactChanges`, real site publish (`publishToDir`),
 // and the real route handlers (list, phone open, canvas serve, follow SSE, data, delete). Run this file alone.
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -175,6 +176,8 @@ beforeEach(async () => {
   await pg.query(`insert into "projects" values ('site', 'u1'), ('space', 'u1')`);
   await pg.query(`insert into "projectMembers" ("id", "projectId", "userId", "rol") values ('pm1', 'site', 'm1', 'editor')`);
   for (const stmt of CREATE_ASSISTANTS) await pg.query(stmt);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   await pg.query(
     `insert into "assistants" ("id", "personId", "name", "slug", "shape", "color", "tone", "homeProjectId") values ('teacher', 'u1', 'Ana', 'ana', 'drop', '#19c3b1', 'friendly', 'space')`,
   );

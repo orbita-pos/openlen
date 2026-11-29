@@ -91,6 +91,8 @@ export interface CuerpoDelTurno {
   readonly mode?: "dynamis";
   /** The person's own assistant (lib/assistants/): the turn is hers, in her own conversation. */
   readonly assistantId?: string;
+  /** The chat the turn runs in (spec local 2026-11-28-varios-chats-como-claude-code); none = the fallback chat. */
+  readonly conversationId?: string;
 }
 
 /** The bench's own turn clock ran out on a turn that was still working (16/11). Its own error, so the conductor

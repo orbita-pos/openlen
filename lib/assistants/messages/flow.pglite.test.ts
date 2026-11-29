@@ -8,6 +8,7 @@
 // Against real Postgres (PGlite), with the tables as `npm run assistants:migrate` creates them over minimal users,
 // projects and chat rows.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -113,11 +114,21 @@ function agentSession(o: { woken: true; lenSaid: string } | { woken?: false; sai
 const lenWrites = (message: string) => send(lenSession(), { to: "Finanzas", message });
 const agentWrites = (message: string, session: AgentSession) => send(session, { project: "budget", message });
 
+
+/** The chat a row is in (spec local 2026-11-28-varios-chats-como-claude-code): no id = the project's Len chat, an old
+ *  `assistant:<id>` = that agent's chat, any other id = another Len chat of the project. */
+async function ensureChat(conversation: string | null, projectId: string): Promise<string> {
+  const id = conversation ?? `len-${projectId}`;
+  const assistantId = conversation?.startsWith("assistant:") ? conversation.slice("assistant:".length) : null;
+  await pg.query(`insert into "agentChats" ("id", "projectId", "assistantId") values ($1, $2, $3) on conflict ("id") do nothing`, [id, projectId, assistantId]);
+  return id;
+}
+
 async function chatRow(o: { id: string; projectId: string; conversation: string | null; origen: object | null; at: Date }) {
   await pg.query(`insert into "projectChatMessages" ("id", "projectId", "conversation", "origen", "createdAt") values ($1, $2, $3, $4::jsonb, $5)`, [
     o.id,
     o.projectId,
-    o.conversation,
+    await ensureChat(o.conversation, o.projectId),
     o.origen ? JSON.stringify(o.origen) : null,
     o.at,
   ]);
@@ -160,6 +171,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1')`);
   await pg.query(`insert into "projects" values ('home', 'u1', 'Espacio de Finanzas'), ('budget', 'u1', 'Presupuesto')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
   const f = await createAssistant({ personId: "u1", projectId: "home", input: FINANZAS });
   if (!f.ok) throw new Error("setup");

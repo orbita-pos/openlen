@@ -21,6 +21,7 @@ vi.mock("@/lib/db", async () => {
 
 const { CREATE_EVENT_TASKS, CREATE_SCHEDULED_TASKS } = await import("@/scripts/scheduled-tasks-migrate-sql");
 const { SCHEDULED_TASKS_OF_AN_AGENT } = await import("@/scripts/assistants-migrate-sql");
+const { CONVERSATION_COLUMNS } = await import("@/scripts/agent-chats-migrate-sql");
 const { ScheduleId, createAtScheduleRecord, createWeeklyScheduleRecord } = await import("./deepseek/domain");
 const store = await import("./store");
 
@@ -42,7 +43,7 @@ beforeEach(async () => {
   await pg.query(`CREATE TABLE "projects" ("id" text PRIMARY KEY);`);
   await pg.query(`INSERT INTO "users" VALUES ('u1'), ('u2');`);
   await pg.query(`INSERT INTO "projects" VALUES ('p1'), ('p2');`);
-  for (const statement of [...CREATE_SCHEDULED_TASKS, ...CREATE_EVENT_TASKS]) await pg.query(statement);
+  for (const statement of [...CREATE_SCHEDULED_TASKS, ...CREATE_EVENT_TASKS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.pg = pg;
   base.db = drizzle(pg, { schema });
 });

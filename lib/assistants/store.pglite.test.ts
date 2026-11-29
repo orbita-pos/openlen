@@ -3,6 +3,7 @@
 // The person's own assistant (spec local 2026-11-06-asistente-propio), against real Postgres (PGlite), with the
 // tables as `npm run assistants:migrate` creates them over minimal users, projects and chat rows.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +39,8 @@ beforeEach(async () => {
   await pg.query(`insert into "users" values ('u1'), ('u2')`);
   await pg.query(`insert into "projects" values ('p1', 'u1'), ('p2', 'u1'), ('p3', 'u2')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   base.db = drizzle(pg, { schema });
 });
 
@@ -84,7 +87,9 @@ describe("assistants store", () => {
     const talked = await createAssistant({ personId: "u1", projectId: "p2", input: { ...LUCIA, name: "Marta" } });
     if (!talked.ok) throw new Error("not created");
     await pg.query(`update "assistants" set "agentType" = 'english-teacher' where "id" in ($1, $2)`, [plain.assistant.id, talked.assistant.id]);
-    await pg.query(`insert into "projectChatMessages" values ('m1', 'p2', $1)`, [`assistant:${talked.assistant.id}`]);
+    // Her chat (spec local 2026-11-28-varios-chats-como-claude-code) has a row.
+    await pg.query(`insert into "agentChats" ("id", "projectId", "assistantId") values ('her', 'p2', $1)`, [talked.assistant.id]);
+    await pg.query(`insert into "projectChatMessages" values ('m1', 'p2', 'her')`);
     expect(await claimOpening(talked.assistant.id)).toBe(false);
     expect((await assistantById(talked.assistant.id))?.openedAt).toBeNull();
   });
@@ -109,10 +114,12 @@ describe("assistants store", () => {
   it("deleting it deletes its conversation and nothing else, and only its person can", async () => {
     const r = await createAssistant({ personId: "u1", projectId: "p1", input: LUCIA });
     if (!r.ok) throw new Error("not created");
-    await pg.query(`insert into "projectChatMessages" values ('m1', 'p1', null), ('m2', 'p1', $1), ('m3', 'p1', 'c_old')`, [`assistant:${r.assistant.id}`]);
+    await pg.query(`insert into "agentChats" ("id", "projectId", "assistantId") values ('len', 'p1', null), ('her', 'p1', $1), ('c_old', 'p1', null)`, [r.assistant.id]);
+    await pg.query(`insert into "projectChatMessages" values ('m1', 'p1', 'len'), ('m2', 'p1', 'her'), ('m3', 'p1', 'c_old')`);
     expect(await deleteAssistant("u2", r.assistant.id)).toBe(false);
     expect(await deleteAssistant("u1", r.assistant.id)).toBe(true);
-    expect(await conversationsOf("p1")).toEqual([null, "c_old"]);
+    expect(await conversationsOf("p1")).toEqual(["len", "c_old"]);
+    expect((await pg.query(`select "id" from "agentChats" order by "id"`)).rows.map((r) => (r as { id: string }).id)).toEqual(["c_old", "len"]);
     expect(await assistantById(r.assistant.id)).toBeNull();
     expect(await assistantOfProject("p1")).toBeNull();
   });

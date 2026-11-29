@@ -9,7 +9,7 @@ import type { Arm, RunResult } from "./types";
 
 const CHAT = RETURN_CASES.find((c) => c.id === "chat-pumps-40k")!;
 const PAGE = RETURN_CASES.find((c) => c.id === "build-page-lamps-40k")!;
-const built = (c = CHAT, tokens = 40_000): BuiltCase => ({ caseId: c.id, projectId: "p1", assistantId: c.assistant ? "a1" : null, conversation: c.assistant ? "assistant:a1" : null, tokens, turns: c.build.length, spentUsd: 0.1, builtAt: "2026-11-14T00:00:00.000Z" });
+const built = (c = CHAT, tokens = 40_000): BuiltCase => ({ caseId: c.id, projectId: "p1", assistantId: c.assistant ? "a1" : null, conversation: c.assistant ? "chat-a1" : "chat-len", tokens, turns: c.build.length, spentUsd: 0.1, builtAt: "2026-11-14T00:00:00.000Z" });
 
 interface Script {
   /** What the route answers to each prompt; a function of the prompt. */
@@ -33,7 +33,7 @@ function world(script: Script = {}): World & { readonly log: string[]; readonly 
     allowed,
     async createProject(c) {
       log.push(`create ${c.id}`);
-      return { projectId: "p1", assistantId: c.assistant ? "a1" : null, conversation: c.assistant ? "assistant:a1" : null };
+      return { projectId: "p1", assistantId: c.assistant ? "a1" : null, conversation: c.assistant ? "chat-a1" : "chat-len" };
     },
     async allow(usd) {
       allowed.push(usd);
@@ -113,7 +113,7 @@ describe("building a case", () => {
     expect(w.log[0]).toBe("create chat-pumps-40k");
     expect(w.log.filter((l) => l.startsWith("ask"))).toHaveLength(15);
     expect(w.log.slice(-2)).toEqual(["keep job chat-pumps-40k", "save chat-pumps-40k"]);
-    expect(result).toMatchObject({ caseId: "chat-pumps-40k", projectId: "p1", assistantId: "a1", conversation: "assistant:a1", tokens: 41_500, turns: 15 });
+    expect(result).toMatchObject({ caseId: "chat-pumps-40k", projectId: "p1", assistantId: "a1", conversation: "chat-a1", tokens: 41_500, turns: 15 });
     // What the trim will free on this conversation is read once, for free, and kept with the case.
     expect(result.trim).toEqual({ tokensBefore: 41_500, tokensAfter: 30_000, resultsCleared: 9 });
     expect(result.spentUsd).toBeCloseTo(15 * usdOf({ inputTokens: 60_000, cachedTokens: 0, outputTokens: 400 }), 9);
