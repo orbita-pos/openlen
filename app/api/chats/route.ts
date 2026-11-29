@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { chatOwnerForRequest } from "@/lib/agent-chats/access";
 import { createChat, displayTitle, listChats } from "@/lib/agent-chats/store";
+import { TITLE_MAX_ATTEMPTS } from "@/lib/agent-chats/title";
 import { hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
@@ -38,6 +39,9 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
       lastActiveAt: c.lastActiveAt.toISOString(),
       createdAt: c.createdAt.toISOString(),
       working: hayTurnoVivoEnElChat(c.id),
+      // Its title is being written: a person wrote, nobody named it and the tries aren't spent. The list asks again until
+      // it arrives (found with real turns: it kept «Chat nuevo»). An empty ✎ chat never waits for one.
+      titlePending: !c.customTitle && !c.title && c.lastPersonAt != null && c.titleAttempts < TITLE_MAX_ATTEMPTS,
     })),
   });
 });

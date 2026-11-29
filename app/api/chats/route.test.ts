@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => {
-  const CHATS: Record<string, { id: string; projectId: string; assistantId: string | null; title: string; customTitle: string | null; createdAt: Date; lastActiveAt: Date }> = {};
+  const CHATS: Record<string, { id: string; projectId: string; assistantId: string | null; title: string; customTitle: string | null; createdAt: Date; lastActiveAt: Date; lastPersonAt?: Date | null; titleAttempts?: number }> = {};
   return {
     CHATS,
     person: "u1" as string | null,
@@ -112,6 +112,15 @@ describe("/api/chats", () => {
     expect(m.CHATS[id]).toMatchObject({ projectId: "p1", assistantId: null });
     const her = (await (await POST(req("/api/chats", { method: "POST", body: JSON.stringify({ assistantId: "a1" }) }))).json()) as { id: string };
     expect(m.CHATS[her.id]).toMatchObject({ projectId: "home", assistantId: "a1" });
+  });
+
+  it("titlePending: a person wrote, no title yet and tries left — never for a titled chat or an empty one", async () => {
+    m.CHATS.waiting = { id: "waiting", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(6), lastActiveAt: at(6), lastPersonAt: at(6), titleAttempts: 0 };
+    m.CHATS.gaveUp = { id: "gaveUp", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(7), lastActiveAt: at(7), lastPersonAt: at(7), titleAttempts: 3 };
+    m.CHATS.empty = { id: "empty", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(8), lastActiveAt: at(8), lastPersonAt: null, titleAttempts: 0 };
+    m.CHATS.old = { ...m.CHATS.old, lastPersonAt: at(1), titleAttempts: 1 };
+    const { sessions } = (await (await GET(req("/api/chats?project=p1"))).json()) as { sessions: { id: string; titlePending: boolean }[] };
+    expect(Object.fromEntries(sessions.map((s) => [s.id, s.titlePending]))).toEqual({ empty: false, gaveUp: false, waiting: true, recent: false, old: false });
   });
 
   it("✎'s chat is not the fallback until a person writes in it (found with real turns: a reload opened it empty)", async () => {

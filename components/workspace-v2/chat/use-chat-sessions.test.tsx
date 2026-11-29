@@ -75,6 +75,39 @@ describe("useChatSessions", () => {
     expect(hook!.open).toMatchObject({ id: "a", history: [{ id: "a-t1" }], slot: 0 });
   });
 
+  // Found with real turns: the title is written seconds after the turn, and the list kept «Chat nuevo». Like Claude
+  // Code's session list, the title shows when it arrives: the list asks again while one is pending, a few times at most.
+  it("asks again while a chat's title is pending, and stops when it arrives", async () => {
+    vi.useFakeTimers();
+    try {
+      list = [{ id: "a", title: "", lastActiveAt: "2026-11-28T12:05:00Z", working: false, titlePending: true } as (typeof list)[number]];
+      await montar("a");
+      const calls = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([u]) => u.startsWith("/api/chats?")).length;
+      expect(calls()).toBe(1);
+      list = [{ id: "a", title: "Horario", lastActiveAt: "2026-11-28T12:05:00Z", working: false, titlePending: false } as (typeof list)[number]];
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+      expect(calls()).toBe(2);
+      expect(hook!.sessions?.[0]?.title).toBe("Horario");
+      for (let i = 0; i < 10; i++) await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+      expect(calls()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a title that never arrives stops the asking after six tries", async () => {
+    vi.useFakeTimers();
+    try {
+      list = [{ id: "a", title: "", lastActiveAt: "2026-11-28T12:05:00Z", working: false, titlePending: true } as (typeof list)[number]];
+      await montar("a");
+      for (let i = 0; i < 20; i++) await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+      const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([u]) => u.startsWith("/api/chats?")).length;
+      expect(calls).toBe(7);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("adopting the turn's chat keeps the slot (no remount)", async () => {
     await montar(null);
     const slot = hook!.open.slot;

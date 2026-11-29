@@ -12,7 +12,13 @@ export interface ChatSessionView {
   readonly title: string;
   readonly lastActiveAt: string;
   readonly working: boolean;
+  /** Its title is still being written (a person's turn just ended): the list asks again until it arrives. */
+  readonly titlePending?: boolean;
 }
+
+/** While a title is pending, the list asks again this often, at most this many times in a row. */
+const TITLE_RETRY_MS = 3000;
+const TITLE_RETRIES = 6;
 
 export type ChatsOwner = { readonly projectId: string } | { readonly assistantId: string };
 
@@ -61,6 +67,22 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // The title is written seconds after the turn ends (found with real turns: the list kept «Chat nuevo»). Like Claude
+  // Code's session list, it shows when it arrives: ask again while one is pending — a few times, never forever.
+  const titleTries = useRef(0);
+  useEffect(() => {
+    if (!sessions?.some((s) => s.titlePending)) {
+      titleTries.current = 0;
+      return;
+    }
+    if (titleTries.current >= TITLE_RETRIES) return;
+    const timer = setTimeout(() => {
+      titleTries.current += 1;
+      void reload();
+    }, TITLE_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [sessions, reload]);
 
   const loadHistory = useCallback(async (id: string) => {
     const res = await fetch(`/api/chats/${encodeURIComponent(id)}/messages`, { cache: "no-store" });
