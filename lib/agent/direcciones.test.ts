@@ -23,6 +23,8 @@ import {
   setVisualStates,
   visualStatesOf,
   widgetsDrawnBy,
+  otherLiveChatOfProject,
+  hayTurnoVivoEnElChat,
 } from "./direcciones";
 import { QUESTION_DISMISSED, type QuestionAnswer } from "./ask-user-question";
 
@@ -449,5 +451,21 @@ describe("the visual states of a running turn", () => {
     expect(responder("t1", "u1", [{ id: "q1", selected: ["B"] }], { visualStates: next })).toBe("ok");
     await wait;
     expect(seenOnResume).toEqual([next]);
+  });
+});
+
+// SEVERAL CHATS (spec local 2026-11-28-varios-chats-como-claude-code): chats of one page run at once.
+describe("the live turns of a page's chats", () => {
+  beforeEach(() => _vaciarTodo());
+  it("another chat of the project is working; this one, another project's or none is not", () => {
+    expect(otherLiveChatOfProject("p1", "A")).toBe(false);
+    abrirTurno("t1", "u1", Date.now(), { projectId: "p1", conversation: "A" });
+    expect(otherLiveChatOfProject("p1", "A")).toBe(false);
+    expect(otherLiveChatOfProject("p1", "B")).toBe(true);
+    expect(otherLiveChatOfProject("p2", "B")).toBe(false);
+    expect(hayTurnoVivoEnElChat("A")).toBe(true);
+    expect(hayTurnoVivoEnElChat("B")).toBe(false);
+    cerrarTurno("t1");
+    expect(hayTurnoVivoEnElChat("A")).toBe(false);
   });
 });

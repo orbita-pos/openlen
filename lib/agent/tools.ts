@@ -613,6 +613,8 @@ export interface AgentDeps {
   deshacerTurnoAnterior?(
     projectId: string,
     userId: string,
+    /** La fila del turno que lo pide: sólo se deshace un turno de su chat. */
+    chatRowId?: string,
   ): Promise<ResultadoDeDeshacer | { readonly ok: false; readonly motivo: "sin_turno" }>;
   /** El documento guardado en ESA versión. Lo necesita `undo_last_change`
    *  para deshacer lo de Len sobre lo que hay ahora sin llevarse lo que el
@@ -1212,9 +1214,9 @@ export function realDeps(debit: ToolCharge = chargeToolToLedger): AgentDeps {
         .filter((v) => v.page === page)
         .map((v) => ({ id: v.id, label: v.label, source: v.source }));
     },
-    async deshacerTurnoAnterior(projectId, userId) {
+    async deshacerTurnoAnterior(projectId, userId, chatRowId) {
       const { deshacerTurno, ultimoTurnoDeshacible } = await import("@/lib/projects/deshacer-turno");
-      const turnId = await ultimoTurnoDeshacible(projectId);
+      const turnId = await ultimoTurnoDeshacible(projectId, chatRowId);
       if (!turnId) return { ok: false, motivo: "sin_turno" } as const;
       return deshacerTurno({ projectId, userId, turnId });
     },
@@ -3318,7 +3320,7 @@ async function revertirTurnoDeLaApp(session: AgentSession, deps: AgentDeps): Pro
   if (!deps.deshacerTurnoAnterior) {
     return { response: { ok: false, error: "undoing a turn isn't available in this environment: tell the user to use Undo in the chat." } };
   }
-  const r = await deps.deshacerTurnoAnterior(session.projectId, session.userId).catch(() => null);
+  const r = await deps.deshacerTurnoAnterior(session.projectId, session.userId, session.chatRowId).catch(() => null);
   if (!r) return { response: { ok: false, error: "the previous turn couldn't be undone this time: nothing was changed." } };
   if (!r.ok) {
     const error =

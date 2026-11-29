@@ -636,6 +636,7 @@ export default defineConfig({
       // Lote 7-8: el SQL de jsonb del estado de la charla contra PGlite.
       "lib/projects/chat-estado.pglite.test.ts",
       "lib/projects/chat-agent-chats.pglite.test.ts",
+      "lib/projects/deshacer-turno-chat.pglite.test.ts",
       // The chats as sessions (spec local 2026-11-28-varios-chats-como-claude-code).
       "lib/agent-chats/**/*.test.ts",
       "lib/projects/chat-assistant-conversation.pglite.test.ts",

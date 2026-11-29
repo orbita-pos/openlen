@@ -353,6 +353,25 @@ const lenArtifactStore = vi.hoisted(() => ({
   personChangedCollections: vi.fn(async (_toolId: string, _since: Date | null): Promise<string[]> => []),
 }));
 vi.mock("@/lib/len-artifacts/store", () => lenArtifactStore);
+// THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code): two Len chats of p1 and one of Lucía's; a turn that
+// names none gets the fallback — «c-len» for Len, «assistant:<id>» for an agent (an opaque id, the old key on purpose:
+// the assertions written before chats had ids keep reading it).
+const agentChatsStore = vi.hoisted(() => {
+  const KNOWN: Record<string, { projectId: string; assistantId: string | null }> = {
+    "c-len": { projectId: "p1", assistantId: null },
+    "c-other": { projectId: "p1", assistantId: null },
+    "c-her": { projectId: "p1", assistantId: "a1" },
+  };
+  return {
+    resolveChat: vi.fn(async (owner: { projectId: string; assistantId: string | null }, id: string | undefined) => {
+      if (id === undefined) return { id: owner.assistantId ? `assistant:${owner.assistantId}` : "c-len", ...owner };
+      const known = KNOWN[id];
+      return known && known.projectId === owner.projectId && known.assistantId === owner.assistantId ? { id, ...known } : null;
+    }),
+    touchChat: vi.fn(async (_id: string, _by: "person" | "server") => {}),
+  };
+});
+vi.mock("@/lib/agent-chats/store", () => agentChatsStore);
 vi.mock("@/lib/projects/chat", () => ({
   turnosParaElHistorial: mocks.turnosParaElHistorial,
   widgetsOfConversation: mocks.widgetsOfConversation,
@@ -421,6 +440,7 @@ vi.mock("@/lib/projects/chat-equipo", () => ({
   nombresDeUsuarios: mocks.nombresDeUsuarios,
   proyectoCompartido: mocks.proyectoCompartido,
 }));
+const otherChat = vi.hoisted(() => ({ live: vi.fn((_projectId: string, _conversationId: string) => false) }));
 vi.mock("@/lib/agent/direcciones", () => ({
   abrirTurno: mocks.abrirTurno,
   cerrarTurno: vi.fn(),
@@ -433,6 +453,8 @@ vi.mock("@/lib/agent/direcciones", () => ({
   // Pieza 8: la ronda siguiente de una fila (el sondeo del chat la lee).
   rondaSiguiente: mocks.rondaSiguiente,
   hayTurnoVivoEnElProyecto: mocks.hayTurnoVivoEnElProyecto,
+  // Another chat of the page working (spec local 2026-11-28-varios-chats-como-claude-code): none unless a test says so.
+  otherLiveChatOfProject: otherChat.live,
   setVisualStates: (turnoId: string, states: unknown[]) => {
     mocks.setVisualStates(turnoId, states);
     mocks.heldStates.set(turnoId, [...states]);
@@ -2426,7 +2448,7 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
         expect(delay).toBe(40 * 60_000);
         // The call has until the turn would be cold to answer.
         expect(opts).toEqual({ deadlineMs: 20 * 60_000 });
-        expect(job).toMatchObject({ key: "p1:", firstIndex: 2, transcriptLength: 1, minTokens: 1 });
+        expect(job).toMatchObject({ key: "p1:c-len", firstIndex: 2, transcriptLength: 1, minTokens: 1 });
         expect(job.messages.at(-1)).toEqual({ role: "assistant", content: "listo" });
         expect(job.messages.length).toBeGreaterThan(1);
       });
@@ -2535,8 +2557,8 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
           vi.stubEnv("OPENLEN_IDLE_SUMMARY_CAPTURE_DIR", dir);
           await longTurn();
           expect(mocks.armIdleSummary).not.toHaveBeenCalled();
-          const captured = JSON.parse(fs.readFileSync(path.join(dir, "p1_.json"), "utf8")) as { key: string; projectId: string; conversation: string | null; messages: { role: string; content: string }[]; brain: { tools: unknown[] } };
-          expect(captured).toMatchObject({ key: "p1:", projectId: "p1", conversation: null, transcriptLength: 1, minTokens: 1, provider: "fireworks" });
+          const captured = JSON.parse(fs.readFileSync(path.join(dir, "p1_c-len.json"), "utf8")) as { key: string; projectId: string; conversation: string | null; messages: { role: string; content: string }[]; brain: { tools: unknown[] } };
+          expect(captured).toMatchObject({ key: "p1:c-len", projectId: "p1", conversation: "c-len", transcriptLength: 1, minTokens: 1, provider: "fireworks" });
           expect(captured.messages.at(-1)).toEqual({ role: "assistant", content: "listo" });
           expect(Array.isArray(captured.brain.tools)).toBe(true);
         } finally {
@@ -2549,7 +2571,7 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         try {
           await longTurn();
-          expect(warn.mock.calls.map((c) => String(c[0])).filter((line) => line.startsWith("[idle-summary]"))).toEqual(["[idle-summary] p1:: not armed — too many conversations are already waiting"]);
+          expect(warn.mock.calls.map((c) => String(c[0])).filter((line) => line.startsWith("[idle-summary]"))).toEqual(["[idle-summary] p1:c-len: not armed — too many conversations are already waiting"]);
         } finally {
           warn.mockRestore();
         }
@@ -2572,7 +2594,7 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
 
       it("every turn cancels what was armed for its conversation before it reads the history", async () => {
         await longTurn();
-        expect(mocks.cancelIdleSummary).toHaveBeenCalledWith("p1:");
+        expect(mocks.cancelIdleSummary).toHaveBeenCalledWith("p1:c-len");
         expect(mocks.cancelIdleSummary.mock.invocationCallOrder[0]!).toBeLessThan(mocks.turnosParaElHistorial.mock.invocationCallOrder.at(-1)!);
       });
 
@@ -2613,7 +2635,7 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
         mocks.turnosParaElHistorial.mockResolvedValueOnce(endedAgo(2 * 3_600_000)).mockResolvedValueOnce([summarized]);
         turnoQueEscribe();
         await readEvents(await pedir());
-        expect(mocks.promoteIdleSummary).toHaveBeenCalledWith("p1");
+        expect(mocks.promoteIdleSummary).toHaveBeenCalledWith("p1", "c-len");
         expect(mocks.turnosParaElHistorial).toHaveBeenCalledTimes(2);
         const history = (mocks.buildAgentMessages.mock.calls.at(-1) as unknown as [{ history: { content: string }[] }])[0].history;
         expect(history[0]!.content).toContain("<compacted-summary>");
@@ -2659,7 +2681,7 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
         mocks.isLastModelTurn.mockResolvedValueOnce(false);
         expect(await armed()[0].stillCurrent()).toBe(false);
         const [projectId, conversation, rowId] = mocks.isLastModelTurn.mock.calls.at(-1)!;
-        expect([projectId, conversation]).toEqual(["p1", null]);
+        expect([projectId, conversation]).toEqual(["p1", "c-len"]);
         // The row the summary would be saved on.
         await armed()[0].save({ mark: { messages: [], fromTranscript: 1, trigger: "idle", preTokens: 2, postTokens: 1 }, writtenAt: "x" });
         expect(rowId).toBe(mocks.savePendingIdleSummary.mock.calls.at(-1)![1]);
@@ -2721,7 +2743,7 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
         mocks.turnosParaElHistorial.mockResolvedValueOnce([{ ...FIRST, endedAt: Date.now() - 20 * 60_000 }, waiting]);
         turnoQueEscribe();
         await readEvents(await pedir());
-        expect(mocks.clearPendingIdleSummaries).toHaveBeenCalledWith("p1");
+        expect(mocks.clearPendingIdleSummaries).toHaveBeenCalledWith("p1", "c-len");
         expect(mocks.promoteIdleSummary).not.toHaveBeenCalled();
       });
 
@@ -3871,6 +3893,7 @@ describe("POST /api/agent — la fila del turno se abre al empezar y se cierra a
     expect(mocks.abrirFilaDelTurno).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({ id: TURNO, userText: "cambia el título", page: null }),
+      "c-len",
     );
     // Y el almacén sabe qué fila escribe el turno: es como se distingue una
     // fila viva de una huérfana.
@@ -5957,7 +5980,7 @@ describe("POST /api/agent — the person's own assistant", () => {
       mocks.runAgentLoop.mockImplementation(async () => ({ ...cierre(), finalText: "", transcripcion: [{ role: "assistant", content: "" }] }));
       await readEvents(await runner()("u1", { projectId: "p1", prompt: "Ya está el tope: 500 €.", turnId: "77777777-7777-4777-8777-777777777783" }, where, { scheduled: { framing: "Lucía, your owner's own agent, sent you a message.", origin, onReply: vi.fn(async () => {}) } }));
       expect(mocks.registrarTurnoDelServidor).toHaveBeenCalledTimes(1);
-      expect((mocks.registrarTurnoDelServidor.mock.calls[0] as unknown[]).length).toBe(2);
+      expect((mocks.registrarTurnoDelServidor.mock.calls[0] as unknown[])[2]).toBe("c-len");
       expect(mocks.quitarFilaDelTurno).not.toHaveBeenCalled();
       // A request for work that wrote nothing is still a turn that left nothing: its row goes, as always.
       mocks.registrarTurnoDelServidor.mockClear();
@@ -7107,10 +7130,10 @@ describe("POST /api/agent — the person's own assistant", () => {
     expect(mocks.runAgentLoop).not.toHaveBeenCalled();
   });
 
-  it("a turn without assistantId reads and writes Len's conversation, as before", async () => {
+  it("a turn without assistantId reads and writes Len's chat", async () => {
     await readEvents(await pedir({}));
-    expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1");
-    expect(mocks.abrirFilaDelTurno.mock.calls.at(-1)!.length).toBe(2);
+    expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1", "c-len");
+    expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-len");
     expect(String(loopArgs().messages[0]!.content)).toBe("LEN SYSTEM PROMPT");
     expect(toolNames()).toContain("Write");
     expect(toolNames()).not.toContain("ask_len");
@@ -7191,4 +7214,68 @@ describe("POST /api/agent — the person's own assistant", () => {
       expect(connectorsSent()).toBe(SHARED_PROJECT_CONTEXT);
     });
   });
+
+  // SEVERAL CHATS (spec local 2026-11-28-varios-chats-como-claude-code): the turn runs in the chat it names.
+  describe("the chat a turn runs in", () => {
+    const usage = { inputTokens: 10, outputTokens: 1, cachedTokens: 0, thinkingTokens: 0 };
+    const cierre = () => ({
+      finalText: "ok", turns: 1, toolCalls: 0, usage, terminalError: false, topeAlcanzado: null, errorCode: null,
+      mutoDurable: false, transcripcion: [{ role: "assistant", content: "ok" }],
+    });
+    const pedir = async (body: Record<string, unknown>) =>
+      POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "cambia el título", ...body }) }));
+    const prompt = () => (mocks.buildAgentMessages.mock.calls.at(-1) as unknown as [{ prompt: string }])[0].prompt;
+
+    beforeEach(() => {
+      mocks.runAgentLoop.mockImplementation(async (args: AgentLoopArgs) => {
+        args.emit({ type: "text", text: "ok" });
+        return cierre();
+      });
+    });
+
+    it("a turn with conversationId reads and writes that chat", async () => {
+      await readEvents(await pedir({ conversationId: "c-other" }));
+      expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1", "c-other");
+      expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-other");
+      expect(agentChatsStore.touchChat).toHaveBeenCalledWith("c-other", "person");
+    });
+
+    it("a shared project's history, with the team's messages, is that chat's", async () => {
+      mocks.proyectoCompartido.mockImplementation(async () => true);
+      mocks.personasDelProyecto.mockResolvedValue([
+        { userId: "u1", nombre: "Dueña", email: "d@x", rol: "dueno" },
+        { userId: "eli", nombre: "Eli", email: "e@x", rol: "editor" },
+      ]);
+      await readEvents(await pedir({ conversationId: "c-other" }));
+      expect(mocks.filasParaElHistorialConEquipo).toHaveBeenCalledWith("p1", "c-other");
+    });
+
+    it("a turn without conversationId uses the fallback chat and reports it in the turno event", async () => {
+      const eventos = await readEvents(await pedir({}));
+      expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-len");
+      expect(eventos.find((e) => e.event === "turno")?.data.conversationId).toBe("c-len");
+    });
+
+    it("an unknown or foreign conversationId answers 404 chat_not_found", async () => {
+      const res = await pedir({ conversationId: "nope" });
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { code?: string }).code).toBe("chat_not_found");
+      expect(mocks.runAgentLoop).not.toHaveBeenCalled();
+    });
+
+    it("an agent turn cannot use a Len chat id", async () => {
+      const res = await pedir({ assistantId: "a1", conversationId: "c-len" });
+      expect(res.status).toBe(404);
+      expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[] | undefined)?.[2]).not.toBe("c-len");
+    });
+
+    it("the concurrency line is added only when another chat of the project is live", async () => {
+      await readEvents(await pedir({ conversationId: "c-len" }));
+      expect(prompt()).not.toContain("Another chat of this page is working");
+      otherChat.live.mockImplementationOnce((projectId, conversationId) => projectId === "p1" && conversationId === "c-len");
+      await readEvents(await pedir({ conversationId: "c-len" }));
+      expect(prompt()).toContain("Another chat of this page is working right now");
+    });
+  });
+
 });

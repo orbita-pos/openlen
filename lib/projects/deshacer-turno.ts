@@ -179,13 +179,19 @@ export async function deshacerTurno(p: { projectId: string; userId: string; turn
  * sigue sin deshacer y cambió algo que vuelve. Puede ser el registro de un
  * deshacer anterior: «deshaz eso» dos veces vuelve a ponerlo, como un Ctrl+Z
  * que se deshace a sí mismo. `null` si no hay ninguno.
+ *
+ * Con `chatRowId` (la fila del turno que lo pide), sólo los turnos de SU chat: dos chats de una página corren a la
+ * vez (spec local 2026-11-28-varios-chats-como-claude-code), y «deshaz eso» nunca deshace lo que hizo el otro.
  */
-export async function ultimoTurnoDeshacible(projectId: string): Promise<string | null> {
+export async function ultimoTurnoDeshacible(projectId: string, chatRowId?: string): Promise<string | null> {
   const t = schema.projectTurnChanges;
+  const deSuChat = chatRowId
+    ? sql`${t.turnId} in (select m."id" from "projectChatMessages" m where m."conversation" = (select c."conversation" from "projectChatMessages" c where c."id" = ${chatRowId}))`
+    : undefined;
   const [fila] = await db
     .select({ turnId: t.turnId })
     .from(t)
-    .where(and(eq(t.projectId, projectId), isNull(t.undoneAt), eq(t.undoable, true)))
+    .where(and(eq(t.projectId, projectId), isNull(t.undoneAt), eq(t.undoable, true), deSuChat))
     .orderBy(desc(t.createdAt))
     .limit(1);
   return fila?.turnId ?? null;

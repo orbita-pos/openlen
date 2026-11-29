@@ -24,7 +24,8 @@ import { lenArtifactsEnabled } from "@/lib/len-artifacts/enabled";
 import { lenArtifactsOf, type LenArtifactRow, type LenArtifactScope } from "@/lib/len-artifacts/store";
 import { isSpaceData } from "@/lib/space/types";
 import { ASK_LEN_DECLARATION } from "@/lib/assistants/ask-len";
-import { assistantConversationKey } from "@/lib/assistants/conversation";
+import { resolveChat, touchChat } from "@/lib/agent-chats/store";
+import { otherChatWorkingLine } from "@/lib/agent-chats/concurrency";
 import { CREATE_ASSISTANT } from "@/lib/assistants/create-tool";
 import { assistantsEnabled } from "@/lib/assistants/enabled";
 import { projectsOfAssistant, startedProjectsOf, startedTitleOf, titlesOf, type ServedProject, type StartedProject } from "@/lib/assistants/projects";
@@ -158,7 +159,7 @@ import { artifactsEnabled, getArtifactRuntime } from "@/lib/artifacts/runtime";
 import { availableArtifactKinds } from "@/lib/artifacts/capabilities";
 import { createArtifactAgent } from "@/lib/artifacts/tools";
 
-import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf } from "@/lib/agent/direcciones";
+import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf, otherLiveChatOfProject } from "@/lib/agent/direcciones";
 import { ASK_USER_TIMEOUT_MS, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { materializeSystemUpdates, planInHistoryEnabled, planModeFromRows, resolveTurnPlanMode, systemUpdateFor, withPlanSection } from "@/lib/agent/plan-mode";
 import {
@@ -448,6 +449,9 @@ type CuerpoDelTurno = {
   assistantId?: unknown;
   /** Her file's first message (spec local 2026-11-19-agentes-para-todos, §6.4): claimed once (`claimOpening`). */
   opening?: unknown;
+  /** THE CHAT the turn runs in (spec local 2026-11-28-varios-chats-como-claude-code): an `agentChats` id of the
+   *  project (Len) or of the assistant. None (the installed phone, an old tab) → the chat a person wrote in last. */
+  conversationId?: unknown;
   /** Len móvil is her app (spec local 2026-11-16-movil-es-tu-asistente, §5.3): the project on the owner's phone, with
    *  `assistantId` only. */
   viewingProjectId?: unknown;
@@ -609,8 +613,6 @@ async function correrTurno(
     ? await loadAgentOf(asistente.personId, asistente.agentType).catch(() => null)
     : null;
   if (asistente?.agentType && !agenteDelAsistente) warnBrokenAgentFile(asistente.id, asistente.agentType);
-  /** Where this turn's rows live: Len's conversation (nothing) or the assistant's. Len's calls stay byte for byte. */
-  const enLaCharla: [] | [string] = asistente ? [assistantConversationKey(asistente.id)] : [];
   /** The projects she serves, her home first (phase 4): what each published, and where ask_len may go — fail-soft. */
   const proyectosDelAsistente: ServedProject[] = asistente ? await projectsOfAssistant(asistente.id).catch(() => []) : [];
   /** The projects it STARTED with ask_len's new_project (spec local 2026-11-21-agente-sigue-su-proyecto): what
@@ -650,6 +652,18 @@ async function correrTurno(
   // Whose chat the row lives in: a Len Watch worktree's turn acts on the copy and writes in its parent's chat (spec
   // local 2026-10-30-len-watch, §5.5). Its history is still the copy's, empty: it starts fresh, like a new session.
   const proyectoDelChat = programadaDelTurno?.chatProjectId ?? projectId;
+  // THE CHAT this turn runs in (spec local 2026-11-28-varios-chats-como-claude-code), like a Claude Code session id:
+  // the one the body names if it is this owner's — Len's of the chat's project, or the assistant's —, else 404; none
+  // named → the chat a person wrote in last (or a new one). Every read and write of the conversation below uses it.
+  const chatPedido = typeof body?.conversationId === "string" && body.conversationId ? body.conversationId.slice(0, 100) : undefined;
+  const chatDelTurno = await resolveChat({ projectId: proyectoDelChat, assistantId: asistente?.id ?? null }, chatPedido, quien).catch(() => null);
+  if (!chatDelTurno) return errorJson(404, "chat not found", "chat_not_found");
+  const charlaDelTurno = chatDelTurno.id;
+  /** A person typed this turn (not the server: a task, a thread, an email, a round): the chat becomes theirs. */
+  const loEscribioUnaPersona = !programadaDelTurno && !opts.hilo && !opts.email && !opts.round;
+  /** Another chat of this page is working right now (Claude Code's «another write-capable agent is already running in
+   *  this same working directory»): they run at once, and the guard of Edit keeps them from overwriting each other. */
+  const otroChatTrabajando = otherLiveChatOfProject(projectId, charlaDelTurno);
   // F4 Task 1 — multi-page base: page slug, validated CLONED from
   // app/api/templates/ai-design/route.ts (read that file first if editing
   // this block). Absent/empty ⇒ home; a non-empty slug MUST already exist in
@@ -1033,7 +1047,7 @@ async function correrTurno(
   // THE IDLE SUMMARY (spec local 2026-11-13-conversar-todo-el-mes, piece B): a newer turn of the conversation
   // cancels the summary that was armed for it — its timer, or the call if it is being written right now —,
   // before the rows are read: nothing may change them under this turn.
-  const idleKey = `${projectId}:${enLaCharla[0] ?? ""}`;
+  const idleKey = `${projectId}:${charlaDelTurno}`;
   cancelIdleSummary(idleKey);
   let filasDelHistorial: FilaDelHistorial[] = [];
   // A11 · LA CHARLA ENTERA desde la última marca de resumen, como Claude Code
@@ -1041,7 +1055,7 @@ async function correrTurno(
   // el final, así que lo de delante sigue en caché hasta el próximo resumen.
   const loadRows = async (): Promise<void> => {
     if (compartido) {
-      const crudas = await filasParaElHistorialConEquipo(projectId).catch(() => []);
+      const crudas = await filasParaElHistorialConEquipo(projectId, charlaDelTurno).catch(() => []);
       // Quien ya dejó el proyecto (autor o mencionado) se nombra igual en el sobre.
       const enElProyecto = new Set(genteDelProyecto.map((p) => p.userId));
       const fuera = [...new Set(crudas.filter((f) => f.tipo === "persona").flatMap((f) => [f.autorId ?? "", ...(f.menciones ?? [])]))].filter(
@@ -1052,7 +1066,7 @@ async function correrTurno(
       filasDelHistorial = plegado.filas;
       equipoAhora = plegado.ahora;
     } else {
-      filasDelHistorial = await turnosParaElHistorial(projectId, ...enLaCharla).catch(() => []);
+      filasDelHistorial = await turnosParaElHistorial(projectId, charlaDelTurno).catch(() => []);
     }
   };
   await loadRows();
@@ -1067,7 +1081,7 @@ async function correrTurno(
   // written while it sat idle. It becomes that row's mark and the rows are read again — the history now
   // starts at the summary —, and it replaces the trim: there is nothing old left to trim. Claude Code's rule:
   // «the summary is used on your next message if the prompt cache has expired». A warm turn never looks.
-  if (coldMark && idleSummaryEnabled() && (await promoteIdleSummary(projectId, ...enLaCharla).catch(() => false))) {
+  if (coldMark && idleSummaryEnabled() && (await promoteIdleSummary(projectId, charlaDelTurno).catch(() => false))) {
     await loadRows();
     coldMark = null;
   }
@@ -1075,7 +1089,7 @@ async function correrTurno(
   // with this turn (a warm return), or it sits on a turn that is no longer the last. It is dropped, as Claude
   // Code drops the one it holds when a newer request arrives; left there it would be read with every turn.
   // Nothing the history sends reads it, so this turn does not wait for it.
-  if (filasDelHistorial.some((fila) => fila.transcript?.idleSummary)) void clearPendingIdleSummaries(projectId, ...enLaCharla).catch(() => {});
+  if (filasDelHistorial.some((fila) => fila.transcript?.idleSummary)) void clearPendingIdleSummaries(projectId, charlaDelTurno).catch(() => {});
   const pideAhora = compartido ? quienPide(genteDelProyecto.find((p) => p.userId === quien) ?? null) : "";
   // El historial se ARMA más abajo, después de conseguir las fotos de la
   // conversación (A): sin ellas, la foto de un turno anterior no tendría dónde ir.
@@ -1296,7 +1310,7 @@ async function correrTurno(
   // LA LISTA DE PROGRESO (spec local 2026-10-15): la heredada, para que el bucle
   // sepa que «hay lista», y una línea con ella SÓLO si ya no está en el historial.
   // Fail-soft: sin la base, el turno sigue sin lista.
-  const listaDelTurno = todosForTurn(await latestTodoListForChat(projectId, ...enLaCharla).catch(() => null), history);
+  const listaDelTurno = todosForTurn(await latestTodoListForChat(projectId, charlaDelTurno).catch(() => null), history);
   // «CREAR» CARDS (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): what the person or the background work
   // changed on this person's cards since Len last heard, read with this request (DeepSeek's action-card status; it
   // never wakes Len). Marked delivered as of this read once the turn starts. Fail-soft: without the table, nothing.
@@ -1538,7 +1552,7 @@ async function correrTurno(
   const estadosPedidos = opts.round || opts.hilo || opts.email || programadaDelTurno ? [] : cleanVisualStates(body?.visualStates);
   const estadosVisuales: HeldVisualState[] =
     estadosPedidos.length > 0
-      ? heldVisualStates(estadosPedidos, await widgetsOfConversation(projectId, enLaCharla[0] ?? null).catch(() => new Map<string, string | null>()))
+      ? heldVisualStates(estadosPedidos, await widgetsOfConversation(projectId, charlaDelTurno).catch(() => new Map<string, string | null>()))
       : [];
   // WHAT CHANGED IN THE MAKER'S ARTIFACTS (spec local 2026-11-22-artifacts-de-len, §7): only on a turn the project's
   // owner typed at a screen — never a member's turn, never a project copy, never Len in the person's space, never an
@@ -1572,7 +1586,7 @@ async function correrTurno(
   const textoEnviado = programadaDelTurno?.sentText ?? withInvokedSkills(
     programadaDelTurno
       ? programadaDelTurno.framing
-      : `${hiloDelTurno ? `${hiloDelTurno.contexto}\n\n` : ""}${correoDelTurno ? `${correoDelTurno.context}\n\n` : ""}${compartido ? neutralizarMarcas(prompt) : prompt}${visualStatesReminder(estadosVisuales)}${artifactChangesLine(cambiosDeHerramientas)}`,
+      : `${hiloDelTurno ? `${hiloDelTurno.contexto}\n\n` : ""}${correoDelTurno ? `${correoDelTurno.context}\n\n` : ""}${compartido ? neutralizarMarcas(prompt) : prompt}${visualStatesReminder(estadosVisuales)}${artifactChangesLine(cambiosDeHerramientas)}${otherChatWorkingLine(otroChatTrabajando)}`,
     skillsInvocadas,
   );
   // WHAT THE PERSON TYPED, for a subagent's <original_task> (lib/agent/subagents/run.ts): their own words, never
@@ -1588,7 +1602,7 @@ async function correrTurno(
     turn: filasDelHistorial.length + 1,
     now: ahoraDelTurno,
     zone: zonaConocida,
-    sinceLast: sinceLastTurn(await lastTurnOfTheConversation(projectId, ...enLaCharla).catch(() => null), ahoraDelTurno),
+    sinceLast: sinceLastTurn(await lastTurnOfTheConversation(projectId, charlaDelTurno).catch(() => null), ahoraDelTurno),
   });
   const argsDelTurno = {
     mode,
@@ -2227,7 +2241,7 @@ async function correrTurno(
                     folded: { planMode: planPlegado, goal: goalPlegado },
                     now: { planMode: planActivo, goal: goalActual },
                   }),
-            }, ...enLaCharla);
+            }, charlaDelTurno);
             rowWritten = true;
           } catch (err) {
             console.warn("[agent] no se pudo registrar el turno", err);
@@ -2340,10 +2354,10 @@ async function correrTurno(
         filaId,
         // Pieza 8: quitar el encargo espera a que no corra ningún turno aquí.
         projectId,
-        conversation: enLaCharla[0] ?? null,
+        conversation: charlaDelTurno,
       });
       if (estadosVisuales.length > 0) setVisualStates(turnoId, estadosVisuales);
-      emit("turno", { turnoId });
+      emit("turno", { turnoId, conversationId: charlaDelTurno });
 
       const dirGrabacion = directorioDeGrabacion();
       const grabadora = dirGrabacion ? creaGrabadora(messages) : null;
@@ -2440,8 +2454,9 @@ async function correrTurno(
               : programadaDelTurno
                 ? { origen: programadaDelTurno.origin }
                 : {}),
-          }, ...enLaCharla);
+          }, charlaDelTurno);
           filaAbierta = true;
+          void touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server").catch(() => {});
           // EL CHAT DEL EQUIPO: «@Len y @Eli …» es un turno que además avisa a
           // Eli y le deja la mención sin ver. Fail-soft: el turno sigue. Desde
           // un hilo del código no: el hilo ya avisó a los suyos (`avisarMenciones`).
@@ -3334,7 +3349,7 @@ async function correrTurno(
                 transcriptLength: result.transcripcion.length,
                 minTokens,
                 projectId,
-                conversation: enLaCharla[0] ?? null,
+                conversation: charlaDelTurno,
                 rowId: filaId,
                 ownerId: userId,
                 memberId: miembro ? quien : null,

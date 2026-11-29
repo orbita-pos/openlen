@@ -178,6 +178,19 @@ export function hayTurnoVivoEnElProyecto(projectId: string): boolean {
   return false;
 }
 
+/** Is a turn of ANOTHER chat of this project running now? Chats of one page run at once, as Claude Code's sessions
+ *  in one folder (spec local 2026-11-28-varios-chats-como-claude-code): the turn is told so, never stopped. */
+export function otherLiveChatOfProject(projectId: string, conversationId: string): boolean {
+  for (const t of abiertos.values()) if (t.projectId === projectId && t.conversation !== undefined && t.conversation !== conversationId) return true;
+  return false;
+}
+
+/** Is a turn of this chat running now? What the server starts waits for its own chat only. */
+export function hayTurnoVivoEnElChat(conversationId: string): boolean {
+  for (const t of abiertos.values()) if (t.conversation === conversationId) return true;
+  return false;
+}
+
 export type ResultadoDirigir = "ok" | "no_existe" | "ajeno" | "vacio";
 
 /**
