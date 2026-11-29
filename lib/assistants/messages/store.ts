@@ -60,10 +60,19 @@ export async function addMessage(message: {
   readonly direction: MessageDirection;
   readonly text: string;
   readonly ownerWords: string | null;
+  /** The sender's chat (spec local 2026-11-28-varios-chats-como-claude-code): where the answer goes. */
+  readonly fromConversationId?: string;
 }): Promise<AgentLenMessage> {
   const [row] = await db
     .insert(m)
-    .values({ assistantId: message.assistantId, projectId: message.projectId, direction: message.direction, text: message.text, ownerWords: message.ownerWords })
+    .values({
+      assistantId: message.assistantId,
+      projectId: message.projectId,
+      direction: message.direction,
+      text: message.text,
+      ownerWords: message.ownerWords,
+      fromConversationId: message.fromConversationId ?? null,
+    })
     .returning();
   return toMessage(row!);
 }

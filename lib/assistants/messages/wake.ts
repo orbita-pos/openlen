@@ -133,6 +133,8 @@ export async function wakeRecipient(m: AgentLenMessage, ctx: Parameters<Waker>[1
       {
         ...turn,
         projectId: m.projectId,
+        // Len answers in the chat he last wrote to this agent from (spec local 2026-11-28-varios-chats-como-claude-code).
+        chat: { kind: "lastWrote", owner: { projectId: m.projectId, assistantId: null }, assistantId: agent.id, projectId: m.projectId, sentDirection: "to_agent" },
         origin: lenOrigin(agent.id, ctx.agentName),
         resolveAtStart: async () => {
           const rows = await d.store.claimForLen(m.projectId, filaId, d.now());
@@ -166,6 +168,8 @@ export async function wakeRecipient(m: AgentLenMessage, ctx: Parameters<Waker>[1
     // An agent's turn runs in its home, in its own conversation; the route knows it is the agent's by the id in the body.
     projectId: ctx.homeProjectId,
     extraBody: { assistantId: agent.id },
+    // The agent answers in its chat that last wrote to Len about this project (spec local 2026-11-28-varios-chats-como-claude-code).
+    chat: { kind: "lastWrote", owner: { projectId: ctx.homeProjectId, assistantId: agent.id }, assistantId: agent.id, projectId: m.projectId, sentDirection: "to_len" },
     origin: originOf(m.projectId),
     resolveAtStart: async () => {
       const rows = await d.store.claimForAgent(agent.id, filaId, d.now());

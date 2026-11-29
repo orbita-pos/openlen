@@ -74,6 +74,8 @@ function launchRun(run: RunRow, task: TaskRow, deps: SchedulerDeps): void {
     timeZone: zoneOf(task),
     locale: task.locale,
     filaId: run.id,
+    // It runs in the chat it was asked in (spec local 2026-11-28-varios-chats-como-claude-code, decision 5).
+    chat: { kind: "stored", owner: { projectId: task.projectId, assistantId: task.assistantId }, conversationId: task.conversationId, titleIfNew: record.title },
     // An agent's task runs as the agent: the route reads its id from the request the server makes (delivery 3).
     ...(task.assistantId ? { extraBody: { assistantId: task.assistantId } } : {}),
     onStart: () => deps.store.markRun(run.id, { startedAt: deps.now() }),

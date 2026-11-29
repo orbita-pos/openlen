@@ -93,6 +93,8 @@ export async function pedirleALen(p: {
     hilo: { hiloId: hilo.id, ruta: hilo.ruta, linea: hilo.linea, contexto: contextoParaLen(hilo, p.mensajeId) },
     origen: p.req.url,
     fraseDeFallo: (fallo) => fraseDeFalloDelHilo(idioma, fallo),
+    // Its chat (spec local 2026-11-28-varios-chats-como-claude-code): new, titled with the thread's first message.
+    tituloDelChat: (hilo.mensajes[0]?.texto.replace(/\s+/g, " ").trim() || `${hilo.ruta}:${hilo.linea}`).slice(0, 80),
   });
   return filaId;
 }

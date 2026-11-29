@@ -1912,6 +1912,8 @@ async function correrTurno(
       locale: typeof body?.idioma === "string" ? body.idioma.slice(0, 10) : "en",
       // This turn's pins: the turn that carries the results keeps its effort and mode (and its cache).
       effort: esfuerzoDelTurno,
+      // In this turn's chat: its children are its own (spec local 2026-11-28-varios-chats-como-claude-code).
+      chat: { kind: "stored", owner: { projectId: pid, assistantId: null }, conversationId: charlaDelTurno, titleIfNew: "" },
       ...(typeof body?.mode === "string" ? { mode: body.mode } : {}),
       takeNotices: () => {
         setNoticeTurnPending(pid, false);
@@ -2063,6 +2065,7 @@ async function correrTurno(
       ledgerRefId = filaId;
       // The answer a «Crear» card follows (spec local 2026-11-04-herramientas-hechas-por-len, §4.10).
       agentSession.chatRowId = filaId;
+      agentSession.conversationId = charlaDelTurno;
       /** Lo que el usuario escribió a media faena, con la misma forma que el
        *  panel (`↳`): si no está el panel, la fila la escribe el servidor. */
       const correcciones: string[] = [];

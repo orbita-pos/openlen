@@ -314,6 +314,8 @@ async function passToLen(
       timeZone: session.zonaHoraria ?? "UTC",
       locale: session.uiLocale ?? "en",
       filaId,
+      // A NEW Len chat in the target project, titled with what was asked (spec local 2026-11-28-varios-chats-como-claude-code).
+      chat: { kind: "new", owner: { projectId: target.id, assistantId: null }, title: summary },
       ...(extraBody ? { extraBody } : {}),
       onStart: async () => {},
       reply: async (text, _cards, finalText) => {

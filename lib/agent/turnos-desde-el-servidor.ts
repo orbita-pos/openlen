@@ -24,7 +24,8 @@
  */
 import "server-only";
 
-import { hayTurnoVivoEnElProyecto } from "@/lib/agent/direcciones";
+import { hayTurnoVivoEnElProyecto, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
+import { chatForServerTurn, type ServerTurnChat } from "@/lib/agent-chats/server-turn";
 import type { AssistantRequestOrigin, EventTaskOrigin, LenMessageOrigin, LenWatchOrigin, ScheduledOrigin, StoredChatTurn, SubagentOrigin, ToolCreationOrigin } from "@/lib/projects/types";
 
 /** The cards a turn left (`registro.tarjetas`): what a scheduled task's email reads its files and waits from. */
@@ -106,6 +107,23 @@ export async function esperarALen(projectId: string): Promise<boolean> {
   return true;
 }
 
+/** Waits for the live turn of THIS chat to end (up to half an hour); false if it never did. Chats of one page run at
+ *  once (spec local 2026-11-28-varios-chats-como-claude-code, «Dos chats a la vez»): a server-started turn waits only
+ *  for its own chat. */
+async function esperarAlChat(conversationId: string): Promise<boolean> {
+  const hasta = Date.now() + ESPERA_MAX_MS;
+  while (hayTurnoVivoEnElChat(conversationId)) {
+    if (Date.now() > hasta) return false;
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+  return true;
+}
+
+/** The chat a server-started turn runs in, chosen as it is launched (its picker in lib/agent-chats/server-turn.ts). */
+async function chatDelTurno(pick: ServerTurnChat, createdBy: string | null): Promise<string> {
+  return chatForServerTurn(pick, createdBy);
+}
+
 /** Un fallo del turno: su frase y, si la trae, su código (`tope_de_miembros`, `no_credits`…). */
 export interface FalloDelTurno {
   readonly motivo: string;
@@ -167,8 +185,10 @@ async function runTurn(
   }
 }
 
-/** Un turno a la vez por proyecto: `work` corre cuando acabó lo anterior de la cola. */
-function enqueue(projectId: string, work: () => Promise<void>, label: string): void {
+/** Un turno a la vez por CHAT (spec local 2026-11-28-varios-chats-como-claude-code): `work` corre cuando acabó lo
+ *  anterior de la cola de ese chat; los chats de una misma página no se esperan. */
+function enqueue(chatId: string, work: () => Promise<void>, label: string): void {
+  const projectId = chatId;
   const anterior = colas.get(projectId) ?? Promise.resolve();
   const trabajo = anterior
     .catch(() => undefined)
@@ -200,18 +220,22 @@ export async function lanzarTurnoDelHilo(p: {
   readonly fraseDeFallo: (fallo: FalloDelTurno | null) => string;
   /** La fila del turno, si ya se apuntó con el pedido (`apuntarPedidoALen`). */
   readonly filaId?: string;
+  /** El título del chat nuevo donde corre (spec local 2026-11-28-varios-chats-como-claude-code): el hilo. */
+  readonly tituloDelChat?: string;
 }): Promise<{ readonly filaId: string }> {
   const correr = await corredorCargado();
   const filaId = p.filaId ?? crypto.randomUUID();
+  // A code thread's @Len opens a NEW chat with the thread's title; the answer still goes to the thread.
+  const chat = await chatDelTurno({ kind: "new", owner: { projectId: p.projectId, assistantId: null }, title: p.tituloDelChat ?? `${p.hilo.ruta}:${p.hilo.linea}` }, p.userId);
   enqueue(
-    p.projectId,
+    chat,
     async () => {
       if (!correr) throw new Error("la ruta de Len no se registró");
-      if (!(await esperarALen(p.projectId))) {
+      if (!(await esperarAlChat(chat))) {
         await respuestaDeLen({ projectId: p.projectId, hiloId: p.hilo.hiloId, texto: p.fraseDeFallo(null), filaId });
         return;
       }
-      const errores = await runTurn(correr, { ...p, filaId }, { hilo: p.hilo });
+      const errores = await runTurn(correr, { ...p, filaId, body: { conversationId: chat } }, { hilo: p.hilo });
       // Si Len no contestó en el hilo, lo dice con el motivo: nunca se queda «trabajando».
       if (!(await hiloTieneRespuestaDe(p.hilo.hiloId, filaId))) {
         await respuestaDeLen({ projectId: p.projectId, hiloId: p.hilo.hiloId, texto: p.fraseDeFallo(errores.at(-1) ?? null), filaId });
@@ -244,11 +268,13 @@ export async function launchEmailTurn(p: {
 }): Promise<{ readonly filaId: string }> {
   const correr = await corredorCargado();
   const filaId = p.filaId ?? crypto.randomUUID();
+  // An email to Len lands in the chat a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code).
+  const chat = await chatDelTurno({ kind: "fallback", owner: { projectId: p.projectId, assistantId: null } }, p.userId);
   enqueue(
-    p.projectId,
+    chat,
     async () => {
       if (!correr) throw new Error("la ruta de Len no se registró");
-      if (!(await esperarALen(p.projectId))) {
+      if (!(await esperarAlChat(chat))) {
         await p.reply(p.fraseDeFallo(null));
         return;
       }
@@ -260,7 +286,7 @@ export async function launchEmailTurn(p: {
           await p.reply(text, cards);
         },
       };
-      const errores = await runTurn(correr, { ...p, filaId }, { email });
+      const errores = await runTurn(correr, { ...p, filaId, body: { conversationId: chat } }, { email });
       if (!replied) await p.reply(p.fraseDeFallo(errores.at(-1) ?? null));
     },
     "len-email",
@@ -351,6 +377,8 @@ export function launchToolCreationHost(p: {
       filaId: p.filaId,
       ceilingCentis: p.ceilingCentis,
       sentText: p.sentText,
+      // A NEW chat in the tool's project (spec local 2026-11-28-varios-chats-como-claude-code).
+      chat: { kind: "new", owner: { projectId: p.projectId, assistantId: null }, title: p.texto.slice(0, 80) },
       reply: async () => {},
       fail: (fallo) => p.fail(fallo?.code ?? fallo?.motivo ?? null),
       onStart: async () => {},
@@ -378,6 +406,9 @@ export function launchSubagentNoticeTurn(p: {
   readonly takeNotices: () => readonly { readonly id: string; readonly text: string }[];
   readonly onStart: () => Promise<void>;
   readonly fail: (fallo: FalloDelTurno | null) => Promise<void>;
+  /** The chat of the turn that launched the children (spec local 2026-11-28-varios-chats-como-claude-code); none →
+   *  the fallback chat (a notice left from before a restart). */
+  readonly chat?: ServerTurnChat;
 }): void {
   launchFramedTurn<SubagentOrigin>(
     {
@@ -395,6 +426,7 @@ export function launchSubagentNoticeTurn(p: {
       locale: p.locale,
       filaId: p.filaId,
       extraBody: { ...(p.effort ? { esfuerzo: p.effort } : {}), ...(p.mode !== undefined ? { mode: p.mode } : {}) },
+      ...(p.chat ? { chat: p.chat } : {}),
       reply: async () => {},
       fail: (fallo) => p.fail(fallo),
       onStart: p.onStart,
@@ -431,6 +463,9 @@ interface FramedTurn<O extends FramedOrigin> {
   readonly ceilingCentis?: number;
   /** `ScheduledRequest.sentText`. */
   readonly sentText?: string;
+  /** THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code, decision 5): where it was born. None →
+   *  the chat a person wrote in last, of Len — or of the agent `extraBody.assistantId` names. */
+  readonly chat?: ServerTurnChat;
 }
 
 function launchFramedTurn<O extends FramedOrigin>(
@@ -438,12 +473,28 @@ function launchFramedTurn<O extends FramedOrigin>(
   label: string,
   o: { readonly quietWhenNoReply?: boolean } = {},
 ): void {
+  const assistantId = typeof p.extraBody?.assistantId === "string" ? p.extraBody.assistantId : null;
+  const pick: ServerTurnChat = p.chat ?? { kind: "fallback", owner: { projectId: p.chatProjectId ?? p.projectId, assistantId } };
+  void chatDelTurno(pick, p.userId)
+    .then((chat) => enqueueFramedTurn(p, chat, label, o))
+    .catch(async (err) => {
+      console.error(`[${label}] no chat for the turn`, err);
+      await p.fail(null, false).catch(() => {});
+    });
+}
+
+function enqueueFramedTurn<O extends FramedOrigin>(
+  p: FramedTurn<O>,
+  chat: string,
+  label: string,
+  o: { readonly quietWhenNoReply?: boolean },
+): void {
   enqueue(
-    p.projectId,
+    chat,
     async () => {
       const correr = await corredorCargado();
       if (!correr) throw new Error("la ruta de Len no se registró");
-      if (!(await esperarALen(p.projectId))) {
+      if (!(await esperarAlChat(chat))) {
         await p.fail(null, false);
         return;
       }
@@ -464,7 +515,7 @@ function launchFramedTurn<O extends FramedOrigin>(
       };
       const errores = await runTurn(
         correr,
-        { userId: p.userId, projectId: p.projectId, texto: p.texto, filaId: p.filaId, origen: `${siteUrl()}/api/agent`, body: { zonaHoraria: p.timeZone, idioma: p.locale, ...p.extraBody } },
+        { userId: p.userId, projectId: p.projectId, texto: p.texto, filaId: p.filaId, origen: `${siteUrl()}/api/agent`, body: { conversationId: chat, zonaHoraria: p.timeZone, idioma: p.locale, ...p.extraBody } },
         { scheduled },
       );
       // A turn with nothing to deliver (the subagents') only reports a real failure.

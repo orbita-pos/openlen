@@ -11,7 +11,12 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/api/agent/route", () => ({}));
-vi.mock("@/lib/agent/direcciones", () => ({ hayTurnoVivoEnElProyecto: () => mocks.vivo }));
+vi.mock("@/lib/agent/direcciones", () => ({ hayTurnoVivoEnElProyecto: () => mocks.vivo, hayTurnoVivoEnElChat: () => mocks.vivo }));
+// THE CHAT a server-started turn runs in (spec local 2026-11-28-varios-chats-como-claude-code): a stored one is its own
+// id, anything else «chat-1» unless the test names it.
+vi.mock("@/lib/agent-chats/server-turn", () => ({
+  chatForServerTurn: async (pick: { kind: string; conversationId?: string | null }) => (pick.kind === "stored" && pick.conversationId ? pick.conversationId : "chat-1"),
+}));
 vi.mock("@/lib/projects/hilos", () => ({
   pedidosALenSinContestar: async () => mocks.pendientes,
   listarHilos: async () => [{ id: "h-nuevo", ruta: "/src/App.jsx", linea: 7, codigo: "x", mensajes: [] }],
@@ -72,7 +77,7 @@ describe("el turno de un hilo, en el servidor", () => {
     const { filaId } = await lanzar();
     expect(filaId).toMatch(/^[0-9a-f-]{36}$/);
     await hasta(() => corredor.mock.calls.length > 0);
-    expect(corredor).toHaveBeenCalledWith("ana", { projectId: "p1", prompt: "@Len hazlo", turnId: filaId, answersQuestions: false }, expect.anything(), { hilo });
+    expect(corredor).toHaveBeenCalledWith("ana", { projectId: "p1", prompt: "@Len hazlo", turnId: filaId, answersQuestions: false, conversationId: "chat-1" }, expect.anything(), { hilo });
     await new Promise((r) => setTimeout(r, 20));
     expect(mocks.respuestas).toEqual([]);
   });
@@ -131,7 +136,7 @@ describe("tras un reinicio del servidor", () => {
     expect(corredor).toHaveBeenCalledTimes(1);
     expect(corredor).toHaveBeenCalledWith(
       "ana",
-      { projectId: "p1", prompt: "@Len hazlo", turnId: "f-nuevo", answersQuestions: false },
+      { projectId: "p1", prompt: "@Len hazlo", turnId: "f-nuevo", answersQuestions: false, conversationId: "chat-1" },
       expect.objectContaining({ url: pedido.url }),
       { hilo: { hiloId: "h-nuevo", ruta: "/src/App.jsx", linea: 7, contexto: "CTX h-nuevo antes de m1" } },
     );
@@ -171,7 +176,7 @@ describe("un pedido por correo (Len por correo)", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(corredor).toHaveBeenCalledWith(
       "ana",
-      { projectId: "p-correo", prompt: "cambia el precio a 499", turnId: filaId, answersQuestions: false },
+      { projectId: "p-correo", prompt: "cambia el precio a 499", turnId: filaId, answersQuestions: false, conversationId: "chat-1" },
       expect.objectContaining({ url: "http://x/api/agent" }),
       { email: expect.objectContaining({ context: "[Sent by email]" }) },
     );
@@ -217,7 +222,7 @@ describe("a scheduled task's turn, on the server (spec local 2026-10-29-tareas-p
     expect(started).toEqual(["start"]);
     expect(corredor).toHaveBeenCalledWith(
       "ana",
-      { projectId: "p-prog", prompt: "Make the PDF", turnId: "run-1", answersQuestions: false, zonaHoraria: "America/Mexico_City", idioma: "es" },
+      { projectId: "p-prog", prompt: "Make the PDF", turnId: "run-1", answersQuestions: false, conversationId: "chat-1", zonaHoraria: "America/Mexico_City", idioma: "es" },
       expect.anything(),
       { scheduled: expect.objectContaining({ framing: "[SCHEDULE REMINDER BATCH]\nThis is a scheduled message from the user", origin }) },
     );
@@ -333,7 +338,7 @@ describe("a Len Watch turn, on the server (spec local 2026-10-30-len-watch, §5.
     await hasta(() => replies.length > 0);
     expect(corredor).toHaveBeenCalledWith(
       "owner",
-      { projectId: "p-watch", prompt: "Tu sitio publicado no carga. Arréglalo.", turnId: "row-1", answersQuestions: false, zonaHoraria: "America/Mexico_City", idioma: "es" },
+      { projectId: "p-watch", prompt: "Tu sitio publicado no carga. Arréglalo.", turnId: "row-1", answersQuestions: false, conversationId: "chat-1", zonaHoraria: "America/Mexico_City", idioma: "es" },
       expect.anything(),
       { scheduled: expect.objectContaining({ framing: "[LEN WATCH] The published site at https://holi.openlen.app does not load", origin }) },
     );
@@ -386,7 +391,7 @@ describe("the turns a message between Len and an agent wakes (spec local 2026-11
     expect(order).toEqual(["start", "claimed"]);
     expect(corredor).toHaveBeenCalledWith(
       "ana",
-      { projectId: "home-1", prompt: "What color is the invoice?", turnId: "row-m", answersQuestions: false, zonaHoraria: "Europe/Madrid", idioma: "es", assistantId: "a1" },
+      { projectId: "home-1", prompt: "What color is the invoice?", turnId: "row-m", answersQuestions: false, conversationId: "chat-1", zonaHoraria: "Europe/Madrid", idioma: "es", assistantId: "a1" },
       expect.anything(),
       { scheduled: expect.objectContaining({ framing: "Len sent you a message", origin }) },
     );
@@ -453,11 +458,52 @@ describe("the turns a message between Len and an agent wakes (spec local 2026-11
     await hasta(() => corredor.mock.calls.length > 0);
     expect(corredor).toHaveBeenCalledWith(
       "ana",
-      { projectId: "p-x", prompt: "The invoice goes in blue.", turnId: "row-l", answersQuestions: false, zonaHoraria: "Europe/Madrid", idioma: "es" },
+      { projectId: "p-x", prompt: "The invoice goes in blue.", turnId: "row-l", answersQuestions: false, conversationId: "chat-1", zonaHoraria: "Europe/Madrid", idioma: "es" },
       expect.anything(),
       { scheduled: expect.objectContaining({ framing: "Finanzas sent you a message", origin: lenOrigin }) },
     );
     await new Promise((r) => setTimeout(r, 40));
     expect(fails).toEqual([]);
+  });
+});
+
+// SEVERAL CHATS (spec local 2026-11-28-varios-chats-como-claude-code, «Dos chats a la vez»): the queue is per chat.
+describe("the queue of server-started turns, per chat", () => {
+  const origin = { kind: "scheduled" as const, taskId: "schedule-q", title: "Q", occurrenceAt: "2026-11-02T15:03:00.000Z" };
+  const launch = (chat: string, filaId: string) =>
+    launchScheduledTurn({
+      userId: "ana",
+      projectId: "p-cola",
+      texto: "x",
+      framing: "[SCHEDULE REMINDER]",
+      origin,
+      timeZone: "America/Mexico_City",
+      locale: "es",
+      filaId,
+      chat: { kind: "stored", owner: { projectId: "p-cola", assistantId: null }, conversationId: chat, titleIfNew: "Q" },
+      reply: async () => {},
+      fail: async () => {},
+      onStart: async () => {},
+    });
+
+  it("two chats of one project run at once; two turns of one chat queue", async () => {
+    const started: string[] = [];
+    const releases: (() => void)[] = [];
+    registrarCorredorDeTurnos(async (_u, body, _r, opts) => {
+      started.push(String(body.turnId));
+      await new Promise<void>((r) => releases.push(r));
+      await (opts as { scheduled: ScheduledRequest }).scheduled.onReply("ok", []);
+      return sse([["done", {}]]);
+    });
+    launch("A", "a1");
+    launch("B", "b1");
+    launch("A", "a2");
+    await hasta(() => started.length >= 2);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(started).toEqual(["a1", "b1"]);
+    releases.shift()!();
+    await hasta(() => started.length >= 3);
+    expect(started).toEqual(["a1", "b1", "a2"]);
+    for (const r of releases) r();
   });
 });

@@ -64,6 +64,8 @@ beforeEach(async () => {
   lucia = r.assistant.id;
   // Her conversation with her owner, and one of Len's rows in the same project.
   await pg.query(`insert into "projectChatMessages" values ('m1', 'p1', $1), ('m2', 'p1', $1), ('len1', 'p1', null)`, [`assistant:${lucia}`]);
+  // Her chat, and Len's (spec local 2026-11-28-varios-chats-como-claude-code): the chat says whose the rows are.
+  await pg.query(`insert into "agentChats" ("id", "projectId", "assistantId") values ($1, 'p1', $2)`, [`assistant:${lucia}`, lucia]);
 });
 
 describe("her projects", () => {
@@ -117,6 +119,8 @@ describe("her projects", () => {
     expect((await assistantById(lucia))!.homeProjectId).toBe("p3");
     expect(await herRows("p3")).toEqual(["m1", "m2"]);
     expect(await herRows("p1")).toEqual([]);
+    // Her chat goes with its rows: her next turn finds it in her new home.
+    expect((await pg.query(`select "projectId" from "agentChats" where "assistantId" = $1`, [lucia])).rows).toEqual([{ projectId: "p3" }]);
     // Len's rows never move.
     expect((await pg.query(`select "projectId" from "projectChatMessages" where "id" = 'len1'`)).rows).toEqual([{ projectId: "p1" }]);
     expect((await projects.projectsOfAssistant(lucia)).map((p) => [p.projectId, p.isHome])).toEqual([["p3", true], ["p2", false]]);

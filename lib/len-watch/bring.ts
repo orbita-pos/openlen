@@ -182,6 +182,8 @@ async function handToLen(
     timeZone: project.timeZone,
     locale: project.locale,
     filaId: crypto.randomUUID(),
+    // A NEW chat titled with the branch it brings (spec local 2026-11-28-varios-chats-como-claude-code).
+    chat: { kind: "new", owner: { projectId: p.projectId, assistantId: null }, title: `Len Watch · ${branch}` },
     onStart: async () => undefined,
     // Brought when Len rewrote what it was handed and nothing else of the branch is missing (`handOffDone`).
     reply: async () => {

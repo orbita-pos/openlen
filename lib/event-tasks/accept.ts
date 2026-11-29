@@ -176,6 +176,8 @@ async function act(card: EventTaskCardRow, task: EventTaskRow, actorId: string, 
     timeZone: task.timeZone,
     locale: task.locale,
     filaId: rowId,
+    // «Hazlo» runs in the chat the task was asked in (spec local 2026-11-28-varios-chats-como-claude-code, decision 5).
+    chat: { kind: "stored", owner: { projectId: card.projectId, assistantId: null }, conversationId: task.conversationId, titleIfNew: task.title },
     onStart: () => deps.setAcceptedRow(card.id, rowId),
     reply: async () => {},
     fail: async (fallo) => {

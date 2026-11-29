@@ -38,6 +38,8 @@ export async function createTask(input: {
   readonly record: ScheduleRecord;
   /** The agent that asked for it; null or absent = Len. */
   readonly assistantId?: string | null;
+  /** The chat it was asked in: its runs land there (spec local 2026-11-28-varios-chats-como-claude-code). */
+  readonly conversationId?: string | null;
 }): Promise<TaskRow> {
   return db.transaction(async (tx) => {
     const [active] = await tx

@@ -1241,6 +1241,9 @@ export interface AgentSession {
   isSubagent?: true;
   /** This turn's chat row: the answer a card follows. */
   chatRowId?: string;
+  /** This turn's chat (an `agentChats` id, spec local 2026-11-28-varios-chats-como-claude-code): what a scheduled task,
+   *  an event task or a message to/from an agent records as the chat it was born in. */
+  conversationId?: string;
   /** A card was accepted this turn (DeepSeek: one card per turn, the first wins). */
   cardProposedThisTurn?: boolean;
   projectId: string;

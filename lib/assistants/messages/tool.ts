@@ -65,6 +65,8 @@ export interface MessageStore {
     readonly direction: MessageDirection;
     readonly text: string;
     readonly ownerWords: string | null;
+    /** The sender's chat: the answer comes back there (spec local 2026-11-28-varios-chats-como-claude-code). */
+    readonly fromConversationId?: string;
   }): Promise<AgentLenMessage>;
   lastPersonMessageAt(assistantId: string, projectId: string, homeProjectId: string): Promise<Date | null>;
   messagesSince(assistantId: string, projectId: string, since: Date | null): Promise<number>;
@@ -180,7 +182,14 @@ export async function runSendMessage(session: AgentSession, args: Record<string,
   const wake = deps?.wake ?? liveWaker;
   // Written before anything else happens to it: a message that wakes nobody is still there for the recipient's next turn.
   // A failure of THIS call is a failed tool: nothing was stored, so sending it again is right.
-  const message = await store.addMessage({ assistantId: route.assistantId, projectId: route.projectId, direction: route.direction, text, ownerWords: route.ownerWords });
+  const message = await store.addMessage({
+    assistantId: route.assistantId,
+    projectId: route.projectId,
+    direction: route.direction,
+    text,
+    ownerWords: route.ownerWords,
+    ...(session.conversationId ? { fromConversationId: session.conversationId } : {}),
+  });
 
   // From here the message is the recipient's, `pending` at the worst — its next turn reads it. A failure that is never the
   // sender's: told the tool failed, it would send it again, and the copy would also use up the cap.

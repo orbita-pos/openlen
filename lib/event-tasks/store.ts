@@ -52,6 +52,8 @@ export async function createEventTask(input: {
   readonly params: Record<string, unknown>;
   readonly state: Record<string, unknown>;
   readonly now: Date;
+  /** The chat it was asked in: «Hazlo» runs there (spec local 2026-11-28-varios-chats-como-claude-code). */
+  readonly conversationId?: string | null;
 }): Promise<EventTaskRow> {
   if ((await countActiveTasks(input.projectId)) >= MAX_ACTIVE_TASKS_PER_PROJECT) {
     throw new OpenLenScheduleError(

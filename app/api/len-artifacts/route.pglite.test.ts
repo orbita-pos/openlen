@@ -4,6 +4,7 @@
 // project — the lenses of its canvas — or the ones an agent made — the tabs of its place on the web and the buttons of its
 // chat on the phone. Against the real store (PGlite) with the tables as `npm run assistants:migrate` creates them.
 import { PGlite } from "@electric-sql/pglite";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "@/scripts/agent-chats-migrate-sql";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,6 +61,8 @@ beforeAll(async () => {
   await pg.query(`insert into "users" values ('u1'), ('u2'), ('u3')`);
   await pg.query(`insert into "projects" values ('space', 'u1'), ('other-space', 'u2'), ('site', 'u1'), ('site-2', 'u1')`);
   for (const statement of CREATE_ASSISTANTS) await pg.query(statement);
+  // Her chats (spec local 2026-11-28-varios-chats-como-claude-code): the table and the columns the code now reads.
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await pg.query(statement);
   for (const [id, person, project] of [["teacher", "u1", "space"], ["finance", "u1", "space"], ["stranger", "u2", "other-space"]]) {
     await pg.query(
       `insert into "assistants" ("id", "personId", "name", "slug", "shape", "color", "tone", "homeProjectId") values ($1, $2, $1, $1, 'drop', '#19c3b1', 'friendly', $3)`,

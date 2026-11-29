@@ -303,6 +303,7 @@ export async function toolScheduleCreate(session: AgentSession, deps: AgentDeps,
         timeZone: session.zonaHoraria ?? FALLBACK_ZONE,
         record,
         assistantId: scopeOf(session).assistantId,
+        conversationId: session.conversationId ?? null,
       })
       .catch((error: unknown) => {
         if (session.assistant && error instanceof OpenLenScheduleError && error.code === "too_many_schedules") throw new OpenLenScheduleError("too_many_schedules", SHARED_SLOTS);
@@ -364,6 +365,7 @@ async function createEventTaskFrom(session: AgentSession, sd: ScheduledTasksDeps
     params: on.params,
     state: checked.initialState as Record<string, unknown>,
     now: new Date(sd.now()),
+    conversationId: session.conversationId ?? null,
   });
   return { ...eventView(row, []), ...(on.source === "form_submissions" ? { note: FORM_EMAIL_NOTE } : {}) };
 }

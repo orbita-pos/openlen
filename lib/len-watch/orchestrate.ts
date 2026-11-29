@@ -163,11 +163,22 @@ export async function startFix(i: Incident, p: ProjectForWatch, deps?: Orchestra
     timeZone: p.timeZone,
     locale: p.locale,
     filaId,
+    // A NEW chat of Len's titled with what it watches (spec local 2026-11-28-varios-chats-como-claude-code).
+    chat: { kind: "new", owner: { projectId: p.projectId, assistantId: null }, title: watchChatTitle(url) },
     onStart: async () => undefined,
     // The owner hears Len's final message, not the notes between its steps.
     reply: (text, _cards, finalText) => onFixReply(i, p, before, finalText?.trim() ? finalText : text, d),
     fail: (fallo) => onFixFailed(i, p, fallo, d),
   });
+}
+
+/** «Len Watch · <the site's address>»: the chat a fix runs in. */
+function watchChatTitle(url: string): string {
+  try {
+    return `Len Watch · ${new URL(url).host}`;
+  } catch {
+    return "Len Watch";
+  }
 }
 
 async function startInWorktree(i: Incident, p: ProjectForWatch, d: OrchestratorDeps, o: { url: string; check: LoadCheck; wt: Worktree; actorId?: string }): Promise<void> {
@@ -182,6 +193,8 @@ async function startInWorktree(i: Incident, p: ProjectForWatch, d: OrchestratorD
     // The tools act on the copy; the row lives in the project's chat, where the notice sends the owner.
     projectId: wt.copyId,
     chatProjectId: p.projectId,
+    // Its chat is the project's (the row lives there): a NEW one, titled with what it watches.
+    chat: { kind: "new", owner: { projectId: p.projectId, assistantId: null }, title: watchChatTitle(o.url) },
     texto: d.turnPrompt(p.locale),
     framing: watchFraming({
       url: o.url,
