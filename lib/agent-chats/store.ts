@@ -1,0 +1,125 @@
+// THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code): Len's chats in a project and an agent's in its home,
+// each with its own id like a Claude Code session. A chat whose owner names none (an old client, an email, a task from
+// before) falls back to the last one a PERSON wrote in — never one only the server opened (Len Watch, ask_len, a code
+// thread, the tool creator).
+import { randomUUID } from "node:crypto";
+
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+
+import { db } from "@/lib/db";
+import { agentChats, type AgentChatRow } from "@/lib/db/schema";
+
+/** Whose chats: Len's of a project (`assistantId` null) or an agent's, in its home. */
+export type ChatOwner = { projectId: string; assistantId: string | null };
+
+export const CHAT_TITLE_MAX = 80;
+export const CHAT_LIST_MAX = 100;
+
+const ownerIs = (owner: ChatOwner) =>
+  and(
+    eq(agentChats.projectId, owner.projectId),
+    owner.assistantId === null ? isNull(agentChats.assistantId) : eq(agentChats.assistantId, owner.assistantId),
+    isNull(agentChats.deletedAt),
+  );
+
+const cap = (text: string) => text.trim().slice(0, CHAT_TITLE_MAX).trim();
+
+export async function createChat(
+  owner: ChatOwner,
+  opts: { createdBy: string | null; title?: string; byPerson: boolean },
+): Promise<AgentChatRow> {
+  const now = new Date();
+  const [row] = await db
+    .insert(agentChats)
+    .values({
+      id: randomUUID(),
+      projectId: owner.projectId,
+      assistantId: owner.assistantId,
+      title: opts.title ? cap(opts.title) : "",
+      createdBy: opts.createdBy,
+      createdAt: now,
+      lastActiveAt: now,
+      lastPersonAt: opts.byPerson ? now : null,
+    })
+    .returning();
+  return row!;
+}
+
+/** A chat that exists and is not deleted. */
+export async function getChat(id: string): Promise<AgentChatRow | null> {
+  const [row] = await db
+    .select()
+    .from(agentChats)
+    .where(and(eq(agentChats.id, id), isNull(agentChats.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function listChats(owner: ChatOwner, limit = CHAT_LIST_MAX): Promise<AgentChatRow[]> {
+  return db.select().from(agentChats).where(ownerIs(owner)).orderBy(desc(agentChats.lastActiveAt)).limit(limit);
+}
+
+/** The chat a person wrote in last; none → a new one (which is not a person's until they write in it). */
+export async function fallbackChat(owner: ChatOwner, createdBy: string | null): Promise<AgentChatRow> {
+  const [row] = await db
+    .select()
+    .from(agentChats)
+    .where(and(ownerIs(owner), sql`${agentChats.lastPersonAt} is not null`))
+    .orderBy(desc(agentChats.lastPersonAt))
+    .limit(1);
+  return row ?? createChat(owner, { createdBy, byPerson: false });
+}
+
+export async function touchChat(id: string, by: "person" | "server"): Promise<void> {
+  const now = new Date();
+  await db
+    .update(agentChats)
+    .set(by === "person" ? { lastActiveAt: now, lastPersonAt: now } : { lastActiveAt: now })
+    .where(eq(agentChats.id, id));
+}
+
+/** A person's own title; empty clears it and the generated one shows again. */
+export async function renameChat(id: string, customTitle: string | null): Promise<void> {
+  const title = customTitle == null ? "" : cap(customTitle);
+  await db.update(agentChats).set({ customTitle: title === "" ? null : title }).where(eq(agentChats.id, id));
+}
+
+export async function setGeneratedTitle(id: string, title: string): Promise<void> {
+  await db.update(agentChats).set({ title: cap(title) }).where(eq(agentChats.id, id));
+}
+
+/** One more try at a title; returns how many there have been. */
+export async function bumpTitleAttempts(id: string): Promise<number> {
+  const [row] = await db
+    .update(agentChats)
+    .set({ titleAttempts: sql`${agentChats.titleAttempts} + 1` })
+    .where(eq(agentChats.id, id))
+    .returning({ n: agentChats.titleAttempts });
+  return row?.n ?? 0;
+}
+
+/** Gone from every list; its rows go with the retention. */
+export async function softDeleteChat(id: string): Promise<void> {
+  await db.update(agentChats).set({ deletedAt: new Date() }).where(eq(agentChats.id, id));
+}
+
+/** What the list shows: a person's title, else the generated one, else the first thing written (as Claude Code's
+ *  `firstPrompt`). */
+export function displayTitle(row: Pick<AgentChatRow, "customTitle" | "title">, firstPrompt: string | null): string {
+  if (row.customTitle) return row.customTitle;
+  if (row.title) return row.title;
+  return firstPrompt ? cap(firstPrompt) : "";
+}
+
+/** Who may read and write a chat: an agent's, only its person; Len's, whoever can read the project. */
+export async function canUseChat(
+  row: AgentChatRow,
+  who: {
+    personId: string;
+    canReadProject: (projectId: string) => Promise<boolean>;
+    assistantPersonId: (assistantId: string) => Promise<string | null>;
+  },
+): Promise<boolean> {
+  if (row.assistantId !== null) return (await who.assistantPersonId(row.assistantId)) === who.personId;
+  return who.canReadProject(row.projectId);
+}
