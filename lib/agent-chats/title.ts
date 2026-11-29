@@ -70,6 +70,13 @@ export interface TitleDeps {
  *  one pending title per session (`titles.pending`). */
 const pending = new Set<string>();
 
+/** Is this chat's title being made right now? A turn's `done` reaches the client after its title was asked for (the
+ *  route calls `maybeTitleChat` first, and it marks the chat before its first await), so the list that asks at a turn's
+ *  end sees either the title or this. */
+export function titleBeingMade(chatId: string): boolean {
+  return pending.has(chatId);
+}
+
 /** Titles the chat if it still has none. Never throws: a title that can't be made leaves the first message. */
 export async function maybeTitleChat(
   o: { readonly chatId: string; readonly ownerId: string; readonly personText: string; readonly projectId: string; readonly memberId: string | null },

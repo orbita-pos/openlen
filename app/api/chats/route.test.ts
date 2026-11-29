@@ -12,6 +12,8 @@ const m = vi.hoisted(() => {
     lectores: new Set<string>(),
     assistants: { a1: { id: "a1", personId: "u1", homeProjectId: "home" } } as Record<string, { id: string; personId: string; homeProjectId: string }>,
     live: new Set<string>(),
+    /** Chats whose title is being made right now. */
+    making: new Set<string>(),
     running: new Set<string>(),
     renamed: [] as [string, string | null][],
     deleted: [] as string[],
@@ -29,6 +31,7 @@ vi.mock("@/lib/projects/acceso", () => ({
         ? new Response(null, { status: 403 })
         : { rol: m.lectores.has(userId) ? "lector" : "dueno", duenoId: "u1" },
 }));
+vi.mock("@/lib/agent-chats/title", () => ({ titleBeingMade: (id: string) => m.making.has(id) }));
 vi.mock("@/lib/agent/direcciones", () => ({ hayTurnoVivoEnElChat: (id: string) => m.live.has(id) }));
 vi.mock("@/lib/projects/chat", () => ({
   CHAT_LIMIT: 50,
@@ -69,6 +72,7 @@ beforeEach(() => {
   m.readable = new Set(["p1"]);
   m.lectores = new Set();
   m.live = new Set();
+  m.making = new Set();
   m.running = new Set();
   m.renamed = [];
   m.deleted = [];
@@ -114,13 +118,19 @@ describe("/api/chats", () => {
     expect(m.CHATS[her.id]).toMatchObject({ projectId: "home", assistantId: "a1" });
   });
 
-  it("titlePending: a person wrote, no title yet and tries left — never for a titled chat or an empty one", async () => {
-    m.CHATS.waiting = { id: "waiting", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(6), lastActiveAt: at(6), lastPersonAt: at(6), titleAttempts: 0 };
-    m.CHATS.gaveUp = { id: "gaveUp", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(7), lastActiveAt: at(7), lastPersonAt: at(7), titleAttempts: 3 };
-    m.CHATS.empty = { id: "empty", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(8), lastActiveAt: at(8), lastPersonAt: null, titleAttempts: 0 };
-    m.CHATS.old = { ...m.CHATS.old, lastPersonAt: at(1), titleAttempts: 1 };
-    const { sessions } = (await (await GET(req("/api/chats?project=p1"))).json()) as { sessions: { id: string; titlePending: boolean }[] };
-    expect(Object.fromEntries(sessions.map((s) => [s.id, s.titlePending]))).toEqual({ empty: false, gaveUp: false, waiting: true, recent: false, old: false });
+  // Found with real turns: the title is made seconds after the turn, and a chat whose title failed stayed «pending»
+  // forever and spent the list's retries. Pending = its title is being made right now, never a state a chat stays in.
+  it("titlePending only while the chat's title is being made, and never once it has one", async () => {
+    type View = { sessions: { id: string; titlePending: boolean }[] };
+    m.making = new Set(["old", "recent"]);
+    const titled = (await (await GET(req("/api/chats?project=p1"))).json()) as View;
+    expect(Object.fromEntries(titled.sessions.map((s) => [s.id, s.titlePending]))).toEqual({ recent: false, old: false });
+    m.CHATS.old = { ...m.CHATS.old, title: "" };
+    const making = (await (await GET(req("/api/chats?project=p1"))).json()) as View;
+    expect(making.sessions.find((s) => s.id === "old")?.titlePending).toBe(true);
+    m.making = new Set();
+    const failed = (await (await GET(req("/api/chats?project=p1"))).json()) as View;
+    expect(failed.sessions.find((s) => s.id === "old")?.titlePending).toBe(false);
   });
 
   it("✎'s chat is not the fallback until a person writes in it (found with real turns: a reload opened it empty)", async () => {

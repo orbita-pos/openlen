@@ -125,6 +125,22 @@ describe("useChatSessions", () => {
     }
   });
 
+  it("a turn that ends (refresh) gives the asking its tries back", async () => {
+    vi.useFakeTimers();
+    try {
+      list = [{ id: "a", title: "", lastActiveAt: "2026-11-28T12:05:00Z", working: false, titlePending: true } as (typeof list)[number]];
+      await montar("a");
+      for (let i = 0; i < 20; i++) await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+      const calls = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([u]) => u.startsWith("/api/chats?")).length;
+      const spent = calls();
+      await act(async () => void (await hook!.refresh()));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+      expect(calls()).toBe(spent + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("adopting the turn's chat keeps the slot (no remount)", async () => {
     await montar(null);
     const slot = hook!.open.slot;

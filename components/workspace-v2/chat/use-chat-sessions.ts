@@ -166,6 +166,8 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
   );
 
   const refresh = useCallback(async () => {
+    // A turn ended: its title is on its way, so the asking gets its tries back.
+    titleTries.current = 0;
     // Whatever chat it is, its OWN history: the parent's may be another chat's by now (the fallback moved).
     const id = openRef.current.id;
     if (id) {
