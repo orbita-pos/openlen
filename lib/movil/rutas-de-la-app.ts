@@ -15,6 +15,10 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   // «Que Lucía lo atienda» on the phone (spec local 2026-11-16-movil-es-tu-asistente, §5.6).
   { fichero: "app/api/assistants/[id]/projects/route.ts", metodos: ["POST"] },
   { fichero: "app/api/assistants/[id]/chat/route.ts", metodos: ["GET"] },
+  // The chats, like Claude Code's sessions (spec local 2026-11-28-varios-chats-como-claude-code): the phone lists them later.
+  { fichero: "app/api/chats/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/chats/[id]/route.ts", metodos: ["PATCH", "DELETE"] },
+  { fichero: "app/api/chats/[id]/messages/route.ts", metodos: ["GET"] },
   { fichero: "app/api/assistants/[id]/visits/route.ts", metodos: ["GET"] },
   // Phase 4E: «Conversaciones» on the phone marks what it shows as read.
   { fichero: "app/api/assistants/[id]/visits/read/route.ts", metodos: ["POST"] },

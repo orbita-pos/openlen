@@ -11,6 +11,12 @@ import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { buildTasksOverview } from "@/lib/movil/tasks-overview";
 import { goalOfProject, lastFinishedTurnOf } from "@/lib/projects/chat";
+import { findFallbackChat } from "@/lib/agent-chats/store";
+
+/** The installed phone names no chat: the Len chat a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code). */
+async function lenChatOf(projectId: string): Promise<string | null> {
+  return (await findFallbackChat({ projectId, assistantId: null }))?.id ?? null;
+}
 import { visibleProjects } from "@/lib/projects/visible-projects";
 import { getRun, listTasksOfProjects, runsSince } from "@/lib/scheduled-tasks/store";
 
@@ -27,8 +33,14 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
     tasksOf: listTasksOfProjects,
     runOf: getRun,
     runsSince,
-    goalOf: goalOfProject,
-    lastTurnOf: lastFinishedTurnOf,
+    goalOf: async (projectId) => {
+      const chat = await lenChatOf(projectId);
+      return chat ? goalOfProject(projectId, chat) : null;
+    },
+    lastTurnOf: async (projectId, who, isOwner) => {
+      const chat = await lenChatOf(projectId);
+      return chat ? lastFinishedTurnOf(projectId, chat, who, isOwner) : null;
+    },
     incidentOf: activeIncident,
     resolvedIncidents: resolvedSince,
     deliveriesBetween,

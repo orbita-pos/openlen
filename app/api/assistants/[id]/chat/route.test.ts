@@ -15,6 +15,8 @@ vi.mock("@/lib/movil/cors", () => ({ paraLaApp: (h: unknown) => h, respuestaPrev
 vi.mock("@/lib/assistants/enabled", () => ({ assistantsEnabled: () => true }));
 vi.mock("@/lib/assistants/store", () => ({ assistantById: async () => m.assistant }));
 vi.mock("@/lib/projects/chat", () => ({ getChatMessages: async () => m.chat }));
+// Her chat a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code).
+vi.mock("@/lib/agent-chats/store", () => ({ findFallbackChat: async () => ({ id: "hers" }) }));
 vi.mock("@/lib/assistants/agent-file", () => ({ firstMessageOf: m.firstMessageOf }));
 
 const { GET } = await import("./route");

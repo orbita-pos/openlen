@@ -1,25 +1,18 @@
 import { z } from "zod";
 import { auth } from "@/auth";
-import {
-  isProjectOwner,
-  listArchivedConversations,
-  reopenConversation,
-  startNewConversation,
-} from "@/lib/projects/chat";
-import { dropNotices, stopProject } from "@/lib/agent/subagents/registry";
+import { createChat, displayTitle, findFallbackChat, getChat, listChats, touchChat } from "@/lib/agent-chats/store";
+import { firstPromptsOf, isProjectOwner } from "@/lib/projects/chat";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LAS CHARLAS DEL PROYECTO (plans/new-chat/, decisión de Jesús del 03/10).
+// LAS CHARLAS DEL PROYECTO, PARA LA WEB DE ANTES (plans/new-chat/, 03/10). Desde los chats con id
+// (spec local 2026-11-28-varios-chats-como-claude-code) la web nueva usa /api/chats; esto sigue
+// contestando a una pestaña vieja abierta durante el deploy, y se retira cuando la nueva esté fuera.
 //
-// GET  → las archivadas, de la más reciente a la más vieja.
-// POST { action: "new" }                       → «Empezar de cero»: archiva la
-//                                                 charla en curso.
-// POST { action: "reopen", conversation: id }  → vuelve a una archivada (y
-//                                                 archiva la que hubiera).
-//
-// 409 `busy` mientras un turno trabaja: cambiar de charla con un turno en
-// marcha dejaría su fila en una charla que ya no se ve. La memoria de Len y las
-// notas de la página no se tocan (ver `lib/projects/chat.ts`).
+// GET  → los chats de Len del proyecto menos el que la pestaña vieja tiene abierto (el de respaldo),
+//        con la forma de las «archivadas».
+// POST { action: "new" }                      → un chat nuevo, que pasa a ser el de respaldo.
+// POST { action: "reopen", conversation: id } → ese chat pasa a ser el de respaldo.
+// Nada se archiva ni se reescribe: cada chat es suyo, como una sesión de Claude Code.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const runtime = "nodejs";
@@ -39,7 +32,18 @@ export async function GET(
   const { id } = await params;
   if (!(await isProjectOwner(id, session.user.id))) return json({ error: "not_found" }, 404);
   try {
-    return json({ conversations: await listArchivedConversations(id) }, 200);
+    const owner = { projectId: id, assistantId: null };
+    const open = (await findFallbackChat(owner))?.id ?? null;
+    const chats = (await listChats(owner)).filter((c) => c.id !== open);
+    const first = await firstPromptsOf(id, chats.map((c) => c.id));
+    const conversations = chats.map((c) => ({
+      id: c.id,
+      title: displayTitle(c, first.get(c.id) ?? null).slice(0, 200),
+      turns: 0,
+      startedAt: c.createdAt.getTime(),
+      endedAt: c.lastActiveAt.getTime(),
+    }));
+    return json({ conversations }, 200);
   } catch (err) {
     console.error("[projects/chat/conversations] list failed", err);
     return json({ error: "db_error" }, 500);
@@ -57,16 +61,15 @@ export async function POST(
   const parsed = PostSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "invalid" }, 400);
   try {
-    const r =
-      parsed.data.action === "new"
-        ? await startNewConversation(id)
-        : await reopenConversation(id, parsed.data.conversation);
-    if (!r.ok) return json({ error: r.reason }, r.reason === "busy" ? 409 : 404);
-    // Len's subagents working for the conversation that goes stop, and what they queued for him is dropped: the
-    // new one is not theirs (spec local 2026-11-01-subagentes-de-len). Their settlements check it too.
-    stopProject(id);
-    dropNotices(id);
-    return json({ ok: true, archived: r.archived }, 200);
+    const before = (await findFallbackChat({ projectId: id, assistantId: null }))?.id ?? null;
+    if (parsed.data.action === "new") {
+      await createChat({ projectId: id, assistantId: null }, { createdBy: session.user.id, byPerson: true });
+    } else {
+      const chat = await getChat(parsed.data.conversation);
+      if (!chat || chat.projectId !== id || chat.assistantId !== null) return json({ error: "not_found" }, 404);
+      await touchChat(chat.id, "person");
+    }
+    return json({ ok: true, archived: before }, 200);
   } catch (err) {
     console.error("[projects/chat/conversations] change failed", err);
     return json({ error: "db_error" }, 500);

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { ownerReasonFrom } from "@/lib/agent/owner-reason";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
+import { chatForRequest } from "@/lib/agent-chats/access";
+import { fallbackChat, findFallbackChat, resolveChat } from "@/lib/agent-chats/store";
 import { ASSISTANT_CONVERSATION_PREFIX, isAssistantConversation } from "@/lib/assistants/conversation";
 import { assistantById } from "@/lib/assistants/store";
 import { db, schema } from "@/lib/db";
@@ -293,15 +295,19 @@ export async function GET(
   if (before === "" || before.length > 100) return json({ error: "before must be a turn id" }, 400);
   const pedido = Number(url.searchParams.get("limit") ?? CHAT_LIMIT);
   const limit = Number.isInteger(pedido) ? Math.min(Math.max(pedido, 1), CHAT_LIMIT) : CHAT_LIMIT;
-  // THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio): its place pages back through its own
-  // conversation — only its person's, in the project it was born in. No other conversation is asked for here.
+  // WHICH CHAT (spec local 2026-11-28-varios-chats-como-claude-code): `?conversation=<chat id>`, one the caller may use
+  // and whose rows live here; an old tab's `assistant:<id>` → that agent's chat a person wrote in last; none → Len's.
   const conversation = url.searchParams.get("conversation");
   let charla: string | null = null;
-  if (conversation !== null) {
-    if (!isAssistantConversation(conversation)) return json({ error: "conversation must be an assistant's" }, 400);
+  if (conversation !== null && isAssistantConversation(conversation)) {
     const asistente = await assistantById(conversation.slice(ASSISTANT_CONVERSATION_PREFIX.length)).catch(() => null);
     if (!asistente || asistente.personId !== session.user.id || asistente.homeProjectId !== id) return json({ error: "not_found" }, 404);
-    charla = conversation;
+    charla = (await findFallbackChat({ projectId: id, assistantId: asistente.id }))?.id ?? null;
+    if (!charla) return json({ turns: [], hasMore: false }, 200);
+  } else if (conversation !== null) {
+    const chat = await chatForRequest(session.user.id, conversation.slice(0, 100));
+    if (!chat || chat.projectId !== id) return json({ error: "not_found" }, 404);
+    charla = chat.id;
   }
   const acceso = await exigirAcceso(id, session.user.id, "ver");
   if (acceso instanceof Response) return acceso;
@@ -309,8 +315,10 @@ export async function GET(
     return json({ error: "not_found" }, 404);
   }
   try {
+    charla ??= (await findFallbackChat({ projectId: id, assistantId: null }))?.id ?? null;
+    if (!charla) return json({ turns: [], hasMore: false }, 200);
     // Una de más: si llega, queda algo antes de esta página.
-    const turns = await getChatMessages(id, { before, limit: limit + 1, ...(charla ? { charla } : {}) });
+    const turns = await getChatMessages(id, { conversationId: charla, before, limit: limit + 1 });
     return json({ turns: turns.slice(-limit), hasMore: turns.length > limit }, 200);
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -333,12 +341,20 @@ export async function POST(
   if (!(await ownsProject(id, duenoId))) {
     return json({ error: "not_found" }, 404);
   }
-  const parsed = TurnSchema.safeParse(await req.json().catch(() => null));
+  const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const parsed = TurnSchema.safeParse(raw);
   if (!parsed.success) {
     return json({ error: parsed.error.issues[0]?.message ?? "invalid" }, 400);
   }
+  // The chat it goes in (spec local 2026-11-28-varios-chats-como-claude-code): the one the panel has open, Len's of this
+  // project; an old tab that names none → the chat a person wrote in last.
+  const pedido = typeof raw?.conversationId === "string" && raw.conversationId ? raw.conversationId.slice(0, 100) : undefined;
+  const chat = pedido
+    ? await resolveChat({ projectId: id, assistantId: null }, pedido, session.user.id)
+    : await fallbackChat({ projectId: id, assistantId: null }, session.user.id);
+  if (!chat) return json({ error: "not_found" }, 404);
   try {
-    await appendChatMessage(id, parsed.data);
+    await appendChatMessage(id, chat.id, parsed.data);
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error("[projects/chat] append failed", err);

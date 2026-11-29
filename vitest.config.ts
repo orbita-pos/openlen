@@ -887,6 +887,8 @@ export default defineConfig({
       "app/api/projects/[id]/ai-edit-image/route.test.ts",
       // La terminal del usuario (la #17 de plans/len-agente-2026/notas/fase-5-taller.md).
       "app/api/projects/[id]/terminal/route.test.ts",
+      // The chats (spec local 2026-11-28-varios-chats-como-claude-code).
+      "app/api/chats/**/*.test.ts",
       // Editar a mano en la lente «Código» (la #18).
       "app/api/projects/[id]/ficheros/route.test.ts",
       // Ficheros al nivel de Claude Code (spec local 2026-10-28): subir y leer bytes. LISTA BLANCA.

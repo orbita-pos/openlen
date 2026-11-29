@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/agent/direcciones", () => ({ turnoVivoDelProyecto: mocks.turnoVivoDelProyecto }));
 vi.mock("@/lib/projects/chat", () => ({ quitarEncargo: mocks.quitarEncargo }));
+// The goal's chat (spec local 2026-11-28-varios-chats-como-claude-code): the fallback «c-len» when none is named.
+vi.mock("@/lib/agent-chats/store", () => ({ findFallbackChat: async () => ({ id: "c-len" }), resolveChat: async (_o: unknown, id: string) => (id === "c-other" ? { id } : null) }));
 
 import { _resetGoalActivation, armGoal, goalActivation } from "@/lib/agent/goal-activation";
 import { POST } from "./route";
@@ -35,7 +37,7 @@ describe("POST /api/agent/encargo", () => {
     const { status, cuerpo } = await pedir({ projectId: "p1", action: "clear" });
     expect(status).toBe(200);
     expect(cuerpo).toEqual({ ok: true });
-    expect(mocks.quitarEncargo).toHaveBeenCalledWith("p1", "u1");
+    expect(mocks.quitarEncargo).toHaveBeenCalledWith("p1", "c-len", "u1");
     expect(goalActivation("p1", "goal-1")).toBe("disarmed");
   });
 

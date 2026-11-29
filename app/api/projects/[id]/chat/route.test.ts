@@ -22,6 +22,16 @@ vi.mock("@/lib/projects/chat", () => ({
 // The person's own assistant (spec local 2026-11-06-asistente-propio): «load earlier» in its place.
 const asistentes = vi.hoisted(() => ({ assistantById: vi.fn(async (_id: string): Promise<unknown> => null) }));
 vi.mock("@/lib/assistants/store", () => asistentes);
+// THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code): Len's fallback «c-len»; «c-other» another Len chat
+// of p1; «hers» Lucía's, a1's, a chat the agent's own fallback finds.
+vi.mock("@/lib/agent-chats/store", () => ({
+  findFallbackChat: async (o: { assistantId: string | null }) => ({ id: o.assistantId ? "hers" : "c-len" }),
+  fallbackChat: async () => ({ id: "c-len" }),
+  resolveChat: async (_o: unknown, id: string) => (id === "c-other" ? { id } : null),
+}));
+vi.mock("@/lib/agent-chats/access", () => ({
+  chatForRequest: async (_p: string, id: string) => (id === "c-other" ? { id, projectId: "p1", assistantId: null } : null),
+}));
 
 import { GET, POST } from "./route";
 import { appendChatMessage, getChatMessages } from "@/lib/projects/chat";
@@ -45,12 +55,21 @@ const guardar = (body: unknown) =>
   );
 
 /** La primera tarjeta tal y como se le pasó a `appendChatMessage`. */
-const guardada = () => vi.mocked(appendChatMessage).mock.calls[0]![1].actions![0]!;
+const guardada = () => vi.mocked(appendChatMessage).mock.calls[0]![2].actions![0]!;
 
 describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardarse", () => {
   beforeEach(() => {
     vi.mocked(appendChatMessage).mockReset();
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+  });
+
+  // Spec local 2026-11-28-varios-chats-como-claude-code: an old tab names no chat.
+  it("POST /api/projects/[id]/chat without conversationId writes into the fallback chat; with one, into it", async () => {
+    expect((await guardar(turno([]))).status).toBe(200);
+    expect(vi.mocked(appendChatMessage).mock.calls[0]!.slice(0, 2)).toEqual(["p1", "c-len"]);
+    expect((await guardar({ ...turno([]), conversationId: "c-other" })).status).toBe(200);
+    expect(vi.mocked(appendChatMessage).mock.calls[1]!.slice(0, 2)).toEqual(["p1", "c-other"]);
+    expect((await guardar({ ...turno([]), conversationId: "nope" })).status).toBe(404);
   });
 
   it("🔴 la observación y el recuento de páginas LLEGAN a guardarse", async () => {
@@ -99,7 +118,7 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
       ]),
     );
     expect(res.status).toBe(200);
-    const acciones = vi.mocked(appendChatMessage).mock.calls[0]![1].actions!;
+    const acciones = vi.mocked(appendChatMessage).mock.calls[0]![2].actions!;
     expect(acciones[0]!.preguntas![0]).toMatchObject({ intent: { kind: "plan-review", plan: "# Reseñas" } });
     // `undefined`: el JSON de la fila no la lleva.
     expect(acciones[1]!.preguntas![0]!.intent).toBeUndefined();
@@ -113,7 +132,7 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
     };
     const res = await guardar(turno([{ tool: "request_secrets", status: "done", summary: "", preguntas: [pide], respuesta: "STRIPE_SECRET_KEY saved in: draft" }]));
     expect(res.status).toBe(200);
-    const acciones = vi.mocked(appendChatMessage).mock.calls[0]![1].actions!;
+    const acciones = vi.mocked(appendChatMessage).mock.calls[0]![2].actions!;
     expect(acciones[0]!.preguntas![0]!.intent).toEqual({
       kind: "secrets",
       secrets: [{ name: "STRIPE_SECRET_KEY", description: "Para cobrar", url: "https://dashboard.stripe.com/test/apikeys" }],
@@ -162,7 +181,7 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
       { tool: "subagent", status: "done", summary: "Bad", subagent: { id: "../x", preset: "Explore" } },
     ]));
     expect(res.status).toBe(200);
-    const guardadas = vi.mocked(appendChatMessage).mock.calls[0]![1].actions!;
+    const guardadas = vi.mocked(appendChatMessage).mock.calls[0]![2].actions!;
     expect(guardadas[0]!.subagent).toEqual({ id: "r1", preset: "Explore" });
     expect(guardadas[1]!.subagent).toBeUndefined();
   });
@@ -211,7 +230,7 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
   it("🔴 un turno de 14 tarjetas se guarda entero", async () => {
     const res = await guardar(turno(tarjetas(14)));
     expect(res.status).toBe(200);
-    expect(vi.mocked(appendChatMessage).mock.calls[0]![1].actions).toHaveLength(14);
+    expect(vi.mocked(appendChatMessage).mock.calls[0]![2].actions).toHaveLength(14);
   });
 
   // 🔴 El turno de producción del 2026-09-28 (Len 2.0, sin tope de pasos) hizo
@@ -220,7 +239,7 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
   it("🔴 un turno de 93 tarjetas se guarda entero, la última incluida", async () => {
     const res = await guardar(turno(tarjetas(93)));
     expect(res.status).toBe(200);
-    const guardadas = vi.mocked(appendChatMessage).mock.calls[0]![1].actions!;
+    const guardadas = vi.mocked(appendChatMessage).mock.calls[0]![2].actions!;
     expect(guardadas).toHaveLength(93);
     expect(guardadas.at(-1)!.summary).toBe("paso 93");
   });
@@ -228,13 +247,13 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
   it("uno de más de 200 tarjetas ya no tira el turno con un 400", async () => {
     const res = await guardar(turno(tarjetas(250)));
     expect(res.status).toBe(200);
-    expect(vi.mocked(appendChatMessage).mock.calls[0]![1].actions).toHaveLength(250);
+    expect(vi.mocked(appendChatMessage).mock.calls[0]![2].actions).toHaveLength(250);
   });
 
   it("uno desmesurado se RECORTA a 1000 en vez de tirar el turno", async () => {
     const res = await guardar(turno(tarjetas(1005)));
     expect(res.status).toBe(200);
-    const guardadas = vi.mocked(appendChatMessage).mock.calls[0]![1].actions!;
+    const guardadas = vi.mocked(appendChatMessage).mock.calls[0]![2].actions!;
     expect(guardadas).toHaveLength(1000);
     expect(guardadas[0]!.summary).toBe("paso 1");
   });
@@ -276,7 +295,7 @@ describe("GET /api/projects/[id]/chat?before= — lo de antes, por páginas", ()
     vi.mocked(getChatMessages).mockResolvedValue(Array.from({ length: 51 }, (_, k) => turnoEn(k)));
     const res = await pedir("?before=t51");
     expect(res.status).toBe(200);
-    expect(vi.mocked(getChatMessages).mock.calls[0]).toEqual(["p1", { before: "t51", limit: 51 }]);
+    expect(vi.mocked(getChatMessages).mock.calls[0]).toEqual(["p1", { conversationId: "c-len", before: "t51", limit: 51 }]);
     const body = (await res.json()) as { turns: { id: string }[]; hasMore: boolean };
     expect(body.hasMore).toBe(true);
     expect(body.turns.map((t) => t.id)).toEqual(Array.from({ length: 50 }, (_, k) => `t${k + 1}`));
@@ -285,7 +304,7 @@ describe("GET /api/projects/[id]/chat?before= — lo de antes, por páginas", ()
   it("🔴 al llegar a la primera, hasMore es falso", async () => {
     vi.mocked(getChatMessages).mockResolvedValue([turnoEn(1), turnoEn(2)]);
     const body = (await (await pedir("?before=t3&limit=10")).json()) as { turns: unknown[]; hasMore: boolean };
-    expect(vi.mocked(getChatMessages).mock.calls[0]![1]).toEqual({ before: "t3", limit: 11 });
+    expect(vi.mocked(getChatMessages).mock.calls[0]![1]).toEqual({ conversationId: "c-len", before: "t3", limit: 11 });
     expect(body).toEqual({ turns: [turnoEn(1), turnoEn(2)], hasMore: false });
   });
 
@@ -303,11 +322,12 @@ describe("GET /api/projects/[id]/chat?before= — lo de antes, por páginas", ()
       id === "a1" ? { id: "a1", personId: "u1", homeProjectId: "p1" } : id === "a2" ? { id: "a2", personId: "u2", homeProjectId: "p1" } : { id, personId: "u1", homeProjectId: "p9" },
     );
     expect((await pedir("?before=t3&conversation=assistant%3Aa1")).status).toBe(200);
-    expect(vi.mocked(getChatMessages).mock.calls.at(-1)).toEqual(["p1", { before: "t3", limit: 51, charla: "assistant:a1" }]);
+    expect(vi.mocked(getChatMessages).mock.calls.at(-1)).toEqual(["p1", { conversationId: "hers", before: "t3", limit: 51 }]);
     vi.mocked(getChatMessages).mockClear();
     expect((await pedir("?before=t3&conversation=assistant%3Aa2")).status).toBe(404);
     expect((await pedir("?before=t3&conversation=assistant%3Aa3")).status).toBe(404);
-    expect((await pedir("?before=t3&conversation=c_archivada")).status).toBe(400);
+    // Another id: a chat the caller may use (c-other), or 404.
+    expect((await pedir("?before=t3&conversation=c_archivada")).status).toBe(404);
     expect(getChatMessages).not.toHaveBeenCalled();
   });
 });

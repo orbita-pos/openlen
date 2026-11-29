@@ -1,67 +1,71 @@
 // @vitest-environment node
 //
-// «Empezar de cero» and reopening a conversation stop the children of the one that goes and drop what they had
-// queued for Len: they belonged to it (spec local 2026-11-01-subagentes-de-len, phase 2).
+// THE OLD «CONVERSACIONES», ANSWERED FROM CHATS (spec local 2026-11-28-varios-chats-como-claude-code): a tab opened
+// before the deploy still lists, starts and reopens — now each chat is its own, nothing is archived, so nothing of
+// another chat is stopped (its subagents are its own) and there is no «busy».
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   isProjectOwner: vi.fn(),
-  startNewConversation: vi.fn(),
-  reopenConversation: vi.fn(),
-  listArchivedConversations: vi.fn(),
+  created: [] as string[],
+  touched: [] as [string, string][],
 }));
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/projects/chat", () => ({
   isProjectOwner: mocks.isProjectOwner,
-  startNewConversation: mocks.startNewConversation,
-  reopenConversation: mocks.reopenConversation,
-  listArchivedConversations: mocks.listArchivedConversations,
+  firstPromptsOf: async () => new Map([["old", "pon fotos"]]),
+}));
+vi.mock("@/lib/agent-chats/store", async (orig) => ({
+  ...(await orig<typeof import("@/lib/agent-chats/store")>()),
+  findFallbackChat: async () => ({ id: "open" }),
+  listChats: async () => [
+    { id: "open", title: "", customTitle: null, createdAt: new Date(2), lastActiveAt: new Date(5) },
+    { id: "old", title: "", customTitle: null, createdAt: new Date(1), lastActiveAt: new Date(3) },
+  ],
+  getChat: async (id: string) => (id === "old" ? { id, projectId: "p1", assistantId: null } : id === "hers" ? { id, projectId: "p1", assistantId: "a1" } : null),
+  createChat: async (owner: { projectId: string }) => {
+    mocks.created.push(owner.projectId);
+    return { id: "new" };
+  },
+  touchChat: async (id: string, by: string) => void mocks.touched.push([id, by]),
 }));
 
-const { POST } = await import("./route");
+const { GET, POST } = await import("./route");
 const registry = await import("@/lib/agent/subagents/registry");
 
-const post = (body: unknown) =>
-  POST(new Request("http://localhost/api/projects/p1/chat/conversations", { method: "POST", body: JSON.stringify(body) }), {
-    params: Promise.resolve({ id: "p1" }),
-  });
+const ctx = { params: Promise.resolve({ id: "p1" }) };
+const post = (body: unknown) => POST(new Request("http://localhost/api/projects/p1/chat/conversations", { method: "POST", body: JSON.stringify(body) }), ctx);
 
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ user: { id: "u1" } });
   mocks.isProjectOwner.mockResolvedValue(true);
+  mocks.created = [];
+  mocks.touched = [];
 });
 afterEach(() => {
   registry.forgetAllSubagents();
   vi.clearAllMocks();
 });
 
-describe("changing the project's conversation", () => {
-  it("«Empezar de cero» stops the children of the conversation that goes and drops what they queued for Len", async () => {
-    const mine = new AbortController();
-    const other = new AbortController();
-    registry.reserve("p1", "r1", mine);
-    registry.reserve("p2", "r2", other);
-    registry.queueNotice("p1", { id: "r0", text: "Background subagent r0 finished." });
-    mocks.startNewConversation.mockResolvedValue({ ok: true, archived: "c1" });
-    expect((await post({ action: "new" })).status).toBe(200);
-    expect(mine.signal.aborted).toBe(true);
-    expect(other.signal.aborted).toBe(false);
-    expect(registry.takeNotices("p1")).toEqual([]);
+describe("the old conversations list, from chats", () => {
+  it("lists the other chats as archived ones, titled by their first message", async () => {
+    const r = (await (await GET(new Request("http://localhost/api/projects/p1/chat/conversations"), ctx)).json()) as { conversations: { id: string; title: string }[] };
+    expect(r.conversations.map((c) => [c.id, c.title])).toEqual([["old", "pon fotos"]]);
   });
 
-  it("reopening one does the same; a refused change (a turn is working) touches nothing", async () => {
+  it("«Empezar de cero» makes a new chat and stops nothing of the others", async () => {
     const mine = new AbortController();
     registry.reserve("p1", "r1", mine);
-    registry.queueNotice("p1", { id: "r0", text: "Background subagent r0 finished." });
-    mocks.reopenConversation.mockResolvedValue({ ok: false, reason: "busy" });
-    expect((await post({ action: "reopen", conversation: "c1" })).status).toBe(409);
+    expect((await post({ action: "new" })).status).toBe(200);
+    expect(mocks.created).toEqual(["p1"]);
     expect(mine.signal.aborted).toBe(false);
-    expect(registry.takeNotices("p1")).toHaveLength(1);
-    registry.queueNotice("p1", { id: "r0", text: "Background subagent r0 finished." });
-    mocks.reopenConversation.mockResolvedValue({ ok: true, archived: "c2" });
-    expect((await post({ action: "reopen", conversation: "c1" })).status).toBe(200);
-    expect(mine.signal.aborted).toBe(true);
-    expect(registry.takeNotices("p1")).toEqual([]);
+  });
+
+  it("reopening one makes it the person's chat; another's or an agent's is 404", async () => {
+    expect((await post({ action: "reopen", conversation: "old" })).status).toBe(200);
+    expect(mocks.touched).toEqual([["old", "person"]]);
+    expect((await post({ action: "reopen", conversation: "hers" })).status).toBe(404);
+    expect((await post({ action: "reopen", conversation: "nope" })).status).toBe(404);
   });
 });
