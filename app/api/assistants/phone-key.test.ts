@@ -29,6 +29,8 @@ vi.mock("@/lib/assistants/visitor/store", () => ({ visitsOf: m.visitsOf }));
 vi.mock("@/lib/assistants/requests/store", () => ({ requestCardsOfAssistant: m.requestCardsOfAssistant }));
 vi.mock("@/lib/assistants/requests/press", () => ({ pressRequestCard: m.pressRequestCard }));
 vi.mock("@/lib/projects/chat", () => ({ getChatMessages: m.getChatMessages }));
+// Her chat a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code).
+vi.mock("@/lib/agent-chats/store", () => ({ findFallbackChat: async () => ({ id: "hers" }) }));
 vi.mock("@/lib/projects/acceso", () => import("@/lib/projects/acceso-de-prueba"));
 
 const list = await import("./route");
@@ -54,7 +56,7 @@ describe("her routes with the phone's key", () => {
     const res = await chat.GET(withKey(KEY_U1, "http://x/api/assistants/a1/chat"), params({ id: "a1" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ chatHistory: [{ id: "t1", role: "user", text: "hola" }] });
-    expect(m.getChatMessages).toHaveBeenCalledWith("p1", { charla: "assistant:a1" });
+    expect(m.getChatMessages).toHaveBeenCalledWith("p1", { conversationId: "hers" });
   });
 
   it("🔴 her visits and her requests reach the phone", async () => {
