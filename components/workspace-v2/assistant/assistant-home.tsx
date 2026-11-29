@@ -56,6 +56,7 @@ export function AssistantHome({
   address = null,
   projectTitle = null,
   initialChat,
+  chatId = null,
   onPage,
   needsPublish,
   nothingToKnow,
@@ -70,6 +71,8 @@ export function AssistantHome({
   address?: string | null;
   projectTitle?: string | null;
   initialChat: StoredChatTurn[];
+  /** The chat `initialChat` is of (spec local 2026-11-28-varios-chats-como-claude-code); null = none yet. */
+  chatId?: string | null;
   /** Whether her bubble is on the page (`assistantProjects.onPage`). */
   onPage: boolean;
   /** On, but not yet published with her (lib/assistants/visitor/on-page.ts). */
@@ -359,6 +362,7 @@ export function AssistantHome({
                   flatProjectHtml={projectHtml}
                   onFlatHtmlUpdate={noCanvas}
                   flatProjectChat={initialChat}
+                  chatId={chatId}
                   onChatChange={() => {
                     router.refresh();
                     void loadLenArtifacts();

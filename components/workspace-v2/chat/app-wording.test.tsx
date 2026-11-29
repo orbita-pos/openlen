@@ -15,10 +15,8 @@ vi.mock("next-intl", () => {
 });
 
 import { ChangesCard } from "./changes-card";
-import { ChatHeader } from "./chat-header";
 import { LiveBar } from "./live-bar";
 import { TurnClose } from "./turn-close";
-import type { useConversations } from "./use-conversations";
 import type { DesignTurn } from "./use-agent-chat";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,38 +74,6 @@ describe("la barra viva", () => {
   });
 });
 
-describe("«Nueva charla»", () => {
-  const conversations = {
-    archived: [],
-    pending: false,
-    load: async () => {},
-    startNew: async () => "ok",
-    reopen: async () => "ok",
-  } as unknown as ReturnType<typeof useConversations>;
-  const cabecera = (esApp: boolean) =>
-    montar(
-      <ChatHeader
-        layout="docked"
-        onLayout={() => {}}
-        conversations={conversations}
-        busy={false}
-        relativeTime={() => ""}
-        esApp={esApp}
-      />,
-    );
-  const pista = (host: HTMLElement) => {
-    act(() => (host.querySelector('[aria-label="newChat.header.conversations"]') as HTMLButtonElement).click());
-    return host.querySelector('[role="menuitem"] small')?.textContent;
-  };
-
-  it("🔴 en una app, se quedan las notas de la app", () => {
-    expect(pista(cabecera(true))).toBe("newChat.header.newChatHintApp");
-  });
-
-  it("en una página, las de la página", () => {
-    expect(pista(cabecera(false))).toBe("newChat.header.newChatHint");
-  });
-});
 
 describe("«Comparar antes y después»", () => {
   const turno = {

@@ -318,6 +318,11 @@ export interface AgentChatOptions {
   /** THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio): every turn runs as it, in its conversation.
    *  It never falls back to ai-design (which edits the page), and the server alone writes its rows. */
   assistantId?: string;
+  /** THE CHAT (spec local 2026-11-28-varios-chats-como-claude-code): the `agentChats` id the panel has open; every turn
+   *  and every write names it. Null: none yet — the first turn's `turno` event says which one the server used. */
+  conversationId?: string | null;
+  /** The server said which chat the turn ran in (one that had none, adopted without remounting). */
+  onConversation?: (id: string) => void;
 }
 
 /** Las fotos (ya subidas) que acompañan a un borrador. */
@@ -351,7 +356,14 @@ export function useAgentChat({
   pendingAttachments = null,
   onDesignSettled,
   assistantId,
+  conversationId = null,
+  onConversation,
 }: AgentChatOptions) {
+  /** The chat every request names; adopted from the server when the panel had none. */
+  const conversationRef = useRef<string | null>(conversationId);
+  conversationRef.current ??= conversationId;
+  const onConversationRef = useRef(onConversation);
+  onConversationRef.current = onConversation;
   const t = useTranslations("panelsChat");
   // Agent-mode messages live under the wsPage namespace (shared with the
   // AgentActionCard); pulled separately from the panelsChat translator.
@@ -790,7 +802,8 @@ export function useAgentChat({
     olderRef.current = "loading";
     try {
       // El cursor es la fila (su id), no su hora: ver `getChatMessages`.
-      const conversation = assistantId ? `&conversation=${encodeURIComponent(`assistant:${assistantId}`)}` : "";
+      const chat = conversationRef.current ?? (assistantId ? `assistant:${assistantId}` : null);
+      const conversation = chat ? `&conversation=${encodeURIComponent(chat)}` : "";
       const res = await fetch(`/api/projects/${projectId}/chat?before=${encodeURIComponent(first.id)}${conversation}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = (await res.json()) as { turns?: StoredChatTurn[]; hasMore?: boolean };
@@ -973,7 +986,7 @@ export function useAgentChat({
         await fetch(`/api/projects/${projectId}/chat`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(turn),
+          body: JSON.stringify({ ...turn, ...(conversationRef.current ? { conversationId: conversationRef.current } : {}) }),
         });
         onChatChangeRef.current?.();
       } catch {
@@ -1567,6 +1580,8 @@ export function useAgentChat({
               answersQuestions: true,
               // THE PERSON'S OWN ASSISTANT: the turn runs as it, in its conversation.
               ...(assistantId ? { assistantId } : {}),
+              // THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code); none yet → the server's fallback.
+              ...(conversationRef.current ? { conversationId: conversationRef.current } : {}),
               // PIEZA 7: la elección del dueño, si tocó la ficha (como el `/plan`
               // de DeepSeek: un evento). Sin elección no viaja nada y el servidor
               // sigue con lo que ya estaba.
@@ -1643,6 +1658,12 @@ export function useAgentChat({
 
               if (evName === "turno") {
                 const id = strField(payload, "turnoId");
+                // The chat the server ran it in: a panel that had none adopts it, without remounting.
+                const chatDelTurno = strField(payload, "conversationId");
+                if (chatDelTurno && conversationRef.current !== chatDelTurno) {
+                  conversationRef.current = chatDelTurno;
+                  onConversationRef.current?.(chatDelTurno);
+                }
                 if (id) {
                   turnoIdRef.current = id;
                   // ■ pulsado antes de saber a qué turno iba (N40): ahora sí

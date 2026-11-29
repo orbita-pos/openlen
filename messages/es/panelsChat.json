@@ -1106,5 +1106,18 @@
     "removeConfirm": "Quitar",
     "removeCancel": "Cancelar",
     "removeFailed": "No se pudo quitar. Inténtalo otra vez."
+  },
+  "chats": {
+    "title": "Chats",
+    "new": "Chat nuevo",
+    "untitled": "Chat nuevo",
+    "more": "Más opciones",
+    "rename": "Renombrar",
+    "delete": "Borrar",
+    "cancel": "Cancelar",
+    "deleteConfirm": "¿Borrar este chat? No se puede deshacer.",
+    "busy": "Len está trabajando en este chat. Espera a que termine.",
+    "failed": "No se pudo. Inténtalo de nuevo.",
+    "working": "Trabajando"
   }
 }

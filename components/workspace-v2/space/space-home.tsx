@@ -68,6 +68,8 @@ function startOf(arrivalBrief: string | null, draft: string | null, arrivalFirst
 interface SpaceProps {
   projectId: string;
   initialChat: StoredChatTurn[];
+  /** The chat `initialChat` is of (spec local 2026-11-28-varios-chats-como-claude-code); null = none yet. */
+  chatId?: string | null;
   arrivalBrief: string | null;
   draft: string | null;
   /** The home's ticket id (`?first=`), for a message too long for a URL. */
@@ -83,7 +85,7 @@ export function SpaceHome(props: SpaceProps) {
   );
 }
 
-function SpaceView({ projectId, initialChat, arrivalBrief, draft, arrivalFirst = null }: SpaceProps) {
+function SpaceView({ projectId, initialChat, chatId = null, arrivalBrief, draft, arrivalFirst = null }: SpaceProps) {
   const t = useTranslations("wsChrome");
   const tp = useTranslations("wsPage");
   const toast = useToast();
@@ -167,6 +169,7 @@ function SpaceView({ projectId, initialChat, arrivalBrief, draft, arrivalFirst =
             flatProjectHtml=""
             onFlatHtmlUpdate={noCanvas}
             flatProjectChat={initialChat}
+            chatId={chatId}
             centered
             pendingDraft={start?.text ?? null}
             pendingDraftAutoSend={start?.send === true}

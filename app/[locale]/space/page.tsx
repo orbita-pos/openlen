@@ -9,6 +9,7 @@ import { auth } from "@/auth";
 import { SpaceHome } from "@/components/workspace-v2/space/space-home";
 import { redirect } from "@/i18n/navigation";
 import { getChatMessages } from "@/lib/projects/chat";
+import { findFallbackChat } from "@/lib/agent-chats/store";
 import { agentsEnabled } from "@/lib/space/enabled";
 import { spaceHref } from "@/lib/space/href";
 import { ensureSpace } from "@/lib/space/store";
@@ -43,6 +44,8 @@ export default async function SpacePage({
     return redirect({ href: `/login?next=${encodeURIComponent(back)}`, locale });
   }
   const spaceId = await ensureSpace(personId);
-  const chat = await getChatMessages(spaceId);
-  return <SpaceHome projectId={spaceId} initialChat={chat} arrivalBrief={brief} draft={draft} arrivalFirst={first} />;
+  // Len's chat of the space a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code).
+  const lenChat = await findFallbackChat({ projectId: spaceId, assistantId: null });
+  const chat = lenChat ? await getChatMessages(spaceId, { conversationId: lenChat.id }) : [];
+  return <SpaceHome projectId={spaceId} initialChat={chat} chatId={lenChat?.id ?? null} arrivalBrief={brief} draft={draft} arrivalFirst={first} />;
 }

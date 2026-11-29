@@ -1106,5 +1106,18 @@
     "removeConfirm": "제거",
     "removeCancel": "취소",
     "removeFailed": "제거하지 못했습니다. 다시 시도해 주세요."
+  },
+  "chats": {
+    "title": "채팅",
+    "new": "새 채팅",
+    "untitled": "새 채팅",
+    "more": "옵션 더 보기",
+    "rename": "이름 바꾸기",
+    "delete": "삭제",
+    "cancel": "취소",
+    "deleteConfirm": "이 채팅을 삭제할까요? 되돌릴 수 없어요.",
+    "busy": "Len이 이 채팅에서 작업 중이에요. 끝날 때까지 기다려 주세요.",
+    "failed": "잘 안 됐어요. 다시 해 보세요.",
+    "working": "작업 중"
   }
 }

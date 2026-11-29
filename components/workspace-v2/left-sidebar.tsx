@@ -268,6 +268,8 @@ interface LeftSidebarProps {
   /** Persisted Chat-tab transcript — seeds the chat so a reload / tab
    *  switch restores the conversation instead of an empty composer. */
   flatProjectChat?: StoredChatTurn[];
+  /** The chat `flatProjectChat` is of (spec local 2026-11-28-varios-chats-como-claude-code). */
+  flatProjectChatId?: string | null;
   /** Fired after the chat panel persists a turn — the parent refetches so
    *  its mirror, and other tabs (via BroadcastChannel), converge. */
   onChatChange?: () => void;
@@ -377,6 +379,7 @@ export function LeftSidebar({
   flatProjectPage = null,
   onFlatHtmlUpdate,
   flatProjectChat,
+  flatProjectChatId = null,
   onChatChange,
   onRedesigningChange,
   onLatestTurnChange,
@@ -626,6 +629,7 @@ export function LeftSidebar({
                 flatProjectPage={flatProjectPage}
                 onFlatHtmlUpdate={onFlatHtmlUpdate}
                 flatProjectChat={flatProjectChat}
+                chatId={flatProjectChatId}
                 onChatChange={onChatChange}
                 onRedesigningChange={onRedesigningChange}
                 onLatestTurnChange={onLatestTurnChange}

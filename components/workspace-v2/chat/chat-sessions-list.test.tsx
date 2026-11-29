@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+//
+// THE «CHATS» LIST (spec local 2026-11-28-varios-chats-como-claude-code): ✎ first, then each chat with its title and
+// when it was last active, the open one marked, a dot when one is working; «…» renames (Enter saves, Esc cancels)
+// and deletes (asking first; busy when a turn works in it).
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+vi.mock("next-intl", () => {
+  const t = Object.assign((clave: string) => clave, { rich: (clave: string) => clave });
+  return { useTranslations: () => t, useLocale: () => "es" };
+});
+
+import { ChatSessionsList } from "./chat-sessions-list";
+import type { ChatSessionView } from "./use-chat-sessions";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const roots: Root[] = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) act(() => r.unmount());
+  document.body.innerHTML = "";
+});
+function montar(nodo: ReactNode) {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  roots.push(root);
+  act(() => root.render(nodo));
+  return host;
+}
+
+const SESSIONS: ChatSessionView[] = [
+  { id: "a", title: "Horario de la panadería", lastActiveAt: new Date().toISOString(), working: false },
+  { id: "b", title: "", lastActiveAt: new Date().toISOString(), working: true },
+];
+function lista(o: Partial<Parameters<typeof ChatSessionsList>[0]> = {}) {
+  const props = {
+    sessions: SESSIONS,
+    current: "a",
+    onOpen: vi.fn(),
+    onCreate: vi.fn(),
+    onRename: vi.fn(async () => {}),
+    onDelete: vi.fn(async (): Promise<"ok" | "busy" | "error"> => "ok"),
+    relativeTime: () => "ahora",
+    ...o,
+  };
+  return { host: montar(<ChatSessionsList {...props} />), props };
+}
+const filas = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("[data-chat-row]")];
+const teclear = (input: HTMLInputElement, valor: string, tecla: string) =>
+  act(() => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    set.call(input, valor);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: tecla, bubbles: true }));
+  });
+
+describe("ChatSessionsList", () => {
+  it("renders ✎ first and marks the current chat", () => {
+    const { host } = lista();
+    const primero = host.querySelector("button");
+    expect(primero?.getAttribute("data-chat-new")).toBe("");
+    expect(filas(host).map((f) => f.getAttribute("data-chat-row"))).toEqual(["a", "b"]);
+    expect(filas(host)[0]!.querySelector("[aria-current='true']")).not.toBeNull();
+    expect(filas(host)[1]!.textContent).toContain("chats.untitled");
+  });
+
+  it("clicking a row opens it; ✎ creates one", () => {
+    const { host, props } = lista();
+    act(() => (filas(host)[1]!.querySelector("[data-chat-open]") as HTMLButtonElement).click());
+    expect(props.onOpen).toHaveBeenCalledWith("b");
+    act(() => (host.querySelector("[data-chat-new]") as HTMLButtonElement).click());
+    expect(props.onCreate).toHaveBeenCalled();
+  });
+
+  it("a working chat shows the dot", () => {
+    const { host } = lista();
+    expect(filas(host)[1]!.querySelector("[data-chat-working]")).not.toBeNull();
+    expect(filas(host)[0]!.querySelector("[data-chat-working]")).toBeNull();
+  });
+
+  it("rename saves on Enter and cancels on Esc", async () => {
+    const { host, props } = lista();
+    act(() => (filas(host)[0]!.querySelector("[data-chat-more]") as HTMLButtonElement).click());
+    act(() => (host.querySelector("[data-chat-rename]") as HTMLButtonElement).click());
+    teclear(host.querySelector("input")!, "Precios", "Escape");
+    expect(props.onRename).not.toHaveBeenCalled();
+    expect(host.querySelector("input")).toBeNull();
+    act(() => (filas(host)[0]!.querySelector("[data-chat-more]") as HTMLButtonElement).click());
+    act(() => (host.querySelector("[data-chat-rename]") as HTMLButtonElement).click());
+    await act(async () => teclear(host.querySelector("input")!, "Precios", "Enter"));
+    expect(props.onRename).toHaveBeenCalledWith("a", "Precios");
+  });
+
+  it("delete asks first and shows busy on 409", async () => {
+    const onDelete = vi.fn(async (): Promise<"ok" | "busy" | "error"> => "busy");
+    const { host } = lista({ onDelete });
+    act(() => (filas(host)[1]!.querySelector("[data-chat-more]") as HTMLButtonElement).click());
+    act(() => (host.querySelector("[data-chat-delete]") as HTMLButtonElement).click());
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("chats.deleteConfirm");
+    await act(async () => (host.querySelector("[data-chat-delete-confirm]") as HTMLButtonElement).click());
+    expect(onDelete).toHaveBeenCalledWith("b");
+    expect(host.textContent).toContain("chats.busy");
+  });
+});

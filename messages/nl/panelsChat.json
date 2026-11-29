@@ -1106,5 +1106,18 @@
     "removeConfirm": "Verwijderen",
     "removeCancel": "Annuleren",
     "removeFailed": "Verwijderen is niet gelukt. Probeer het opnieuw."
+  },
+  "chats": {
+    "title": "Chats",
+    "new": "Nieuwe chat",
+    "untitled": "Nieuwe chat",
+    "more": "Meer opties",
+    "rename": "Hernoemen",
+    "delete": "Verwijderen",
+    "cancel": "Annuleren",
+    "deleteConfirm": "Deze chat verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "busy": "Len is bezig in deze chat. Wacht tot hij klaar is.",
+    "failed": "Dat lukte niet. Probeer het opnieuw.",
+    "working": "Bezig"
   }
 }

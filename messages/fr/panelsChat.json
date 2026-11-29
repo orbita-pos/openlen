@@ -1106,5 +1106,18 @@
     "removeConfirm": "Retirer",
     "removeCancel": "Annuler",
     "removeFailed": "Impossible de le retirer. Réessayez."
+  },
+  "chats": {
+    "title": "Chats",
+    "new": "Nouveau chat",
+    "untitled": "Nouveau chat",
+    "more": "Plus d’options",
+    "rename": "Renommer",
+    "delete": "Supprimer",
+    "cancel": "Annuler",
+    "deleteConfirm": "Supprimer ce chat ? C’est définitif.",
+    "busy": "Len travaille dans ce chat. Attends qu’il ait fini.",
+    "failed": "Ça n’a pas marché. Réessaie.",
+    "working": "En cours"
   }
 }

@@ -1106,5 +1106,18 @@
     "removeConfirm": "Remove",
     "removeCancel": "Cancel",
     "removeFailed": "Couldn't remove it. Try again."
+  },
+  "chats": {
+    "title": "Chats",
+    "new": "New chat",
+    "untitled": "New chat",
+    "more": "More options",
+    "rename": "Rename",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "deleteConfirm": "Delete this chat? This can't be undone.",
+    "busy": "Len is working in this chat. Wait until it finishes.",
+    "failed": "That didn't work. Try again.",
+    "working": "Working"
   }
 }

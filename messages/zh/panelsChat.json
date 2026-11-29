@@ -1106,5 +1106,18 @@
     "removeConfirm": "移除",
     "removeCancel": "取消",
     "removeFailed": "无法移除。请再试一次。"
+  },
+  "chats": {
+    "title": "聊天",
+    "new": "新聊天",
+    "untitled": "新聊天",
+    "more": "更多选项",
+    "rename": "重命名",
+    "delete": "删除",
+    "cancel": "取消",
+    "deleteConfirm": "删除这个聊天？删除后无法恢复。",
+    "busy": "Len 正在这个聊天里工作，请等它完成。",
+    "failed": "没成功，请再试一次。",
+    "working": "工作中"
   }
 }

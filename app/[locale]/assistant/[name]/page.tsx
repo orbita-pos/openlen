@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { AssistantHome } from "@/components/workspace-v2/assistant/assistant-home";
 import { permanentRedirect, redirect } from "@/i18n/navigation";
 import { firstMessageOf } from "@/lib/assistants/agent-file";
-import { assistantConversationKey } from "@/lib/assistants/conversation";
+import { findFallbackChat } from "@/lib/agent-chats/store";
 import { assistantsEnabled } from "@/lib/assistants/enabled";
 import { slugFromParam } from "@/lib/assistants/names";
 import { assistantByOldSlug, assistantBySlug } from "@/lib/assistants/store";
@@ -53,8 +53,11 @@ export default async function AssistantPage({ params }: { params: Promise<{ loca
   }
   const project = await getProject(assistant.homeProjectId, personId);
   if (!project) notFound();
+  // Her chat a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code); none yet → empty, the first
+  // turn makes it.
+  const herChat = await findFallbackChat({ projectId: assistant.homeProjectId, assistantId: assistant.id });
   const [chat, found] = await Promise.all([
-    getChatMessages(assistant.homeProjectId, { charla: assistantConversationKey(assistant.id) }),
+    herChat ? getChatMessages(assistant.homeProjectId, { conversationId: herChat.id }) : Promise.resolve([]),
     assistantOnPage(assistant.homeProjectId).catch(() => null),
   ]);
   const state = onPageState(found, Boolean(project.data?.app));
@@ -68,6 +71,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ loca
       address={project.subdomain ? publishedHost(project.subdomain) : null}
       projectTitle={project.title ?? null}
       initialChat={chat}
+      chatId={herChat?.id ?? null}
       onPage={state.onPage}
       needsPublish={state.needsPublish}
       nothingToKnow={state.nothingToKnow}

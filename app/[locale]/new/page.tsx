@@ -214,6 +214,8 @@ interface LoadedProject {
    *  sidebar tab switch restores the conversation. Kept fresh in this
    *  state by the chat's `onChatChange` so a panel remount re-seeds it. */
   chatHistory: StoredChatTurn[];
+  /** The chat `chatHistory` is of (spec local 2026-11-28-varios-chats-como-claude-code); null = none yet. */
+  chatId: string | null;
   /** Non-HTML project settings (Phase 2 form config). Loaded with the
    *  project; updated in place when the inspector edits a form. */
   settings: ProjectSettings | undefined;
@@ -1391,6 +1393,7 @@ function NewV2Inner() {
               tags?: string[];
               userBrief?: string | null;
               chatHistory?: StoredChatTurn[];
+              chatId?: string | null;
               /** El JavaScript del modelo ya autorizado — la decisión la toma
                *  el servidor con la misma función que publica. */
               data: {
@@ -1452,6 +1455,7 @@ function NewV2Inner() {
         isFlat: filledCount === 0,
         userBrief: p.userBrief ?? "",
         chatHistory: p.chatHistory ?? [],
+        chatId: p.chatId ?? null,
         settings: p.data?.settings,
         degradations: p.data?.degradations,
         degradationsDismissed: p.data?.degradationsDismissed,
@@ -3831,6 +3835,7 @@ function NewV2Inner() {
             });
           }}
           flatProjectChat={loadedProject?.chatHistory}
+          flatProjectChatId={loadedProject?.chatId ?? null}
           onChatChange={() => {
             const id = loadedProject?.id;
             if (id) {

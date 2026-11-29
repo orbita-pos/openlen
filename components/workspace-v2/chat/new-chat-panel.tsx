@@ -37,6 +37,8 @@ import { SecretDialog } from "./secret-dialog";
 import { functionSecretsAvailable } from "@/lib/workspace-v2/function-secrets-request";
 import type { FoundSecret } from "@/lib/apps/env/secret-patterns";
 import { ChatHeader } from "./chat-header";
+import { ChatSessionsList } from "./chat-sessions-list";
+import { useChatSessions, type ChatSessions } from "./use-chat-sessions";
 import { ScheduledTasksMenu } from "./scheduled-tasks-menu";
 import { inicialDe, LenTurn, UserMessage } from "./chat-turn";
 import { LiveBar } from "./live-bar";
@@ -45,7 +47,6 @@ import { isRunning, liveStatus } from "./live-status";
 import { useAgentChat, type PendingAttachments } from "./use-agent-chat";
 import { useMentionIndex } from "./use-mention-index";
 import type { IncomingMention } from "@/lib/mentions/types";
-import { useConversations } from "./use-conversations";
 import { useScheduledTasks } from "./use-scheduled-tasks";
 import { setChatLayout, useChatLayout, useFloatBox, type FloatBox } from "./use-chat-version";
 import type { LiveStatus } from "./live-status";
@@ -79,6 +80,8 @@ export interface NewChatPanelProps {
   flatProjectPage?: string | null;
   onFlatHtmlUpdate?: (newHtml: string, page?: string | null, untrusted?: boolean) => void;
   flatProjectChat?: StoredChatTurn[];
+  /** The chat `flatProjectChat` is of (an `agentChats` id; null = none yet, spec local 2026-11-28-varios-chats-como-claude-code). */
+  chatId?: string | null;
   onChatChange?: () => void;
   onRedesigningChange?: (active: boolean) => void;
   /** Ver `AgentChatOptions.onLatestTurnChange`. */
@@ -148,9 +151,32 @@ export function NewChatPanel(props: NewChatPanelProps) {
   if (flatProjectId && onFlatHtmlUpdate) {
     // La charla es una para todo el sitio; cambiar de página o de agente remonta el panel
     // (como el de hoy) y la convergencia la vuelve a traer entera.
-    return <AgentChatView key={`${flatProjectId}:${flatProjectPage ?? ""}:${props.assistant?.id ?? ""}`} {...props} projectId={flatProjectId} onLocalUpdate={onFlatHtmlUpdate} />;
+    return <ChatsAndView {...props} projectId={flatProjectId} onLocalUpdate={onFlatHtmlUpdate} />;
   }
   return <NoProject loading={projectLoading} />;
+}
+
+/** THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code): which chat the panel shows, and the list to switch.
+ *  The parent's history is its first chat's; a chat opened from the list brings its own. Switching remounts the view;
+ *  the chat a first turn lands in is adopted without. */
+function ChatsAndView(props: NewChatPanelProps & { projectId: string; onLocalUpdate: NonNullable<NewChatPanelProps["onFlatHtmlUpdate"]> }) {
+  const chats = useChatSessions(props.assistant ? { assistantId: props.assistant.id } : { projectId: props.projectId }, props.chatId ?? null);
+  const { onChatChange } = props;
+  const refresh = chats.refresh;
+  const whenChanged = useCallback(() => {
+    onChatChange?.();
+    void refresh();
+  }, [onChatChange, refresh]);
+  const history = chats.open.slot > 0 ? (chats.open.history ?? []) : props.flatProjectChat;
+  return (
+    <AgentChatView
+      key={`${props.projectId}:${props.flatProjectPage ?? ""}:${props.assistant?.id ?? ""}:${chats.open.slot}`}
+      {...props}
+      flatProjectChat={history}
+      onChatChange={whenChanged}
+      chats={chats}
+    />
+  );
 }
 
 function NoProject({ loading }: { loading: boolean }) {
@@ -211,9 +237,11 @@ function AgentChatView({
   placeholder,
   emptyState,
   noPage = false,
+  chats,
 }: NewChatPanelProps & {
   projectId: string;
   onLocalUpdate: NonNullable<NewChatPanelProps["onFlatHtmlUpdate"]>;
+  chats: ChatSessions;
 }) {
   const t = useTranslations("panelsChat");
   const tAgent = useTranslations("wsPage.agent");
@@ -257,6 +285,8 @@ function AgentChatView({
     onPendingDraftConsumed,
     pendingAttachments,
     ...(assistant ? { assistantId: assistant.id } : {}),
+    conversationId: chats.open.id,
+    onConversation: chats.adopt,
   });
   const { seguirTurnoDelHilo } = chat;
   // DROP, PASTE OR PICK (spec local 2026-10-27-chat-drop-and-images): every way in uploads the same way.
@@ -329,7 +359,6 @@ function AgentChatView({
     seguirTurnoDelHilo(turnoDelHilo);
   }, [turnoDelHilo, projectId, seguirTurnoDelHilo]);
   const feedback = useTurnFeedback(projectId);
-  const conversations = useConversations(projectId, chat.conversationChanged);
   // The clock of the project's scheduled tasks (spec local 2026-10-29-tareas-programadas, §7.8).
   // An agent's place lists only its own tasks; Len's chat, Len's (spec local 2026-11-19-agentes-para-todos, §6.4).
   const scheduled = useScheduledTasks(projectId, chat.busy, assistant?.id);
@@ -545,14 +574,21 @@ function AgentChatView({
         <ChatHeader
           layout={layout}
           onLayout={setChatLayout}
-          conversations={conversations}
-          busy={chat.busy}
           onClose={onClose}
           closeLabel={tSidebar("sidebar.collapsePanel")}
-          relativeTime={relativeTime}
-          esApp={esApp}
           noFloat={centered}
           scheduled={scheduled}
+        />
+      )}
+      {!plegado && (
+        <ChatSessionsList
+          sessions={chats.sessions}
+          current={chats.open.id}
+          onOpen={(id) => void chats.openChat(id)}
+          onCreate={() => void chats.create()}
+          onRename={chats.rename}
+          onDelete={chats.remove}
+          relativeTime={relativeTime}
         />
       )}
       {equipo.compartido && !plegado && !assistant && (
