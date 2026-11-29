@@ -466,10 +466,9 @@ export const projectChatMessages = pgTable(
     menciones: jsonb("menciones").$type<string[]>(),
     status: text("status").notNull(),
     createdAt: timestamp("createdAt", { mode: "date" }).notNull().defaultNow(),
-    // LA CHARLA A LA QUE PERTENECE (plans/new-chat/, «Empezar de cero»). NULL =
-    // la charla en curso del proyecto; un id = una charla archivada, que se
-    // puede volver a abrir. Todo lo que lee la conversación —el panel, el
-    // historial del modelo, la lente Terminal, el recorte— mira sólo NULL.
+    // THE CHAT IT BELONGS TO (spec local 2026-11-28-varios-chats-como-claude-code): the id of an `agentChats` row,
+    // like a Claude Code session id — Len's chats and an agent's alike, team messages included. NULL only for rows
+    // written before `npm run agent-chats:migrate` (it sweeps them into the project's fallback chat).
     conversation: text("conversation"),
     // Lo que COBRÓ el turno, en centicréditos, y lo que tardó. Los escribe
     // SÓLO el servidor al cerrar la fila (lo sabe él); el cierre del turno los
@@ -497,6 +496,33 @@ export const projectChatMessages = pgTable(
     ),
   ],
 );
+
+// THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code, step 2a): one row per chat, as Claude Code keeps one
+// session per id. `projectId` is where its rows live (the project for Len, the home for an agent); `assistantId` NULL =
+// Len. `lastPersonAt` = the last time a PERSON wrote in it: the fallback chat of a client that names none is the newest
+// of these, never one only the server opened. `npm run agent-chats:migrate` (scripts/agent-chats-migrate-sql.ts).
+export const agentChats = pgTable(
+  "agentChats",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    assistantId: text("assistantId"),
+    /** Generated like Claude Code's session title; '' until then. */
+    title: text("title").notNull().default(""),
+    /** Set by a person (rename): always wins over `title`. */
+    customTitle: text("customTitle"),
+    titleAttempts: integer("titleAttempts").notNull().default(0),
+    createdBy: text("createdBy"),
+    createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+    lastActiveAt: timestamp("lastActiveAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+    lastPersonAt: timestamp("lastPersonAt", { mode: "date", withTimezone: true }),
+    deletedAt: timestamp("deletedAt", { mode: "date", withTimezone: true }),
+  },
+  (t) => [index("agentChats_owner_idx").on(t.projectId, t.assistantId, t.lastActiveAt)],
+);
+export type AgentChatRow = typeof agentChats.$inferSelect;
 
 // ¿TE SIRVIÓ? — 👍/👎 de un turno del chat, con sus motivos (plans/new-chat/,
 // decisión de Jesús del 03/10). Uno por turno y persona: votar otra vez lo
@@ -1674,6 +1700,10 @@ export const agentLenMessages = pgTable(
     deliveredAt: timestamp("deliveredAt", { mode: "date", withTimezone: true }),
     /** The chat row of the turn that read it, once `delivered`. */
     readByRow: text("readByRow"),
+    /** The chat (an `agentChats` id) the sender wrote from: the answer goes back there. */
+    fromConversationId: text("fromConversationId"),
+    /** The chat the turn that read it ran in. */
+    toConversationId: text("toConversationId"),
   },
   (t) => [index("agentLenMessages_pair_idx").on(t.assistantId, t.projectId, t.createdAt), index("agentLenMessages_status_idx").on(t.status)],
 );
@@ -2693,6 +2723,8 @@ export const scheduledTasks = pgTable(
      *  so it counts in the limit of ten. Only recurring tasks are paused. */
     pausedAt: timestamp("pausedAt", { mode: "date", withTimezone: true }),
     lastRunId: text("lastRunId"),
+    /** The chat it was asked in (an `agentChats` id): its runs land there. NULL = asked before chats had ids. */
+    conversationId: text("conversationId"),
     createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updatedAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
   },
@@ -2755,6 +2787,8 @@ export const eventTasks = pgTable(
     judgesThatDay: integer("judgesThatDay").notNull().default(0),
     /** The task's own conversation: where Len judges, apart from the project chat. */
     transcript: jsonb("transcript").$type<unknown[]>(),
+    /** The chat it was asked in (an `agentChats` id): «Hazlo» runs land there. NULL = asked before chats had ids. */
+    conversationId: text("conversationId"),
     /** When its judge last ran: the owner's decisions on its cards after this reach the next judge, once. */
     lastJudgedAt: timestamp("lastJudgedAt", { mode: "date", withTimezone: true }),
     createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),

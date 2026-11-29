@@ -254,6 +254,10 @@ const targets = [
   // EDGE A/B TESTING (Plan 3): abExperiments, abExperimentDaily, and pageEvents.ab.
   // New, with IF NOT EXISTS. 🔴 Before the code: Drizzle selects pageEvents.ab on queries.
   "ab-testing-migrate",
+  // SEVERAL CHATS PER LEN AND PER AGENT (spec local 2026-11-28-varios-chats-como-claude-code): agentChats, the chat
+  // each scheduled/event task and agent message was born in, and the backfill of every existing chat. Last: it reads
+  // scheduledTasks, eventTasks and agentLenMessages. 🔴 MANDATORY before the code: every turn resolves its chat there.
+  "agent-chats-migrate",
 ];
 
 // LO SIMÉTRICO, y es el agujero que faltaba: un script de migración que EXISTE
