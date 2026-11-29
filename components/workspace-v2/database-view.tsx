@@ -255,7 +255,8 @@ export function DatabaseView({ projectId }: { projectId: string | null }) {
     (overview.status === "ready" || overview.status === "empty");
 
   return (
-    <section className="flex-1 min-w-0 min-h-0 flex flex-col bg-app text-zinc-900 dark:text-zinc-100">
+    // `data-glass-surface`: with a workspace theme, ONE glass panel like the inbox (`inbox-hub.tsx`; Jesús, 29/11).
+    <section data-glass-surface="" className="relative flex-1 min-w-0 min-h-0 flex flex-col bg-app text-zinc-900 dark:text-zinc-100">
       <header className="shrink-0 border-b border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-2 px-3 pt-3 sm:px-5">
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-coral-500/10 text-coral-500">

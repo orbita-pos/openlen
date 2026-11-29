@@ -36,7 +36,11 @@ export function ResultadosView({
   }, [tab, markLeadsSeen]);
 
   return (
-    <section className="flex-1 min-w-0 min-h-0 flex flex-col bg-app">
+    // With a workspace theme the view is a stage (`data-glass-stage`: the scene shows in its margins) and only its column —
+    // the tabs and what they show — is glass (`data-glass-surface`), as Mis páginas (`projects-section.tsx`; Jesús, 29/11:
+    // «que analytics, inbox… tengan también el theme»). The cards inside keep their opaque colours.
+    <section data-glass-stage="" className="flex-1 min-w-0 min-h-0 flex flex-col bg-app">
+      <div data-glass-surface="" className="relative mx-auto w-full max-w-7xl flex-1 min-h-0 flex flex-col md:my-6 md:rounded-2xl md:overflow-hidden">
       <div className="shrink-0 flex items-center gap-1 px-4 pt-3">
         {(["page", "site", "leads"] as const).map((id) => (
           <button
@@ -62,6 +66,7 @@ export function ResultadosView({
         ) : (
           siteSlot
         )}
+      </div>
       </div>
     </section>
   );

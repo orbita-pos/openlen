@@ -578,7 +578,8 @@ describe("the client's canvas stays opaque", () => {
     const inside = media![1]!;
     const outside = tokens.replace(media![0], "");
     const surfaceRules = glassRules.filter(([, selector]) => selector.includes("[data-glass-surface]"));
-    expect(surfaceRules.length).toBe(4);
+    // The surface, its ::before, the nested pair, and (29/11) the greys that read as --fg-muted inside the glass.
+    expect(surfaceRules.length).toBe(5);
     for (const [whole] of surfaceRules) expect(inside, whole).toContain(whole.trim());
     expect(outside).not.toContain("[data-glass-surface]");
     // What stays outside is only the root's fallback tint, which paints nothing by itself.
@@ -624,6 +625,22 @@ describe("the client's canvas stays opaque", () => {
     } finally {
       sheet.remove();
     }
+  });
+
+  it("Analytics, Inbox and Database wear the theme (29/11): a stage with a glass column, and two whole glass panels, each positioned", () => {
+    const src = (file: string) => readFileSync(join(repo, file), "utf8");
+    const results = src("components/workspace-v2/resultados-view.tsx");
+    expect(results).toMatch(/<section data-glass-stage="" className="[^"]*bg-app"/);
+    expect(results).toMatch(/<div data-glass-surface="" className="relative mx-auto w-full max-w-7xl[^"]*md:rounded-2xl[^"]*"/);
+    expect(src("components/inbox/inbox-hub.tsx")).toMatch(/<div data-glass-surface="" className="relative flex h-full/);
+    expect(src("components/workspace-v2/database-view.tsx")).toMatch(/<section data-glass-surface="" className="relative flex-1/);
+  });
+
+  it("under a theme, Tailwind's secondary greys inside the glass read as --fg-muted, the ink the glass is measured for — only from md up", () => {
+    const rule = "[data-glass-surface] :is(.text-zinc-400, .text-zinc-500, .text-zinc-600, .dark\\:text-zinc-400, .dark\\:text-zinc-500) {";
+    const at = tokens.indexOf(rule);
+    expect(at).toBeGreaterThan(tokens.indexOf("@media (min-width: 768px)"));
+    expect(tokens.slice(at + rule.length, at + rule.length + 60)).toMatch(/^\s*color: var\(--fg-muted\);/);
   });
 
   it("the marked surfaces: the rail (both widths, Len's docked panel inside), the top bar and the start rail, each positioned", () => {

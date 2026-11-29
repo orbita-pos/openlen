@@ -143,6 +143,15 @@
     background-color: transparent;
   }
 
+  /* Las vistas que pintan con los grises de Tailwind y no con los tokens (Mensajes y Base de datos: `text-zinc-500` y
+     compañía, ~230 usos) se leían bajo lo que la medida del cristal garantiza: ésta mide `--fg`, `--fg-muted` y
+     `--fg-faint`, y `zinc-500` es más oscuro que `--fg-faint`. Visto el 29/11: «Selecciona una conversación» en
+     #71717a sobre el cristal de Night Reef. Bajo un tema, dentro de una superficie de cristal, esos grises de texto
+     secundario leen como `--fg-muted`; sin tema no cambia nada. */
+  :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface] :is(.text-zinc-400, .text-zinc-500, .text-zinc-600, .dark\:text-zinc-400, .dark\:text-zinc-500) {
+    color: var(--fg-muted);
+  }
+
   /* Una superficie marcada DENTRO de otra (la página de Herramientas o Mis páginas dentro del centro de inicio) no vuelve a
      teñir ni a desenfocar: dos capas de tinte dejarían el cristal casi opaco. Se ve el de fuera. */
   :is(.workspace-v2[data-theme-glass], html[data-theme-prepaint-glass] .workspace-v2) [data-glass-surface] [data-glass-surface] {

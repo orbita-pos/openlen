@@ -48,7 +48,9 @@ export function InboxHub({ franja }: { franja?: ReactNode } = {}) {
   );
 
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col bg-app text-zinc-900 dark:text-zinc-100">
+    // `data-glass-surface`: with a workspace theme the inbox is ONE glass panel, like Len's docked one — a split view has no
+    // margins to leave to the scene (Jesús, 29/11). Its rows and cards keep their opaque colours.
+    <div data-glass-surface="" className="relative flex h-full min-w-0 flex-1 flex-col bg-app text-zinc-900 dark:text-zinc-100">
       <header className="shrink-0 border-b border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-2 px-3 pt-3 sm:px-5">
           <Link
