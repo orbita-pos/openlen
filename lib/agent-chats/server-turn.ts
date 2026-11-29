@@ -16,11 +16,10 @@ export type ServerTurnChat =
   | { readonly kind: "new"; readonly owner: ChatOwner; readonly title: string }
   /** An email, a visitor's request: the chat a person wrote in last (or a new one). */
   | { readonly kind: "fallback"; readonly owner: ChatOwner }
-  /** A subagent's notice: the chat of the row that launched it. */
-  | { readonly kind: "row"; readonly owner: ChatOwner; readonly rowId: string }
   /** A message between Len and an agent: the chat that last SENT the other way — `sentDirection` is the direction of
    *  the messages whose sender's chat is the answer's (Len's answer: the `to_agent` ones Len sent; the agent's: the
-   *  `to_len` ones it sent). None → a new chat of the owner. */
+   *  `to_len` ones it sent). None → the chat a person wrote in last, as Claude Code delivers a peer session's message
+   *  INTO the receiving session and never opens one for it. */
   | {
       readonly kind: "lastWrote";
       readonly owner: ChatOwner;
@@ -42,15 +41,6 @@ export async function chatForServerTurn(pick: ServerTurnChat, createdBy: string 
       return (await createChat(pick.owner, { createdBy, title: pick.title, byPerson: false })).id;
     case "fallback":
       return (await fallbackChat(pick.owner, createdBy)).id;
-    case "row": {
-      const [row] = await db
-        .select({ conversation: schema.projectChatMessages.conversation })
-        .from(schema.projectChatMessages)
-        .where(eq(schema.projectChatMessages.id, pick.rowId))
-        .limit(1);
-      const launched = row?.conversation ? await getChat(row.conversation) : null;
-      return launched && sameOwner(launched, pick.owner) ? launched.id : (await fallbackChat(pick.owner, createdBy)).id;
-    }
     case "lastWrote": {
       const m = schema.agentLenMessages;
       const sent = await db
@@ -63,7 +53,7 @@ export async function chatForServerTurn(pick: ServerTurnChat, createdBy: string 
         const c = from ? await getChat(from) : null;
         if (c && sameOwner(c, pick.owner)) return c.id;
       }
-      return (await createChat(pick.owner, { createdBy, byPerson: false })).id;
+      return (await fallbackChat(pick.owner, createdBy)).id;
     }
   }
 }

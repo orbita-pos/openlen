@@ -23,5 +23,4 @@ export const CONVERSATION_COLUMNS: readonly string[] = [
   `ALTER TABLE IF EXISTS "scheduledTasks" ADD COLUMN IF NOT EXISTS "conversationId" text;`,
   `ALTER TABLE IF EXISTS "eventTasks" ADD COLUMN IF NOT EXISTS "conversationId" text;`,
   `ALTER TABLE IF EXISTS "agentLenMessages" ADD COLUMN IF NOT EXISTS "fromConversationId" text;`,
-  `ALTER TABLE IF EXISTS "agentLenMessages" ADD COLUMN IF NOT EXISTS "toConversationId" text;`,
 ];

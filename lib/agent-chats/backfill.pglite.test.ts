@@ -136,6 +136,31 @@ describe("backfillAgentChats", () => {
     expect((await sesiones()).filter((x) => x.assistantId === "a1")).toHaveLength(1);
   });
 
+  // Claude Code's `--continue` opens the most recent conversation: the chat that was open when chats got ids stays
+  // the one that opens, even when only the server wrote in it.
+  it("the chat that was open stays the one that opens, even if only the server wrote in it", async () => {
+    await fila({ id: "w1", minuto: 3, origen: { kind: "len_watch" } });
+    await backfillAgentChats();
+    const [s] = await sesiones();
+    expect(s!.lastPersonAt!.toISOString()).toBe(new Date(Date.UTC(2026, 10, 1, 12, 3)).toISOString());
+  });
+
+  // The same rule as `findFallbackChat`: a late row never lands in a chat only the server opened.
+  it("a re-run sweeps late rows into the chat a person wrote in last, never a server-only one", async () => {
+    await fila({ id: "a", minuto: 1 });
+    await backfillAgentChats();
+    const personal = (await sesiones())[0]!.id;
+    await pg.query(`insert into "agentChats" ("id", "projectId", "lastActiveAt", "lastPersonAt") values ('watch', 'p1', now(), null)`);
+    await fila({ id: "late", minuto: 9 });
+    await backfillAgentChats();
+    expect(await chatDe("late")).toBe(personal);
+    // With only server chats in a project, a late row starts its own chat.
+    await pg.query(`insert into "agentChats" ("id", "projectId", "lastActiveAt", "lastPersonAt") values ('watch2', 'p2', now(), null)`);
+    await fila({ id: "late2", minuto: 9, projectId: "p2" });
+    await backfillAgentChats();
+    expect(await chatDe("late2")).not.toBe("watch2");
+  });
+
   it("backfill is re-runnable and sweeps late NULL rows", async () => {
     await fila({ id: "a", minuto: 1, conversation: "u-1" });
     await fila({ id: "b", minuto: 2 });

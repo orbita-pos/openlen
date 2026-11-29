@@ -468,4 +468,11 @@ describe("the live turns of a page's chats", () => {
     cerrarTurno("t1");
     expect(hayTurnoVivoEnElChat("A")).toBe(false);
   });
+  // Claude Code counts «another WRITE-CAPABLE agent» in the folder: an agent's turn is read-only and doesn't count.
+  it("an agent's read-only turn is not another chat writing", () => {
+    abrirTurno("t2", "u1", Date.now(), { projectId: "p1", conversation: "G", writes: false });
+    expect(otherLiveChatOfProject("p1", "A")).toBe(false);
+    abrirTurno("t3", "u1", Date.now(), { projectId: "p1", conversation: "L" });
+    expect(otherLiveChatOfProject("p1", "G")).toBe(true);
+  });
 });

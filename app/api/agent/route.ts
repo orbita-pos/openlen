@@ -2367,6 +2367,8 @@ async function correrTurno(
         // Pieza 8: quitar el encargo espera a que no corra ningún turno aquí.
         projectId,
         conversation: charlaDelTurno,
+        // An agent's session is read-only: another chat of the page isn't told it writes.
+        writes: !asistente,
       });
       if (estadosVisuales.length > 0) setVisualStates(turnoId, estadosVisuales);
       emit("turno", { turnoId, conversationId: charlaDelTurno });

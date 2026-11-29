@@ -102,14 +102,22 @@ export async function setGeneratedTitle(id: string, title: string): Promise<void
   await db.update(agentChats).set({ title: cap(title) }).where(eq(agentChats.id, id));
 }
 
-/** One more try at a title; returns how many there have been. */
-export async function bumpTitleAttempts(id: string): Promise<number> {
-  const [row] = await db
+/** Claims one try at a title, in one statement (Claude Code marks the attempt BEFORE it asks): true for the request
+ *  that won it; false once the chat has a title, a person's own, or its three tries — or another request took it. */
+export async function claimTitleAttempt(id: string, max = 3): Promise<boolean> {
+  const rows = await db
     .update(agentChats)
     .set({ titleAttempts: sql`${agentChats.titleAttempts} + 1` })
-    .where(eq(agentChats.id, id))
-    .returning({ n: agentChats.titleAttempts });
-  return row?.n ?? 0;
+    .where(
+      and(
+        eq(agentChats.id, id),
+        eq(agentChats.title, ""),
+        isNull(agentChats.customTitle),
+        sql`${agentChats.titleAttempts} < ${max}`,
+      ),
+    )
+    .returning({ id: agentChats.id });
+  return rows.length > 0;
 }
 
 /** Gone from every list; its rows go with the retention. */

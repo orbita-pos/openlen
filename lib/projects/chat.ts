@@ -979,17 +979,21 @@ export async function pruneOldConversations(projectId: string, now: Date = new D
   const corte = new Date(now.getTime() - CHAT_RETENTION_DAYS * 86_400_000);
   const chats = schema.agentChats;
   const viejos = await db
-    .select({ id: chats.id })
+    .select({ id: chats.id, deletedAt: chats.deletedAt })
     .from(chats)
     .where(and(eq(chats.projectId, projectId), sql`${chats.lastActiveAt} < ${corte}`));
   if (viejos.length === 0) return;
+  // Only a chat still in the list keeps itself for its task: a deleted one's task already runs in the fallback chat.
+  const vivos = viejos.filter((v) => v.deletedAt === null).map((v) => v.id);
   const conTarea = new Set(
-    (
-      await db
-        .select({ id: schema.scheduledTasks.conversationId })
-        .from(schema.scheduledTasks)
-        .where(and(inArray(schema.scheduledTasks.conversationId, viejos.map((v) => v.id)), eq(schema.scheduledTasks.status, "active")))
-    ).map((r) => r.id),
+    vivos.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: schema.scheduledTasks.conversationId })
+            .from(schema.scheduledTasks)
+            .where(and(inArray(schema.scheduledTasks.conversationId, vivos), eq(schema.scheduledTasks.status, "active")))
+        ).map((r) => r.id),
   );
   const ids = viejos.map((v) => v.id).filter((id) => !conTarea.has(id));
   if (ids.length === 0) return;

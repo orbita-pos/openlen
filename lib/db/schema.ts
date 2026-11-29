@@ -1702,8 +1702,6 @@ export const agentLenMessages = pgTable(
     readByRow: text("readByRow"),
     /** The chat (an `agentChats` id) the sender wrote from: the answer goes back there. */
     fromConversationId: text("fromConversationId"),
-    /** The chat the turn that read it ran in. */
-    toConversationId: text("toConversationId"),
   },
   (t) => [index("agentLenMessages_pair_idx").on(t.assistantId, t.projectId, t.createdAt), index("agentLenMessages_status_idx").on(t.status)],
 );

@@ -20,9 +20,9 @@ export function conNumerosResaltados(texto: string) {
   );
 }
 
-export function PantallaDeLlamada({ projectId, idioma }: { projectId: string; idioma: string }) {
+export function PantallaDeLlamada({ projectId, idioma, conversationId = null }: { projectId: string; idioma: string; conversationId?: string | null }) {
   const t = useTranslations("llamada");
-  const ll = useLlamada({ projectId, idioma });
+  const ll = useLlamada({ projectId, idioma, conversationId });
   const estado: EstadoDeLaCara =
     ll.fase !== "en_llamada" ? (ll.aviso ? "error" : "dormido") : ll.trabajando ? "buscando" : ll.lineaLen ? "avisando" : "escuchando";
   const boton = "flex flex-col items-center gap-1 text-xs";

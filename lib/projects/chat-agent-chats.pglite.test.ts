@@ -124,4 +124,15 @@ describe("several chats in one project", () => {
     expect(chats).toEqual(["fresh", "tasked"]);
     expect(filas).toEqual(["f1", "t1"]);
   });
+
+  it("a DELETED chat goes with the retention even with a task: the task already runs in the fallback chat", async () => {
+    const viejo = new Date(Date.now() - 31 * 86_400_000);
+    await sesion("gone", { lastActive: viejo });
+    await pg.query(`update "agentChats" set "deletedAt" = now() where "id" = 'gone'`);
+    await fila({ id: "g1", conversation: "gone", minuto: 1 });
+    await pg.query(`insert into "scheduledTasks" values ('s2', 'p1', 'active', 'gone')`);
+    await chat.pruneOldConversations("p1");
+    expect((await pg.query(`select 1 from "agentChats" where "id" = 'gone'`)).rows).toHaveLength(0);
+    expect((await pg.query(`select 1 from "projectChatMessages" where "id" = 'g1'`)).rows).toHaveLength(0);
+  });
 });

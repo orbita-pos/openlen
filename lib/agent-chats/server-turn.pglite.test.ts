@@ -45,7 +45,7 @@ beforeEach(async () => {
     insert into "projects" values ('p1', 'u1'), ('home', 'u1');
     create table "projectChatMessages" ("id" text primary key, "projectId" text not null, "conversation" text);
     create table "agentLenMessages" ("id" text primary key, "assistantId" text not null, "projectId" text not null, "direction" text not null,
-      "createdAt" timestamp not null default now(), "fromConversationId" text, "toConversationId" text);
+      "createdAt" timestamp not null default now(), "fromConversationId" text);
   `);
   for (const statement of CREATE_AGENT_CHATS) await pg.exec(statement);
   base.db = drizzle(pg, { schema });
@@ -85,7 +85,7 @@ describe("chatForServerTurn", () => {
 
   it("message_len answers in the chat Len wrote from", async () => {
     await chat("len-chat");
-    await pg.query(`insert into "agentLenMessages" values ('m1', 'a1', 'p1', 'to_agent', now() - interval '1 hour', 'len-chat', null)`);
+    await pg.query(`insert into "agentLenMessages" values ('m1', 'a1', 'p1', 'to_agent', now() - interval '1 hour', 'len-chat')`);
     expect(await chatForServerTurn({ kind: "lastWrote", owner: LEN, assistantId: "a1", projectId: "p1", sentDirection: "to_agent" }, "u1")).toBe("len-chat");
   });
 
@@ -93,15 +93,17 @@ describe("chatForServerTurn", () => {
     const fresh = await chatForServerTurn({ kind: "lastWrote", owner: HER, assistantId: "a1", projectId: "p1", sentDirection: "to_len" }, "u1");
     expect((await pg.query(`select "assistantId" from "agentChats" where "id" = $1`, [fresh])).rows[0]).toEqual({ assistantId: "a1" });
     await chat("her-chat", { projectId: "home", assistantId: "a1" });
-    await pg.query(`insert into "agentLenMessages" values ('m2', 'a1', 'p1', 'to_len', now(), 'her-chat', null)`);
+    await pg.query(`insert into "agentLenMessages" values ('m2', 'a1', 'p1', 'to_len', now(), 'her-chat')`);
     expect(await chatForServerTurn({ kind: "lastWrote", owner: HER, assistantId: "a1", projectId: "p1", sentDirection: "to_len" }, "u1")).toBe("her-chat");
   });
 
-  it("a subagent's notice goes to the chat of the row that launched it", async () => {
-    await chat("launch");
-    await pg.query(`insert into "projectChatMessages" values ('row1', 'p1', 'launch')`);
+  // Claude Code delivers a peer session's message INTO the receiving session («A peer session sent a message while you
+  // were working»); it never opens one for it.
+  it("a message with no earlier exchange lands in the chat a person wrote in last, not a new one", async () => {
+    await chat("person", { lastPerson: true });
     const before = await count();
-    expect(await chatForServerTurn({ kind: "row", owner: LEN, rowId: "row1" }, "u1")).toBe("launch");
+    expect(await chatForServerTurn({ kind: "lastWrote", owner: LEN, assistantId: "a1", projectId: "p1", sentDirection: "to_agent" }, "u1")).toBe("person");
     expect(await count()).toBe(before);
   });
+
 });

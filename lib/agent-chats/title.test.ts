@@ -17,7 +17,11 @@ function deps(o: { chat?: AgentChatRow | null; raw?: string | null; balance?: nu
   let attempts = o.chat?.titleAttempts ?? 0;
   const d: TitleDeps = {
     getChat: vi.fn(async () => (o.chat === undefined ? row() : o.chat)),
-    bumpTitleAttempts: vi.fn(async () => ++attempts),
+    claimTitleAttempt: vi.fn(async () => {
+      if (attempts >= 3) return false;
+      attempts++;
+      return true;
+    }),
     setGeneratedTitle: vi.fn(async (_id: string, t: string) => void saved.push(t)),
     balance: vi.fn(async () => o.balance ?? 10_000),
     ask: vi.fn(async () => (o.raw === null ? null : { raw: o.raw ?? `{"title":"Horario de la panadería"}`, usage: { inputTokens: 300, cachedTokens: 0, outputTokens: 12 } })),
@@ -62,6 +66,21 @@ describe("the chat's title", () => {
     expect(charged[0]).toBeGreaterThan(0);
   });
 
+  // Claude Code keeps ONE pending title request per session (`titles.pending`) and marks the attempt before asking.
+  it("two turns ending at once ask for one title, and pay once", async () => {
+    const { d, charged } = deps();
+    await Promise.all([maybeTitleChat(input, d), maybeTitleChat(input, d)]);
+    expect(d.ask).toHaveBeenCalledTimes(1);
+    expect(charged).toHaveLength(1);
+  });
+
+  it("an attempt another process already claimed is not asked again", async () => {
+    const { d } = deps();
+    (d.claimTitleAttempt as ReturnType<typeof vi.fn>).mockResolvedValueOnce(false);
+    await maybeTitleChat(input, d);
+    expect(d.ask).not.toHaveBeenCalled();
+  });
+
   it("maybeTitleChat skips a chat with customTitle", async () => {
     const { d } = deps({ chat: row({ customTitle: "Mío" }) });
     await maybeTitleChat(input, d);
@@ -77,7 +96,7 @@ describe("the chat's title", () => {
   it("an answer that is no title counts as an attempt and saves nothing", async () => {
     const { d, saved } = deps({ raw: `{"title":"Hola"}` });
     await maybeTitleChat(input, d);
-    expect(d.bumpTitleAttempts).toHaveBeenCalledTimes(1);
+    expect(d.claimTitleAttempt).toHaveBeenCalledTimes(1);
     expect(saved).toEqual([]);
   });
 
@@ -85,6 +104,6 @@ describe("the chat's title", () => {
     const { d } = deps({ balance: 0 });
     await maybeTitleChat(input, d);
     expect(d.ask).not.toHaveBeenCalled();
-    expect(d.bumpTitleAttempts).not.toHaveBeenCalled();
+    expect(d.claimTitleAttempt).not.toHaveBeenCalled();
   });
 });

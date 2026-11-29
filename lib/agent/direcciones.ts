@@ -57,6 +57,8 @@ interface TurnoAbierto {
   /** The chat the turn writes in (an `agentChats` id), for what the visuals shared (spec local
    *  2026-11-22-visuales-de-verdad): a correction's states are checked against that conversation's visuals. */
   readonly conversation?: string;
+  /** False for a read-only turn (an agent's): it can't overwrite files, so it isn't «another chat working». */
+  readonly writes?: boolean;
   /** What the visuals shared with the person's message, replaced by a correction or an answer that brings new ones;
    *  `read_widget_context` reads what is here now. */
   visualStates?: readonly HeldVisualState[];
@@ -109,7 +111,7 @@ export function abrirTurno(
   turnoId: string,
   userId: string,
   ahora = Date.now(),
-  extra: { readonly abortar?: () => void; readonly filaId?: string; readonly projectId?: string; readonly conversation?: string } = {},
+  extra: { readonly abortar?: () => void; readonly filaId?: string; readonly projectId?: string; readonly conversation?: string; readonly writes?: boolean } = {},
 ): void {
   barrer(ahora);
   abiertos.set(turnoId, {
@@ -119,6 +121,7 @@ export function abrirTurno(
     pregunta: { respondida: false },
     drawnWidgets: new Map(),
     ...(extra.conversation !== undefined ? { conversation: extra.conversation } : {}),
+    ...(extra.writes !== undefined ? { writes: extra.writes } : {}),
     ...(extra.abortar ? { abortar: extra.abortar } : {}),
     ...(extra.filaId ? { filaId: extra.filaId } : {}),
     ...(extra.projectId ? { projectId: extra.projectId } : {}),
@@ -181,7 +184,11 @@ export function hayTurnoVivoEnElProyecto(projectId: string): boolean {
 /** Is a turn of ANOTHER chat of this project running now? Chats of one page run at once, as Claude Code's sessions
  *  in one folder (spec local 2026-11-28-varios-chats-como-claude-code): the turn is told so, never stopped. */
 export function otherLiveChatOfProject(projectId: string, conversationId: string): boolean {
-  for (const t of abiertos.values()) if (t.projectId === projectId && t.conversation !== undefined && t.conversation !== conversationId) return true;
+  // Claude Code's «another WRITE-CAPABLE agent is already running in this same working directory»: a read-only turn
+  // (an agent's) never counts.
+  for (const t of abiertos.values()) {
+    if (t.projectId === projectId && t.conversation !== undefined && t.conversation !== conversationId && t.writes !== false) return true;
+  }
   return false;
 }
 

@@ -104,12 +104,19 @@ describe("agent chats store", () => {
     expect((await store.getChat("a"))!.customTitle).toBeNull();
   });
 
-  it("titles: set and count attempts", async () => {
+  it("titles: an attempt is claimed once at a time, up to 3, never once titled", async () => {
     await chat({ id: "a", lastActive: 1 });
-    expect(await store.bumpTitleAttempts("a")).toBe(1);
-    expect(await store.bumpTitleAttempts("a")).toBe(2);
-    await store.setGeneratedTitle("a", "Horario de la panadería");
-    expect((await store.getChat("a"))!.title).toBe("Horario de la panadería");
+    expect(await store.claimTitleAttempt("a")).toBe(true);
+    expect(await store.claimTitleAttempt("a")).toBe(true);
+    expect(await store.claimTitleAttempt("a")).toBe(true);
+    expect(await store.claimTitleAttempt("a")).toBe(false);
+    await chat({ id: "b", lastActive: 1 });
+    await store.setGeneratedTitle("b", "Horario de la panadería");
+    expect((await store.getChat("b"))!.title).toBe("Horario de la panadería");
+    expect(await store.claimTitleAttempt("b")).toBe(false);
+    await chat({ id: "c", lastActive: 1 });
+    await store.renameChat("c", "Mío");
+    expect(await store.claimTitleAttempt("c")).toBe(false);
   });
 
   it("a deleted chat is not found", async () => {

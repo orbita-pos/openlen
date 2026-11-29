@@ -3,6 +3,7 @@
 // puente y a los subtítulos. Todo lo que tiene lógica vive en módulos probados
 // (puente-a-len, topes, eventos-de-voz); aquí sólo se conectan.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { crearChatDeLaLlamada } from "./chat-de-la-llamada";
 import { crearLectorSse } from "@/lib/len-bench/sse";
 import { clienteDeLaWeb, type ClienteDeOpenLen } from "./cliente";
 import { despacharEventoDeVoz } from "./eventos-de-voz";
@@ -15,7 +16,7 @@ type Fase = "lista" | "conectando" | "en_llamada" | "terminada";
 /** Un hueco de más de 1,2 s entre fragmentos abre una frase nueva en el subtítulo. */
 const HUECO_MS = 1200;
 
-export function useLlamada(o: { projectId: string; idioma: string; cliente?: ClienteDeOpenLen }) {
+export function useLlamada(o: { projectId: string; idioma: string; cliente?: ClienteDeOpenLen; conversationId?: string | null }) {
   const cliente = o.cliente ?? clienteDeLaWeb;
   // El cliente va en una ref y no en las dependencias: si cambiara entre
   // renders, `cerrarTodo` cambiaría con él y la limpieza del efecto de abajo
@@ -118,12 +119,14 @@ export function useLlamada(o: { projectId: string; idioma: string; cliente?: Cli
     s.dc = dc;
 
     const zonaHoraria = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Every turn of this call in ONE chat (spec local 2026-11-28-varios-chats-como-claude-code).
+    const chatDeLaLlamada = crearChatDeLaLlamada(o.conversationId ?? null);
     const puente = crearPuenteALen({
       async pedirALen(prompt, alEvento) {
         const res = await clienteRef.current.pedir("/api/agent", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ projectId: o.projectId, prompt, zonaHoraria, drawsVisuals: false }),
+          body: JSON.stringify(chatDeLaLlamada.cuerpo({ projectId: o.projectId, prompt, zonaHoraria, drawsVisuals: false })),
         });
         if (!res.ok || !res.body) throw new Error(`/api/agent respondió ${res.status}`);
         const lector = crearLectorSse();
@@ -132,7 +135,10 @@ export function useLlamada(o: { projectId: string; idioma: string; cliente?: Cli
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
-          for (const e of lector.empujar(dec.decode(value, { stream: true }))) alEvento(e);
+          for (const e of lector.empujar(dec.decode(value, { stream: true }))) {
+            chatDeLaLlamada.ver(e);
+            alEvento(e);
+          }
         }
         for (const e of lector.empujar(dec.decode() + "\n\n")) alEvento(e);
       },

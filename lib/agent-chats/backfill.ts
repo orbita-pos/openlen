@@ -105,8 +105,8 @@ async function backfillProject(tx: typeof db, projectId: string): Promise<{ crea
       ? rowsOf<{ id: string }>(
           (await tx.execute(sql`
             select "id" from "agentChats"
-            where "projectId" = ${projectId} and "assistantId" is null and "deletedAt" is null
-            order by "lastPersonAt" desc nulls last, "lastActiveAt" desc
+            where "projectId" = ${projectId} and "assistantId" is null and "deletedAt" is null and "lastPersonAt" is not null
+            order by "lastPersonAt" desc
             limit 1`)) as Rows<{ id: string }>,
         )[0]?.id
       : undefined;
@@ -118,8 +118,10 @@ async function backfillProject(tx: typeof db, projectId: string): Promise<{ crea
         where s."id" = ${fallback}`);
       rowsMoved += await moveRows(tx, fallback, projectId, sql`"conversation" is null`);
     } else {
+      // The chat that was open when chats got ids (or a person's rows with no chat to join): it opens by default, as
+      // Claude Code's `--continue` opens the most recent conversation — a person's chat even if only the server wrote.
       const id = randomUUID();
-      await insertFromRows(tx, id, projectId, null, sql`"conversation" is null`);
+      await insertFromRows(tx, id, projectId, null, sql`"conversation" is null`, { openChat: true });
       rowsMoved += await moveRows(tx, id, projectId, sql`"conversation" is null`);
       created += 1;
     }
@@ -127,10 +129,20 @@ async function backfillProject(tx: typeof db, projectId: string): Promise<{ crea
   return { created, rowsMoved };
 }
 
-async function insertFromRows(tx: typeof db, id: string, projectId: string, assistantId: string | null, where: ReturnType<typeof sql>) {
+async function insertFromRows(
+  tx: typeof db,
+  id: string,
+  projectId: string,
+  assistantId: string | null,
+  where: ReturnType<typeof sql>,
+  o: { readonly openChat?: boolean } = {},
+) {
+  const lastPerson = o.openChat
+    ? sql`coalesce(max("createdAt") filter (where ${BY_PERSON}), max("createdAt")) at time zone 'UTC'`
+    : sql`max("createdAt") filter (where ${BY_PERSON}) at time zone 'UTC'`;
   await tx.execute(sql`
     insert into "agentChats" ("id", "projectId", "assistantId", "createdAt", "lastActiveAt", "lastPersonAt")
-    select ${id}, ${projectId}, ${assistantId}, min("createdAt") at time zone 'UTC', max("createdAt") at time zone 'UTC', max("createdAt") filter (where ${BY_PERSON}) at time zone 'UTC'
+    select ${id}, ${projectId}, ${assistantId}, min("createdAt") at time zone 'UTC', max("createdAt") at time zone 'UTC', ${lastPerson}
     from "projectChatMessages" where "projectId" = ${projectId} and ${where}`);
 }
 

@@ -58,25 +58,32 @@ export interface TitleUsage {
 
 export interface TitleDeps {
   getChat(id: string): Promise<AgentChatRow | null>;
-  bumpTitleAttempts(id: string): Promise<number>;
+  claimTitleAttempt(id: string, max: number): Promise<boolean>;
   setGeneratedTitle(id: string, title: string): Promise<void>;
   balance(ownerId: string): Promise<number>;
   ask(request: { system: string; user: string }): Promise<{ raw: string; usage: TitleUsage } | null>;
   charge(ownerId: string, centicredits: number, entry: LedgerEntry): Promise<boolean>;
 }
 
+/** The chats whose title is being asked for in this process: one request at a time per chat, as Claude Code keeps
+ *  one pending title per session (`titles.pending`). */
+const pending = new Set<string>();
+
 /** Titles the chat if it still has none. Never throws: a title that can't be made leaves the first message. */
 export async function maybeTitleChat(
   o: { readonly chatId: string; readonly ownerId: string; readonly personText: string; readonly projectId: string; readonly memberId: string | null },
   deps: TitleDeps = realTitleDeps(),
 ): Promise<void> {
+  if (pending.has(o.chatId)) return;
+  pending.add(o.chatId);
   try {
     if (!o.personText.trim()) return;
     const chat = await deps.getChat(o.chatId);
     if (!chat || chat.customTitle || chat.title || chat.titleAttempts >= TITLE_MAX_ATTEMPTS) return;
     const rate = creditRateForRole(roleForOperation("session_title"));
     if ((await deps.balance(o.ownerId)) < creditsForUsage(ESTIMATED_INPUT_TOKENS, TITLE_OUTPUT_MAX, rate, 0)) return;
-    await deps.bumpTitleAttempts(o.chatId);
+    // Marked before asking, in one statement: another process ending a turn of this chat doesn't ask too.
+    if (!(await deps.claimTitleAttempt(o.chatId, TITLE_MAX_ATTEMPTS))) return;
     const answer = await deps.ask(titleRequest(o.personText));
     if (!answer) return;
     const centicredits = creditsForUsage(answer.usage.inputTokens, answer.usage.outputTokens, rate, answer.usage.cachedTokens);
@@ -101,13 +108,15 @@ export async function maybeTitleChat(
     if (title) await deps.setGeneratedTitle(o.chatId, title);
   } catch (err) {
     console.warn("[agent-chats] the chat's title couldn't be made", err);
+  } finally {
+    pending.delete(o.chatId);
   }
 }
 
 function realTitleDeps(): TitleDeps {
   return {
     getChat: async (id) => (await import("./store")).getChat(id),
-    bumpTitleAttempts: async (id) => (await import("./store")).bumpTitleAttempts(id),
+    claimTitleAttempt: async (id, max) => (await import("./store")).claimTitleAttempt(id, max),
     setGeneratedTitle: async (id, t) => (await import("./store")).setGeneratedTitle(id, t),
     balance: async (ownerId) => (await (await import("@/lib/credits")).getCreditState(ownerId)).balance,
     charge: async (ownerId, c, entry) => (await import("@/lib/credits")).chargeCreditsIfEnough(ownerId, c, entry),
