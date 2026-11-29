@@ -95,6 +95,23 @@ describe("useChatSessions", () => {
     }
   });
 
+  // Found with real turns: the list asked at the turn's start and again at its end; the first answer arrived last and put
+  // back «Chat nuevo». An older answer never replaces a newer one.
+  it("an answer to an older reload never overwrites a newer one", async () => {
+    await montar("a");
+    let releaseOld: (r: Response) => void = () => {};
+    const old = new Promise<Response>((r) => (releaseOld = r));
+    const f = fetch as unknown as ReturnType<typeof vi.fn>;
+    f.mockImplementationOnce(() => old);
+    const first = hook!.reload();
+    list = [{ id: "a", title: "Nuevo", lastActiveAt: "2026-11-28T12:06:00Z", working: false }];
+    await act(async () => void (await hook!.reload()));
+    expect(hook!.sessions?.[0]?.title).toBe("Nuevo");
+    releaseOld(Response.json({ sessions: [{ id: "a", title: "", lastActiveAt: "2026-11-28T12:05:00Z", working: false }] }));
+    await act(async () => void (await first));
+    expect(hook!.sessions?.[0]?.title).toBe("Nuevo");
+  });
+
   it("a title that never arrives stops the asking after six tries", async () => {
     vi.useFakeTimers();
     try {

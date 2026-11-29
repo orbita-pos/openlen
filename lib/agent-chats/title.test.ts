@@ -40,9 +40,13 @@ describe("the chat's title", () => {
     expect(parseTitle("```json\n{\"title\": \" Menú de la boda \"}\n```")).toBe("Menú de la boda");
   });
 
-  it("parseTitle rejects one word, more than five, and non-JSON", () => {
-    expect(parseTitle(`{"title":"Hola"}`)).toBeNull();
-    expect(parseTitle(`{"title":"uno dos tres cuatro cinco seis"}`)).toBeNull();
+  // Claude Code keeps any non-empty title the model gives (`title.trim() || null`): the word count is the prompt's to ask,
+  // not a reason to throw away a paid answer (found with real turns: a 7-word title was dropped, the chat stayed untitled).
+  it("parseTitle keeps any non-empty title, cut to the column's size, and rejects empty or non-JSON", () => {
+    expect(parseTitle(`{"title":"Hola"}`)).toBe("Hola");
+    expect(parseTitle(`{"title":"Oferta de pan de masa madre los lunes"}`)).toBe("Oferta de pan de masa madre los lunes");
+    expect(parseTitle(`{"title":"${"x".repeat(120)}"}`)?.length).toBe(80);
+    expect(parseTitle(`{"title":"   "}`)).toBeNull();
     expect(parseTitle("Horario de la panadería")).toBeNull();
     expect(parseTitle(`{"name":"Horario de la panadería"}`)).toBeNull();
   });
@@ -94,7 +98,7 @@ describe("the chat's title", () => {
   });
 
   it("an answer that is no title counts as an attempt and saves nothing", async () => {
-    const { d, saved } = deps({ raw: `{"title":"Hola"}` });
+    const { d, saved } = deps({ raw: `{"title":"  "}` });
     await maybeTitleChat(input, d);
     expect(d.claimTitleAttempt).toHaveBeenCalledTimes(1);
     expect(saved).toEqual([]);

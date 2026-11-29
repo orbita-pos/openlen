@@ -54,11 +54,17 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
   openRef.current = open;
   const key = ownerQuery(owner);
 
+  // Each ask is numbered; an answer that arrives after a newer one is dropped (found with real turns: the list asked at a
+  // turn's start and at its end, the first answer came last and put «Chat nuevo» back).
+  const asked = useRef(0);
   const reload = useCallback(async () => {
+    const mine = ++asked.current;
     try {
       const res = await fetch(`/api/chats?${key}`, { cache: "no-store" });
       if (!res.ok) return;
-      setSessions(((await res.json()) as { sessions?: ChatSessionView[] }).sessions ?? []);
+      const body = (await res.json()) as { sessions?: ChatSessionView[] };
+      if (mine !== asked.current) return;
+      setSessions(body.sessions ?? []);
     } catch {
       /* the list waits for the next try */
     }
