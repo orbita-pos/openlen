@@ -136,11 +136,12 @@ function ChatRow({
           data-chat-open=""
           aria-current={current ? "true" : undefined}
           onClick={() => onOpen(session.id)}
+          // Like Claude Code's and Gemini's sidebars, the row is the title; when it was last active shows on hover.
+          title={`${title} · ${relativeTime(Date.parse(session.lastActiveAt))}`}
           className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
         >
           {session.working && <span data-chat-working="" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--accent)]" />}
           <span className={`truncate ${current ? "fg font-medium" : "fg"}`}>{title}</span>
-          <span className="ml-auto shrink-0 text-[11px] fg-faint">{relativeTime(Date.parse(session.lastActiveAt))}</span>
         </button>
         <div ref={menu.refContenedor} onKeyDown={menu.alPulsarTecla} className="relative">
           <button
@@ -151,7 +152,7 @@ function ChatRow({
             aria-label={t("chats.more")}
             title={t("chats.more")}
             onClick={() => setMenuOpen((o) => !o)}
-            className="grid h-7 w-7 place-items-center rounded-md fg-muted opacity-70 hover:fg group-hover:opacity-100"
+            className={`grid h-7 w-7 place-items-center rounded-md fg-muted hover:fg focus-visible:opacity-100 group-hover:opacity-100 ${menuOpen || current ? "opacity-100" : "opacity-0 max-md:opacity-100"}`}
           >
             <MoreHorizontal size={14} />
           </button>
