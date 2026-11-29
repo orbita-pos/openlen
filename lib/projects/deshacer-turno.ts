@@ -131,7 +131,15 @@ export async function cambiosDe(projectId: string, turnId: string): Promise<{ ca
   };
 }
 
-export async function deshacerTurno(p: { projectId: string; userId: string; turnId: string }): Promise<ResultadoDeDeshacer> {
+export async function deshacerTurno(p: {
+  projectId: string;
+  userId: string;
+  turnId: string;
+  /** The id the undo is recorded under: Len's undo uses the asking turn's OWN row, which is in its chat, so a second
+   *  «deshaz eso» there finds it and puts the turn back (spec local 2026-11-28-varios-chats-como-claude-code). None: a
+   *  fresh id, as the chat's Undo button does. */
+  recordAs?: string;
+}): Promise<ResultadoDeDeshacer> {
   for (let intento = 0; intento < INTENTOS; intento++) {
     const [proyecto] = await db
       .select({
@@ -158,7 +166,7 @@ export async function deshacerTurno(p: { projectId: string; userId: string; turn
     const plan = planearDeshacer(registro.cambios, { data: (proyecto.data ?? { html: "" }) as ProjectData, ficheros });
     if (!plan.ok) return plan;
 
-    const deshacerId = randomUUID();
+    const deshacerId = p.recordAs ?? randomUUID();
     const fila = await escribirDeshacer({ ...p, plan, base: proyecto.updatedAt, ficheros, deshacerId });
     if (fila.actualizado === 1) {
       await archivarHistoria(p.projectId, plan, registro.cambios);

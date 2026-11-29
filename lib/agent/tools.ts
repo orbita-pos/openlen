@@ -1218,7 +1218,7 @@ export function realDeps(debit: ToolCharge = chargeToolToLedger): AgentDeps {
       const { deshacerTurno, ultimoTurnoDeshacible } = await import("@/lib/projects/deshacer-turno");
       const turnId = await ultimoTurnoDeshacible(projectId, chatRowId);
       if (!turnId) return { ok: false, motivo: "sin_turno" } as const;
-      return deshacerTurno({ projectId, userId, turnId });
+      return deshacerTurno({ projectId, userId, turnId, ...(chatRowId ? { recordAs: chatRowId } : {}) });
     },
     async versionHtml(projectId, userId, versionId) {
       const { getVersionHtml } = await import("@/lib/projects/versions");

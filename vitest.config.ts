@@ -637,6 +637,7 @@ export default defineConfig({
       "lib/projects/chat-estado.pglite.test.ts",
       "lib/projects/chat-agent-chats.pglite.test.ts",
       "lib/projects/deshacer-turno-chat.pglite.test.ts",
+      "lib/projects/deshacer-turno-chat.wiring.test.ts",
       // The chats as sessions (spec local 2026-11-28-varios-chats-como-claude-code).
       "lib/agent-chats/**/*.test.ts",
       "lib/projects/chat-assistant-conversation.pglite.test.ts",

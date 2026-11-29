@@ -60,6 +60,8 @@ const TURN_ARGS = {
 
 function setup(
   o: {
+    /** The launching turn's chat, as the route keys its notices (spec local 2026-11-28-varios-chats-como-claude-code). */
+    noticeKey?: string;
     /** A tool project (spec local 2026-11-04-herramientas-hechas-por-len, §4.8). */
     tool?: boolean;
     /** Len's turn an agent's message woke, with none of the owner's words (final review I2). */
@@ -200,6 +202,7 @@ function setup(
     personId: "owner",
     turnId: "turn-1",
     chatRowId: "row-1",
+    ...(o.noticeKey ? { noticeKey: o.noticeKey } : {}),
     mode: "len",
     app: null,
     planMode: o.planMode ?? false,
@@ -281,6 +284,14 @@ describe("the launcher of Len's subagents", () => {
     await s.settled("r1");
     for (let i = 0; i < 50 && settledWith.length === 0; i++) await new Promise((r) => setTimeout(r, 2));
     expect(settledWith[0]?.structured).toEqual({ ready: true });
+  });
+
+  it("its notice waits for the chat that launched it, never another chat of the project (final review I2)", async () => {
+    const s = setup({ noticeKey: "p:A" });
+    await s.launcher.launch({ description: "Find the menu", prompt: "Where is the menu?", preset: "general-purpose" });
+    await s.settled("r1");
+    expect(takeNotices("p")).toEqual([]);
+    expect(takeNotices("p:A")).toHaveLength(1);
   });
 
   it("when it finishes: settles, charges the owner, frees its slot and box, and leaves its notice", async () => {

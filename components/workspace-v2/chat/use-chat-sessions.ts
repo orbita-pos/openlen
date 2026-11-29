@@ -138,8 +138,9 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
   );
 
   const refresh = useCallback(async () => {
+    // Whatever chat it is, its OWN history: the parent's may be another chat's by now (the fallback moved).
     const id = openRef.current.id;
-    if (id && openRef.current.slot > 0) {
+    if (id) {
       try {
         const body = await loadHistory(id);
         setOpen((o) => (o.id === id ? { ...o, history: body.chatHistory ?? [] } : o));

@@ -167,7 +167,14 @@ function ChatsAndView(props: NewChatPanelProps & { projectId: string; onLocalUpd
     onChatChange?.();
     void refresh();
   }, [onChatChange, refresh]);
-  const history = chats.open.slot > 0 ? (chats.open.history ?? []) : props.flatProjectChat;
+  // The parent's history only until the open chat brought its own (final review I4): once it has, a parent reload of
+  // another chat (the fallback moved) never shows here.
+  const history = chats.open.history ?? (chats.open.slot > 0 ? [] : props.flatProjectChat);
+  // The parent now speaks of another chat than the open one: fetch the open one's.
+  const parentChat = props.chatId ?? null;
+  useEffect(() => {
+    if (chats.open.id && parentChat && parentChat !== chats.open.id) void refresh();
+  }, [parentChat, chats.open.id, refresh]);
   return (
     <AgentChatView
       key={`${props.projectId}:${props.flatProjectPage ?? ""}:${props.assistant?.id ?? ""}:${chats.open.slot}`}
@@ -462,11 +469,14 @@ function AgentChatView({
   const aLaVista = layout !== "minimized";
   const aLaVistaRef = useRef(aLaVista);
   aLaVistaRef.current = aLaVista;
+  const chatAbierto = chats.open.id;
   const leerFirma = useCallback(async (): Promise<string | null> => {
-    const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/chat/mensajes?solo=firma`, { cache: "no-store" }).catch(() => null);
+    // The signature of the OPEN chat (spec local 2026-11-28-varios-chats-como-claude-code).
+    const enEse = chatAbierto ? `&chat=${encodeURIComponent(chatAbierto)}` : "";
+    const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/chat/mensajes?solo=firma${enEse}`, { cache: "no-store" }).catch(() => null);
     const j = r?.ok ? ((await r.json().catch(() => null)) as { firma?: unknown } | null) : null;
     return typeof j?.firma === "string" ? j.firma : null;
-  }, [projectId]);
+  }, [projectId, chatAbierto]);
   const marcarVisto = useCallback(() => {
     void fetch(`/api/projects/${encodeURIComponent(projectId)}/chat/mensajes/vistas`, { method: "POST" }).catch(() => {});
   }, [projectId]);
@@ -500,6 +510,8 @@ function AgentChatView({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          // The team's message goes in the OPEN chat (spec local 2026-11-28-varios-chats-como-claude-code).
+          ...(chats.open.id ? { conversationId: chats.open.id } : {}),
           texto: chat.draft,
           menciones: destino.personas.map((p) => p.userId),
           idioma: document.documentElement.lang || undefined,

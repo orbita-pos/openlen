@@ -160,7 +160,7 @@ import { artifactsEnabled, getArtifactRuntime } from "@/lib/artifacts/runtime";
 import { availableArtifactKinds } from "@/lib/artifacts/capabilities";
 import { createArtifactAgent } from "@/lib/artifacts/tools";
 
-import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf, otherLiveChatOfProject } from "@/lib/agent/direcciones";
+import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf, otherLiveChatOfProject, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
 import { ASK_USER_TIMEOUT_MS, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { materializeSystemUpdates, planInHistoryEnabled, planModeFromRows, resolveTurnPlanMode, systemUpdateFor, withPlanSection } from "@/lib/agent/plan-mode";
 import {
@@ -657,9 +657,17 @@ async function correrTurno(
   // the one the body names if it is this owner's — Len's of the chat's project, or the assistant's —, else 404; none
   // named → the chat a person wrote in last (or a new one). Every read and write of the conversation below uses it.
   const chatPedido = typeof body?.conversationId === "string" && body.conversationId ? body.conversationId.slice(0, 100) : undefined;
-  const chatDelTurno = await resolveChat({ projectId: proyectoDelChat, assistantId: asistente?.id ?? null }, chatPedido, quien).catch(() => null);
+  const duenoDelChat = { projectId: proyectoDelChat, assistantId: asistente?.id ?? null };
+  // A turn the SERVER started whose chat was deleted while it waited (Review Focus 3): the fallback chat, never a
+  // failed task. A person naming a chat that isn't theirs still gets 404.
+  const lanzadoPorElServidor = Boolean(programadaDelTurno || opts.hilo || opts.email || opts.round);
+  const chatDelTurno =
+    (await resolveChat(duenoDelChat, chatPedido, quien).catch(() => null)) ??
+    (lanzadoPorElServidor && chatPedido ? await resolveChat(duenoDelChat, undefined, quien).catch(() => null) : null);
   if (!chatDelTurno) return errorJson(404, "chat not found", "chat_not_found");
   const charlaDelTurno = chatDelTurno.id;
+  /** Where this chat's subagents' notices wait: never another chat's (spec local 2026-11-28-varios-chats-como-claude-code). */
+  const noticeKey = `${projectId}:${charlaDelTurno}`;
   /** A person typed this turn (not the server: a task, a thread, an email, a round): the chat becomes theirs. */
   const loEscribioUnaPersona = !programadaDelTurno && !opts.hilo && !opts.email && !opts.round;
   /** Another chat of this page is working right now (Claude Code's «another write-capable agent is already running in
@@ -1917,14 +1925,14 @@ async function correrTurno(
       chat: { kind: "stored", owner: { projectId: pid, assistantId: null }, conversationId: charlaDelTurno, titleIfNew: "" },
       ...(typeof body?.mode === "string" ? { mode: body.mode } : {}),
       takeNotices: () => {
-        setNoticeTurnPending(pid, false);
-        const notices = takeNotices(pid);
+        setNoticeTurnPending(noticeKey, false);
+        const notices = takeNotices(noticeKey);
         // A child's message is not how its run ended: only a settlement is marked delivered.
         for (const n of notices) if (!n.message) void markNoticeDelivered(n.id).catch(() => false);
         return notices;
       },
       onStart: async () => {},
-      fail: async () => setNoticeTurnPending(pid, false),
+      fail: async () => setNoticeTurnPending(noticeKey, false),
     });
   // Se guarda para las rutinas, que corren sin navegador. Nunca tumba el turno.
   if (zonaDelCuerpo) {
@@ -2602,7 +2610,8 @@ async function correrTurno(
           openTerminal: async () => {},
           closeTerminal: (session) => cerrarTerminalDeLaSesion(session, deps),
           closeBrowser: (session) => closeBrowserTab(session.browserTab),
-          turnAlive: hayTurnoVivoEnElProyecto,
+          // Len is busy with THIS chat: a turn of another chat doesn't carry this chat's notices.
+          turnAlive: () => hayTurnoVivoEnElChat(charlaDelTurno),
           launchNoticeTurn,
           turnStillOpen: () => !cambiosCerrados,
           snapshot: (session) => cargarFicherosDeLaTerminal(session, deps),
@@ -2634,6 +2643,7 @@ async function correrTurno(
                 refreshAgentTypes,
                 turnId: turnoId,
                 chatRowId: filaId,
+                noticeKey,
                 mode,
                 app: appDelTurno,
                 // What it is when the child starts: Len may leave plan mode mid-turn.
@@ -2813,7 +2823,7 @@ async function correrTurno(
                 // in Len's project artifacts. Without any of them, no hook.
                 takeAgentNotices: () => {
                   const fromChildren = subagentsOn
-                    ? takeNotices(projectId).map((n) => {
+                    ? takeNotices(noticeKey).map((n) => {
                         if (!n.message) void markNoticeDelivered(n.id).catch(() => false);
                         return n.text;
                       })
@@ -2832,7 +2842,7 @@ async function correrTurno(
                         if (liveCount(projectId) === 0) return false;
                         const keepAlive = setInterval(reloj.vivo, 30_000);
                         try {
-                          return (await waitForNoticeOrIdle(projectId, upstreamAbort.signal)) === "notice";
+                          return (await waitForNoticeOrIdle(projectId, upstreamAbort.signal, noticeKey)) === "notice";
                         } finally {
                           clearInterval(keepAlive);
                         }
@@ -3392,6 +3402,8 @@ async function correrTurno(
                 projectId,
                 prompt: "",
                 turnId: fila,
+                // The goal lives in its chat: its next round too (spec local 2026-11-28-varios-chats-como-claude-code).
+                conversationId: charlaDelTurno,
                 ...(pageSlug ? { page: pageSlug } : {}),
                 ...(esfuerzoDelTurno ? { esfuerzo: esfuerzoDelTurno } : {}),
                 ...(body?.mode !== undefined ? { mode: body.mode } : {}),
@@ -3479,8 +3491,8 @@ async function correrTurno(
         cerrarTurno(turnoId);
         // LEN'S SUBAGENTS: a notice that arrived after this turn's last look goes on in a server turn — right after
         // `cerrarTurno`, so a child settling from now on sees no live turn and launches it itself.
-        if (subagentsOn && hasNotices(projectId) && !hayTurnoVivoEnElProyecto(projectId) && !noticeTurnPending(projectId)) {
-          setNoticeTurnPending(projectId, true);
+        if (subagentsOn && hasNotices(noticeKey) && !hayTurnoVivoEnElChat(charlaDelTurno) && !noticeTurnPending(noticeKey)) {
+          setNoticeTurnPending(noticeKey, true);
           launchNoticeTurn(projectId, quien);
         }
         // One image after the complete turn, including cancelled turns that

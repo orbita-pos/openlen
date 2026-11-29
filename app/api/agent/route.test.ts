@@ -457,6 +457,7 @@ vi.mock("@/lib/agent/direcciones", () => ({
   hayTurnoVivoEnElProyecto: mocks.hayTurnoVivoEnElProyecto,
   // Another chat of the page working (spec local 2026-11-28-varios-chats-como-claude-code): none unless a test says so.
   otherLiveChatOfProject: otherChat.live,
+  hayTurnoVivoEnElChat: (_chat: string) => mocks.hayTurnoVivoEnElProyecto("p1"),
   setVisualStates: (turnoId: string, states: unknown[]) => {
     mocks.setVisualStates(turnoId, states);
     mocks.heldStates.set(turnoId, [...states]);
@@ -4253,6 +4254,14 @@ describe("POST /api/agent — el encargo", () => {
   const promptDe = (i: number) => (mocks.buildAgentMessages.mock.calls[i] as unknown as [{ prompt: string }])[0].prompt;
   const done = (ev: Awaited<ReturnType<typeof turno>>) => ev.find((e) => e.event === "done")!.data;
 
+  // Spec local 2026-11-28-varios-chats-como-claude-code (final review I1): a goal lives in its chat.
+  it("a goal's next round runs in the goal's chat, not the fallback", async () => {
+    mocks.getCreditState.mockResolvedValueOnce(saldo(50)).mockResolvedValueOnce(saldo(50)).mockResolvedValueOnce(saldo(50));
+    await turno({ goal: "create", conversationId: "c-other" });
+    await vi.waitFor(() => expect(filas()).toHaveLength(2));
+    expect(mocks.registrarTurnoDelServidor.mock.calls.map((c) => (c as unknown[])[2])).toEqual(["c-other", "c-other"]);
+  });
+
   it("la puerta del dueño: este turno es la ronda 1, se guarda y se encadena la 2", async () => {
     // La puerta de la 1, la cuenta al cerrar la 1, la puerta de la 2; al cerrar
     // la 2, sin saldo: la cadena para ahí.
@@ -5361,7 +5370,7 @@ describe("POST /api/agent — Len's subagents", () => {
     const { queueNotice } = await import("@/lib/agent/subagents/registry");
     let taken: readonly string[] = [];
     mocks.runAgentLoop.mockImplementation(async (args: AgentLoopArgs) => {
-      queueNotice("p1", { id: "r1", text: "Background subagent r1 finished." });
+      queueNotice("p1:c-len", { id: "r1", text: "Background subagent r1 finished." });
       taken = args.takeAgentNotices!();
       return cierre();
     });
@@ -5373,7 +5382,7 @@ describe("POST /api/agent — Len's subagents", () => {
   it("a notice left in the queue when the turn closes goes on in a server turn, as the person who asked", async () => {
     const { queueNotice, noticeTurnPending } = await import("@/lib/agent/subagents/registry");
     mocks.runAgentLoop.mockImplementation(async () => {
-      queueNotice("p1", { id: "r1", text: "Background subagent r1 finished." });
+      queueNotice("p1:c-len", { id: "r1", text: "Background subagent r1 finished." });
       return cierre();
     });
     await pedir();
@@ -5382,30 +5391,30 @@ describe("POST /api/agent — Len's subagents", () => {
     expect(p).toMatchObject({ userId: "u1", projectId: "p1", timeZone: "Europe/Madrid", locale: "es" });
     // The launching turn's effort and mode, not the saved ones (a real turn showed `effort_changed` and a cold cache).
     expect(p).toMatchObject({ effort: "low", mode: "dynamis" });
-    expect(noticeTurnPending("p1")).toBe(true);
+    expect(noticeTurnPending("p1:c-len")).toBe(true);
     // Taking them (when that turn starts) clears the flag and marks them delivered.
     expect(p.takeNotices().map((n) => n.id)).toEqual(["r1"]);
-    expect(noticeTurnPending("p1")).toBe(false);
+    expect(noticeTurnPending("p1:c-len")).toBe(false);
     expect(mocks.markNoticeDelivered).toHaveBeenCalledWith("r1");
   });
 
   it("a server turn that never starts lets the next one launch", async () => {
     const { queueNotice, noticeTurnPending } = await import("@/lib/agent/subagents/registry");
     mocks.runAgentLoop.mockImplementation(async () => {
-      queueNotice("p1", { id: "r1", text: "Background subagent r1 finished." });
+      queueNotice("p1:c-len", { id: "r1", text: "Background subagent r1 finished." });
       return cierre();
     });
     await pedir();
     const p = mocks.launchSubagentNoticeTurn.mock.calls[0]![0] as { fail(f: null): Promise<void> };
     await p.fail(null);
-    expect(noticeTurnPending("p1")).toBe(false);
+    expect(noticeTurnPending("p1:c-len")).toBe(false);
   });
 
   it("no server turn when another Len turn of the project is alive: it takes the notice itself", async () => {
     const { queueNotice } = await import("@/lib/agent/subagents/registry");
     mocks.hayTurnoVivoEnElProyecto.mockReturnValue(true);
     mocks.runAgentLoop.mockImplementation(async () => {
-      queueNotice("p1", { id: "r1", text: "Background subagent r1 finished." });
+      queueNotice("p1:c-len", { id: "r1", text: "Background subagent r1 finished." });
       return cierre();
     });
     await pedir();
@@ -5484,8 +5493,8 @@ describe("POST /api/agent — Len's subagents", () => {
     const { queueNotice } = await import("@/lib/agent/subagents/registry");
     let taken: readonly string[] = [];
     mocks.runAgentLoop.mockImplementation(async (args: AgentLoopArgs) => {
-      queueNotice("p1", { id: "r1", text: "Agent r1 sent a message: halfway", message: true });
-      queueNotice("p1", { id: "r2", text: "Background subagent r2 finished." });
+      queueNotice("p1:c-len", { id: "r1", text: "Agent r1 sent a message: halfway", message: true });
+      queueNotice("p1:c-len", { id: "r2", text: "Background subagent r2 finished." });
       taken = args.takeAgentNotices!();
       return cierre();
     });
@@ -5497,7 +5506,7 @@ describe("POST /api/agent — Len's subagents", () => {
   it("the notices' server turn doesn't mark a child's message delivered either", async () => {
     const { queueNotice } = await import("@/lib/agent/subagents/registry");
     mocks.runAgentLoop.mockImplementation(async () => {
-      queueNotice("p1", { id: "r1", text: "Agent r1 sent a message: halfway", message: true });
+      queueNotice("p1:c-len", { id: "r1", text: "Agent r1 sent a message: halfway", message: true });
       return cierre();
     });
     await pedir();
@@ -5834,6 +5843,16 @@ describe("POST /api/agent — the person's own assistant", () => {
       const origin = { kind: "scheduled" as const, taskId: "t1", title: "Palabras", occurrenceAt: "2026-11-02T15:03:00.000Z" };
       await readEvents(await runner()("u1", { projectId: "p1", prompt: "Mándame 5 palabras", turnId: "77777777-7777-4777-8777-777777777771", assistantId: "a1" }, where, { scheduled: { framing: "[SCHEDULE REMINDER]\nMándame 5 palabras", origin, onReply: vi.fn(async () => {}) } }));
       expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1", "assistant:a1");
+    });
+
+    // Spec local 2026-11-28-varios-chats-como-claude-code (Review Focus 3): the chat was deleted while the run waited.
+    it("a scheduled run whose chat was deleted runs in the fallback chat instead of failing", async () => {
+      const origin = { kind: "scheduled" as const, taskId: "t1", title: "PDF", occurrenceAt: "2026-11-02T15:03:00.000Z" };
+      mocks.abrirFilaDelTurno.mockClear();
+      const res = await runner()("u1", { projectId: "p1", prompt: "Haz el PDF", turnId: "77777777-7777-4777-8777-77777777777d", conversationId: "gone" }, where, { scheduled: { framing: "[SCHEDULE REMINDER]", origin, onReply: vi.fn(async () => {}) } });
+      expect(res.status).toBe(200);
+      await readEvents(res);
+      expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-len");
     });
 
     it("🔴 any other server turn ignores an assistantId: it stays Len's", async () => {

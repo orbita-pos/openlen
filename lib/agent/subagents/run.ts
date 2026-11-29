@@ -83,6 +83,9 @@ export interface LaunchContext {
   readonly personId: string;
   readonly turnId: string;
   readonly chatRowId: string;
+  /** Where its notices wait (spec local 2026-11-28-varios-chats-como-claude-code): the launching turn's chat, as
+   *  `<project>:<chat>`, so another chat of the page never reads them. Absent = the project (as before chats). */
+  readonly noticeKey?: string;
   readonly mode: AgentMode;
   readonly app: AppDeProyecto | null;
   readonly planMode: boolean;
@@ -652,7 +655,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     }
     // The notice first, then the slot: a turn waiting for «a notice or no child left» must see the notice.
     if (toLen && spec.delivery !== "caller") {
-      queueNotice(ctx.projectId, {
+      queueNotice(ctx.noticeKey ?? ctx.projectId, {
         id,
         text: settlementNotice({ id, stopReason: status, closingText: finalText, ...(diagnostic ? { diagnostic } : {}), omitClosingText, ...(worktree ? { worktree } : {}) })
           // Ours: accepted input cannot run in the copy that has just been removed.
@@ -711,7 +714,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       if (!text) return { response: { ok: false, error: "invalid_arguments", message: "message is required." } };
       // Its conversation was archived: the Len it worked for is gone.
       if (!(await ofThisConversation(id).catch(() => true))) return { response: { ok: false, error: parentGoneError() } };
-      queueNotice(ctx.projectId, { id, text: agentMessage(id, text), message: true });
+      queueNotice(ctx.noticeKey ?? ctx.projectId, { id, text: agentMessage(id, text), message: true });
       wakeLen();
       omitClosingText = true;
       return { response: { ok: true, tool_result: messageDeliveredLine(LEN_AGENT_ID) } };
@@ -720,8 +723,9 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
 
   /** With Len idle, a server turn carries what waits for him (one at a time per project). */
   function wakeLen(): void {
-    if (!io.turnAlive(ctx.projectId) && !noticeTurnPending(ctx.projectId)) {
-      setNoticeTurnPending(ctx.projectId, true);
+    const key = ctx.noticeKey ?? ctx.projectId;
+    if (!io.turnAlive(key) && !noticeTurnPending(key)) {
+      setNoticeTurnPending(key, true);
       io.launchNoticeTurn(ctx.projectId, ctx.personId);
     }
   }

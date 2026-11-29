@@ -8,6 +8,8 @@ const m = vi.hoisted(() => {
     CHATS,
     person: "u1" as string | null,
     readable: new Set(["p1"]),
+    /** Members who may only look (rol «lector»). */
+    lectores: new Set<string>(),
     assistants: { a1: { id: "a1", personId: "u1", homeProjectId: "home" } } as Record<string, { id: string; personId: string; homeProjectId: string }>,
     live: new Set<string>(),
     running: new Set<string>(),
@@ -20,7 +22,12 @@ vi.mock("@/lib/assistants/enabled", () => ({ assistantsEnabled: () => true }));
 vi.mock("@/lib/assistants/store", () => ({ assistantById: async (id: string) => m.assistants[id] ?? null }));
 vi.mock("@/lib/assistants/agent-file", () => ({ firstMessageOf: async () => null }));
 vi.mock("@/lib/projects/acceso", () => ({
-  exigirAcceso: async (projectId: string) => (m.readable.has(projectId) ? { rol: "dueno", duenoId: "u1" } : new Response(null, { status: 404 })),
+  exigirAcceso: async (projectId: string, userId: string, permiso: string) =>
+    !m.readable.has(projectId)
+      ? new Response(null, { status: 404 })
+      : m.lectores.has(userId) && permiso !== "ver"
+        ? new Response(null, { status: 403 })
+        : { rol: m.lectores.has(userId) ? "lector" : "dueno", duenoId: "u1" },
 }));
 vi.mock("@/lib/agent/direcciones", () => ({ hayTurnoVivoEnElChat: (id: string) => m.live.has(id) }));
 vi.mock("@/lib/projects/chat", () => ({
@@ -60,6 +67,7 @@ beforeEach(() => {
   for (const k of Object.keys(m.CHATS)) delete m.CHATS[k];
   m.person = "u1";
   m.readable = new Set(["p1"]);
+  m.lectores = new Set();
   m.live = new Set();
   m.running = new Set();
   m.renamed = [];
@@ -126,6 +134,19 @@ describe("/api/chats", () => {
     const r = await messages.GET(req("/api/chats/old/messages?before=old-t9"), ctx("old"));
     expect(r.status).toBe(200);
     expect(((await r.json()) as { chatHistory: unknown[] }).chatHistory).toEqual([{ id: "old-t1", userText: "hola", before: "old-t9" }]);
+  });
+
+  // Final review I6: managing a project's chats is editing; a view-only member reads them.
+  it("a view-only member reads the chats but can't create, rename or delete one", async () => {
+    m.person = "lector";
+    m.lectores.add("lector");
+    expect((await GET(req("/api/chats?project=p1"))).status).toBe(200);
+    expect((await messages.GET(req("/api/chats/old/messages"), ctx("old"))).status).toBe(200);
+    expect((await POST(req("/api/chats", { method: "POST", body: JSON.stringify({ projectId: "p1" }) }))).status).toBe(404);
+    expect((await one.PATCH(req("/api/chats/old", { method: "PATCH", body: JSON.stringify({ customTitle: "x" }) }), ctx("old"))).status).toBe(404);
+    expect((await one.DELETE(req("/api/chats/old", { method: "DELETE" }), ctx("old"))).status).toBe(404);
+    expect(m.deleted).toEqual([]);
+    expect(m.renamed).toEqual([]);
   });
 
   it("without a session or key: 401", async () => {

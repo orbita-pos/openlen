@@ -47,7 +47,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   if (!personId) return json({ error: "unauthorized" }, 401);
   const body = Nuevo.safeParse(await req.json().catch(() => null));
   if (!body.success) return json({ error: "invalid_body" }, 400);
-  const owner = await chatOwnerForRequest(personId, "assistantId" in body.data ? { assistantId: body.data.assistantId } : { projectId: body.data.projectId });
+  const owner = await chatOwnerForRequest(personId, "assistantId" in body.data ? { assistantId: body.data.assistantId } : { projectId: body.data.projectId }, "editar");
   if (!owner) return json({ error: "not_found" }, 404);
   const chat = await createChat(owner, { createdBy: personId, byPerson: true });
   return json({ id: chat.id }, 201);

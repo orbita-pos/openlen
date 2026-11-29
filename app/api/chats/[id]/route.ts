@@ -24,7 +24,7 @@ const Renombrar = z.object({ customTitle: z.string().max(200).nullable() });
 export const PATCH = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response> => {
   const personId = await usuarioDeLaPeticion(req);
   if (!personId) return json({ error: "unauthorized" }, 401);
-  const chat = await chatForRequest(personId, (await ctx.params).id);
+  const chat = await chatForRequest(personId, (await ctx.params).id, "editar");
   if (!chat) return json({ error: "not_found" }, 404);
   const body = Renombrar.safeParse(await req.json().catch(() => null));
   if (!body.success) return json({ error: "invalid_body" }, 400);
@@ -35,7 +35,7 @@ export const PATCH = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response>
 export const DELETE = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response> => {
   const personId = await usuarioDeLaPeticion(req);
   if (!personId) return json({ error: "unauthorized" }, 401);
-  const chat = await chatForRequest(personId, (await ctx.params).id);
+  const chat = await chatForRequest(personId, (await ctx.params).id, "editar");
   if (!chat) return json({ error: "not_found" }, 404);
   if (hayTurnoVivoEnElChat(chat.id) || (await chatHasRunningTurn(chat.projectId, chat.id))) return json({ error: "turn_in_progress" }, 409);
   await softDeleteChat(chat.id);

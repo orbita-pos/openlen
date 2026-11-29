@@ -123,6 +123,19 @@ describe("backfillAgentChats", () => {
     expect(s!.lastActiveAt.toISOString()).toBe(new Date(Date.UTC(2026, 10, 1, 12, 5)).toISOString());
   });
 
+  // Final review I7: the old process writes `assistant:<id>` rows until the swap; they belong in her chat.
+  it("a late assistant row joins the agent's existing chat on a re-run, not a new one", async () => {
+    await fila({ id: "h1", minuto: 1, conversation: "assistant:a1" });
+    await backfillAgentChats();
+    const hers = (await sesiones()).find((x) => x.assistantId === "a1")!;
+    await pg.query(`update "agentChats" set "lastPersonAt" = "lastActiveAt" where "id" = $1`, [hers.id]);
+    await fila({ id: "h2", minuto: 9, conversation: "assistant:a1" });
+    const r = await backfillAgentChats();
+    expect(r.created).toBe(0);
+    expect(await chatDe("h2")).toBe(hers.id);
+    expect((await sesiones()).filter((x) => x.assistantId === "a1")).toHaveLength(1);
+  });
+
   it("backfill is re-runnable and sweeps late NULL rows", async () => {
     await fila({ id: "a", minuto: 1, conversation: "u-1" });
     await fila({ id: "b", minuto: 2 });

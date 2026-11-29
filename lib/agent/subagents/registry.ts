@@ -104,9 +104,9 @@ export function takeNotices(projectId: string): QueuedNotice[] {
 }
 
 /** For a turn with nobody watching: until a notice is waiting, or no child of the project is left (or its ■). */
-export function waitForNoticeOrIdle(projectId: string, signal?: AbortSignal): Promise<"notice" | "idle"> {
+export function waitForNoticeOrIdle(projectId: string, signal?: AbortSignal, noticeKey: string = projectId): Promise<"notice" | "idle"> {
   const now = (): "notice" | "idle" | null =>
-    (state.notices.get(projectId)?.length ?? 0) > 0 ? "notice" : liveCount(projectId) === 0 || signal?.aborted ? "idle" : null;
+    (state.notices.get(noticeKey)?.length ?? 0) > 0 ? "notice" : liveCount(projectId) === 0 || signal?.aborted ? "idle" : null;
   const ready = now();
   if (ready) return Promise.resolve(ready);
   return new Promise((resolve) => {

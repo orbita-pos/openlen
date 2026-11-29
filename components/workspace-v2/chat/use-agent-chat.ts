@@ -2463,7 +2463,8 @@ export function useAgentChat({
       const r = await fetch("/api/agent/encargo", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ projectId, action: "clear" }),
+        // The goal of the OPEN chat (spec local 2026-11-28-varios-chats-como-claude-code).
+        body: JSON.stringify({ projectId, action: "clear", ...(conversationRef.current ? { conversationId: conversationRef.current } : {}) }),
       });
       if (r.ok) {
         setGoalKnown(null);

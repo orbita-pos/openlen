@@ -35,6 +35,15 @@ export async function register() {
     void import("@/lib/agent/close-dead-turns")
       .then((m) => m.closeTurnsOfThePreviousProcess())
       .catch((err) => console.error("[dead-turns] no se pudo cerrar lo que dejó el proceso anterior", err));
+    // THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code; final review I7): the deploy migrates BEFORE the
+    // swap, and until then the old process still wrote rows with no chat (`conversation` NULL or `assistant:<id>`).
+    // The new process sweeps them into their chat once, at boot — the same idempotent backfill. Never throws.
+    void import("@/lib/agent-chats/backfill")
+      .then((m) => m.backfillAgentChats())
+      .then((r) => {
+        if (r.rowsMoved > 0) console.log(`[agent-chats] boot sweep: ${r.rowsMoved} rows into their chat (${r.created} new chats)`);
+      })
+      .catch((err) => console.error("[agent-chats] the boot sweep failed", err));
     // Los pedidos a `@Len` desde un hilo del código que un reinicio dejó sin
     // contestar: se retoman en cuanto el servidor está en pie (unos segundos
     // después, para no cargar la ruta de Len en el arranque). Si esto falla, la

@@ -67,6 +67,14 @@ describe("useChatSessions", () => {
     expect(hook!.open.history).toEqual([{ id: "b-t1" }]);
   });
 
+  // Final review I4: the parent's history may be another chat's (the fallback moved); the open chat brings its own.
+  it("refresh loads the open chat's own history even before any switch", async () => {
+    await montar("a");
+    expect(hook!.open.history).toBeNull();
+    await act(async () => void (await hook!.refresh()));
+    expect(hook!.open).toMatchObject({ id: "a", history: [{ id: "a-t1" }], slot: 0 });
+  });
+
   it("adopting the turn's chat keeps the slot (no remount)", async () => {
     await montar(null);
     const slot = hook!.open.slot;

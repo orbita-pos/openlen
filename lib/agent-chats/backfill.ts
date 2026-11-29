@@ -70,8 +70,26 @@ async function backfillProject(tx: typeof db, projectId: string): Promise<{ crea
       where "projectId" = ${projectId} and "conversation" like ${ASSISTANT_PREFIX + "%"}`)) as Rows<{ key: string }>,
   );
   for (const { key } of agentKeys) {
+    const assistantId = key.slice(ASSISTANT_PREFIX.length);
+    // Rows the old process wrote after a first run (until the swap) join her chat, never a new one (final review I7).
+    const hers = rowsOf<{ id: string }>(
+      (await tx.execute(sql`
+        select "id" from "agentChats"
+        where "projectId" = ${projectId} and "assistantId" = ${assistantId} and "deletedAt" is null
+        order by "lastPersonAt" desc nulls last, "lastActiveAt" desc
+        limit 1`)) as Rows<{ id: string }>,
+    )[0]?.id;
+    if (hers) {
+      await tx.execute(sql`
+        update "agentChats" s set
+          "lastActiveAt" = greatest(s."lastActiveAt", (select max("createdAt") at time zone 'UTC' from "projectChatMessages" where "projectId" = ${projectId} and "conversation" = ${key})),
+          "lastPersonAt" = greatest(s."lastPersonAt", (select max("createdAt") at time zone 'UTC' from "projectChatMessages" where "projectId" = ${projectId} and "conversation" = ${key} and ${BY_PERSON}))
+        where s."id" = ${hers}`);
+      rowsMoved += await moveRows(tx, hers, projectId, sql`"conversation" = ${key}`);
+      continue;
+    }
     const id = randomUUID();
-    await insertFromRows(tx, id, projectId, key.slice(ASSISTANT_PREFIX.length), sql`"conversation" = ${key}`);
+    await insertFromRows(tx, id, projectId, assistantId, sql`"conversation" = ${key}`);
     rowsMoved += await moveRows(tx, id, projectId, sql`"conversation" = ${key}`);
     created += 1;
   }
