@@ -40,6 +40,8 @@ export type LedgerSurface =
   /** The summary written while a conversation sat idle (spec local 2026-11-13-conversar-todo-el-mes, piece B):
    *  the owner pays it at the warm price; `listCenticredits` and the cost say what it really was. */
   | "idle_summary"
+  /** A chat's short title (spec local 2026-11-28-varios-chats-como-claude-code): a small call, charged to the owner. */
+  | "session_title"
   | "page_assistant"
   /** The person's own assistant answering a visitor (spec local 2026-11-06-asistente-propio, §4.7): the owner pays. */
   | "assistant_visitor"

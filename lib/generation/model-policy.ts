@@ -270,6 +270,8 @@ export const MODEL_POLICY = Object.freeze({
 // operación de esta tabla no la nombra nadie.
 export type ModelOperation =
   | "copy"
+  // The chat's short title, as Claude Code's generate_session_title (spec local 2026-11-28-varios-chats-como-claude-code).
+  | "session_title"
   | "simple_extraction"
   | "candidate_scouting"
   | "page_edit"
@@ -317,6 +319,8 @@ const OPERATION_POLICY: Readonly<Record<ModelOperation, { role: ModelRole; effor
   // Gusto, no razonamiento: elegir modo y acento desde el brief es una lectura
   // corta, y el fallo ya cae blando a la dirección determinista.
   copy: { role: "reasoner", effort: "none" },
+  // Two to five words from what the person wrote: a short read, no reasoning (lib/agent-chats/title.ts).
+  session_title: { role: "reasoner", effort: "none" },
   simple_extraction: { role: "reasoner", effort: "none" },
   candidate_scouting: { role: "visual_critic", effort: "none" },
   // El Chat editando una página ya escrita. Entró como `high` —editar código

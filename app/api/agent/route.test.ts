@@ -372,6 +372,8 @@ const agentChatsStore = vi.hoisted(() => {
   };
 });
 vi.mock("@/lib/agent-chats/store", () => agentChatsStore);
+const chatTitle = vi.hoisted(() => ({ maybeTitleChat: vi.fn(async (_o: Record<string, unknown>) => {}) }));
+vi.mock("@/lib/agent-chats/title", () => chatTitle);
 vi.mock("@/lib/projects/chat", () => ({
   turnosParaElHistorial: mocks.turnosParaElHistorial,
   widgetsOfConversation: mocks.widgetsOfConversation,
@@ -7254,6 +7256,11 @@ describe("POST /api/agent — the person's own assistant", () => {
       const eventos = await readEvents(await pedir({}));
       expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-len");
       expect(eventos.find((e) => e.event === "turno")?.data.conversationId).toBe("c-len");
+    });
+
+    it("a person's finished turn asks for the chat's title, as Claude Code does", async () => {
+      await readEvents(await pedir({ conversationId: "c-other" }));
+      expect(chatTitle.maybeTitleChat).toHaveBeenCalledWith(expect.objectContaining({ chatId: "c-other", personText: "cambia el título", projectId: "p1" }));
     });
 
     it("an unknown or foreign conversationId answers 404 chat_not_found", async () => {

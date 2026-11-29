@@ -26,6 +26,7 @@ import { isSpaceData } from "@/lib/space/types";
 import { ASK_LEN_DECLARATION } from "@/lib/assistants/ask-len";
 import { resolveChat, touchChat } from "@/lib/agent-chats/store";
 import { otherChatWorkingLine } from "@/lib/agent-chats/concurrency";
+import { maybeTitleChat } from "@/lib/agent-chats/title";
 import { CREATE_ASSISTANT } from "@/lib/assistants/create-tool";
 import { assistantsEnabled } from "@/lib/assistants/enabled";
 import { projectsOfAssistant, startedProjectsOf, startedTitleOf, titlesOf, type ServedProject, type StartedProject } from "@/lib/assistants/projects";
@@ -3337,6 +3338,11 @@ async function correrTurno(
         try {
           const personStartedItHere = !programadaDelTurno && proyectoDelChat === projectId;
           const endedWhole = finDelTurno === "completed" && !detenido && !asistenteBorrado && !marcaDelTurno && !compactedThisTurn;
+          // THE CHAT'S TITLE (spec local 2026-11-28-varios-chats-como-claude-code): after a person's turn that ended, as
+          // Claude Code titles a session — off the turn's path, never awaited; the chat's own rules say whether to ask.
+          if (loEscribioUnaPersona && finDelTurno === "completed" && !detenido && prompt.trim()) {
+            void maybeTitleChat({ chatId: charlaDelTurno, ownerId: userId, personText: prompt, projectId: proyectoDelChat, memberId: miembro ? quien : null });
+          }
           if (idleSummaryEnabled() && personStartedItHere && endedWhole && result.transcripcion?.length) {
             // What the turn LAST sent, as Claude Code's idle compaction forks on its last request: the loop
             // drops the oldest screenshots from its own messages when the conversation passes the limit, and
