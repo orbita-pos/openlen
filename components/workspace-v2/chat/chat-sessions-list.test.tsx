@@ -48,7 +48,7 @@ function lista(o: Partial<Parameters<typeof ChatSessionsList>[0]> = {}) {
   };
   return { host: montar(<ChatSessionsList {...props} />), props };
 }
-const filas = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("[data-chat-row]")];
+const filas = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("[data-chat-session-row]")];
 const teclear = (input: HTMLInputElement, valor: string, tecla: string) =>
   act(() => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -62,7 +62,7 @@ describe("ChatSessionsList", () => {
     const { host } = lista();
     const primero = host.querySelector("button");
     expect(primero?.getAttribute("data-chat-new")).toBe("");
-    expect(filas(host).map((f) => f.getAttribute("data-chat-row"))).toEqual(["a", "b"]);
+    expect(filas(host).map((f) => f.getAttribute("data-chat-session-row"))).toEqual(["a", "b"]);
     expect(filas(host)[0]!.querySelector("[aria-current='true']")).not.toBeNull();
     expect(filas(host)[1]!.textContent).toContain("chats.untitled");
   });

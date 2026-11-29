@@ -99,7 +99,7 @@ function ChatRow({
 
   if (editing) {
     return (
-      <li data-chat-row={session.id} className="px-1 py-0.5">
+      <li data-chat-session-row={session.id} className="px-1 py-0.5">
         <input
           autoFocus
           value={draft}
@@ -123,7 +123,7 @@ function ChatRow({
   }
 
   return (
-    <li data-chat-row={session.id} className="group relative">
+    <li data-chat-session-row={session.id} className="group relative">
       <div className={`flex items-center gap-1 rounded-lg ${current ? "bg-elev" : "hover:bg-elev"}`}>
         <button
           type="button"
