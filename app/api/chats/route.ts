@@ -49,7 +49,9 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   if (!body.success) return json({ error: "invalid_body" }, 400);
   const owner = await chatOwnerForRequest(personId, "assistantId" in body.data ? { assistantId: body.data.assistantId } : { projectId: body.data.projectId }, "editar");
   if (!owner) return json({ error: "not_found" }, 404);
-  const chat = await createChat(owner, { createdBy: personId, byPerson: true });
+  // Not the fallback yet: nobody wrote in it. The client keeps its id; its first message marks it (`touchChat` "person"),
+  // as a Claude Code session counts from its first message. Marking it here made a reload open an empty chat.
+  const chat = await createChat(owner, { createdBy: personId, byPerson: false });
   return json({ id: chat.id }, 201);
 });
 

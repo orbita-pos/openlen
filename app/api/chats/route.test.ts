@@ -45,8 +45,8 @@ vi.mock("@/lib/agent-chats/store", async (orig) => {
       Object.values(m.CHATS)
         .filter((c) => c.projectId === owner.projectId && c.assistantId === owner.assistantId)
         .sort((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime()),
-    createChat: async (owner: { projectId: string; assistantId: string | null }) => {
-      const c = { id: `new-${Object.keys(m.CHATS).length}`, ...owner, title: "", customTitle: null, createdAt: new Date(), lastActiveAt: new Date() };
+    createChat: async (owner: { projectId: string; assistantId: string | null }, opts: { byPerson: boolean }) => {
+      const c = { id: `new-${Object.keys(m.CHATS).length}`, ...owner, title: "", customTitle: null, createdAt: new Date(), lastActiveAt: new Date(), byPerson: opts.byPerson };
       m.CHATS[c.id] = c;
       return c;
     },
@@ -112,6 +112,11 @@ describe("/api/chats", () => {
     expect(m.CHATS[id]).toMatchObject({ projectId: "p1", assistantId: null });
     const her = (await (await POST(req("/api/chats", { method: "POST", body: JSON.stringify({ assistantId: "a1" }) }))).json()) as { id: string };
     expect(m.CHATS[her.id]).toMatchObject({ projectId: "home", assistantId: "a1" });
+  });
+
+  it("✎'s chat is not the fallback until a person writes in it (found with real turns: a reload opened it empty)", async () => {
+    const { id } = (await (await POST(req("/api/chats", { method: "POST", body: JSON.stringify({ projectId: "p1" }) }))).json()) as { id: string };
+    expect(m.CHATS[id]).toMatchObject({ byPerson: false });
   });
 
   it('PATCH renames, "" clears', async () => {
