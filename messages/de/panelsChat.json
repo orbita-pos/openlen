@@ -156,7 +156,8 @@
       "theme-development": "Ein Arbeitsbereich-Design erstellen, ändern, installieren oder anwenden",
       "tool-development": "Dieses Tool bauen, ändern, installieren oder prüfen",
       "tool-suggestions": "Ein Werkzeug für dein OpenLen vorschlagen",
-      "verify": "Im Browser prüfen, ob das Geänderte funktioniert"
+      "verify": "Im Browser prüfen, ob das Geänderte funktioniert",
+      "btw": "Eine Zwischenfrage stellen, ohne den Chat zu unterbrechen"
     },
     "fileLimit": "Bis zu 4 Dateien pro Nachricht.",
     "fileTooBig": "Diese Datei ist größer als 20 MB.",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name} konnte nicht hochgeladen werden. Versuch es noch einmal.",
     "pointLabel": "Zeigen",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "Für große Projekte, komplexe Apps und 3D. Ab dem Max-Tarif enthalten — zum Upgrade klicken"
+    "modeDynamisUpgradeDesc": "Für große Projekte, komplexe Apps und 3D. Ab dem Max-Tarif enthalten — zum Upgrade klicken",
+    "removeQuote": "Zitat entfernen"
   },
   "equipo": {
     "paraLen": "An Len",
@@ -1121,5 +1123,24 @@
     "working": "Arbeitet",
     "hide": "Chats ausblenden",
     "show": "Chats einblenden"
+  },
+  "selection": {
+    "quote": "Zitieren",
+    "sideQuestion": "Zwischenfrage"
+  },
+  "sideQuestion": {
+    "title": "Zwischenfrage",
+    "doesNotInterrupt": "Unterbricht {name} nicht",
+    "noToolsHint": "Außerhalb des Hauptchats · schreibgeschützt",
+    "placeholder": "Kurze Zwischenfrage stellen…",
+    "followUpPlaceholder": "Nachfrage stellen…",
+    "ask": "Zwischenfrage stellen",
+    "answering": "Antwortet…",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "fork": "In neuem Chat fortsetzen",
+    "forking": "Verzweige…",
+    "clear": "Zwischenfragen löschen",
+    "close": "Schließen"
   }
 }

@@ -156,7 +156,8 @@
       "theme-development": "작업 공간 테마를 만들고, 바꾸고, 설치하거나 적용하기",
       "tool-development": "이 도구를 만들고, 바꾸고, 설치하고, 확인하기",
       "tool-suggestions": "OpenLen에서 쓸 도구 제안하기",
-      "verify": "바뀐 부분이 작동하는지 브라우저에서 확인"
+      "verify": "바뀐 부분이 작동하는지 브라우저에서 확인",
+      "btw": "대화를 중단하지 않고 부가 질문하기"
     },
     "fileLimit": "메시지당 파일은 4개까지예요.",
     "fileTooBig": "그 파일은 20MB를 넘어요.",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name}을(를) 올리지 못했어요. 다시 시도해 주세요.",
     "pointLabel": "가리키기",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "대규모 작업, 복잡한 앱 및 3D용. Max 플랜부터 포함 — 클릭하여 업그레이드"
+    "modeDynamisUpgradeDesc": "대규모 작업, 복잡한 앱 및 3D용. Max 플랜부터 포함 — 클릭하여 업그레이드",
+    "removeQuote": "인용 제거"
   },
   "equipo": {
     "paraLen": "Len에게",
@@ -1121,5 +1123,24 @@
     "working": "작업 중",
     "hide": "채팅 숨기기",
     "show": "채팅 보기"
+  },
+  "selection": {
+    "quote": "인용",
+    "sideQuestion": "부가 질문"
+  },
+  "sideQuestion": {
+    "title": "부가 질문",
+    "doesNotInterrupt": "{name}의 작업을 중단하지 않음",
+    "noToolsHint": "메인 대화 외부 · 읽기 전용",
+    "placeholder": "간단한 부가 질문을 입력하세요…",
+    "followUpPlaceholder": "이어서 질문하기…",
+    "ask": "부가 질문 보내기",
+    "answering": "답변 중…",
+    "copy": "복사",
+    "copied": "복사됨",
+    "fork": "새 채팅에서 이어가기",
+    "forking": "분기 중…",
+    "clear": "부가 질문 비우기",
+    "close": "닫기"
   }
 }

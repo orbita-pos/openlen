@@ -74,6 +74,15 @@ import { activityOf } from "../assistant/activity";
 import { AssistantFigure } from "../assistant/figure";
 import { LiveFigure } from "../assistant/live-figure";
 import { tintStyle } from "@/lib/figure/tint";
+import {
+  MAX_QUOTES,
+  formatQuotedText,
+  normalizeQuoteSnippet,
+  parseBtwCommand,
+} from "@/lib/agent/side-question";
+import { SelectionToolbar } from "./selection-toolbar";
+import { SideQuestionPanel } from "./side-question-panel";
+import { useSideQuestion, type SideQuoteItem } from "./use-side-question";
 
 export interface NewChatPanelProps {
   flatProjectId?: string;
@@ -256,6 +265,7 @@ function AgentChatView({
   const toast = useToast();
   // UN PDF EN EL CHAT (26/10): se elige, se sube y queda como ficha; Len lo lee con Read.
   const pdfInput = useRef<HTMLInputElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   // SKILLS (spec local 2026-10-26-len-skills): what the `/` menu offers, asked once per project.
   const [skills, setSkills] = useState<readonly MenuSkill[]>([]);
   useEffect(() => {
@@ -270,6 +280,14 @@ function AgentChatView({
       vivo = false;
     };
   }, [projectId]);
+  const skillsWithCommands = useMemo<readonly MenuSkill[]>(() => {
+    if (soloLectura) return skills;
+    if (skills.some((s) => s.name === "btw")) return skills;
+    return [
+      ...skills,
+      { name: "btw", description: t("composer.skillDescriptions.btw"), scope: "bundled" },
+    ];
+  }, [skills, soloLectura, t]);
   // `@Len` DESDE UN HILO DEL CÓDIGO: el servidor ya empezó el turno; aquí se
   // pinta en marcha y se sigue (lib/workspace-v2/turnos-del-hilo.ts).
   const turnoDelHilo = useSyncExternalStore(
@@ -295,6 +313,30 @@ function AgentChatView({
     ...(assistant ? { assistantId: assistant.id } : {}),
     conversationId: chats.open.id,
     onConversation: chats.adopt,
+  });
+  const quoteSeq = useRef(0);
+  const [quotes, setQuotes] = useState<readonly SideQuoteItem[]>([]);
+  const addQuote = useCallback(
+    (rawSnippet: string) => {
+      const snippet = normalizeQuoteSnippet(rawSnippet);
+      if (!snippet) return;
+      setQuotes((prev) => [...prev, { id: ++quoteSeq.current, text: snippet }].slice(-MAX_QUOTES));
+      queueMicrotask(() => chat.taRef.current?.focus());
+    },
+    [chat.taRef],
+  );
+  const removeQuote = useCallback((id: number) => {
+    setQuotes((prev) => prev.filter((q) => q.id !== id));
+  }, []);
+  const sideQuestion = useSideQuestion({
+    projectId,
+    conversationId: chats.open.id,
+    ...(assistant ? { assistantId: assistant.id } : {}),
+    page: flatProjectPage,
+    effort: chat.esfuerzo,
+    mode: chat.mode,
+    onAdoptConversation: chats.adopt,
+    onOpenForkedChat: chats.openChat,
   });
   const { seguirTurnoDelHilo } = chat;
   // DROP, PASTE OR PICK (spec local 2026-10-27-chat-drop-and-images): every way in uploads the same way.
@@ -506,7 +548,7 @@ function AgentChatView({
   useEffect(() => {
     if (equipo.compartido && aLaVista) marcarVisto();
   }, [equipo.compartido, aLaVista, marcarVisto]);
-  const enviarAlEquipo = async (): Promise<boolean> => {
+  const enviarAlEquipo = async (textoAEnviar: string, onEnviado?: () => void): Promise<boolean> => {
     if (destino.tipo !== "personas") return false;
     if (enviandoEquipoRef.current) return true;
     enviandoEquipoRef.current = true;
@@ -519,7 +561,7 @@ function AgentChatView({
         body: JSON.stringify({
           // The team's message goes in the OPEN chat (spec local 2026-11-28-varios-chats-como-claude-code).
           ...(chats.open.id ? { conversationId: chats.open.id } : {}),
-          texto: chat.draft,
+          texto: textoAEnviar,
           menciones: destino.personas.map((p) => p.userId),
           idioma: document.documentElement.lang || undefined,
           // La foto adjunta viaja con el mensaje, como un adjunto en Slack.
@@ -530,6 +572,7 @@ function AgentChatView({
         setErrorEquipo(true);
         return true;
       }
+      onEnviado?.();
       chat.setDraft("");
       // A message to people carries its mentions as their labels, nothing more (spec §6.1).
       chat.setMentions([]);
@@ -544,12 +587,27 @@ function AgentChatView({
     }
   };
   const enviar = async () => {
+    const btw = !soloLectura ? parseBtwCommand(chat.draft) : null;
+    if (btw !== null) {
+      const quoteTexts = quotes.map((q) => q.text);
+      chat.setDraft("");
+      if (quoteTexts.length > 0) setQuotes([]);
+      if (btw.question) {
+        void sideQuestion.ask(btw.question, quoteTexts);
+      } else {
+        sideQuestion.openPanel(quoteTexts);
+      }
+      return;
+    }
+    const hasQuotes = quotes.length > 0;
+    const textoConCitas = hasQuotes ? formatQuotedText(quotes.map((q) => q.text), chat.draft) : chat.draft;
+    const clearQuotes = hasQuotes ? () => setQuotes([]) : undefined;
     if (equipo.compartido) {
       if (!permitido(destino, equipo.puedeLen)) return;
-      if (await enviarAlEquipo()) return;
+      if (await enviarAlEquipo(textoConCitas, clearQuotes)) return;
     }
     // What the visuals shared goes with it, from the chat itself (spec local 2026-11-22-visuales-de-verdad).
-    chat.submit();
+    chat.submit(hasQuotes ? textoConCitas : undefined, clearQuotes);
   };
   // Los mensajes entre personas no son turnos: la pregunta de Len la contesta
   // su turno siguiente, no lo que se digan dos personas en medio.
@@ -569,6 +627,7 @@ function AgentChatView({
 
   const chatColumn = (
     <div
+      ref={panelRef}
       className={`nc relative flex h-full min-h-0 flex-col bg-side ${flotante && !sidebarShown ? "rounded-[22px]" : ""} ${assistant ? "assistant-tint" : ""}`}
       // Her color tints her chat (§2.4): her owner's bubbles, the send button and this header (tokens.css).
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
@@ -703,6 +762,17 @@ function AgentChatView({
           )
         )}
       </div>
+      {!plegado && (!soloLectura || equipo.compartido) && (
+        <SelectionToolbar
+          panelRef={panelRef}
+          scrollRef={chat.scrollRef}
+          quoteLabel={t("selection.quote")}
+          sideQuestionLabel={t("selection.sideQuestion")}
+          allowSideQuestion={!soloLectura}
+          onQuote={addQuote}
+          onSideQuestion={(snippet) => sideQuestion.openPanel([snippet])}
+        />
+      )}
       <div className={`relative z-[2] shrink-0 ${flotante ? "px-2 pb-1 pt-0.5" : centered ? `${CENTERED_PADDING} pb-4 pt-1` : "px-3 pb-3 pt-1"}`}>
         {(!plegado || avisoPendiente) && (
           <LiveBar
@@ -723,13 +793,29 @@ function AgentChatView({
             onClear={() => void chat.clearGoal()}
           />
         )}
+        {!soloLectura && (
+          <SideQuestionPanel
+            state={sideQuestion.state}
+            mainBusy={chat.busy}
+            speakerName={assistant ? assistant.name : "Len"}
+            onChangeDraft={sideQuestion.setDraft}
+            onRemoveQuote={sideQuestion.removeQuote}
+            onAsk={() => void sideQuestion.ask()}
+            onStop={sideQuestion.stop}
+            onClearHistory={sideQuestion.clearHistory}
+            onFork={() => void sideQuestion.forkToChat()}
+            onClose={sideQuestion.closePanel}
+          />
+        )}
         {soloLectura && !equipo.compartido ? (
           <p className="m-3 rounded-xl border bd bg-elev px-3 py-2.5 text-[12.5px] fg-muted" data-solo-lectura="">
             {t("composer.soloLectura")}
           </p>
         ) : (
           <ChatComposer
-            skills={skills}
+            skills={skillsWithCommands}
+            quotes={quotes}
+            onRemoveQuote={removeQuote}
             value={chat.draft}
             onChange={chat.setDraft}
             onSubmit={() => void enviar()}

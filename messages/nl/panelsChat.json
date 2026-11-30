@@ -156,7 +156,8 @@
       "theme-development": "Een werkruimtethema maken, wijzigen, installeren of toepassen",
       "tool-development": "Deze tool bouwen, wijzigen, installeren of controleren",
       "tool-suggestions": "Een tool voor je OpenLen voorstellen",
-      "verify": "In een browser controleren of wat veranderd is werkt"
+      "verify": "In een browser controleren of wat veranderd is werkt",
+      "btw": "Stel een zijvraag zonder de chat te onderbreken"
     },
     "fileLimit": "Maximaal 4 bestanden per bericht.",
     "fileTooBig": "Dat bestand is groter dan 20 MB.",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name} kon niet worden geüpload. Probeer het opnieuw.",
     "pointLabel": "Aanwijzen",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "Voor grote projecten, complexe apps en 3D. Inbegrepen vanaf Max — klik om te upgraden"
+    "modeDynamisUpgradeDesc": "Voor grote projecten, complexe apps en 3D. Inbegrepen vanaf Max — klik om te upgraden",
+    "removeQuote": "Citaat verwijderen"
   },
   "equipo": {
     "paraLen": "Aan Len",
@@ -1121,5 +1123,24 @@
     "working": "Bezig",
     "hide": "Chats verbergen",
     "show": "Chats tonen"
+  },
+  "selection": {
+    "quote": "Citeren",
+    "sideQuestion": "Zijvraag"
+  },
+  "sideQuestion": {
+    "title": "Zijvraag",
+    "doesNotInterrupt": "Onderbreekt {name} niet",
+    "noToolsHint": "Buiten de hoofdchat · alleen-lezen",
+    "placeholder": "Stel een korte zijvraag…",
+    "followUpPlaceholder": "Stel een vervolgvraag…",
+    "ask": "Zijvraag stellen",
+    "answering": "Beantwoorden…",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "fork": "Verdergaan in een nieuwe chat",
+    "forking": "Aftakken…",
+    "clear": "Zijvragen wissen",
+    "close": "Sluiten"
   }
 }

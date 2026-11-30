@@ -156,7 +156,8 @@
       "theme-development": "Make, change, install or apply a workspace theme",
       "tool-development": "Build, change, install or check this tool",
       "tool-suggestions": "Propose a tool for your OpenLen",
-      "verify": "Check in a browser that what changed works"
+      "verify": "Check in a browser that what changed works",
+      "btw": "Ask a side question without interrupting the chat"
     },
     "fileLimit": "Up to 4 files per message.",
     "fileTooBig": "That file is over 20 MB.",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name} couldn't be uploaded. Try again.",
     "pointLabel": "Point",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "For big builds, complex apps, and 3D. Included on Max and Ultra — click to upgrade"
+    "modeDynamisUpgradeDesc": "For big builds, complex apps, and 3D. Included on Max and Ultra — click to upgrade",
+    "removeQuote": "Remove quote"
   },
   "equipo": {
     "paraLen": "To Len",
@@ -1121,5 +1123,24 @@
     "working": "Working",
     "hide": "Hide chats",
     "show": "Show chats"
+  },
+  "selection": {
+    "quote": "Quote",
+    "sideQuestion": "Side question"
+  },
+  "sideQuestion": {
+    "title": "Side question",
+    "doesNotInterrupt": "Doesn't interrupt {name}",
+    "noToolsHint": "Off the main chat · read-only",
+    "placeholder": "Ask a quick side question…",
+    "followUpPlaceholder": "Ask a follow-up…",
+    "ask": "Ask side question",
+    "answering": "Answering…",
+    "copy": "Copy",
+    "copied": "Copied",
+    "fork": "Continue in a new chat",
+    "forking": "Branching…",
+    "clear": "Clear side questions",
+    "close": "Close"
   }
 }

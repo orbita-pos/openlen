@@ -156,7 +156,8 @@
       "theme-development": "Criar, mudar, instalar ou aplicar um tema do espaço de trabalho",
       "tool-development": "Construir, mudar, instalar ou verificar esta ferramenta",
       "tool-suggestions": "Propor uma ferramenta para o seu OpenLen",
-      "verify": "Conferir num navegador se o que mudou funciona"
+      "verify": "Conferir num navegador se o que mudou funciona",
+      "btw": "Faça uma pergunta à parte sem interromper o chat"
     },
     "fileLimit": "Cabem 4 arquivos por mensagem.",
     "fileTooBig": "Esse arquivo passa de 20 MB.",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "Não foi possível enviar {name}. Tente de novo.",
     "pointLabel": "Apontar",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "Para grandes projetos, apps complexos e 3D. Incluído a partir do plano Max — clique para fazer upgrade"
+    "modeDynamisUpgradeDesc": "Para grandes projetos, apps complexos e 3D. Incluído a partir do plano Max — clique para fazer upgrade",
+    "removeQuote": "Remover citação"
   },
   "equipo": {
     "paraLen": "Para o Len",
@@ -1121,5 +1123,24 @@
     "working": "Trabalhando",
     "hide": "Ocultar chats",
     "show": "Mostrar chats"
+  },
+  "selection": {
+    "quote": "Citar",
+    "sideQuestion": "Pergunta à parte"
+  },
+  "sideQuestion": {
+    "title": "Pergunta à parte",
+    "doesNotInterrupt": "Não interrompe {name}",
+    "noToolsHint": "Fora do chat principal · somente leitura",
+    "placeholder": "Faça uma pergunta rápida à parte…",
+    "followUpPlaceholder": "Faça outra pergunta…",
+    "ask": "Perguntar à parte",
+    "answering": "Respondendo…",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "fork": "Continuar em um novo chat",
+    "forking": "Ramificando…",
+    "clear": "Limpar perguntas à parte",
+    "close": "Fechar"
   }
 }

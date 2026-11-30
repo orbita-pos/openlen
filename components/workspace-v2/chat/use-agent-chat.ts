@@ -2633,9 +2633,11 @@ export function useAgentChat({
   );
 
   const submit = useCallback(
-    () => {
+    (overrideText?: string, onAccepted?: () => void) => {
       if (sending || reenganche) {
-        const texto = draft.trim();
+        const rawDraft = draft.trim();
+        const texto = (overrideText ?? draft).trim();
+        if (!texto) return;
         // NO SE LIMPIA POR ADELANTADO. La primera version limpiaba la caja
         // y devolvia el texto desde un `.catch` — pero `.catch` solo salta
         // con un fallo de RED: un 404 (el turno acabo entre tu clic y la
@@ -2647,11 +2649,22 @@ export function useAgentChat({
         // texto se queda donde estaba: verlo seguir ahi es el aviso.
         void correct(texto).then((ok) => {
           // Y solo si no has seguido escribiendo mientras iba.
-          if (ok) setDraft((d) => (d.trim() === texto ? "" : d));
+          if (ok) {
+            setDraft((d) => (d.trim() === rawDraft ? "" : d));
+            onAccepted?.();
+          }
         });
         return;
       }
-      void send(draft, undefined, { comentarios });
+      const nextPrompt = overrideText ?? draft;
+      if (onAccepted) {
+        const escrito = nextPrompt.trim();
+        const canSend =
+          escrito.length <= MAX_TEXTO_ESCRITO &&
+          (escrito.length > 0 || comentarios.length > 0);
+        if (canSend) onAccepted();
+      }
+      void send(nextPrompt, undefined, { comentarios });
     },
     [comentarios, correct, draft, reenganche, send, sending],
   );

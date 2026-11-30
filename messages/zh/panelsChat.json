@@ -156,7 +156,8 @@
       "theme-development": "制作、修改、安装或应用工作区主题",
       "tool-development": "构建、修改、安装或检查这个工具",
       "tool-suggestions": "为你的 OpenLen 提议一个工具",
-      "verify": "在浏览器里检查改动是否可用"
+      "verify": "在浏览器里检查改动是否可用",
+      "btw": "在不打断当前对话的情况下顺便提问"
     },
     "fileLimit": "每条消息最多 4 个文件。",
     "fileTooBig": "该文件超过 20 MB。",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name} 上传失败，请重试。",
     "pointLabel": "指向",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "适合大型构建、复杂应用与 3D。Max 及以上方案包含 — 点击升级"
+    "modeDynamisUpgradeDesc": "适合大型构建、复杂应用与 3D。Max 及以上方案包含 — 点击升级",
+    "removeQuote": "移除引用"
   },
   "equipo": {
     "paraLen": "发给 Len",
@@ -1121,5 +1123,24 @@
     "working": "工作中",
     "hide": "隐藏聊天",
     "show": "显示聊天"
+  },
+  "selection": {
+    "quote": "引用",
+    "sideQuestion": "顺便问问"
+  },
+  "sideQuestion": {
+    "title": "顺便问问",
+    "doesNotInterrupt": "不会打断 {name}",
+    "noToolsHint": "独立于主对话 · 只读不改动",
+    "placeholder": "顺便问个简短问题…",
+    "followUpPlaceholder": "继续追问…",
+    "ask": "发送旁路提问",
+    "answering": "回答中…",
+    "copy": "复制",
+    "copied": "已复制",
+    "fork": "在新对话中继续",
+    "forking": "正在分支…",
+    "clear": "清空旁路提问",
+    "close": "关闭"
   }
 }

@@ -156,7 +156,8 @@
       "theme-development": "ワークスペースのテーマを作成・変更・インストール・適用する",
       "tool-development": "このツールを作る・変える・インストールする・確かめる",
       "tool-suggestions": "OpenLen 用のツールを提案する",
-      "verify": "変更が動くかブラウザで確認"
+      "verify": "変更が動くかブラウザで確認",
+      "btw": "チャットを中断せずに補足質問をする"
     },
     "fileLimit": "1つのメッセージに添付できるファイルは4つまでです。",
     "fileTooBig": "そのファイルは20MBを超えています。",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name} をアップロードできませんでした。もう一度お試しください。",
     "pointLabel": "指す",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "大規模な制作・複雑なアプリ・3D向け。Maxプラン以上で利用可能（クリックしてアップグレード）"
+    "modeDynamisUpgradeDesc": "大規模な制作・複雑なアプリ・3D向け。Maxプラン以上で利用可能（クリックしてアップグレード）",
+    "removeQuote": "引用を削除"
   },
   "equipo": {
     "paraLen": "Len へ",
@@ -1121,5 +1123,24 @@
     "working": "作業中",
     "hide": "チャットを隠す",
     "show": "チャットを表示"
+  },
+  "selection": {
+    "quote": "引用",
+    "sideQuestion": "補足質問"
+  },
+  "sideQuestion": {
+    "title": "補足質問",
+    "doesNotInterrupt": "{name} の作業を中断しません",
+    "noToolsHint": "メインチャット外 · 読み取り専用",
+    "placeholder": "ちょっと確認したいことを入力…",
+    "followUpPlaceholder": "続けて質問する…",
+    "ask": "補足質問を送信",
+    "answering": "回答中…",
+    "copy": "コピー",
+    "copied": "コピー済み",
+    "fork": "新しいチャットで続ける",
+    "forking": "分岐中…",
+    "clear": "補足質問をクリア",
+    "close": "閉じる"
   }
 }

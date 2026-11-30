@@ -13,12 +13,13 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { useSkillSlash, type MenuSkill } from "./skill-menu";
-import { ArrowUp, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, ListChecks, Loader, MessageSquare, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, ListChecks, Loader, MessageSquare, Plus, Quote, Square, X } from "lucide-react";
 
 import { MandoEsfuerzo } from "../panels/mando-esfuerzo";
 import { ModePicker } from "../panels/mode-picker";
 import { useMandoDesplegable } from "../use-mando-desplegable";
 import type { AgentMode } from "@/lib/agent/dynamis";
+import { parseBtwCommand } from "@/lib/agent/side-question";
 import { findSecretsInText, type FoundSecret } from "@/lib/apps/env/secret-patterns";
 import type { EsfuerzoAgente, NivelEsfuerzo } from "@/lib/agent/esfuerzo";
 import type { ComentarioDeLinea } from "@/lib/workspace-v2/comentarios-de-lineas";
@@ -92,6 +93,8 @@ export function ChatComposer({
   mentionIndex = null,
   mentions = NO_MENTIONS,
   onMentionsChange,
+  quotes = [],
+  onRemoveQuote,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -179,6 +182,9 @@ export function ChatComposer({
   mentionIndex?: MentionIndex | null;
   mentions?: readonly MentionRef[];
   onMentionsChange?: (m: MentionRef[]) => void;
+  /** QUOTED CHAT SNIPPETS («Citar»): chips above the box, formatted as `> ` blockquotes on send. */
+  quotes?: readonly { readonly id: number; readonly text: string }[];
+  onRemoveQuote?: (id: number) => void;
 }) {
   const t = useTranslations("panelsChat");
   const [plusOpen, setPlusOpen] = useState(false);
@@ -188,6 +194,8 @@ export function ChatComposer({
   // Con comentarios esperando se puede mandar sin escribir nada más.
   const hasContent = value.trim().length > 0 || comments.length > 0;
   const typed = value.trim().length > 0;
+  const isBtw = parseBtwCommand(value) !== null;
+  const sendOverrideLabel = etiquetaEnviar ?? (isBtw ? t("sideQuestion.ask") : undefined);
   const images = attachedImages ?? (attachedImage ? [attachedImage] : []);
   // A message waits for its uploads: what's still uploading would be left behind.
   const uploading = pendingUploads.length > 0;
@@ -272,8 +280,21 @@ export function ChatComposer({
             </button>
           </div>
         )}
-        {(comments.length > 0 || scopedSelection || images.length > 0 || attachedFiles.length > 0 || uploading || (planMode && onTogglePlan) || (goalChip && onToggleGoal)) && (
+        {(quotes.length > 0 || comments.length > 0 || scopedSelection || images.length > 0 || attachedFiles.length > 0 || uploading || (planMode && onTogglePlan) || (goalChip && onToggleGoal)) && (
           <div className="mb-1 flex basis-full flex-wrap gap-1.5">
+            {quotes.map((q) => (
+              <Chip
+                key={q.id}
+                title={q.text}
+                {...(onRemoveQuote ? { onRemove: () => onRemoveQuote(q.id) } : {})}
+                removeLabel={t("composer.removeQuote")}
+              >
+                <Quote size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <span data-quote-chip="" className="min-w-0 max-w-[220px] truncate fg-muted">
+                  {q.text.replace(/\s+/g, " ")}
+                </span>
+              </Chip>
+            ))}
             {/* PIEZA 7 · LA FICHA «PLAN», la de DeepSeek: está mientras dura el
                 modo plan y su ✕ lo apaga. Mientras Len trabaja no se toca (se
                 elige al mandar, como el modo y el esfuerzo). */}
@@ -536,21 +557,22 @@ export function ChatComposer({
             />
           </div>
           {/* EL BOTÓN SIGUE A LA CAJA: vacía y corriendo = ■; con texto y
-              corriendo = «Dirigir», que corrige sin parar; parado = enviar. */}
+              corriendo = «Dirigir», que corrige sin parar (salvo `/btw` o un
+              mensaje al equipo); parado = enviar. */}
           <button
             type="button"
             onClick={busy && !typed ? onStop : () => void enviar()}
             // Sending, as opposed to stopping or waiting: what her place tints with her color (tokens.css).
             data-send={hasContent && !(bloqueado && typed) && !(busy && !typed) ? "send" : "other"}
             disabled={(!busy && !hasContent) || (bloqueado && typed) || (uploading && typed)}
-            aria-label={etiquetaEnviar && typed ? etiquetaEnviar : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
-            title={etiquetaEnviar && typed ? etiquetaEnviar : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
+            aria-label={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
+            title={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
             className={`order-4 ml-1 flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] text-white transition hover:-translate-y-px disabled:translate-y-0 disabled:cursor-default ${
               bloqueado && typed
                 ? "bg-[var(--border-strong)]"
-                : busy && typed && !etiquetaEnviar
+                : busy && typed && !sendOverrideLabel
                 ? "bg-[var(--accent-strong)] px-2.5 text-[12.5px] font-semibold"
-                : busy && !(typed && etiquetaEnviar)
+                : busy && !(typed && sendOverrideLabel)
                   ? "bg-[var(--fg)] !text-[var(--bg)]"
                   : hasContent
                     ? "bg-[var(--accent-strong)]"
@@ -562,7 +584,7 @@ export function ChatComposer({
             ) : (
               <>
                 <ArrowUp size={16} />
-                {busy && !etiquetaEnviar && <span>{t("composer.steer")}</span>}
+                {busy && !sendOverrideLabel && <span>{t("composer.steer")}</span>}
               </>
             )}
           </button>

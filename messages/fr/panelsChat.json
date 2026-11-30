@@ -156,7 +156,8 @@
       "theme-development": "Créer, modifier, installer ou appliquer un thème de l'espace de travail",
       "tool-development": "Construire, modifier, installer ou vérifier cet outil",
       "tool-suggestions": "Proposer un outil pour votre OpenLen",
-      "verify": "Vérifier dans un navigateur que ce qui a changé fonctionne"
+      "verify": "Vérifier dans un navigateur que ce qui a changé fonctionne",
+      "btw": "Poser une question à part sans interrompre le chat"
     },
     "fileLimit": "4 fichiers maximum par message.",
     "fileTooBig": "Ce fichier dépasse 20 Mo.",
@@ -171,7 +172,8 @@
     "fileFailedNamed": "{name} n'a pas pu être envoyé. Réessayez.",
     "pointLabel": "Pointer",
     "modeDynamisPlanBadge": "Max",
-    "modeDynamisUpgradeDesc": "Pour les gros projets, apps complexes et 3D. Inclus dès le forfait Max — cliquer pour passer à Max"
+    "modeDynamisUpgradeDesc": "Pour les gros projets, apps complexes et 3D. Inclus dès le forfait Max — cliquer pour passer à Max",
+    "removeQuote": "Retirer la citation"
   },
   "equipo": {
     "paraLen": "À Len",
@@ -1121,5 +1123,24 @@
     "working": "En cours",
     "hide": "Masquer les chats",
     "show": "Afficher les chats"
+  },
+  "selection": {
+    "quote": "Citer",
+    "sideQuestion": "Question à part"
+  },
+  "sideQuestion": {
+    "title": "Question à part",
+    "doesNotInterrupt": "N'interrompt pas {name}",
+    "noToolsHint": "Hors du chat principal · lecture seule",
+    "placeholder": "Posez une question rapide à part…",
+    "followUpPlaceholder": "Poser une question de suivi…",
+    "ask": "Poser une question à part",
+    "answering": "Réponse en cours…",
+    "copy": "Copier",
+    "copied": "Copié",
+    "fork": "Continuer dans un nouveau chat",
+    "forking": "Création de la branche…",
+    "clear": "Effacer les questions à part",
+    "close": "Fermer"
   }
 }

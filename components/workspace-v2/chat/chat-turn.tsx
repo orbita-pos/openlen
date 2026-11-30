@@ -48,6 +48,7 @@ import { TodoListView, continueStep } from "./todo-list";
 import { ArtifactTurnCards } from "../artifacts/artifact-turn-cards";
 import { SubagentCards } from "./subagent-card";
 import { workspaceSrc } from "@/lib/files/image-paths";
+import { splitLeadingQuotes } from "@/lib/agent/side-question";
 
 const NO_TURNS: readonly CambiosDeUnTurno[] = [];
 
@@ -112,6 +113,7 @@ export function UserMessage({
   // su mensaje —su objetivo—; las siguientes, una línea.
   const ronda = roundOfTurn(escrito);
   const text = ronda ? ronda.objective : escrito;
+  const { quotes: leadingQuotes, rest: mainText } = splitLeadingQuotes(text);
   // Del servidor, `autorId` es quien lo pidió (el dueño, si NULL: lib/projects/chat.ts);
   // recién mandado desde aquí no lo lleva, y es de quien mira.
   const quien = turn.autorId ?? yo;
@@ -126,13 +128,7 @@ export function UserMessage({
           <span className="h-px flex-1 bg-[var(--border)]" />
         </div>
         {corrections.map((c, i) => (
-          <div
-            key={i}
-            className="nc-up mr-8 flex max-w-[88%] items-start gap-1.5 rounded-[16px_16px_4px_16px] border border-dashed bd-strong bg-elev px-2.5 py-1.5 text-[12.5px] fg"
-          >
-            <CornerDownRight size={13} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
-            <span className="min-w-0 whitespace-pre-wrap break-words">{c}</span>
-          </div>
+          <CorrectionBubble key={i} text={c} />
         ))}
       </div>
     );
@@ -249,20 +245,31 @@ export function UserMessage({
           )}
           {/* THE «@» MENTIONS it carried (spec local 2026-10-27): painted, and
               hovering one outlines its element on the canvas. */}
-          <span
-            onMouseOver={(e) => {
-              const el = (e.target as HTMLElement).closest('[data-mencion="elemento"]');
-              const m = el ? turn.mentions?.find((x) => x.label === el.textContent) : undefined;
-              if (m?.type === "element") highlightOnCanvas(m.label, m.target);
-            }}
-            onMouseOut={(e) => {
-              const el = (e.target as HTMLElement).closest('[data-mencion="elemento"]');
-              const m = el ? turn.mentions?.find((x) => x.label === el.textContent) : undefined;
-              if (m?.type === "element") highlightOnCanvas(m.label, null);
-            }}
-          >
-            <TextoConMenciones texto={text} gente={gente} colorDe={colorDe} etiquetas={turn.mentions?.map((m) => m.label) ?? SIN_MENCIONES} />
-          </span>
+          {leadingQuotes.map((q, qi) => (
+            <blockquote
+              key={qi}
+              data-user-quote=""
+              className="mb-1.5 border-l-2 border-[var(--accent)] pl-2.5 text-[12.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
+            >
+              {q}
+            </blockquote>
+          ))}
+          {(mainText.length > 0 || leadingQuotes.length === 0) && (
+            <span
+              onMouseOver={(e) => {
+                const el = (e.target as HTMLElement).closest('[data-mencion="elemento"]');
+                const m = el ? turn.mentions?.find((x) => x.label === el.textContent) : undefined;
+                if (m?.type === "element") highlightOnCanvas(m.label, m.target);
+              }}
+              onMouseOut={(e) => {
+                const el = (e.target as HTMLElement).closest('[data-mencion="elemento"]');
+                const m = el ? turn.mentions?.find((x) => x.label === el.textContent) : undefined;
+                if (m?.type === "element") highlightOnCanvas(m.label, null);
+              }}
+            >
+              <TextoConMenciones texto={mainText} gente={gente} colorDe={colorDe} etiquetas={turn.mentions?.map((m) => m.label) ?? SIN_MENCIONES} />
+            </span>
+          )}
         </div>
         <span
           aria-hidden
@@ -274,14 +281,31 @@ export function UserMessage({
         </span>
       </div>
       {corrections.map((c, i) => (
-        <div
-          key={i}
-          className="nc-up mr-8 flex max-w-[88%] items-start gap-1.5 rounded-[16px_16px_4px_16px] border border-dashed bd-strong bg-elev px-2.5 py-1.5 text-[12.5px] fg"
-        >
-          <CornerDownRight size={13} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
-          <span className="min-w-0 whitespace-pre-wrap break-words">{c}</span>
-        </div>
+        <CorrectionBubble key={i} text={c} />
       ))}
+    </div>
+  );
+}
+
+function CorrectionBubble({ text }: { text: string }) {
+  const { quotes, rest } = splitLeadingQuotes(text);
+  return (
+    <div className="nc-up mr-8 flex max-w-[88%] items-start gap-1.5 rounded-[16px_16px_4px_16px] border border-dashed bd-strong bg-elev px-2.5 py-1.5 text-[12.5px] fg">
+      <CornerDownRight size={13} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
+      <div className="min-w-0 flex-1">
+        {quotes.map((q, qi) => (
+          <blockquote
+            key={qi}
+            data-user-quote=""
+            className="mb-1 border-l-2 border-[var(--accent)] pl-2 text-[11.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
+          >
+            {q}
+          </blockquote>
+        ))}
+        {(rest.length > 0 || quotes.length === 0) && (
+          <span className="whitespace-pre-wrap break-words">{rest}</span>
+        )}
+      </div>
     </div>
   );
 }
