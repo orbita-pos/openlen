@@ -118,6 +118,7 @@ import { readProjectFileBytes } from "@/lib/backend/files";
 import { clearPendingIdleSummaries, filasParaElHistorialConEquipo, guardarMarcaDelTurno, lastTurnOfTheConversation, latestTodoListForChat, promoteIdleSummary, turnosParaElHistorial, widgetsOfConversation } from "@/lib/projects/chat";
 import { COLD_TRIM_MARK, isColdReturn, type ColdTrimMark } from "@/lib/agent/cold-return";
 import { armIdleSummary, cancelIdleSummary, idleSummaryDeadlineMs, idleSummaryDelayMs, idleSummaryEnabled, idleSummaryMinTokens } from "@/lib/agent/idle-summary";
+import { clearSideQuestionSnapshot, setLiveSideQuestionSnapshot, setWarmSideQuestionSnapshot } from "@/lib/agent/side-question-cache";
 import { applyScreenshotBudget } from "@/lib/agent/screenshots-in-context";
 import { idleSummaryJobFor } from "@/lib/agent/idle-summary-job";
 import { captureIdleSummaryJob } from "@/lib/agent/idle-summary-capture";
@@ -2041,6 +2042,7 @@ async function correrTurno(
       let visualesDibujados = 0;
       /** H4 · lo que vio el modelo en este turno (`AgentLoopResult.transcripcion`). */
       let transcripcionDelTurno: Message[] | null = null;
+      let messagesBeforeLoopForSideQuestion: readonly Message[] | null = null;
       /** LEN 3.1 · lo que el turno lleva visto, mientras corre (`liveTranscript`
        *  del bucle): va a la fila en curso con el avance, y la fila se queda con
        *  ello si el proceso muere antes de cerrar. */
@@ -2777,6 +2779,17 @@ async function correrTurno(
         // THE IDLE SUMMARY: what this turn is given, before the loop adds to it. With the turn's own transcript
         // behind, it is the request the provider will have cached when the turn ends (pinned in loop.test.ts).
         const messagesBeforeLoop = [...messages];
+        messagesBeforeLoopForSideQuestion = messagesBeforeLoop;
+        if (!creacionDelTurno && proyectoDelChat === projectId) {
+          setLiveSideQuestionSnapshot(charlaDelTurno, {
+            projectId,
+            brain: { tools, requestId: projectId, esfuerzoDelTurno, esfuerzoDelUsuario, mode },
+            getMessagesBeforeLoop: () => messagesBeforeLoop,
+            getLiveTranscript: () => readLiveTranscript?.() ?? [],
+            getPlanActive: () => planActivo,
+            getProvider: () => brain.lastProvider(),
+          });
+        }
         const result = creacionDelTurno
           ? await hostToolCreation(creacionDelTurno)
           : await runAgentLoop({
@@ -3491,6 +3504,19 @@ async function correrTurno(
         // EL TURNO SE CIERRA PASE LO QUE PASE. Si no, su fila se queda con la
         // correccion que nadie leera y ocupando sitio en el mapa.
         cerrarTurno(turnoId);
+        if (proyectoDelChat === projectId) {
+          if (rowWritten && transcripcionDelTurno?.length && !compactedThisTurn && !asistenteBorrado && messagesBeforeLoopForSideQuestion) {
+            setWarmSideQuestionSnapshot(charlaDelTurno, {
+              projectId,
+              brain: { tools, requestId: projectId, esfuerzoDelTurno, esfuerzoDelUsuario, mode },
+              messages: applyScreenshotBudget([...messagesBeforeLoopForSideQuestion, ...transcripcionDelTurno]),
+              planActive: planActivo,
+              provider: brain.lastProvider(),
+            });
+          } else {
+            clearSideQuestionSnapshot(charlaDelTurno);
+          }
+        }
         // LEN'S SUBAGENTS: a notice that arrived after this turn's last look goes on in a server turn — right after
         // `cerrarTurno`, so a child settling from now on sees no live turn and launches it itself.
         if (subagentsOn && hasNotices(noticeKey) && !hayTurnoVivoEnElChat(charlaDelTurno) && !noticeTurnPending(noticeKey)) {

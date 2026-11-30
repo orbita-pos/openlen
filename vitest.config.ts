@@ -1007,6 +1007,9 @@ export default defineConfig({
       "lib/workspace-v2/upload-photos.test.ts",
       "lib/projects/escritores-de-data.test.ts",
       "lib/notifications/**/*.test.ts",
+      // Side questions (/btw + selection «Pregunta aparte») and quotes. LISTA BLANCA.
+      "lib/agent/side-question.test.ts",
+      "app/api/agent/side-question/route.test.ts",
     ],
     exclude: [
       "node_modules/**",
