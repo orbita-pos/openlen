@@ -7,7 +7,7 @@
  * transcript and cache are never touched (`skipTranscript`).
  */
 import type { Message } from "@/lib/ai-gateway";
-import { TOOL_OUTCOME_UNKNOWN } from "@/lib/agent/loop";
+import { TOOL_OUTCOME_UNKNOWN } from "@/lib/agent/tool-outcome-constants";
 
 export const MAX_QUOTE_CHARS = 2_000;
 export const MAX_QUOTES = 5;

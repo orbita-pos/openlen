@@ -23,6 +23,7 @@ import { NuevosDiagnosticos, redactarDiagnosticos, type Diagnostico } from "@/li
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS, isConcurrencySafe } from "@/lib/agent/tool-concurrency";
 import { ASK_USER_QUESTION, CONNECT_EMAIL_DOMAIN, REQUEST_SECRETS, asksTheOwner, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { NO_SUCH_TOOL, currentToolName } from "@/lib/agent/tool-renames";
+import { TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN } from "@/lib/agent/tool-outcome-constants";
 import { ENTER_PLAN_MODE, EXIT_PLAN_MODE } from "@/lib/agent/plan-mode";
 import { TODO_WRITE, nearCapNotice, todoCapFacts, todoReminder, type TodoItem } from "@/lib/agent/todo-list";
 import { summarizeBatch, type ToolOutcomeSummary } from "@/lib/agent/telemetry/step-signals";
@@ -989,14 +990,7 @@ const GUARDAR_YA_CHOCO =
  *  MIT). Así la transcripción queda con cada llamada y su respuesta. */
 export const TOOL_ABORTED_BEFORE_DISPATCH = "tool call aborted before dispatch";
 
-/** A6 de Len 3.1 · lo que reciben las llamadas sin respuesta cuando un paso
- *  falla: los textos de DeepSeek (`packages/core/session/README.md`,
- *  `failed-step-tool-results`, MIT). La empezada pudo tener efecto; la otra no
- *  llegó a empezar. */
-export const TOOL_OUTCOME_UNKNOWN =
-  "The tool call was interrupted after it was recorded, but no result was durably recorded. Its outcome is unknown. Decide whether to retry from the tool semantics: retry only if the operation is read-only or idempotent; if it may have side effects, first verify external state or ask the user. Do not retry blindly.";
-export const TOOL_NOT_STARTED =
-  "The tool call was interrupted before the Harness recorded it as started. Retry it if it is still needed.";
+export { TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN };
 
 /** Plan Ruta 98 % (P4b), reviewed: how many steps of ONE turn may go out with the effort unlocked after a stall. The
  *  unlock is a request parameter, not a message, so the cache prefix is untouched; the cap keeps a model that is
