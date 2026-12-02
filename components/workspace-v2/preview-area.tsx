@@ -57,7 +57,7 @@ import { injectSectionReorder } from "./use-section-reorder";
 import { injectSectionSelect } from "./use-section-select";
 import { buildUntrustedSrcDoc } from "./preview-prelude";
 import { PageBuildingLoader } from "./page-building-loader";
-import { AppBirthWorkshop } from "./app-birth-workshop";
+import { AppBirthMinimalGrid } from "./app-birth-calm";
 import type { AppBirthView } from "./use-app-birth";
 import { ScanOverlay } from "./scan-overlay";
 import { resaltarController } from "@/lib/workspace-v2/resaltar-controller";
@@ -1283,7 +1283,7 @@ export function PreviewArea({
             className="absolute inset-0 z-30 transition-opacity duration-[400ms]"
             style={{ opacity: appBirth.leaving ? 0 : 1 }}
           >
-            <AppBirthWorkshop
+            <AppBirthMinimalGrid
               view={appBirth.view}
               finished={appBirth.finished}
               appName={appName}
