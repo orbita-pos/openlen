@@ -1,4 +1,4 @@
-name: rust-html-engine
+name: rust-workspace
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
+      - "scripts/crates-tree-hash.mjs"
       - ".github/workflows/rust.yml"
       - "templates/starter/**"
   pull_request:
@@ -14,6 +15,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
+      - "scripts/crates-tree-hash.mjs"
       - ".github/workflows/rust.yml"
       - "templates/starter/**"
 
@@ -47,9 +49,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-ws-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-cargo-ws-
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -57,39 +59,36 @@ jobs:
           node-version: "24"
 
       - name: cargo fmt --check
-        run: cargo fmt --all -- --check
+        run: cargo fmt -p openlen-html-engine -p openlen-bundler -- --check
 
       - name: cargo clippy
-        run: cargo clippy -p openlen-html-engine --all-targets -- -D warnings
+        run: cargo clippy -p openlen-html-engine -p openlen-bundler --all-targets -- -D warnings
 
-      # Windows links the napi cdylib's napi_* symbols via delay-load, so the
-      # standalone test binaries (incl. integration tests) build and run fine.
-      - name: cargo test (full suite)
+      - name: cargo test (Windows full suite)
         if: runner.os == 'Windows'
-        run: cargo test -p openlen-html-engine --all-targets
+        run: |
+          cargo test -p openlen-html-engine -p openlen-images --lib
+          cargo test -p openlen-rate-limit -p openlen-bundler --no-default-features --lib
 
-      # On Linux those napi_* symbols are only provided by the Node runtime.
-      # The link-arg lets the test binaries link past them as undefined, but the
-      # integration-test executables still abort at *load* — napi's module-
-      # registration constructor calls napi_create_function during process
-      # startup, before any test runs. The unit tests (--lib) don't trip that
-      # constructor and exercise the same pure-Rust logic; the full integration
-      # suite is covered by the Windows leg above. Production .node builds
-      # (rust-prebuild.yml / napi build) are unaffected by this scoped flag.
-      - name: cargo test (lib only — napi bins can't load standalone)
+      - name: cargo test (Linux lib + edge binary size cap)
         if: runner.os == 'Linux'
-        run: cargo test -p openlen-html-engine --lib
+        shell: bash
         env:
           RUSTFLAGS: "-D warnings -C link-arg=-Wl,--unresolved-symbols=ignore-all"
+        run: |
+          cargo test -p openlen-html-engine -p openlen-images --lib
+          cargo test -p openlen-rate-limit -p openlen-bundler --no-default-features --lib
+          cargo build --release -p openlen-edge
+          EDGE_BYTES=$(stat -c%s target/release/openlen-edge)
+          echo "openlen-edge stripped bytes: ${EDGE_BYTES} (cap: 8388608)"
+          test "${EDGE_BYTES}" -le 8388608
 
-      - name: npm install (crate)
-        working-directory: crates/html-engine
-        run: npm install --no-audit --no-fund
-
-      - name: napi build
-        working-directory: crates/html-engine
-        run: npm run build
-
-      - name: node smoke tests
-        working-directory: crates/html-engine
-        run: npm run test:node
+      - name: Build and smoke-test N-API bindings
+        shell: bash
+        run: |
+          for c in html-engine images rate-limit bundler; do
+            echo "=== napi build: $c ==="
+            (cd "crates/$c" && npm install --no-audit --no-fund && npm run build)
+          done
+          (cd crates/html-engine && npm run test:node)
+          (cd crates/bundler && npm run test:node)

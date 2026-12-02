@@ -33,14 +33,11 @@ fi
 source ~/.cargo/env
 
 TARGET_DIR="${1:-/opt/openlen-app}"
-# TRES, no cuatro: `ai-gateway` salio del repo el 2026-08-28 con Gemini.
-#
-# Esta lista y la de `deploy.ps1` son LA MISMA VERDAD escrita dos veces, y el
-# 2026-08-28 solo se barrio una: deploy.ps1 quedo con tres y esta con cuatro.
-# El despliegue del dia siguiente murio aqui, en el paso 6.5, compilando un
-# crate borrado. La prueba deploy-native-crates-contract fija LAS DOS desde
-# entonces, para que no puedan volver a separarse.
-CRATES=(html-engine images rate-limit)
+# CUATRO crates N-API: html-engine, images, rate-limit, bundler.
+# Nota: el camino normal de deploy.ps1 ya descarga los prebuilds firmados de CI
+# antes de crear el tarball (cero rustc en la caja). Este script queda como
+# valvula de escape manual con OPENLEN_BUILD_CRATES_ON_BOX=1.
+CRATES=(html-engine images rate-limit bundler)
 WORKSPACE=/root/openlen-workspace
 APP_NM="$TARGET_DIR/node_modules/@openlen"
 

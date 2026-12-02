@@ -131,6 +131,7 @@ const nextConfig = {
   serverExternalPackages: [
     "tailwindcss",
     "postcss",
+    "@openlen/bundler",
     "@openlen/html-engine",
     "@openlen/rate-limit",
     "@openlen/images",
@@ -182,9 +183,11 @@ const nextConfig = {
       ) => {
         if (!request) return callback(null);
         if (
+          request === "@openlen/bundler" ||
           request === "@openlen/html-engine" ||
           request === "@openlen/rate-limit" ||
           request === "@openlen/images" ||
+          request.endsWith("/crates/bundler/index.js") ||
           request.endsWith("/crates/html-engine/index.js") ||
           request.endsWith("/crates/rate-limit/index.js") ||
           request.endsWith("/crates/images/index.js") ||

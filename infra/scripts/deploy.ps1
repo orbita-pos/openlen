@@ -320,7 +320,7 @@ if (Test-Path $interceptionManifest) {
 # the standalone tree (EPERM without symlink privileges). Materialize the small
 # JS package wrappers explicitly; step 6.5 builds and adds the Linux .node
 # binaries before the atomic swap.
-$nativeCrates = @("html-engine", "images", "rate-limit")
+$nativeCrates = @("html-engine", "images", "rate-limit", "bundler")
 foreach ($crate in $nativeCrates) {
   $sourceDir = "crates/$crate"
   $targetDir = ".next/standalone/node_modules/@openlen/$crate"
@@ -351,6 +351,12 @@ if ($LASTEXITCODE -ne 0) { throw "migrations:bundle failed (exit $LASTEXITCODE)"
 Step 3 "Bundling the deliverables worker + preview (esbuild + trace)..."
 npm run artifacts:bundle
 if ($LASTEXITCODE -ne 0) { throw "artifacts:bundle failed (exit $LASTEXITCODE)" }
+
+if ($env:OPENLEN_BUILD_CRATES_ON_BOX -ne "1" -and $env:OPENLEN_SKIP_CRATES_REBUILD -ne "1") {
+  Step 3 "Fetching & SHA-256 verifying prebuilt Linux N-API binaries (zero on-box rustc)..."
+  node scripts/fetch-native-prebuilds.mjs --standalone-dir .next/standalone
+  if ($LASTEXITCODE -ne 0) { throw "fetch-native-prebuilds failed (exit $LASTEXITCODE)" }
+}
 
 # Never relabel reused output. A normal build receives its attestation only
 # after Next and all local standalone composition steps succeeded; skip-build
@@ -467,46 +473,24 @@ if ($env:OPENLEN_SKIP_MIGRATE -ne "1") {
   Step 6 "Skipping DB migrations (OPENLEN_SKIP_MIGRATE=1)"
 }
 
-# --- 6.5. Rebuild Rust crates on box (default ON) --------------------
-# The atomic swap in step 7 wipes /opt/openlen-app/node_modules/@openlen/*
-# every time, replacing it with the contents of the local Windows-built
-# tarball (which only has win32-x64-msvc .node binaries). Without
-# rebuilding the linux-x64-gnu .node files into the staging dir BEFORE the
-# swap, the app on the box crashes at runtime with MODULE_NOT_FOUND on
-# require('@openlen/rate-limit-linux-x64-gnu') (and all 4 crates).
+# --- 6.5. Verify prebuilt Linux crates on box (or emergency on-box build) ---
+# Default path (enterprise zero-compile): Step 3 already injected SHA-256-verified
+# linux-x64-gnu .node binaries from GitHub Releases into .next/standalone. Here we
+# verify in <1s on the Hetzner staging dir that Node loads all 4 native bindings
+# cleanly BEFORE the atomic swap — zero rustc / cargo CPU or RAM spike on prod.
 #
-# So this step must run on EVERY deploy by default. The opt-out exists
-# for the very rare case where you know the .node files are otherwise
-# preserved — but in practice it should almost never be set.
-# Cargo cache stays hot between deploys → 30-40s when nothing changed in
-# crates/, ~5 min on the first deploy of the day.
-if ($env:OPENLEN_SKIP_CRATES_REBUILD -ne "1") {
-  Step "6.5" "Rebuilding Rust crates on box (this takes ~5 min)..."
+# Emergency escape hatch: set $env:OPENLEN_BUILD_CRATES_ON_BOX = "1" to ship
+# crates/ source and run build-crates-on-box.sh on the box instead.
+if ($env:OPENLEN_BUILD_CRATES_ON_BOX -eq "1") {
+  Step "6.5" "Emergency on-box Rust crate rebuild (OPENLEN_BUILD_CRATES_ON_BOX=1)..."
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  # Ship the Rust workspace + build script to the box. PowerShell on
-  # Windows doesn't ship rsync, so we tar + scp + remote-extract — same
-  # pattern as the standalone deploy in steps 4-6.
-  # Force cwd to repo root (the script lives at infra/scripts/, ../.. = root).
   $repoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
   Set-Location $repoRoot
   $cratesTarball = "openlen-crates.tar.gz"
   if (Test-Path $cratesTarball) { Remove-Item -Force $cratesTarball }
-  # Wrap tar to opt out of strict ErrorActionPreference — tar.exe writes
-  # verbose listings + benign warnings to stderr, which $ErrorAction="Stop"
-  # treats as a script-fatal error even when the exit code is 0. Standard
-  # PowerShell pattern for native commands.
   $prevPref = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   try {
-    # --exclude node_modules y target: sin esto el tarball se lleva los
-    # node_modules de WINDOWS que hay en crates/*/ — con `napi.cmd`, `napi.ps1`
-    # y un `napi` sin bit de ejecucion. En el box se extraen, `npm install` ve
-    # que "ya esta instalado" y no reinstala, y `napi build` muere con
-    # `sh: 1: napi: Permission denied` (exit 127).
-    #
-    # Pasó de verdad (2026-08-20) y tumbó el paso 6.5 tras subir 12 MB. Excluir
-    # tambien `target` (artefactos de cargo, cientos de MB de x86_64-pc-windows
-    # que el box no puede usar) hace el tarball mas pequeno de paso.
     $tarOutput = & tar -czf $cratesTarball --exclude=node_modules --exclude=target Cargo.toml Cargo.lock crates 2>&1
     $tarExit = $LASTEXITCODE
   } finally {
@@ -522,31 +506,9 @@ if ($env:OPENLEN_SKIP_CRATES_REBUILD -ne "1") {
   if ($LASTEXITCODE -ne 0) { throw "Crates scp failed (exit $LASTEXITCODE)" }
   & scp -q "infra/scripts/build-crates-on-box.sh" "${host_}:/root/"
   if ($LASTEXITCODE -ne 0) { throw "Build script scp failed (exit $LASTEXITCODE)" }
-  # Extract the workspace + run the build script against the staging dir.
-  # The script restarts only when targeting the live dir, so passing
-  # staging here is safe — rebuild then continue to the swap in step 7.
-  # SIN COMILLAS INVERTIDAS EN ESTE BLOQUE. Es un here-string de PowerShell con
-  # comillas DOBLES, donde la comilla invertida es el caracter de ESCAPE: los
-  # comentarios de abajo llevaban `napi.cmd` y `npm install` entrecomillados asi,
-  # y PowerShell leia esa secuencia como un SALTO DE LINEA que ademas se comia la
-  # n. El comentario se partia en dos y la mitad quedaba como comando: el box
-  # respondia "bash: line 5: api.cmd: command not found" (exit 127) y el deploy
-  # moria SIEMPRE en el paso 6.5, justo antes del swap.
-  #
-  # Medido el 2026-08-23: llevaba desde el 2026-08-20 bloqueando todos los
-  # deploys — la misma fecha del /opt/openlen-app-staging huerfano que quedo en
-  # el box. Se introdujo al escribir el comentario de abajo, que explicaba OTRO
-  # fallo del mismo paso. Un comentario tumbo el deploy.
+  # SIN COMILLAS INVERTIDAS EN ESTE BLOQUE (here-string con comillas dobles).
   $cratesCmd = @"
 set -e
-# BORRAR antes de extraer, no extraer encima. Un mkdir -p + tar -xzf deja
-# intacto lo que ya hubiera: si un intento anterior subio node_modules de
-# WINDOWS (con napi.cmd y un napi sin bit de ejecucion), el tarball nuevo
-# —ya limpio— no los borra, npm install los ve y dice "ya esta instalado", y
-# napi build sigue muriendo con Permission denied.
-#
-# Pasó de verdad (2026-08-20): se arreglo el tarball y el paso 6.5 volvio a
-# fallar IGUAL, porque el residuo estaba en el box, no en el envio.
 rm -rf /root/openlen-workspace
 mkdir -p /root/openlen-workspace
 tar -xzf /root/$cratesTarball -C /root/openlen-workspace
@@ -559,12 +521,18 @@ bash /root/build-crates-on-box.sh $stagingDir
   Remove-Item -Force $cratesTarball
   $sw.Stop()
   Write-Host ("    done in {0}s" -f [math]::Round($sw.Elapsed.TotalSeconds, 1))
+} elseif ($env:OPENLEN_SKIP_CRATES_REBUILD -ne "1") {
+  Step "6.5" "Verifying prebuilt Linux N-API bindings in staging dir (zero rustc)..."
+  # SIN COMILLAS INVERTIDAS EN ESTE BLOQUE (here-string con comillas dobles).
+  $verifyNativeCmd = @"
+set -e
+node -e 'for (const c of ["html-engine","images","rate-limit","bundler"]) { require(process.argv[1] + "/node_modules/@openlen/" + c); } console.log("    all 4 native .node bindings loaded cleanly");' "$stagingDir"
+"@
+  & ssh $host_ (Sh $verifyNativeCmd)
+  if ($LASTEXITCODE -ne 0) { throw "Native prebuild verification failed on staging dir (exit $LASTEXITCODE)" }
 } else {
-  # Opt-out path. Loudly warn — this almost certainly breaks prod.
-  Step "6.5" "Skipping Rust crate rebuild (OPENLEN_SKIP_CRATES_REBUILD=1)"
-  Write-Host "  WARNING: the atomic swap wipes /opt/openlen-app/node_modules/@openlen/*/." -ForegroundColor Yellow
-  Write-Host "  Without the rebuild step, the box will have Windows .node binaries → MODULE_NOT_FOUND on require." -ForegroundColor Yellow
-  Write-Host "  This flag should almost never be set. If you set it by mistake, abort with Ctrl+C now." -ForegroundColor Yellow
+  Step "6.5" "Skipping native crate verification (OPENLEN_SKIP_CRATES_REBUILD=1)"
+  Write-Host "  WARNING: native crate prebuild & verification skipped." -ForegroundColor Yellow
   Start-Sleep -Seconds 3
 }
 

@@ -1,9 +1,10 @@
 [workspace]
-members = ["crates/html-engine", "crates/edge", "crates/rate-limit", "crates/images"]
+members = ["crates/html-engine", "crates/edge", "crates/rate-limit", "crates/images", "crates/bundler"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
+rust-version = "1.95"
 license = "AGPL-3.0-only"
 repository = "https://github.com/jesusbernalrj/inari-pages"
 
@@ -17,7 +18,7 @@ repository = "https://github.com/jesusbernalrj/inari-pages"
 # regex-removal refactor sketched in the S6 handoff Open Q #3 (~500 KiB
 # savings) — out of scope for migration session.
 [profile.release]
-lto = true
+lto = "thin"
 opt-level = 3
 codegen-units = 1
 strip = true

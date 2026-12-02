@@ -224,6 +224,7 @@
     "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
     "@neondatabase/serverless": "^1.1.0",
+    "@openlen/bundler": "file:./crates/bundler",
     "@openlen/html-engine": "file:./crates/html-engine",
     "@openlen/images": "file:./crates/images",
     "@openlen/rate-limit": "file:./crates/rate-limit",

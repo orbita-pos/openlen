@@ -1,21 +1,25 @@
-// lib/apps/bundler/bundle-app.ts — LA APP, EMPAQUETADA (plan 02), desde el hilo
-// de la app: un fichero con sus fuentes y SÓLO lo que usa del catálogo.
+// lib/apps/bundler/bundle-app.ts — LA APP, EMPAQUETADA: un fichero con sus
+// fuentes y SÓLO lo que usa del catálogo.
 //
-// Medido el 2026-10-08: el código propio de una app es el 0,5–1 % de lo que se
-// descarga; lo que pesa es el catálogo, y sacudirlo por app lo baja un 26–47 %
-// (shadcn 352 → 260 KB gzip; el esqueleto 146 → 78), de 41 descargas a 1.
-//
-// El COMPILADOR va primero y es la puerta: si `compilarCarpeta` da errores, ésos
-// son la respuesta —con su fichero y su línea, los mismos que ven Len, el lienzo
-// y la publicación—, y esbuild ni se llama. Lo que entra a esbuild son los
-// módulos ya compilados (`bundler-worker.mjs`).
-//
-// Caché por contenido (una carpeta = un paquete) y las peticiones iguales a la
-// vez comparten una: el lienzo y los ojos piden lo mismo tras cada edición.
+// Motor nativo por defecto: `@openlen/bundler` (Rust + Rolldown + OXC + Tokio,
+// en proceso, sin `child_process` ni `worker_threads`), con arnés de shadow-soak
+// y rollback instantáneo a `esbuild-wasm` vía `OPENLEN_BUNDLER_ENGINE`
+// (`rust` | `wasm` | `shadow-prefer-wasm` | `shadow-prefer-rust`).
 import { createHash } from "node:crypto";
+import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { compilarCarpeta, esFuenteCompilable, JSX_DEV_RUNTIME, type Diagnostico } from "@/lib/apps/compilador";
+import {
+  bundleAppNative,
+  bundleFunctionsNative,
+  type NapiDiagnosticMessage,
+} from "@openlen/bundler";
+import {
+  compilarCarpeta,
+  esFuenteCompilable,
+  JSX_DEV_RUNTIME,
+  type Diagnostico,
+} from "@/lib/apps/compilador";
 import { JSX_DEV_RUNTIME_MODULE } from "@/lib/apps/design/jsx-dev-runtime";
 import { catalogo, RAIZ_VENDOR, type ModoVendor } from "@/lib/apps/dependencias";
 import { npmForBundle, type NpmBundleInput } from "@/lib/apps/npm/for-bundle";
@@ -25,73 +29,289 @@ import { defaultModuleStore } from "@/lib/apps/npm/store";
 import { BUNDLER_DID_NOT_ANSWER, directorioVendor } from "@/lib/apps/servir";
 import { WorkerQueue } from "@/lib/apps/worker-queue";
 import type { AppDeProyecto } from "@/lib/projects/types";
+import { runBundlerWithShadow } from "./async-shadow";
 
-const RUTA_DEL_HILO = path.join(process.cwd(), "lib", "apps", "bundler", "bundler-worker.mjs");
+const RUTA_DEL_HILO = path.join(
+  process.cwd(),
+  "lib",
+  "apps",
+  "bundler",
+  "bundler-worker.mjs",
+);
 const TOPE_MS = 30_000;
 const CACHE_MAX = 20;
 
-// Vive en servir.ts (la entrada servida lo usa); se reexporta para quien empaqueta.
 export { BUNDLER_DID_NOT_ANSWER };
 
 export type AppBundle =
-  | { readonly ok: true; readonly js: string; readonly map: string | null; readonly bytes: number; readonly gzipBytes: number; readonly ms: number }
+  | {
+      readonly ok: true;
+      readonly js: string;
+      readonly map: string | null;
+      readonly bytes: number;
+      readonly gzipBytes: number;
+      readonly ms: number;
+    }
   | { readonly ok: false; readonly errores: readonly Diagnostico[] };
 
-/** Lo que se le pide al hilo (`bundler-worker.mjs`): la app y, desde el plan
- *  04, sus pruebas — varias entradas, módulos virtuales y simulados. */
 export type BundlerMessage = {
   readonly entries: readonly string[];
   readonly modules: Readonly<Record<string, string>>;
   readonly virtual: Readonly<Record<string, string>>;
   readonly mocked: readonly string[];
   readonly empty: readonly string[];
-  /** Especificador → su ruta pública (`/openlen/vendor/2026-11/react.js`). */
   readonly catalogFiles: Readonly<Record<string, string>>;
-  /** Prefijo de ruta pública → la carpeta del disco donde están sus ficheros. */
   readonly vendorRoots: Readonly<Record<string, string>>;
   readonly minify: boolean;
   readonly nodeEnv: string;
   readonly sourcemap: boolean;
-  /** OPEN NPM (spec 2026-10-13): what the esm lock serves; null when the app has none. */
   readonly npm?: NpmBundleInput | null;
 };
 
+export interface BundlerDiagnosticWire {
+  readonly file: string | null;
+  readonly line: number | null;
+  readonly column: number | null;
+  readonly text: string;
+}
+
 export interface BundlerOutput {
-  /** Nombre del fichero de salida (`main.js`, `main.js.map`) → su texto. */
   readonly outputs: Readonly<Record<string, string>>;
-  readonly errors: readonly { file: string | null; line: number | null; column: number | null; text: string }[];
+  readonly errors: readonly BundlerDiagnosticWire[];
   readonly ms: number;
 }
 
-const cola = new WorkerQueue<BundlerOutput>({ workerPath: RUTA_DEL_HILO, resourceLimits: { maxOldGenerationSizeMb: 1024 } });
+interface FunctionsWorkerPayload {
+  readonly kind: "functions";
+  readonly entry: string;
+  readonly sources: Readonly<Record<string, string>>;
+  readonly importMaps: Readonly<Record<string, Readonly<Record<string, string>> | null>>;
+  readonly sharedImportMap: Readonly<Record<string, string>> | null;
+  readonly catalog: unknown;
+  readonly vendorDir: string;
+  readonly runtimeFile: string;
+  readonly minify: boolean;
+}
+
+interface FunctionsBundlerOutput extends BundlerOutput {
+  readonly warnings: readonly BundlerDiagnosticWire[];
+}
+
+// Lazy WASM worker queue: never allocated when running in pure `rust` mode.
+let colaWasm: WorkerQueue<BundlerOutput> | null = null;
+function getWasmQueue(): WorkerQueue<BundlerOutput> {
+  if (!colaWasm) {
+    colaWasm = new WorkerQueue<BundlerOutput>({
+      workerPath: RUTA_DEL_HILO,
+      resourceLimits: { maxOldGenerationSizeMb: 1024 },
+    });
+  }
+  return colaWasm;
+}
+
+// Lightweight microtask + bounded-concurrency scheduler for native Rust builds.
+// Preserves `supersedes` coalescing (so rapid canvas reloads drop stale queued
+// requests from the same `lienzo:<id>`) while executing distinct projects in parallel.
+function maxNativeConcurrency(): number {
+  const raw = Number(process.env.OPENLEN_BUNDLER_CONCURRENCY);
+  if (Number.isInteger(raw) && raw >= 1 && raw <= 32) return raw;
+  return Math.max(2, Math.min(4, os.availableParallelism?.() ?? 4));
+}
+
+interface NativeTask<T> {
+  readonly supersedes?: object;
+  readonly execute: () => Promise<T | null>;
+  readonly resolve: (value: T | null) => void;
+}
+
+class NativeBundlerScheduler {
+  readonly #pending: NativeTask<unknown>[] = [];
+  #active = 0;
+  #scheduled = false;
+
+  enqueue<T>(execute: () => Promise<T | null>, supersedes?: object): Promise<T | null> {
+    return new Promise<T | null>((resolve) => {
+      if (supersedes) {
+        for (let i = this.#pending.length - 1; i >= 0; i--) {
+          if (this.#pending[i]!.supersedes !== supersedes) continue;
+          this.#pending[i]!.resolve(null);
+          this.#pending.splice(i, 1);
+        }
+      }
+      this.#pending.push({
+        ...(supersedes ? { supersedes } : {}),
+        execute: execute as () => Promise<unknown>,
+        resolve: resolve as (v: unknown) => void,
+      });
+      if (!this.#scheduled) {
+        this.#scheduled = true;
+        queueMicrotask(() => {
+          this.#scheduled = false;
+          this.#pump();
+        });
+      }
+    });
+  }
+
+  #pump(): void {
+    const cap = maxNativeConcurrency();
+    while (this.#active < cap && this.#pending.length > 0) {
+      const next = this.#pending.shift()!;
+      this.#active++;
+      next
+        .execute()
+        .then(
+          (val) => next.resolve(val),
+          () => next.resolve(null),
+        )
+        .finally(() => {
+          this.#active--;
+          this.#pump();
+        });
+    }
+  }
+
+  drain(): void {
+    for (const item of this.#pending.splice(0)) {
+      item.resolve(null);
+    }
+  }
+}
+
+const nativeScheduler = new NativeBundlerScheduler();
 const hechos = new Map<string, AppBundle>();
 const enCamino = new Map<string, Promise<AppBundle | null>>();
-/** `supersedes` de `bundleApp` (un texto) → la marca de la cola (un objeto). */
 const marcas = new Map<string, object>();
 
-/** El empaquetador, tal cual: para `bundleApp` y para las pruebas (`bundle-tests.ts`). */
-export function runBundler(m: BundlerMessage, timeoutMs: number, supersedes?: object): Promise<BundlerOutput | null> {
-  return cola.run(m, { timeoutMs, ...(supersedes ? { supersedes } : {}) });
+function normalizeDiag(d: NapiDiagnosticMessage): BundlerDiagnosticWire {
+  return {
+    file: d.file ?? null,
+    line: d.line ?? null,
+    column: d.column ?? null,
+    text: d.text,
+  };
 }
 
-/** LAS EDGE FUNCTIONS (lib/functions/bundler/) usan el MISMO hilo: un solo
- *  esbuild-wasm en memoria en la caja. Su mensaje lleva `kind: "functions"`. */
-export function runOnBundlerThread<T>(m: Record<string, unknown>, timeoutMs: number): Promise<T | null> {
-  return (cola as unknown as WorkerQueue<T>).run(m, { timeoutMs });
+async function runAppRust(
+  m: BundlerMessage,
+  timeoutMs: number,
+  supersedes?: object,
+): Promise<BundlerOutput | null> {
+  return nativeScheduler.enqueue(async () => {
+    try {
+      const out = await bundleAppNative({
+        entries: [...m.entries],
+        modules: { ...m.modules },
+        virtualModules: { ...m.virtual },
+        mocked: [...m.mocked],
+        empty: [...m.empty],
+        catalogFiles: { ...m.catalogFiles },
+        vendorRoots: { ...m.vendorRoots },
+        minify: m.minify,
+        nodeEnv: m.nodeEnv,
+        sourcemap: m.sourcemap,
+        ...(m.npm
+          ? {
+              npm: {
+                entries: { ...m.npm.entries },
+                modules: { ...m.npm.modules },
+                styles: { ...m.npm.styles },
+                urls: { ...m.npm.urls },
+              },
+            }
+          : {}),
+        timeoutMs: Math.max(1, Math.floor(timeoutMs)),
+      });
+      return {
+        outputs: out.outputs,
+        errors: out.errors.map(normalizeDiag),
+        ms: out.ms,
+      };
+    } catch {
+      return null;
+    }
+  }, supersedes);
 }
 
-// Los espacios de nombres del hilo (`bundler-worker.mjs`) salen en las rutas
-// de esbuild —`app:/src/x.js`, `virtual:hoist:/src/x.test.js`,
-// `npm:https://esm.sh/…`—, también dentro del texto del error; Len escribió
-// rutas, y es lo que lee.
-const NAMESPACE = /\b(?:app|virtual|mock|empty|vendor):(?:(?:hoist|suite):)?(?=\/)|\bnpm:(?=https?:)|\bnpm-(?:style|url):/g;
+async function runFunctionsRust(
+  m: FunctionsWorkerPayload,
+  timeoutMs: number,
+): Promise<FunctionsBundlerOutput | null> {
+  return nativeScheduler.enqueue(async () => {
+    try {
+      const out = await bundleFunctionsNative({
+        entry: m.entry,
+        sources: { ...m.sources },
+        importMapsJson: JSON.stringify(m.importMaps ?? {}),
+        sharedImportMapJson: JSON.stringify(m.sharedImportMap ?? null),
+        catalogJson: JSON.stringify(m.catalog),
+        vendorDir: m.vendorDir,
+        runtimeFile: m.runtimeFile,
+        minify: m.minify,
+        timeoutMs: Math.max(1, Math.floor(timeoutMs)),
+      });
+      return {
+        outputs: out.outputs,
+        errors: out.errors.map(normalizeDiag),
+        warnings: out.warnings.map(normalizeDiag),
+        ms: out.ms,
+      };
+    } catch {
+      return null;
+    }
+  });
+}
+
+/** El empaquetador, tal cual: para `bundleApp`, `bundleAppTests` y `compileArtifactHtml`. */
+export function runBundler(
+  m: BundlerMessage,
+  timeoutMs: number,
+  supersedes?: object,
+): Promise<BundlerOutput | null> {
+  return runBundlerWithShadow({
+    surface: "app",
+    summary: m.entries.join(","),
+    runWasm: () =>
+      getWasmQueue().run(m, {
+        timeoutMs,
+        ...(supersedes ? { supersedes } : {}),
+      }),
+    runRust: () => runAppRust(m, timeoutMs, supersedes),
+  });
+}
+
+/** LAS EDGE FUNCTIONS (`lib/functions/bundler/`) usan el mismo motor nativo (o shadow). */
+export function runOnBundlerThread<T>(
+  m: Record<string, unknown>,
+  timeoutMs: number,
+): Promise<T | null> {
+  if (m.kind === "functions") {
+    return runBundlerWithShadow({
+      surface: "functions",
+      summary: "functions",
+      runWasm: () =>
+        (getWasmQueue() as unknown as WorkerQueue<FunctionsBundlerOutput>).run(m, {
+          timeoutMs,
+        }),
+      runRust: () =>
+        runFunctionsRust(m as unknown as FunctionsWorkerPayload, timeoutMs),
+    }) as Promise<T | null>;
+  }
+  return (getWasmQueue() as unknown as WorkerQueue<T>).run(m, { timeoutMs });
+}
+
+const NAMESPACE =
+  /(?:\/__ol__\/)?\b(?:app|virtual|mock|empty|vendor):(?:(?:hoist|suite):)?(?=\/)|(?:\/__ol__\/)?\bnpm:(?=https?:)|(?:\/__ol__\/)?\bnpm-(?:style|url):|\/__ol__\//g;
 
 export function stripNamespaces(texto: string): string {
   return texto.replace(NAMESPACE, "");
 }
 
-/** Un error de esbuild como diagnóstico: su ruta (o `ruta`, si no trae) y su texto, sin espacios de nombres. */
-export function esbuildDiagnostic(e: BundlerOutput["errors"][number], ruta: string): Diagnostico {
+/** Un error del empaquetador como diagnóstico: su ruta (o `ruta`, si no trae) y su texto, sin espacios de nombres. */
+export function esbuildDiagnostic(
+  e: BundlerOutput["errors"][number],
+  ruta: string,
+): Diagnostico {
   return {
     ruta: e.file ? stripNamespaces(e.file) : ruta,
     linea: e.line,
@@ -101,10 +321,22 @@ export function esbuildDiagnostic(e: BundlerOutput["errors"][number], ruta: stri
 }
 
 function aBundle(r: BundlerOutput, entrada: string): AppBundle {
-  if (r.errors.length > 0) return { ok: false, errores: r.errors.map((e) => esbuildDiagnostic(e, entrada)) };
+  if (r.errors.length > 0) {
+    return {
+      ok: false,
+      errores: r.errors.map((e) => esbuildDiagnostic(e, entrada)),
+    };
+  }
   const nombre = path.posix.basename(entrada).replace(/\.[cm]?[jt]sx?$/, ".js");
   const js = r.outputs[nombre] ?? "";
-  return { ok: true, js, map: r.outputs[`${nombre}.map`] ?? null, bytes: Buffer.byteLength(js), gzipBytes: gzipSync(js).length, ms: r.ms };
+  return {
+    ok: true,
+    js,
+    map: r.outputs[`${nombre}.map`] ?? null,
+    bytes: Buffer.byteLength(js),
+    gzipBytes: gzipSync(js).length,
+    ms: r.ms,
+  };
 }
 
 export async function bundleApp(args: {
@@ -113,11 +345,6 @@ export async function bundleApp(args: {
   readonly entorno?: Readonly<Record<string, string>>;
   readonly modo: ModoVendor;
   readonly timeoutMs?: number;
-  /** Quién pide, si lo que pidió antes deja de importar en cuanto pide otra
-   *  cosa: el lienzo de un proyecto (`lienzo:<id>`), cuya recarga deja atrás
-   *  el iframe que esperaba. Su petición nueva SUSTITUYE (`null`) a la suya que
-   *  aún espera en la cola. Una petición sin marca —los ojos, publicar— nunca
-   *  se sustituye, ni se suma a una con marca: no puede perderla. */
   readonly supersedes?: string;
 }): Promise<AppBundle | null> {
   const { app, modo, supersedes } = args;
@@ -125,29 +352,53 @@ export async function bundleApp(args: {
     carpeta: args.carpeta,
     catalogo: app.catalogo,
     ...(args.entorno ? { entorno: args.entorno } : {}),
-    // EL MODO DISEÑO: el lienzo y los ojos saben de qué línea sale cada cosa.
     ...(modo === "desarrollo" ? { development: true } : {}),
   });
   if (compilada.errores.length > 0) return { ok: false, errores: compilada.errores };
   if (!Object.hasOwn(compilada.ficheros, app.entrada)) {
-    return { ok: false, errores: [{ ruta: app.entrada, linea: null, columna: null, mensaje: "the app's entry module does not exist" }] };
+    return {
+      ok: false,
+      errores: [
+        {
+          ruta: app.entrada,
+          linea: null,
+          columna: null,
+          mensaje: "the app's entry module does not exist",
+        },
+      ],
+    };
   }
-  // OPEN NPM (spec 2026-10-13): the lock's packages, from the cache.
-  const npm = await npmForBundle(args.carpeta, app, modo === "produccion" ? "production" : "development", { store: defaultModuleStore(), fetch });
+  const npm = await npmForBundle(
+    args.carpeta,
+    app,
+    modo === "produccion" ? "production" : "development",
+    { store: defaultModuleStore(), fetch },
+  );
   if (!npm.ok) return { ok: false, errores: npm.errores };
   const servedByEsm = new Set(npm.npm?.servedByEsm ?? []);
-  // /package.json y el lock son entradas del compilador, no módulos de la app.
   const modules = Object.fromEntries(
     Object.entries(compilada.ficheros).filter(
-      ([r]) => r !== PACKAGE_JSON_PATH && r !== ESM_LOCK_PATH && (esFuenteCompilable(r, true) || r.endsWith(".json")),
+      ([r]) =>
+        r !== PACKAGE_JSON_PATH &&
+        r !== ESM_LOCK_PATH &&
+        (esFuenteCompilable(r, true) || r.endsWith(".json")),
     ),
   );
+  const engineKey = process.env.OPENLEN_BUNDLER_ENGINE?.trim().toLowerCase() || "rust";
   const clave = createHash("sha256")
-    .update(JSON.stringify([modo, app.catalogo, app.entrada, Object.entries(modules).sort(([a], [b]) => a.localeCompare(b)), npm.key]))
+    .update(
+      JSON.stringify([
+        engineKey,
+        modo,
+        app.catalogo,
+        app.entrada,
+        Object.entries(modules).sort(([a], [b]) => a.localeCompare(b)),
+        npm.key,
+      ]),
+    )
     .digest("hex");
   const hecho = hechos.get(clave);
   if (hecho) return hecho;
-  // Con marca, se suma a una sin marca (nadie la sustituye) o a la suya.
   const claveEnCamino = supersedes ? `${clave}|${supersedes}` : clave;
   const ya = enCamino.get(clave) ?? enCamino.get(claveEnCamino);
   if (ya) return ya;
@@ -177,23 +428,24 @@ export async function bundleApp(args: {
     },
     args.timeoutMs ?? TOPE_MS,
     marca,
-  )
-    .then((r) => {
-      enCamino.delete(claveEnCamino);
-      if (!r) return null;
-      const bundle = aBundle(r, app.entrada);
-      hechos.set(clave, bundle);
-      if (hechos.size > CACHE_MAX) hechos.delete(hechos.keys().next().value!);
-      return bundle;
-    });
+  ).then((r) => {
+    enCamino.delete(claveEnCamino);
+    if (!r) return null;
+    const bundle = aBundle(r, app.entrada);
+    hechos.set(clave, bundle);
+    if (hechos.size > CACHE_MAX) hechos.delete(hechos.keys().next().value!);
+    return bundle;
+  });
   enCamino.set(claveEnCamino, promesa);
   return promesa;
 }
 
 /** Para las pruebas y el apagado. */
 export function stopBundlerWorker(): void {
-  cola.stop();
+  nativeScheduler.drain();
+  colaWasm?.stop();
 }
 
 /** NUNCA se llama: está para el trazador del standalone (como `toolchainForTracing`). */
-export const bundlerForTracing = () => import("esbuild-wasm/lib/browser.js");
+export const bundlerForTracing = () =>
+  Promise.all([import("@openlen/bundler"), import("esbuild-wasm/lib/browser.js")]);

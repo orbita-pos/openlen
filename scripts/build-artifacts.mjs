@@ -32,7 +32,10 @@ for(const id of await readdir(path.join(root,"public/app-vendor"))){
   }
 }
 const imageNativeRoot=await realpath(path.dirname(require.resolve("@openlen/images")));
-for(const name of await readdir(imageNativeRoot))if(name==="index.js"||name==="package.json"||name.endsWith(".node"))assets.push(path.relative(root,path.join(imageNativeRoot,name)));
+const bundlerNativeRoot=await realpath(path.dirname(require.resolve("@openlen/bundler")));
+for(const nativeRoot of [imageNativeRoot,bundlerNativeRoot]){
+  for(const name of await readdir(nativeRoot))if(name==="index.js"||name==="package.json"||name.endsWith(".node"))assets.push(path.relative(root,path.join(nativeRoot,name)));
+}
 const trace=await nodeFileTrace([...entries,...assets.filter(p=>/\.m?js$/.test(p)&&!p.startsWith("public/")).map(p=>path.join(root,p))],{base:root,processCwd:root,ignore:["**/.git/**","**/.env*","**/.claude/**","**/.superpowers/**","**/plans/**","**/reports/**","**/research_notes/**","**/.artifacts-private/**","**/public/**","**/.next/standalone/**"]});
 const unsupportedWarnings=[];
 for(const warning of trace.warnings){
@@ -45,14 +48,14 @@ for(const warning of trace.warnings){
   // Tailwind probes the obsolete plugin inside try/catch only to warn that
   // line-clamp is built into core. This compiler always passes plugins: [].
   const optionalTailwindProbe=/Cannot find module '@tailwindcss\/line-clamp' loaded from .*node_modules[\\/]tailwindcss[\\/]lib[\\/]util[\\/]validateConfig\.js/.test(message);
-  const otherNativePlatform=/crates[\\/]images[\\/]openlen-images\.[^'\s]+\.node/.test(message);
+  const otherNativePlatform=/(?:crates|node_modules[\\/]@openlen)[\\/](?:images|bundler)[\\/]openlen-(?:images|bundler)\.[^'\s]+\.node/.test(message);
   // d3 is read as DATA from public/artifact-vendor (adapters/dashboard/d3.ts, checked by its hash), which the
   // deploy ships with public/. The tracer only sees the folder and tries to parse its LICENSE as code.
   const vendorDataFile=/^Failed to parse .*public[\\/]artifact-vendor[\\/]/.test(message);
   if(!optionalCaptureIntegration&&!unusedCatalogDevProbe&&!optionalTailwindProbe&&!otherNativePlatform&&!vendorDataFile&&!/pg-native|bufferutil|utf-8-validate|cloudflare:sockets|__next|@openlen\//.test(message))unsupportedWarnings.push(message);
 }
 if(unsupportedWarnings.length)throw new Error(unsupportedWarnings.join("\n"));
-const files=new Set([...trace.fileList,...assets]);const links=[{relative:"node_modules/@openlen/images",actual:imageNativeRoot}],copiedPaths=new Set();let copied=0;
+const files=new Set([...trace.fileList,...assets]);const links=[{relative:"node_modules/@openlen/images",actual:imageNativeRoot},{relative:"node_modules/@openlen/bundler",actual:bundlerNativeRoot}],copiedPaths=new Set();let copied=0;
 const inside=(base,file)=>{const relative=path.relative(base,file);return relative!==""&&!relative.startsWith("..")&&!path.isAbsolute(relative);};
 const actualTarget=await realpath(target);if(!inside(root,actualTarget))throw new Error("Standalone output resolves outside the checkout");
 for(const relative of files){
