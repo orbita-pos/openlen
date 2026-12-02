@@ -127,6 +127,7 @@ export async function toolSearchPlaces(
         ...(!location && session.userLocation ? { coords: session.userLocation } : {}),
         limit,
         locale: session.uiLocale ?? "en",
+        ...(session.zonaHoraria ? { timeZone: session.zonaHoraria } : {}),
       },
       deps.turnSignal,
     );
@@ -155,6 +156,7 @@ export async function toolSearchPlaces(
     const bits: string[] = [`${idx + 1}. ${p.name}`];
     if (p.rating !== undefined) bits.push(`★ ${p.rating}${p.ratingCount ? ` (${p.ratingCount})` : ""}`);
     if (p.category) bits.push(p.category);
+    if (p.description) bits.push(p.description);
     if (p.openText) bits.push(p.openText);
     if (p.address) bits.push(p.address);
     bits.push(p.mapsUrl);

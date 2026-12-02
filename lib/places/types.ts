@@ -14,6 +14,7 @@ export interface PlaceItem {
   readonly rating?: number;
   readonly ratingCount?: number;
   readonly category?: string;
+  readonly description?: string;
   readonly address?: string;
   readonly phone?: string;
   readonly website?: string;
@@ -37,6 +38,7 @@ export interface PlacesSearchInput {
   readonly coords?: UserLocation;
   readonly limit?: number;
   readonly locale?: string;
+  readonly timeZone?: string;
 }
 
 export interface PlacesSearchResult {

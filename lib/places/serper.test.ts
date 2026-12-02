@@ -79,6 +79,36 @@ describe("sanitizeSerperPlaces", () => {
     });
     expect(places[1]!.mapsUrl).toContain("query_place_id=ChIJ_ValidPlaceId123");
   });
+
+  it("derives openState from today's Serper openingHours entry and preserves description", () => {
+    // 2026-12-02 21:00 UTC = 14:00 America/Mazatlan (UTC-7) -> inside 8 a.m.–10 p.m., outside 5 p.m.–11 p.m.
+    const nowMs = Date.parse("2026-12-02T21:00:00Z");
+    const places = sanitizeSerperPlaces(
+      {
+        places: [
+          {
+            title: "Tótem",
+            latitude: 23.2,
+            longitude: -106.42,
+            description: "Terraza en la azotea con café y cenas.",
+            openingHours: { miércoles: "8\u202fa.m.–10\u202fp.m.", jueves: "8\u202fa.m.–10\u202fp.m." },
+            cid: "1",
+          },
+          {
+            title: "Bar Nocturno",
+            latitude: 23.21,
+            longitude: -106.43,
+            openingHours: { miércoles: "5\u202fp.m.–11\u202fp.m." },
+            cid: "2",
+          },
+        ],
+      },
+      8,
+      { nowMs, timeZone: "America/Mazatlan" },
+    );
+    expect(places[0]).toMatchObject({ openState: "open", description: "Terraza en la azotea con café y cenas." });
+    expect(places[1]).toMatchObject({ openState: "closed" });
+  });
 });
 
 describe("createSerperPlacesProvider", () => {

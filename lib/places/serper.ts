@@ -21,6 +21,7 @@ interface RawSerperPlace {
   readonly ratingCount?: unknown;
   readonly type?: unknown;
   readonly types?: unknown;
+  readonly description?: unknown;
   readonly website?: unknown;
   readonly phoneNumber?: unknown;
   readonly openingHours?: unknown;
@@ -54,17 +55,94 @@ function safeUrl(v: unknown, httpsOnly: boolean): string | undefined {
   }
 }
 
-function parseOpenState(raw: RawSerperPlace): { openState?: "open" | "closed" | "unknown"; openText?: string } {
-  const text = cleanText(raw.openState, 80);
+function parseTimeMinutes(raw: string): number | null {
+  const s = raw.replace(/\u202f|\u00a0/g, " ").trim().toLowerCase();
+  const m = /^(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)?$/.exec(s);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  const mer = m[3]?.replace(/[\s.]/g, "");
+  if (h > 24 || min > 59) return null;
+  if (mer === "am") {
+    if (h === 12) h = 0;
+  } else if (mer === "pm") {
+    if (h < 12) h += 12;
+  }
+  return h * 60 + min;
+}
+
+function nowMinutesInZone(nowMs: number, timeZone?: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      ...(timeZone ? { timeZone } : {}),
+    }).formatToParts(new Date(nowMs));
+    const h = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
+    const min = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+    return h * 60 + min;
+  } catch {
+    const d = new Date(nowMs);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  }
+}
+
+function parseTodayOpeningHours(
+  openingHours: unknown,
+  nowMs: number,
+  timeZone?: string,
+): { openState?: "open" | "closed" | "unknown"; openText?: string } {
+  if (!openingHours || typeof openingHours !== "object" || Array.isArray(openingHours)) return {};
+  // Serper returns `openingHours` keyed by weekday starting with today's day first.
+  const firstVal = Object.values(openingHours as Record<string, unknown>)[0];
+  const text = cleanText(firstVal, 80);
   if (!text) return {};
-  const lower = text.toLowerCase();
-  if (/\b(?:open|abierto|abierta|ouvert|geöffnet|aperto)\b/.test(lower) && !/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower.slice(0, 12))) {
+  const norm = text.replace(/\u202f|\u00a0/g, " ").toLowerCase();
+  if (/\b(open 24 hours|abierto las 24 horas|24 hours|24 horas)\b/.test(norm)) {
     return { openState: "open", openText: text };
   }
-  if (/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower)) {
+  if (/\b(closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(norm)) {
     return { openState: "closed", openText: text };
   }
-  return { openState: "unknown", openText: text };
+  const nowMin = nowMinutesInZone(nowMs, timeZone);
+  const ranges = norm.split(",").map((s) => s.trim()).filter(Boolean);
+  let matchedAny = false;
+  for (const range of ranges) {
+    const parts = range.split(/[–—-]/).map((s) => s.trim());
+    if (parts.length !== 2) continue;
+    let startStr = parts[0]!;
+    const endStr = parts[1]!;
+    // Inherit am/pm if only the end specifies it (e.g. "9–5 pm").
+    const endMer = /(a\.?\s*m\.?|p\.?\s*m\.?)$/.exec(endStr)?.[1];
+    if (endMer && !/(a\.?\s*m\.?|p\.?\s*m\.?)$/.test(startStr)) startStr = `${startStr} ${endMer}`;
+    const start = parseTimeMinutes(startStr);
+    const end = parseTimeMinutes(endStr);
+    if (start === null || end === null) continue;
+    matchedAny = true;
+    const isOpen = end > start ? nowMin >= start && nowMin < end : nowMin >= start || nowMin < end;
+    if (isOpen) return { openState: "open", openText: text };
+  }
+  return { openState: matchedAny ? "closed" : "unknown", openText: text };
+}
+
+function parseOpenState(
+  raw: RawSerperPlace,
+  nowMs: number,
+  timeZone?: string,
+): { openState?: "open" | "closed" | "unknown"; openText?: string } {
+  const text = cleanText(raw.openState, 80);
+  if (text) {
+    const lower = text.toLowerCase();
+    if (/\b(?:open|abierto|abierta|ouvert|geöffnet|aperto)\b/.test(lower) && !/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower.slice(0, 12))) {
+      return { openState: "open", openText: text };
+    }
+    if (/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower)) {
+      return { openState: "closed", openText: text };
+    }
+    return { openState: "unknown", openText: text };
+  }
+  return parseTodayOpeningHours(raw.openingHours, nowMs, timeZone);
 }
 
 function buildMapsUrl(name: string, lat: number, lng: number, cid?: string, placeId?: string): string {
@@ -76,7 +154,12 @@ function buildMapsUrl(name: string, lat: number, lng: number, cid?: string, plac
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
-export function sanitizeSerperPlaces(resp: RawSerperResponse, limit = DEFAULT_LIMIT): PlaceItem[] {
+export function sanitizeSerperPlaces(
+  resp: RawSerperResponse,
+  limit = DEFAULT_LIMIT,
+  opts: { readonly nowMs?: number; readonly timeZone?: string } = {},
+): PlaceItem[] {
+  const nowMs = opts.nowMs ?? Date.now();
   const cap = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit)));
   const rawList = Array.isArray(resp.places) ? resp.places : [];
   const out: PlaceItem[] = [];
@@ -97,11 +180,12 @@ export function sanitizeSerperPlaces(resp: RawSerperResponse, limit = DEFAULT_LI
     const rating = typeof p.rating === "number" && Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5 ? Math.round(p.rating * 10) / 10 : undefined;
     const ratingCount = typeof p.ratingCount === "number" && Number.isFinite(p.ratingCount) && p.ratingCount >= 0 ? Math.floor(p.ratingCount) : undefined;
     const category = cleanText(p.type, 60) ?? (Array.isArray(p.types) ? cleanText(p.types[0], 60) : undefined);
+    const description = cleanText(p.description, 220);
     const address = cleanText(p.address, 180);
     const phone = cleanText(p.phoneNumber, 40);
     const website = safeUrl(p.website, false);
     const thumbnailUrl = safeUrl(p.thumbnailUrl, true);
-    const { openState, openText } = parseOpenState(p);
+    const { openState, openText } = parseOpenState(p, nowMs, opts.timeZone);
 
     out.push({
       id,
@@ -111,6 +195,7 @@ export function sanitizeSerperPlaces(resp: RawSerperResponse, limit = DEFAULT_LI
       ...(rating !== undefined ? { rating } : {}),
       ...(ratingCount !== undefined ? { ratingCount } : {}),
       ...(category ? { category } : {}),
+      ...(description ? { description } : {}),
       ...(address ? { address } : {}),
       ...(phone ? { phone } : {}),
       ...(website ? { website } : {}),
@@ -178,7 +263,7 @@ export function createSerperPlacesProvider(opts: SerperProviderOptions): PlacesP
         throw new PlacesSearchError("the place search service returned unreadable JSON");
       }
 
-      const all = sanitizeSerperPlaces(parsed, MAX_LIMIT);
+      const all = sanitizeSerperPlaces(parsed, MAX_LIMIT, { nowMs: now(), timeZone: input.timeZone });
       cache.set(key, all, now());
       return { places: all.slice(0, limit), cached: false };
     },
