@@ -71,7 +71,15 @@ describe("tick", () => {
     m.tasks.set("w", { ...m.tasks.get("w")!, scheduledAt: new Date("2026-11-02T15:03:00Z"), record: { ...m.tasks.get("w")!.record, scheduledAt: "2026-11-02T15:03:00.000Z" } as ScheduleRecord });
     expect(await tick(d)).toBe(1);
     const call = vi.mocked(d.launch).mock.calls[0]![0];
-    expect(call).toMatchObject({ userId: "member", projectId: "p1", texto: "Make the PDF", timeZone: "America/Mexico_City", locale: "es", filaId: "run-1" });
+    expect(call).toMatchObject({
+      userId: "member",
+      projectId: "p1",
+      texto: "Make the PDF",
+      timeZone: "America/Mexico_City",
+      locale: "es",
+      filaId: "run-1",
+      chat: { kind: "new", owner: { projectId: "p1", assistantId: null }, title: "PDF de resultados" },
+    });
     expect(call.framing.startsWith("[SCHEDULE REMINDER BATCH]\nThis is a scheduled message from the user\nreminders_json: ")).toBe(true);
     expect(call.origin).toEqual({ kind: "scheduled", taskId: "w", title: "PDF de resultados", occurrenceAt: "2026-11-02T15:03:00.000Z" });
     expect(m.tasks.get("w")!.scheduledAt.toISOString()).toBe("2026-11-09T15:03:00.000Z");
@@ -87,7 +95,10 @@ describe("tick", () => {
       due(m, "a1");
       const d = deps({ store: m.store }, "2026-11-02T15:04:00Z");
       expect(await tick(d)).toBe(1);
-      expect(vi.mocked(d.launch).mock.calls[0]![0]).toMatchObject({ extraBody: { assistantId: "a1" } });
+      expect(vi.mocked(d.launch).mock.calls[0]![0]).toMatchObject({
+        extraBody: { assistantId: "a1" },
+        chat: { kind: "new", owner: { projectId: "p1", assistantId: "a1" }, title: "PDF de resultados" },
+      });
       expect(d.agentOf).toHaveBeenCalledWith("a1");
     });
 
