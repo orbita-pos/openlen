@@ -100,6 +100,10 @@ export function realManageDeps(): ManageDeps {
     mount: (p, n) => mountServer(p, n, realMountDeps()),
     dropOAuth: (p, n, e) => dropSignIn(p, n, realOAuthDeps(), e),
     oauthServers: oauthStore.listConnectedServers,
+    personEmail: async (p) => {
+      const { personEmail } = await import("@/lib/tools/store");
+      return personEmail(p);
+    },
   };
 }
 

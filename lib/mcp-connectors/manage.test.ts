@@ -170,4 +170,14 @@ describe("listView", () => {
     expect(v.servers[0]).toMatchObject({ name: "linear", approved: false, status: "pending" });
     expect(v.servers[0]?.approval).toMatchObject({ server: "linear", host: "mcp.linear.example.com", version: 4, credentials: [{ name: "LINEAR", set: false, otherHosts: [] }] });
   });
+
+  it("includes curated directory entries not yet configured, and hides them when OPENLEN_MCP_OAUTH=0", async () => {
+    const text = JSON.stringify({ servers: { meshy: { transport: "streamable-http", url: "https://mcp.meshy.ai/mcp" } } });
+    const s = deps({ text, version: 1 });
+    const v = await listView("p1", { ...s.d, env: {} });
+    expect(v.directory.map((d) => d.id)).toEqual(["elevenlabs", "notion", "canva", "airtable", "stripe"]);
+    expect(v.directory[0]).toEqual({ id: "elevenlabs", name: "ElevenLabs", provider: "ElevenLabs", issuerHost: "api.us.elevenlabs.io" });
+    const off = await listView("p1", { ...s.d, env: { OPENLEN_MCP_OAUTH: "0" } });
+    expect(off.directory).toEqual([]);
+  });
 });

@@ -157,7 +157,8 @@
       "tool-development": "Deze tool bouwen, wijzigen, installeren of controleren",
       "tool-suggestions": "Een tool voor je OpenLen voorstellen",
       "verify": "In een browser controleren of wat veranderd is werkt",
-      "btw": "Stel een zijvraag zonder de chat te onderbreken"
+      "btw": "Stel een zijvraag zonder de chat te onderbreken",
+      "meshy-3d": "3D-modellen (.glb) genereren met Meshy 3D en in Three.js laden"
     },
     "fileLimit": "Maximaal 4 bestanden per bericht.",
     "fileTooBig": "Dat bestand is groter dan 20 MB.",

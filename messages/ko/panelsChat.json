@@ -157,7 +157,8 @@
       "tool-development": "이 도구를 만들고, 바꾸고, 설치하고, 확인하기",
       "tool-suggestions": "OpenLen에서 쓸 도구 제안하기",
       "verify": "바뀐 부분이 작동하는지 브라우저에서 확인",
-      "btw": "대화를 중단하지 않고 부가 질문하기"
+      "btw": "대화를 중단하지 않고 부가 질문하기",
+      "meshy-3d": "Meshy 3D로 3D 모델(.glb)을 생성하고 Three.js에 연결"
     },
     "fileLimit": "메시지당 파일은 4개까지예요.",
     "fileTooBig": "그 파일은 20MB를 넘어요.",

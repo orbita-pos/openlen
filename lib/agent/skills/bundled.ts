@@ -12,6 +12,7 @@ import path from "node:path";
 import { CARPETA_SKILLS } from "@/lib/agent/ficheros/manual";
 
 import { lenArtifactsEnabled } from "@/lib/len-artifacts/enabled";
+import { DIRECTORY } from "@/lib/mcp-connectors/directory-entries";
 import { scheduleEnabled } from "@/lib/scheduled-tasks/enabled";
 import { themesEnabled } from "@/lib/themes/enabled";
 import { GENERATED_SKILLS, type BundledContext } from "./generated";
@@ -102,6 +103,8 @@ function notOffered(ctx: BundledContext): ReadonlySet<string> {
     // THE WORKSPACE'S THEMES (spec local 2026-11-27-temas-del-workspace, §4.5): offered in a theme project; readable elsewhere.
     ...(ctx.theme ? [] : ["theme-development"]),
     ...(ctx.toolSuggestions && !ctx.tool ? [] : ["tool-suggestions"]),
+    // CURATED CONNECTOR SKILLS (spec local 2026-12-02-directorio-conectores-mcp, §5.5): offered only when the connector is active.
+    ...DIRECTORY.flatMap((d) => (d.skill && !ctx.activeDirectoryIds?.has(d.id) ? [d.skill] : [])),
   ]);
 }
 

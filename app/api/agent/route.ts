@@ -1516,7 +1516,11 @@ async function correrTurno(
       return suggestionCatalog({ installed: rows.map((r) => toInstalledToolView(r, { locale: idiomaDelCatalogo, requestHost: null, plan: "pro", releaseExists: true })) });
     };
   }
-  const skillsDelTurno = skillsOn ? resolveSkills({ bundled: bundledSkills({ app: appDelTurno ?? null, env: process.env, tool: toolDelTurno, game: gameDelTurno, theme: themeDelTurno, toolSuggestions: ofrecerSugerencias }), project: skillsDelProyecto, personal: skillsPersonales }) : EMPTY_SKILL_SET;
+  const activeDirectoryIds =
+    conectores && conectores.active.size > 0
+      ? (await import("@/lib/mcp-connectors/directory-entries")).activeDirectoryIdsFor(Array.from(conectores.active.values(), (e) => e.url))
+      : undefined;
+  const skillsDelTurno = skillsOn ? resolveSkills({ bundled: bundledSkills({ app: appDelTurno ?? null, env: process.env, tool: toolDelTurno, game: gameDelTurno, theme: themeDelTurno, toolSuggestions: ofrecerSugerencias, activeDirectoryIds }), project: skillsDelProyecto, personal: skillsPersonales }) : EMPTY_SKILL_SET;
   const presupuestoDeSkills = catalogBudgetChars(MODEL_WINDOW_TOKENS);
   const catalogoDelTurno = skillsOn
     ? skillCatalogMessage(

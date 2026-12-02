@@ -157,7 +157,8 @@
       "tool-development": "构建、修改、安装或检查这个工具",
       "tool-suggestions": "为你的 OpenLen 提议一个工具",
       "verify": "在浏览器里检查改动是否可用",
-      "btw": "在不打断当前对话的情况下顺便提问"
+      "btw": "在不打断当前对话的情况下顺便提问",
+      "meshy-3d": "用 Meshy 3D 生成 3D 模型（.glb）并接入 Three.js"
     },
     "fileLimit": "每条消息最多 4 个文件。",
     "fileTooBig": "该文件超过 20 MB。",

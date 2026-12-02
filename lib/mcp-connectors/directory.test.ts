@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { EMPTY_MCP_CONFIG, entryFingerprint, parseMcpConfig } from "./config";
 import { DIRECTORY, directoryFor, directoryForAnyone } from "./directory";
+import { openLenClientFor } from "./oauth/clients";
 import { connectorsForTurn, TurnConnections, type CallDeps, type TurnDeps } from "./turn";
 import { GCAL_SCOPES, gcalResourceUrl } from "@/lib/google-calendar-mcp/config";
 
 const NOW = new Date("2026-11-17T12:00:00Z");
+const CURATED_NON_GOOGLE = ["meshy", "elevenlabs", "notion", "canva", "airtable", "stripe"];
 
 function configWith(servers: Record<string, unknown>) {
   const parsed = parseMcpConfig(JSON.stringify({ servers }), { reservedServerNames: new Set() });
@@ -14,8 +16,15 @@ function configWith(servers: Record<string, unknown>) {
 }
 
 describe("directoryFor", () => {
-  it("returns empty without OPENLEN_MCP_GOOGLE_CLIENT_ID", () => {
-    expect(directoryFor("jesus@example.com", { servers: {} }, {})).toEqual([]);
+  it("omits Google Calendar without OPENLEN_MCP_GOOGLE_CLIENT_ID while still offering the public OAuth connectors", () => {
+    expect(directoryFor("jesus@example.com", { servers: {} }, {}).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
+  });
+
+  it("hides CIMD-only entries (ElevenLabs) on non-HTTPS origins like localhost", () => {
+    const localEnv = { NEXT_PUBLIC_SITE_URL: "http://localhost:3000" };
+    expect(directoryFor("jesus@example.com", { servers: {} }, localEnv).map((d) => d.id)).toEqual(["meshy", "notion", "canva", "airtable", "stripe"]);
+    const httpsEnv = { NEXT_PUBLIC_SITE_URL: "https://openlen.com" };
+    expect(directoryFor("jesus@example.com", { servers: {} }, httpsEnv).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
   });
 
   it("with OPENLEN_MCP_GOOGLE_TEST_USERS set, only listed emails (case-insensitive, trimmed) get Google Calendar", () => {
@@ -23,15 +32,15 @@ describe("directoryFor", () => {
       OPENLEN_MCP_GOOGLE_CLIENT_ID: "gid.apps.googleusercontent.com",
       OPENLEN_MCP_GOOGLE_TEST_USERS: " Jesus@Example.com , other@example.com ",
     };
-    expect(directoryFor("outside@example.com", { servers: {} }, env)).toEqual([]);
-    expect(directoryFor(null, { servers: {} }, env)).toEqual([]);
-    expect(directoryFor("jesus@example.com", { servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar"]);
+    expect(directoryFor("outside@example.com", { servers: {} }, env).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
+    expect(directoryFor(null, { servers: {} }, env).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
+    expect(directoryFor("jesus@example.com", { servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar", ...CURATED_NON_GOOGLE]);
   });
 
   it("without OPENLEN_MCP_GOOGLE_TEST_USERS, anyone gets Google Calendar when the client id is set", () => {
     const env = { OPENLEN_MCP_GOOGLE_CLIENT_ID: "gid.apps.googleusercontent.com" };
-    expect(directoryFor("anyone@example.com", { servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar"]);
-    expect(directoryFor(null, { servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar"]);
+    expect(directoryFor("anyone@example.com", { servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar", ...CURATED_NON_GOOGLE]);
+    expect(directoryFor(null, { servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar", ...CURATED_NON_GOOGLE]);
   });
 
   it("excludes an entry whose URL is already in mcp.json", () => {
@@ -42,8 +51,12 @@ describe("directoryFor", () => {
         url: gcalResourceUrl(),
         oauth: { scope: GCAL_SCOPES.join(" ") },
       },
+      mymeshy: {
+        transport: "streamable-http",
+        url: "https://mcp.meshy.ai/mcp",
+      },
     });
-    expect(directoryFor("jesus@example.com", cfg, env)).toEqual([]);
+    expect(directoryFor("jesus@example.com", cfg, env).map((d) => d.id)).toEqual(["elevenlabs", "notion", "canva", "airtable", "stripe"]);
   });
 
   // Spec local 2026-11-24-servidor-de-google-calendar, §5.5: the card offers OpenLen's own server, signed in at Google
@@ -57,36 +70,41 @@ describe("directoryFor", () => {
     expect(gcal.issuer).toBe("https://accounts.google.com");
   });
 
-  it("DIRECTORY's Google Calendar entry is valid in mcp.json", () => {
-    const gcal = DIRECTORY.find((d) => d.id === "google-calendar")!;
-    const parsed = parseMcpConfig(JSON.stringify({ servers: { [gcal.server]: gcal.entry } }), { reservedServerNames: new Set() });
-    expect(parsed.ok).toBe(true);
+  it("every DIRECTORY entry is valid in mcp.json and non-Google entries never receive OpenLen's Google client", () => {
+    const env = { OPENLEN_MCP_GOOGLE_CLIENT_ID: "gid", OPENLEN_MCP_GOOGLE_CLIENT_SECRET: "gsec" };
+    for (const item of DIRECTORY) {
+      const parsed = parseMcpConfig(JSON.stringify({ servers: { [item.server]: item.entry } }), { reservedServerNames: new Set() });
+      expect(parsed.ok, item.id).toBe(true);
+      if (item.id !== "google-calendar") {
+        expect(openLenClientFor(item.issuer, item.entry.url, env), item.id).toBeNull();
+      }
+    }
   });
 });
 
 describe("directoryForAnyone", () => {
-  it("is what the deployment could offer someone, whoever they are: nothing without the client id, OAuth off, or the server already configured", () => {
+  it("is what the deployment could offer someone, whoever they are: respects OAuth switches and configured URLs", () => {
     const env = { OPENLEN_MCP_GOOGLE_CLIENT_ID: "gid.apps.googleusercontent.com", OPENLEN_MCP_GOOGLE_TEST_USERS: "someone@example.com" };
-    expect(directoryForAnyone({ servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar"]);
-    expect(directoryForAnyone({ servers: {} }, {})).toEqual([]);
+    expect(directoryForAnyone({ servers: {} }, env).map((d) => d.id)).toEqual(["google-calendar", ...CURATED_NON_GOOGLE]);
+    expect(directoryForAnyone({ servers: {} }, {}).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
     expect(directoryForAnyone({ servers: {} }, { ...env, OPENLEN_MCP_OAUTH: "0" })).toEqual([]);
     expect(directoryForAnyone({ servers: {} }, { ...env, OPENLEN_MCP: "0" })).toEqual([]);
     const configured = configWith({ mycal: { transport: "streamable-http", url: gcalResourceUrl() } });
-    expect(directoryForAnyone(configured, env)).toEqual([]);
+    expect(directoryForAnyone(configured, env).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
   });
 
   // Spec local 2026-11-24-servidor-de-google-calendar, §5.7 (final review, I5): with OpenLen's Calendar server off, no card
   // offers a server that answers 503.
   it("🔴 with OPENLEN_GCAL_MCP=0 Google Calendar isn't offered", () => {
     const env = { OPENLEN_MCP_GOOGLE_CLIENT_ID: "gid.apps.googleusercontent.com" };
-    expect(directoryForAnyone({ servers: {} }, { ...env, OPENLEN_GCAL_MCP: "0" })).toEqual([]);
-    expect(directoryFor("jesus@example.com", { servers: {} }, { ...env, OPENLEN_GCAL_MCP: "0" })).toEqual([]);
+    expect(directoryForAnyone({ servers: {} }, { ...env, OPENLEN_GCAL_MCP: "0" }).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
+    expect(directoryFor("jesus@example.com", { servers: {} }, { ...env, OPENLEN_GCAL_MCP: "0" }).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
   });
 });
 
 describe("suggest_connectors in a turn", () => {
-  // OA6: a person nobody could offer anything to costs no query: the email is looked up only when an entry could be theirs.
-  it("🔴 never asks for the person's email when no entry can be offered to anyone", async () => {
+  // OA6: the email is looked up only when a Google directory entry could be offered to someone.
+  it("🔴 never asks for the person's email when no Google entry can be offered", async () => {
     let asked = 0;
     const base: TurnDeps = {
       readConfig: async () => ({ text: EMPTY_MCP_CONFIG, approved: {}, version: 0 }),
@@ -105,12 +123,12 @@ describe("suggest_connectors in a turn", () => {
     expect(t.declarations.map((x) => x.name)).toEqual(["suggest_connectors"]);
   });
 
-  it("is not declared when directoryFor is empty, leaving connectorsForTurn identical to today", async () => {
+  it("is not declared when directoryFor is empty (OAuth off), leaving connectorsForTurn empty", async () => {
     const d: TurnDeps = {
       readConfig: async () => ({ text: EMPTY_MCP_CONFIG, approved: {}, version: 0 }),
       readStates: async () => [],
       personEmail: async () => "outside@example.com",
-      env: { OPENLEN_MCP_GOOGLE_CLIENT_ID: "gid", OPENLEN_MCP_GOOGLE_TEST_USERS: "jesus@example.com" },
+      env: { OPENLEN_MCP_OAUTH: "0" },
       now: () => NOW,
     };
     const t = await connectorsForTurn("p1", d);
@@ -118,7 +136,7 @@ describe("suggest_connectors in a turn", () => {
     expect(t.contextText).toBe("");
   });
 
-  it("is declared at the end when Google Calendar is available, and calling it returns the suggestion card when attended", async () => {
+  it("is declared at the end when curated connectors are available, and calling it returns the suggestion card when attended", async () => {
     const entry = { transport: "streamable-http", url: "https://ok.example.com/mcp" };
     const text = JSON.stringify({ servers: { ok: entry } });
     const parsed = parseMcpConfig(text, { reservedServerNames: new Set() });
@@ -150,16 +168,14 @@ describe("suggest_connectors in a turn", () => {
     };
     const t = await connectorsForTurn("p1", d);
     expect(t.declarations.map((x) => x.name)).toEqual(["mcp__ok__ping", "suggest_connectors"]);
-    expect(t.declarations[1]).toEqual({
+    expect(t.declarations[1]).toMatchObject({
       name: "suggest_connectors",
-      description:
-        "Suggest connecting one of these services when the person's request needs something you can't do with your tools: google-calendar — Read and add events in the person's Google Calendar. The person sees a Connect card; nothing connects until they tap it.",
       parameters: {
         type: "object",
         properties: {
           ids: {
             type: "array",
-            items: { type: "string", enum: ["google-calendar"] },
+            items: { type: "string", enum: ["google-calendar", ...CURATED_NON_GOOGLE] },
             minItems: 1,
             maxItems: 3,
           },

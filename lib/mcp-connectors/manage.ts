@@ -4,6 +4,8 @@
 // header NAMES, whether each key is set, and for a server Len added, the same «Conectar» card the chat shows.
 import { buildApprovalCard, hostOf, issuerHostOf, type McpApprovalCard, type SignInAsk } from "./approval";
 import { entryFingerprint, parseMcpConfig, serializeMcpConfig, type McpConfig, type McpServerEntry } from "./config";
+import { directoryFor, directoryForAnyone } from "./directory";
+import { GOOGLE_ISSUER } from "./directory-entries";
 import { oauthEnabled } from "./oauth/enabled";
 import type { ServerState, StoredConfig } from "./store";
 
@@ -24,6 +26,8 @@ export interface ManageDeps {
   mount(personId: string, name: string): Promise<ServerState | null>;
   dropOAuth?(personId: string, name: string, entry?: McpServerEntry): Promise<unknown>;
   oauthServers?(personId: string): Promise<ReadonlySet<string>>;
+  /** The person's email, checked against `OPENLEN_MCP_GOOGLE_TEST_USERS` when listing the directory. */
+  personEmail?(personId: string): Promise<string | null>;
   /** The switches (`OPENLEN_MCP_OAUTH`): the process's own when absent. */
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
@@ -49,10 +53,18 @@ export interface ServerView {
   readonly approval?: McpApprovalCard;
 }
 
+export interface DirectoryItemView {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: string;
+  readonly issuerHost: string;
+}
+
 export interface ConnectorsView {
   readonly version: number;
   readonly servers: readonly ServerView[];
   readonly credentials: readonly { readonly name: string; readonly updatedAt: string }[];
+  readonly directory: readonly DirectoryItemView[];
 }
 
 function configOf(stored: StoredConfig): McpConfig {
@@ -118,7 +130,16 @@ export async function listView(personId: string, d: ManageDeps): Promise<Connect
       const view = serverView(name, entry, approved, stateOf.get(name), oauthSet.has(name), oauthEnabled(d.env));
       return approved ? view : { ...view, approval: buildApprovalCard(name, entry, config, stored.approved, set, stored.version, undefined, d.env) };
     });
-  return { version: stored.version, servers, credentials: creds.map((c) => ({ name: c.name, updatedAt: c.updatedAt.toISOString() })) };
+  const anyone = directoryForAnyone(config, d.env);
+  const needsEmail = Boolean(d.personEmail && anyone.some((e) => e.issuer === GOOGLE_ISSUER));
+  const email = needsEmail ? await d.personEmail!(personId).catch(() => null) : null;
+  const directory: DirectoryItemView[] = directoryFor(email, config, d.env).map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    provider: entry.provider,
+    issuerHost: hostOf(entry.issuer),
+  }));
+  return { version: stored.version, servers, credentials: creds.map((c) => ({ name: c.name, updatedAt: c.updatedAt.toISOString() })), directory };
 }
 
 export function secretCredentialName(server: string, header: string): string {

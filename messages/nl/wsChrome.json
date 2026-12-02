@@ -856,7 +856,35 @@
       "keySet": "ingesteld op {date}",
       "changeKey": "Wijzigen",
       "connect": "Verbinden",
-      "disconnect": "Verbinding verbreken"
+      "disconnect": "Verbinding verbreken",
+      "popularTitle": "Populair",
+      "connectorBy": "Connector · Van {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "Beheer je agenda en maak afspraken in Google Calendar."
+        },
+        "meshy": {
+          "description": "Genereer 3D-modellen (.glb) uit tekst of afbeeldingen voor games en scènes."
+        },
+        "elevenlabs": {
+          "description": "Genereer stemmen, voice-overs, muziek en geluidseffecten."
+        },
+        "figma": {
+          "description": "Lees Figma-ontwerpen, stijlen en componenten voor betere code."
+        },
+        "notion": {
+          "description": "Zoek, lees en werk pagina's en databases bij in Notion."
+        },
+        "canva": {
+          "description": "Zoek, maak en exporteer ontwerpen en merkassets uit Canva."
+        },
+        "airtable": {
+          "description": "Zoek, lees en werk bases, tabellen en records bij in Airtable."
+        },
+        "stripe": {
+          "description": "Beheer producten, prijzen, betaallinks en verkopen in Stripe."
+        }
+      }
     }
   },
   "themes": {

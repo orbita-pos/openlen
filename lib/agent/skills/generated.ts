@@ -36,6 +36,8 @@ export interface BundledContext {
   readonly game?: boolean;
   /** A theme project (spec local 2026-11-27-temas-del-workspace, §4.5): `theme-development` is offered. */
   readonly theme?: boolean;
+  /** Curated MCP directory ids currently active for the speaker (spec 2026-12-02, §5.5): unlocks their paired skills. */
+  readonly activeDirectoryIds?: ReadonlySet<string>;
 }
 
 export interface GeneratedSkill {

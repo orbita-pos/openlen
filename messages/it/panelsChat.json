@@ -157,7 +157,8 @@
       "tool-development": "Costruire, cambiare, installare o verificare questo strumento",
       "tool-suggestions": "Proporre uno strumento per il tuo OpenLen",
       "verify": "Verificare in un browser che ciò che è cambiato funzioni",
-      "btw": "Fai una domanda a parte senza interrompere la chat"
+      "btw": "Fai una domanda a parte senza interrompere la chat",
+      "meshy-3d": "Generare modelli 3D (.glb) con Meshy 3D e caricarli in Three.js"
     },
     "fileLimit": "Massimo 4 file per messaggio.",
     "fileTooBig": "Quel file supera i 20 MB.",

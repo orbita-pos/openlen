@@ -106,6 +106,12 @@ describe("bundled skills", () => {
       for (const f of ["SKILL.md", "references/three.md", "references/assets.md"]) expect(inAPage[`${skill}/${f}`], f).toBeDefined();
     });
 
+    it("meshy-3d is hidden by default and offered only when meshy is in activeDirectoryIds", () => {
+      expect(bundledSkills().map((b) => b.skill.name)).not.toContain("meshy-3d");
+      expect(bundledSkills({ app: null, env: {}, activeDirectoryIds: new Set(["figma"]) }).map((b) => b.skill.name)).not.toContain("meshy-3d");
+      expect(bundledSkills({ app: null, env: {}, activeDirectoryIds: new Set(["meshy"]) }).map((b) => b.skill.name)).toContain("meshy-3d");
+    });
+
     it("Phaser's skills are served only in a game: the 28, each with its frontmatter, and the template", () => {
       const skills = Object.entries(inGame()).filter(([p]) => /\/references\/phaser\/[^/]+\/SKILL\.md$/.test(p));
       expect(skills).toHaveLength(28);

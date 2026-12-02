@@ -3,6 +3,7 @@
 // Google Calendar is offered only to someone who can finish the flow: `OPENLEN_MCP_GOOGLE_CLIENT_ID` must be set, and
 // while `OPENLEN_MCP_GOOGLE_TEST_USERS` is set, the person's email must be in it.
 import { gcalEnabled } from "../google-calendar-mcp/config";
+import { siteOrigin } from "../mcp/config";
 
 import { hostOf } from "./approval";
 import { entryFingerprint, parseMcpConfig, serializeMcpConfig, type McpConfig } from "./config";
@@ -28,6 +29,8 @@ export function directoryForAnyone(config: McpConfig, env: Env = process.env): D
     // OpenLen's own Calendar server switched off answers 503: no card offers it (spec local
     // 2026-11-24-servidor-de-google-calendar, §5.7).
     if (d.id === "google-calendar" && !gcalEnabled(env)) return false;
+    // Servers that rely solely on CIMD (no DCR) cannot finish OAuth on non-HTTPS origins (spec 2026-12-02, §5.1).
+    if (d.requiresHttpsCimd && !siteOrigin(env).startsWith("https://")) return false;
     return true;
   });
 }
