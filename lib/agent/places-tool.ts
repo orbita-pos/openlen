@@ -157,7 +157,17 @@ export async function toolSearchPlaces(
     if (p.rating !== undefined) bits.push(`★ ${p.rating}${p.ratingCount ? ` (${p.ratingCount})` : ""}`);
     if (p.category) bits.push(p.category);
     if (p.description) bits.push(p.description);
-    if (p.openText) bits.push(p.openText);
+    const openLabel =
+      p.openState === "open"
+        ? p.openText
+          ? `Open now (${p.openText})`
+          : "Open now"
+        : p.openState === "closed"
+          ? p.openText
+            ? `Closed now (${p.openText})`
+            : "Closed now"
+          : p.openText;
+    if (openLabel) bits.push(openLabel);
     if (p.address) bits.push(p.address);
     bits.push(p.mapsUrl);
     return bits.join(" · ");

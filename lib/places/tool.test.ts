@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { buildFunctionDeclarations } from "@/lib/agent/catalog";
+import { CLAVE_TOOL_RESULT } from "@/lib/agent/ficheros/resultado";
 import { isConcurrencySafe } from "@/lib/agent/tool-concurrency";
 import { parseUserLocation, PLACES_SEARCHES_PER_TURN, SEARCH_PLACES, toolSearchPlaces, type PlacesDeps } from "@/lib/agent/places-tool";
 import type { AgentDeps, AgentSession } from "@/lib/agent/tools";
@@ -85,6 +86,7 @@ describe("toolSearchPlaces", () => {
 
     const first = await toolSearchPlaces(session, makeDeps({ search, charge }), { query: "coffee", near_user: true });
     expect(first.response.ok).toBe(true);
+    expect(String(first.response[CLAVE_TOOL_RESULT])).toContain("Open now (Open · Closes 9 PM)");
     expect(first.placesMap).toEqual({ query: "coffee", places: [SAMPLE_PLACE] });
     expect(search).toHaveBeenCalledWith(expect.objectContaining({ query: "coffee", coords: { lat: 23.249, lng: -106.411 }, locale: "es" }), undefined);
     expect(charge).toHaveBeenCalledTimes(1);
