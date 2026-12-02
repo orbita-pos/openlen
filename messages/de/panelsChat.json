@@ -1143,5 +1143,15 @@
     "forking": "Verzweige…",
     "clear": "Zwischenfragen löschen",
     "close": "Schließen"
+  },
+  "placesMap": {
+    "shareTitle": "Teile deinen Standort, um Orte in der Nähe zu finden",
+    "shareHint": "Nur für diese Browsersitzung verwendet — wird nie in deinem Konto gespeichert.",
+    "shareLocation": "Standort teilen",
+    "notNow": "Nicht jetzt",
+    "open": "Geöffnet",
+    "closed": "Geschlossen",
+    "openInMaps": "Maps",
+    "locationDenied": "Standortberechtigung verweigert. Du kannst auch eine Stadt oder ein Viertel nennen."
   }
 }

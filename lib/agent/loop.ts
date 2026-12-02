@@ -24,6 +24,7 @@ import { DEFAULT_MAX_PARALLEL_TOOL_CALLS, isConcurrencySafe } from "@/lib/agent/
 import { ASK_USER_QUESTION, CONNECT_EMAIL_DOMAIN, REQUEST_SECRETS, asksTheOwner, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { NO_SUCH_TOOL, currentToolName } from "@/lib/agent/tool-renames";
 import { TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN } from "@/lib/agent/tool-outcome-constants";
+import type { PlacesMapCardData } from "@/lib/places/types";
 import { ENTER_PLAN_MODE, EXIT_PLAN_MODE } from "@/lib/agent/plan-mode";
 import { TODO_WRITE, nearCapNotice, todoCapFacts, todoReminder, type TodoItem } from "@/lib/agent/todo-list";
 import { summarizeBatch, type ToolOutcomeSummary } from "@/lib/agent/telemetry/step-signals";
@@ -176,6 +177,8 @@ export type AgentStreamEvent =
       widget?: VisualWidget;
       /** The files `present` delivered (spec local 2026-10-26-len-skills): the card is their only link. */
       delivered?: readonly DeliveredFile[];
+      /** Inline map and places card produced by `search_places` (spec local 2026-12-02). */
+      placesMap?: PlacesMapCardData;
       /** The run a `subagent` call started: the chat's card follows it, also after a reload. */
       subagent?: { readonly id: string; readonly preset: string };
       /** Her `ask_len`: Len's row and project, the card the phone follows (spec local 2026-11-16-movil-es-tu-asistente). */
@@ -2260,6 +2263,8 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
           ...(outcome.widget ? { widget: outcome.widget } : {}),
           // Y lo que entregó `present`: sin esto el enlace de descarga no llega a la tarjeta.
           ...(outcome.delivered?.length ? { delivered: outcome.delivered } : {}),
+          // Inline map and places card (`search_places`, spec local 2026-12-02).
+          ...(outcome.placesMap ? { placesMap: outcome.placesMap } : {}),
           // And the run a `subagent` call started: the card's only way back to it.
           ...(outcome.subagent ? { subagent: outcome.subagent } : {}),
           // And the row of Len's turn her `ask_len` started: the phone's card follows it.

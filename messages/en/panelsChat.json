@@ -1143,5 +1143,15 @@
     "forking": "Branching…",
     "clear": "Clear side questions",
     "close": "Close"
+  },
+  "placesMap": {
+    "shareTitle": "Share your location to find places nearby",
+    "shareHint": "Used only for this browser session — never saved to your account.",
+    "shareLocation": "Share location",
+    "notNow": "Not now",
+    "open": "Open",
+    "closed": "Closed",
+    "openInMaps": "Maps",
+    "locationDenied": "Location permission was denied. You can also name a city or neighborhood."
   }
 }

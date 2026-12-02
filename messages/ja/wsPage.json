@@ -84,7 +84,8 @@
       "send_message": "サブエージェントにメッセージを送信中",
       "interrupt_agent": "サブエージェントを停止中",
       "list_agents": "サブエージェントを一覧表示中",
-      "run_code": "ツールスクリプトを実行中"
+      "run_code": "ツールスクリプトを実行中",
+      "search_places": "地図で場所を検索中"
     },
     "toolApp": {
       "Read": "コードを読み込み中",

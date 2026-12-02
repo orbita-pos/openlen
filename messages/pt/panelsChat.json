@@ -1143,5 +1143,15 @@
     "forking": "Ramificando…",
     "clear": "Limpar perguntas à parte",
     "close": "Fechar"
+  },
+  "placesMap": {
+    "shareTitle": "Compartilhe sua localização para encontrar lugares próximos",
+    "shareHint": "Usada apenas nesta sessão do navegador — nunca salva na sua conta.",
+    "shareLocation": "Compartilhar localização",
+    "notNow": "Agora não",
+    "open": "Aberto",
+    "closed": "Fechado",
+    "openInMaps": "Maps",
+    "locationDenied": "Permissão de localização negada. Você também pode informar uma cidade ou bairro."
   }
 }

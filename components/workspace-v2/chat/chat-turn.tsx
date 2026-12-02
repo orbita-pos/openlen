@@ -9,6 +9,7 @@
 // publicar y de responder, y el cierre. Todo con las piezas y reglas de siempre.
 
 import { DeliveredFiles } from "./delivered-files";
+import { PlacesMapCards } from "./places-map-card";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlarmClock, AtSign, Bell, Bot, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
@@ -455,6 +456,7 @@ export function LenTurn({
       {/* LOS ENTREGABLES DEL TURNO: una tarjeta por pieza, como Claude enseña un artefacto en la conversación. */}
       <ArtifactTurnCards actions={turn.actions} />
       <DeliveredFiles actions={turn.actions} />
+      <PlacesMapCards actions={turn.actions} {...(onContinue && turn.userText ? { onRetryWithLocation: () => onContinue(turn.userText) } : {})} />
       {/* «QUIERO UN ASISTENTE» (spec local 2026-11-06-asistente-propio, §4.4): the card Len's create_assistant left. */}
       <AssistantCreateCard actions={turn.actions} projectId={projectId} />
       {/* THE PERSON'S SKILLS (spec local 2026-11-19-agentes-para-todos, §6.6): the review card Len's propose_skills left. */}

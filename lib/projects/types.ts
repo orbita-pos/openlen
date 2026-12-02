@@ -557,6 +557,8 @@ export interface StoredChatTurn {
     textOffset?: number;
     /** Lo que entregó `present` (spec local 2026-10-26-len-skills): la tarjeta es su único enlace. */
     delivered?: readonly { readonly name: string; readonly url: string; readonly size: number; readonly description?: string; readonly preview?: string }[];
+    /** Mapa interactivo de lugares de `search_places` (spec local 2026-12-02). */
+    placesMap?: import("@/lib/places/types").PlacesMapCardData;
     /** El subagente que lanzó una llamada a `subagent` (spec local 2026-11-01-subagentes-de-len). */
     subagent?: { readonly id: string; readonly preset: string };
     /** Her `ask_len` (spec local 2026-11-16-movil-es-tu-asistente, §5.4): Len's row and project, for the phone's card. */

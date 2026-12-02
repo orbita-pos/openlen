@@ -1143,5 +1143,15 @@
     "forking": "Creazione chat…",
     "clear": "Cancella domande a parte",
     "close": "Chiudi"
+  },
+  "placesMap": {
+    "shareTitle": "Condividi la posizione per trovare luoghi nelle vicinanze",
+    "shareHint": "Usata solo in questa sessione del browser — mai salvata nel tuo account.",
+    "shareLocation": "Condividi posizione",
+    "notNow": "Non ora",
+    "open": "Aperto",
+    "closed": "Chiuso",
+    "openInMaps": "Maps",
+    "locationDenied": "Permesso di posizione negato. Puoi anche indicare una città o un quartiere."
   }
 }

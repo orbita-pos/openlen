@@ -1143,5 +1143,15 @@
     "forking": "Abriendo chat…",
     "clear": "Limpiar preguntas aparte",
     "close": "Cerrar"
+  },
+  "placesMap": {
+    "shareTitle": "Comparte tu ubicación para buscar lugares cercanos",
+    "shareHint": "Solo se usa en esta sesión del navegador — nunca se guarda en tu cuenta.",
+    "shareLocation": "Compartir ubicación",
+    "notNow": "Ahora no",
+    "open": "Abierto",
+    "closed": "Cerrado",
+    "openInMaps": "Maps",
+    "locationDenied": "Se rechazó el permiso de ubicación. También puedes escribir una ciudad o zona."
   }
 }

@@ -1143,5 +1143,15 @@
     "forking": "분기 중…",
     "clear": "부가 질문 비우기",
     "close": "닫기"
+  },
+  "placesMap": {
+    "shareTitle": "주변 장소를 찾으려면 위치를 공유하세요",
+    "shareHint": "이 브라우저 세션에서만 사용되며 계정에 저장되지 않습니다.",
+    "shareLocation": "위치 공유",
+    "notNow": "나중에",
+    "open": "영업 중",
+    "closed": "영업 종료",
+    "openInMaps": "지도",
+    "locationDenied": "위치 권한이 거부되었습니다. 도시나 지역 이름을 직접 입력할 수도 있습니다."
   }
 }

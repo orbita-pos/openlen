@@ -23,6 +23,8 @@
 import { PUBLISH_LOCALES } from "@/lib/publish/publish-locales";
 import { DECLARACION_WEB_FETCH, DECLARACION_WEB_SEARCH } from "@/lib/agent/web/herramientas";
 import { IMAGE_SEARCH, IMAGE_SEARCH_DECLARATION } from "@/lib/agent/web/image-search";
+import { SEARCH_PLACES, SEARCH_PLACES_DECLARATION } from "@/lib/agent/places-tool";
+import { placesEnabled } from "@/lib/places/enabled";
 // El dominio de publicación NO se escribe a mano en ningún sitio: CLAUDE.md lo
 // prohíbe y `base-host.ts` es la única fuente. Aquí estaba cableado
 // «.openlen.com» dentro de la descripción de `publicar`, y el modelo repetía
@@ -225,6 +227,8 @@ function declaracionesDelModo(
   if (!shopifyEnabledIn(_env)) fuera.add(CONNECT_SHOPIFY_STORE);
   // IMAGE SEARCH (spec local 2026-10-27-chat-drop-and-images): on unless OPENLEN_IMAGE_SEARCH=0.
   if (_env.OPENLEN_IMAGE_SEARCH === "0") fuera.add(IMAGE_SEARCH);
+  // INLINE MAPS & PLACES (spec local 2026-12-02-mapas-y-lugares-en-el-chat): on only with SERPER_API_KEY and OPENLEN_PLACES!=0.
+  if (!placesEnabled(_env)) fuera.add(SEARCH_PLACES);
   // SCHEDULED TASKS (spec local 2026-10-29-tareas-programadas): on unless OPENLEN_SCHEDULE=0, per server.
   if (!scheduleEnabled(_env)) for (const n of SCHEDULE_TOOL_NAMES) fuera.add(n);
   // SUBAGENTS (spec local 2026-11-01-subagentes-de-len): on unless OPENLEN_SUBAGENTS=0, per server.
@@ -518,6 +522,8 @@ function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey =
     DECLARACION_WEB_FETCH,
     // Photos for the chat, from Wikimedia Commons (spec local 2026-10-27-chat-drop-and-images).
     IMAGE_SEARCH_DECLARATION,
+    // Real-world places + inline interactive map card (spec local 2026-12-02-mapas-y-lugares-en-el-chat).
+    SEARCH_PLACES_DECLARATION,
     // ⚰️ Aquí iba TodoWrite, la lista de tareas de Claude Code (23 reglas,
     // 1.383 tokens). Retirada en F4 (plans/len-agente-2026), y sigue fuera:
     // Claude Code tampoco se la da a los modelos nuevos. Vuelve la de DeepSeek,

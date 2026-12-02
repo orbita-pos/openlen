@@ -1143,5 +1143,15 @@
     "forking": "正在分支…",
     "clear": "清空旁路提问",
     "close": "关闭"
+  },
+  "placesMap": {
+    "shareTitle": "共享您的位置以查找附近地点",
+    "shareHint": "仅在当前浏览器会话中使用，绝不会保存到您的账户。",
+    "shareLocation": "共享位置",
+    "notNow": "暂不",
+    "open": "营业中",
+    "closed": "已打烊",
+    "openInMaps": "地图",
+    "locationDenied": "位置权限被拒绝。您也可以直接输入城市或区域名称。"
   }
 }

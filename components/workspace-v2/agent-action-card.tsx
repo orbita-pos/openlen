@@ -16,6 +16,7 @@ import { isPagePath, NEW_PAGE_MARK } from "@/lib/agent/new-page-mark";
 import type { TodoItem } from "@/lib/agent/todo-list";
 import type { VisualWidget } from "@/lib/agent/visuals/widget";
 import type { DeliveredFile } from "@/lib/agent/skills/present";
+import type { PlacesMapCardData } from "@/lib/places/types";
 
 export interface AgentAction {
   tool: string;
@@ -108,6 +109,8 @@ export interface AgentAction {
   widget?: VisualWidget;
   /** The files `present` delivered (spec local 2026-10-26-len-skills). */
   delivered?: readonly DeliveredFile[];
+  /** Inline interactive map and places card (`search_places`, spec local 2026-12-02). */
+  placesMap?: PlacesMapCardData;
   /** The run a `subagent` call started (spec local 2026-11-01-subagentes-de-len): its card, not a step. */
   subagent?: SubagentRef;
   /** Lo que vio Len: las URLs de las capturas del paso (`screenshotsFrom`), que la tarjeta de pasos enseña siempre. */
@@ -196,6 +199,7 @@ export const KNOWN_TOOLS = new Set([
   "web_search",
   "web_fetch",
   "image_search",
+  "search_places",
   "declarar_tareas",
   // Se queda por lo guardado: pasó a llamarse ask_user_question (pieza 3).
   "preguntar",

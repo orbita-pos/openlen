@@ -457,6 +457,8 @@ type CuerpoDelTurno = {
   /** Len móvil is her app (spec local 2026-11-16-movil-es-tu-asistente, §5.3): the project on the owner's phone, with
    *  `assistantId` only. */
   viewingProjectId?: unknown;
+  /** Optional browser-shared coordinates for `search_places` in this turn only (spec 2026-12-02, never stored in DB). */
+  userLocation?: unknown;
 };
 
 /** The project on her owner's phone: hers (`served`); the owner's own she doesn't serve, by name; someone else's shared
@@ -1832,6 +1834,8 @@ async function correrTurno(
     ...(espacioDelTurno && !asistente ? { space: true as const } : {}),
     // El idioma del panel, para los hallazgos de la revisión de seguridad de `publish`.
     ...(typeof body?.idioma === "string" ? { uiLocale: body.idioma.slice(0, 10) } : {}),
+    // Coordenadas compartidas en esta sesión del navegador para `search_places` (nunca guardadas en DB).
+    ...(body?.userLocation !== undefined ? { userLocation: (await import("@/lib/agent/places-tool")).parseUserLocation(body.userLocation) } : {}),
     // Los PDF de la conversación (26/10), por la ruta con la que Read los abre:
     // los de este mensaje y los de los turnos que Len ve.
     // A video only travels by its URL: never to Read nor to the box.
