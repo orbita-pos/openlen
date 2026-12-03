@@ -2799,6 +2799,7 @@ async function correrTurno(
         if (!creacionDelTurno && proyectoDelChat === projectId) {
           setLiveSideQuestionSnapshot(charlaDelTurno, {
             projectId,
+            speakerId: quien,
             brain: { tools, requestId: projectId, esfuerzoDelTurno, esfuerzoDelUsuario, mode },
             getMessagesBeforeLoop: () => messagesBeforeLoop,
             getLiveTranscript: () => readLiveTranscript?.() ?? [],
@@ -3524,6 +3525,7 @@ async function correrTurno(
           if (rowWritten && transcripcionDelTurno?.length && !compactedThisTurn && !asistenteBorrado && messagesBeforeLoopForSideQuestion) {
             setWarmSideQuestionSnapshot(charlaDelTurno, {
               projectId,
+              speakerId: quien,
               brain: { tools, requestId: projectId, esfuerzoDelTurno, esfuerzoDelUsuario, mode },
               messages: applyScreenshotBudget([...messagesBeforeLoopForSideQuestion, ...transcripcionDelTurno]),
               planActive: planActivo,

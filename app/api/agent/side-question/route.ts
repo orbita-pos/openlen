@@ -68,6 +68,7 @@ import { MESSAGE_AGENT_DECLARATION, MESSAGE_LEN_DECLARATION } from "@/lib/assist
 import { relatedAgentsOf } from "@/lib/assistants/messages/related";
 import { assistantById, type AssistantRow } from "@/lib/assistants/store";
 import { readProjectFileBytes } from "@/lib/backend/files";
+import { CHARS_PER_TOKEN, estimateTokens } from "@/lib/agent/compaction/estimate";
 import type { LedgerUse } from "@/lib/credit-ledger";
 import { chargeCredits, creditsForUsage, getCreditState, noCreditsMessage } from "@/lib/credits";
 import { functionsEnabled } from "@/lib/functions/engines";
@@ -399,7 +400,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
     const effortRaw = body.esfuerzo?.trim().toLowerCase() ?? "";
     const effortPin = ESFUERZOS.find((e) => e === effortRaw) ?? null;
 
-    const cached = getSideQuestionPrefix(chatRow.id, body.projectId);
+    const cached = getSideQuestionPrefix(chatRow.id, body.projectId, speakerId);
     const resolved =
       cached ??
       (await buildFallbackPrefix({
@@ -459,37 +460,21 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
         let outputTokens = 0;
         let cachedTokens = 0;
         let thinkingTokens = 0;
-
-        try {
-          controller.enqueue(encodeSse("started", { conversationId: chatRow.id }));
-          for await (const ev of streamWithRetry(() => brain.closeOut(wireMessages), { signal: abort.signal })) {
-            if (ev.type === "text_delta" && ev.text) {
-              rawText += ev.text;
-              controller.enqueue(encodeSse("text", { delta: ev.text }));
-            } else if (ev.type === "usage") {
-              inputTokens += ev.inputTokens;
-              outputTokens += ev.outputTokens;
-              cachedTokens += ev.cachedTokens ?? 0;
-              thinkingTokens += ev.thinkingTokens ?? 0;
-            } else if (ev.type === "done" && ev.stopReason.kind === "error") {
-              controller.enqueue(
-                encodeSse("error", {
-                  message: ev.stopReason.error,
-                  code: ev.stopReason.code ?? "model_error",
-                }),
-              );
-              controller.close();
-              return;
-            }
-          }
-
-          const finalized = finalizeSideQuestionAnswer(rawText);
-          if (finalized.appendedNotice && rawText.trim()) {
-            const suffix = finalized.response.slice(rawText.trim().length);
-            if (suffix) controller.enqueue(encodeSse("text", { delta: suffix }));
-          }
-
+        // Charged ONCE, however the answer ends: finished, ended by a model error, or cut off by the client.
+        // What the provider already spent is paid either way, or closing the panel mid-answer would be free.
+        let settled: Promise<number> | null = null;
+        const settle = (outcome: "ok" | "error" | "cancelled"): Promise<number> => {
+          settled ??= (async () => {
           let chargedCentis = 0;
+          // Providers report usage only at the end of the stream: an answer cut off after its text started
+          // has none. Then the read prefix is estimated as cached input (it is the cached prefix by design)
+          // and what was streamed as output — the low side of what the provider billed, never more.
+          if (inputTokens === 0 && outputTokens === 0 && rawText.length > 0) {
+            const prefix = estimateTokens(wireMessages);
+            inputTokens = prefix;
+            cachedTokens = prefix;
+            outputTokens = Math.ceil(rawText.length / CHARS_PER_TOKEN);
+          }
           if (inputTokens > 0 || outputTokens > 0) {
             const rate = brain.creditRate();
             const billed = billedUsage(
@@ -524,7 +509,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
                   ];
             await chargeCredits(ownerId, chargedCentis, {
               surface: "side_question",
-              outcome: "ok",
+              outcome,
               projectId: body.projectId,
               actorId: isMember ? speakerId : null,
               refId: chatRow.id,
@@ -537,6 +522,42 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
               await sumarGasto(body.projectId, speakerId, chargedCentis).catch(() => {});
             }
           }
+          return chargedCentis;
+          })();
+          return settled;
+        };
+
+        try {
+          controller.enqueue(encodeSse("started", { conversationId: chatRow.id }));
+          for await (const ev of streamWithRetry(() => brain.closeOut(wireMessages), { signal: abort.signal })) {
+            if (ev.type === "text_delta" && ev.text) {
+              rawText += ev.text;
+              controller.enqueue(encodeSse("text", { delta: ev.text }));
+            } else if (ev.type === "usage") {
+              inputTokens += ev.inputTokens;
+              outputTokens += ev.outputTokens;
+              cachedTokens += ev.cachedTokens ?? 0;
+              thinkingTokens += ev.thinkingTokens ?? 0;
+            } else if (ev.type === "done" && ev.stopReason.kind === "error") {
+              controller.enqueue(
+                encodeSse("error", {
+                  message: ev.stopReason.error,
+                  code: ev.stopReason.code ?? "model_error",
+                }),
+              );
+              await settle("error");
+              controller.close();
+              return;
+            }
+          }
+
+          const finalized = finalizeSideQuestionAnswer(rawText);
+          if (finalized.appendedNotice && rawText.trim()) {
+            const suffix = finalized.response.slice(rawText.trim().length);
+            if (suffix) controller.enqueue(encodeSse("text", { delta: suffix }));
+          }
+
+          const chargedCentis = await settle("ok");
 
           controller.enqueue(
             encodeSse("done", {
@@ -563,6 +584,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
             }
           }
         } finally {
+          await settle(abort.signal.aborted ? "cancelled" : "error");
           req.signal.removeEventListener("abort", onReqAbort);
           release();
         }

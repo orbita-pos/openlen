@@ -26,6 +26,8 @@ export type SideQuestionBrainSpec = Pick<
 interface LiveSnapshotEntry {
   readonly kind: "live";
   readonly projectId: string;
+  /** Who spoke in the turn: the prefix carries their own ~/.len/LEN.md and tool list, so only they may reuse it. */
+  readonly speakerId: string;
   readonly updatedAt: number;
   readonly brain: SideQuestionBrainSpec;
   readonly getMessagesBeforeLoop: () => readonly Message[];
@@ -37,6 +39,7 @@ interface LiveSnapshotEntry {
 interface WarmSnapshotEntry {
   readonly kind: "warm";
   readonly projectId: string;
+  readonly speakerId: string;
   readonly updatedAt: number;
   readonly brain: SideQuestionBrainSpec;
   readonly messages: readonly Message[];
@@ -118,11 +121,12 @@ export function clearSideQuestionSnapshot(conversationId: string): void {
 export function getSideQuestionPrefix(
   conversationId: string,
   projectId: string,
+  speakerId: string,
   now = Date.now(),
 ): ResolvedSideQuestionPrefix | null {
   sweep(now);
   const entry = store().snapshots.get(conversationId);
-  if (!entry || entry.projectId !== projectId) return null;
+  if (!entry || entry.projectId !== projectId || entry.speakerId !== speakerId) return null;
   if (entry.kind === "live") {
     const live = balanceLiveTranscriptForSideQuestion(entry.getLiveTranscript(), true);
     const messages = applyScreenshotBudget([...entry.getMessagesBeforeLoop(), ...live]);

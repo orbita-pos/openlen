@@ -174,6 +174,7 @@ describe("side-question-cache", () => {
 
     setLiveSideQuestionSnapshot("chat-1", {
       projectId: "proj-1",
+      speakerId: "owner-1",
       brain: STUB_BRAIN_SPEC,
       getMessagesBeforeLoop: () => base,
       getLiveTranscript: () => liveStep,
@@ -181,29 +182,32 @@ describe("side-question-cache", () => {
       getProvider: () => "deepinfra",
     });
 
-    const live = getSideQuestionPrefix("chat-1", "proj-1");
+    const live = getSideQuestionPrefix("chat-1", "proj-1", "owner-1");
     expect(live?.turnInProgress).toBe(true);
     expect(live?.messages).toHaveLength(2);
     expect(live?.messages[1]?.functionResponses?.[0]?.response.result).toBe(
       SIDE_QUESTION_IN_PROGRESS_RESULT,
     );
     // Rejects wrong projectId.
-    expect(getSideQuestionPrefix("chat-1", "other-proj")).toBeNull();
+    expect(getSideQuestionPrefix("chat-1", "other-proj", "owner-1")).toBeNull();
+    // Another person in the same shared chat never reuses it: it carries the speaker's own LEN.md.
+    expect(getSideQuestionPrefix("chat-1", "proj-1", "member-1")).toBeNull();
 
     setWarmSideQuestionSnapshot("chat-1", {
       projectId: "proj-1",
+      speakerId: "owner-1",
       brain: STUB_BRAIN_SPEC,
       messages: [...base, { role: "user", content: "Hola" }, { role: "assistant", content: "Mundo" }],
       planActive: false,
       provider: "deepinfra",
     });
 
-    const warm = getSideQuestionPrefix("chat-1", "proj-1");
+    const warm = getSideQuestionPrefix("chat-1", "proj-1", "owner-1");
     expect(warm?.turnInProgress).toBe(false);
     expect(warm?.messages).toHaveLength(3);
 
     clearSideQuestionSnapshot("chat-1");
-    expect(getSideQuestionPrefix("chat-1", "proj-1")).toBeNull();
+    expect(getSideQuestionPrefix("chat-1", "proj-1", "owner-1")).toBeNull();
   });
 
   it("enforces one concurrent side question per chat", () => {
