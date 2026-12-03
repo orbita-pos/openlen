@@ -251,9 +251,13 @@ mod tests {
 
     #[test]
     fn nested_templates_survive_and_sealing_twice_changes_nothing() {
-        let html = r#"<body><template><div><template><p>dentro</p></template></div></template></body>"#;
+        let html =
+            r#"<body><template><div><template><p>dentro</p></template></div></template></body>"#;
         let once = seal_release(html, None, None).html;
-        assert!(once.contains("<template><div><template><p>dentro</p></template></div></template>"), "{once}");
+        assert!(
+            once.contains("<template><div><template><p>dentro</p></template></div></template>"),
+            "{once}"
+        );
         assert_eq!(seal_release(&once, None, None).html, once);
     }
 

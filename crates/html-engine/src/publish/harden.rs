@@ -318,17 +318,41 @@ mod tests {
     #[test]
     fn never_touches_the_document() {
         let casos: &[(&str, &str)] = &[
-            ("alfa blanco en el tope", r#"<style>.x { border-color: rgba(255,255,255,0.06); }</style>"#),
-            ("alfa negro en el tope", r#"<style>.x { border-color: rgba(0,0,0,0.08); }</style>"#),
-            ("alfa que el tope reescribía", r#"<style>.x { border-color: rgba(255,255,255,0.40); }</style>"#),
-            ("rgba fuera de un borde", r#"<style>.x { background: rgba(255,255,255,0.40); }</style>"#),
-            ("rgba en color de texto", r#"<style>.x { color: rgba(0,0,0,0.85); }</style>"#),
-            ("clase Tailwind en /5", r#"<div class="border-white/5">x</div>"#),
-            ("clase Tailwind que se normalizaba", r#"<div class="border-white/20">x</div>"#),
+            (
+                "alfa blanco en el tope",
+                r#"<style>.x { border-color: rgba(255,255,255,0.06); }</style>"#,
+            ),
+            (
+                "alfa negro en el tope",
+                r#"<style>.x { border-color: rgba(0,0,0,0.08); }</style>"#,
+            ),
+            (
+                "alfa que el tope reescribía",
+                r#"<style>.x { border-color: rgba(255,255,255,0.40); }</style>"#,
+            ),
+            (
+                "rgba fuera de un borde",
+                r#"<style>.x { background: rgba(255,255,255,0.40); }</style>"#,
+            ),
+            (
+                "rgba en color de texto",
+                r#"<style>.x { color: rgba(0,0,0,0.85); }</style>"#,
+            ),
+            (
+                "clase Tailwind en /5",
+                r#"<div class="border-white/5">x</div>"#,
+            ),
+            (
+                "clase Tailwind que se normalizaba",
+                r#"<div class="border-white/20">x</div>"#,
+            ),
         ];
         for (etiqueta, input) in casos {
             let result = harden_visual_quality(input);
-            assert_eq!(result.html, *input, "{etiqueta}: el documento volvió cambiado");
+            assert_eq!(
+                result.html, *input,
+                "{etiqueta}: el documento volvió cambiado"
+            );
         }
     }
 

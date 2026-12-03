@@ -119,10 +119,7 @@ pub fn normalize_color_modes(html: &str) -> String {
         // El nombre se compara en minúsculas, pero se EMITE tal cual: las
         // custom properties de CSS distinguen mayúsculas.
         let name = cap.get(1).unwrap().as_str();
-        if ROLE_TOKENS
-            .iter()
-            .any(|r| r.src.eq_ignore_ascii_case(name))
-        {
+        if ROLE_TOKENS.iter().any(|r| r.src.eq_ignore_ascii_case(name)) {
             continue;
         }
         decls.push_str("--");

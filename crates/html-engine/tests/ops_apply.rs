@@ -643,7 +643,11 @@ fn text_se_niega_sobre_un_elemento_vacio() {
     let tagged = tag("<div><img src=\"foto.webp\"></div>");
     let r = apply_ops(&tagged, &[text_op("1", Some("Hola"))]);
     assert_eq!(r.errors.len(), 1, "errors: {:?}", r.errors);
-    assert!(r.errors[0].reason.contains("no tiene contenido"), "{:?}", r.errors);
+    assert!(
+        r.errors[0].reason.contains("no tiene contenido"),
+        "{:?}",
+        r.errors
+    );
     // Y le empuja al verbo correcto para una imagen.
     assert!(r.errors[0].reason.contains("attrs"), "{:?}", r.errors);
 }
