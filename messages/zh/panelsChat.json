@@ -157,7 +157,8 @@
       "tool-development": "构建、修改、安装或检查这个工具",
       "tool-suggestions": "为你的 OpenLen 提议一个工具",
       "verify": "在浏览器里检查改动是否可用",
-      "btw": "在不打断当前对话的情况下顺便提问"
+      "btw": "在不打断当前对话的情况下顺便提问",
+      "meshy-3d": "用 Meshy 3D 生成 3D 模型（.glb）并接入 Three.js"
     },
     "fileLimit": "每条消息最多 4 个文件。",
     "fileTooBig": "该文件超过 20 MB。",
@@ -532,6 +533,10 @@
     "next": "下次：{when}",
     "lastDone": "上次：✓ {when}",
     "lastFailed": "上次：未执行（{why}）",
+    "runs": "运行记录",
+    "runDone": "✓ 已完成",
+    "runRunning": "运行中…",
+    "openRun": "打开这次运行的对话",
     "edit": "编辑",
     "delete": "删除",
     "confirmDelete": "删除此任务？",
@@ -1142,5 +1147,15 @@
     "forking": "正在分支…",
     "clear": "清空旁路提问",
     "close": "关闭"
+  },
+  "placesMap": {
+    "shareTitle": "共享您的位置以查找附近地点",
+    "shareHint": "仅在当前浏览器会话中使用，绝不会保存到您的账户。",
+    "shareLocation": "共享位置",
+    "notNow": "暂不",
+    "open": "营业中",
+    "closed": "已打烊",
+    "openInMaps": "地图",
+    "locationDenied": "位置权限被拒绝。您也可以直接输入城市或区域名称。"
   }
 }

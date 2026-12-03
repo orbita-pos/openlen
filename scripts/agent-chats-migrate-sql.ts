@@ -16,6 +16,8 @@ export const CREATE_AGENT_CHATS: readonly string[] = [
     "deletedAt" timestamp with time zone
   );`,
   `CREATE INDEX IF NOT EXISTS "agentChats_owner_idx" ON "agentChats" ("projectId", "assistantId", "lastActiveAt");`,
+  // A scheduled task's run: kept under its task, out of the chats list until a person writes in it.
+  `ALTER TABLE "agentChats" ADD COLUMN IF NOT EXISTS "scheduledTaskId" text;`,
 ];
 
 /** The chat each server-started thing was born in. `IF EXISTS`: a box without one of these tables skips it. */

@@ -48,6 +48,7 @@ const CLASSIFIERS: Readonly<Record<string, Classifier>> = {
   web_fetch: always,
   // Its per-turn count is taken before it awaits, so parallel calls can't pass the cap.
   image_search: always,
+  search_places: always,
   get_visits: always,
   list_form_submissions: always,
   list_messages: always,

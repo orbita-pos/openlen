@@ -62,6 +62,8 @@ import type { DeliveredFile } from "@/lib/agent/skills/present";
 import { webDelServidor, type WebDeps } from "@/lib/agent/web/buscar";
 import { NOMBRE_WEB_FETCH, NOMBRE_WEB_SEARCH, toolWebFetch, toolWebSearch } from "@/lib/agent/web/herramientas";
 import { IMAGE_SEARCH, commonsDelServidor, toolImageSearch, type CommonsDeps } from "@/lib/agent/web/image-search";
+import { SEARCH_PLACES, serverPlacesDeps, toolSearchPlaces, type PlacesDeps } from "@/lib/agent/places-tool";
+import type { PlacesMapCardData, UserLocation } from "@/lib/places/types";
 import { activeHtml } from "@/lib/page-engine/persist";
 import { actualizarData } from "@/lib/projects/escribir-data";
 import { adoptPlaceholderTitle, leerCambiosSinPublicar, renameProject, setProjectUserBrief } from "@/lib/projects";
@@ -444,6 +446,8 @@ export interface AgentDeps {
   web?: WebDeps;
   /** `image_search`: Wikimedia Commons, our storage for the copies, and the small images Len sees. */
   commons?: CommonsDeps;
+  /** `search_places`: Serper Maps + 6 h cache + 0.2-credit ledger billing (spec 2026-12-02). */
+  places?: PlacesDeps;
   /** The bytes of a file the user attached; `null` if they can't be had. */
   readAttachment?: (file: AttachedFile) => Promise<Uint8Array | null>;
   /** `present` (spec local 2026-10-26-len-skills): stores a delivered file, answers its URL. */
@@ -737,6 +741,7 @@ export function realDeps(debit: ToolCharge = chargeToolToLedger): AgentDeps {
     // Lo buscado de verdad se cobra aparte del turno, como editar una imagen.
     web: webDelServidor(debit),
     commons: commonsDelServidor(),
+    places: serverPlacesDeps(debit),
     // LA CARPETA (lib/backend/files.ts): import perezoso, es server-only. Cada
     // cambio archiva su «antes» para deshacer; si archivar falla, el cambio
     // se guarda igual y el turno no ofrecerá deshacerlo (`versionPrevia` nulo).
@@ -1396,6 +1401,10 @@ export interface AgentSession {
   consultasWebEsteTurno?: number;
   /** `image_search`s done in this turn (cap `IMAGE_SEARCHES_PER_TURN`). */
   imageSearchesThisTurn?: number;
+  /** `search_places` calls done in this turn (cap `PLACES_SEARCHES_PER_TURN`). */
+  placesSearchesThisTurn?: number;
+  /** Optional browser-shared coordinates for this turn only (never stored in DB). */
+  userLocation?: UserLocation | null;
   paginasWebEsteTurno?: number;
   /** LEN 2.0 · lo leído en este turno, por ruta, como lo apunta Claude
    *  Code. Sin leer no se edita, y «cambió desde que lo leíste» se decide
@@ -1553,6 +1562,8 @@ export interface ToolOutcome {
   widget?: VisualWidget;
   /** The files `present` delivered (spec local 2026-10-26-len-skills), for the chat's card. */
   delivered?: readonly DeliveredFile[];
+  /** Inline interactive map card produced by `search_places` (spec local 2026-12-02). */
+  placesMap?: PlacesMapCardData;
   /** The run a `subagent` call started (spec local 2026-11-01-subagentes-de-len): its card finds it again after a reload. */
   subagent?: { readonly id: string; readonly preset: string };
   /** What her `ask_len` passed (spec local 2026-11-16-movil-es-tu-asistente, §5.4): Len's row and project, for her card. */
@@ -3682,6 +3693,8 @@ async function ejecutarHerramienta(
         return await toolWebFetch(session, deps, args);
       case IMAGE_SEARCH:
         return await toolImageSearch(session, deps, args);
+      case SEARCH_PLACES:
+        return await toolSearchPlaces(session, deps, args);
       case "undo_last_change":
         return await toolRevertirUltimoCambio(session, deps, args);
       case "get_visits":

@@ -96,10 +96,10 @@ const WORDS: Readonly<Record<FigureCategory, Readonly<Record<string, string>>>> 
 };
 /** In his declaration, only the choices whose id doesn't say what they look like. */
 const HINTS: Readonly<Partial<Record<FigureCategory, Readonly<Record<string, string>>>>> = {
-  shape: { round: "a ball", ears: "a ball with two round ears", teardrop: "a pointed water droplet", cat: "pointed kitty ears", bean: "a peanut shape" },
-  eyes: { dot: "two small dots", smile: "closed, smiling arcs", sleepy: "half-closed", wink: "one eye winking", sparkle: "big with bright glints", cheerful: "happy > < arcs", calm: "peaceful horizontal lines", lash: "with outer eyelashes" },
-  eyewear: { round: "round glasses", shades: "dark sunglasses", square: "square-framed glasses", heart: "heart-shaped glasses", star: "star-shaped glasses", visor: "a futuristic visor", catEye: "cat-eye sunglasses" },
-  accessory: { beanie: "a knit cap with a pompom", hat: "a short top hat with a brim", cap: "a baseball cap with a visor", wizard: "a pointed wizard hat", flower: "a little blossom", sprout: "a little leaf sprout", chef: "a white chef's toque", antenna: "a robot antenna", party: "a party cone hat" },
+  shape: { round: "ball", ears: "ball with round ears", teardrop: "pointed droplet", cat: "pointed kitty ears", bean: "peanut" },
+  eyes: { dot: "small dots", smile: "smiling arcs", sleepy: "half-closed", wink: "winking", sparkle: "bright glints", cheerful: "> < arcs", calm: "horizontal lines", lash: "eyelashes" },
+  eyewear: { round: "round glasses", shades: "dark sunglasses", square: "square glasses", heart: "heart glasses", star: "star glasses", visor: "cyber visor", catEye: "cat-eye glasses" },
+  accessory: { beanie: "knit cap + pompom", hat: "a short top hat with a brim", cap: "baseball cap", wizard: "wizard hat", flower: "blossom", sprout: "leaf sprout", chef: "white toque", antenna: "robot antenna", party: "party cone" },
 };
 const listed = (category: FigureCategory) => SUGGESTABLE[category].map((id) => (HINTS[category]?.[id] ? `${id} (${HINTS[category]![id]})` : id)).join(", ");
 
@@ -108,23 +108,20 @@ export const CREATE_ASSISTANT = "create_assistant";
 export const CREATE_ASSISTANT_DECLARATION = {
   name: CREATE_ASSISTANT,
   description:
-    "Shows the owner the card to create their own assistant: a chat assistant of theirs, with the name and the look they pick, that knows their business and talks with them about it — not you. " +
-    "Call it when the owner asks for an assistant, a chatbot or an AI of their own. It creates nothing: the owner names it and picks its look on the card. " +
-    "For an agent of their own that is not about a business (a teacher, a coach, a helper for anything), load the agent-creation skill first: it has you write the agent's file, which you pass as agent. " +
-    "If this project already has one, you get which, and say so. " +
-    "You may suggest its figure — any of shape, eyes, eyewear, accessory and color — when something fits the business; the card opens with it and the owner changes whatever they like. " +
-    "Name only the parts you mean: what you leave out stays plain. The result says exactly what the card opens with.",
+    "Shows the owner a card to create their own chat assistant (they pick its name and look on the card; this creates nothing). " +
+    "For a non-business personal agent (teacher, coach, helper), load the agent-creation skill first, write ~/.len/agents/<name>.md, and pass agent. " +
+    "Optional figure parts prefill the card (omitted parts stay plain); the result states the exact look shown.",
   parameters: {
     type: "OBJECT",
     properties: {
-      shape: part("shape", `Optional. The figure's body: ${listed("shape")}.`),
-      eyes: part("eyes", `Optional. ${listed("eyes")}.`),
-      eyewear: part("eyewear", `Optional. ${listed("eyewear")}. Left out, it wears none.`),
-      accessory: part("accessory", `Optional. What it wears on its head: ${listed("accessory")}. Left out, it wears none.`),
-      color: { type: "STRING", description: "Optional. The figure's color as #RRGGBB. Left out, it takes the page's accent." },
+      shape: part("shape", `Optional body: ${listed("shape")}.`),
+      eyes: part("eyes", `Optional: ${listed("eyes")}.`),
+      eyewear: part("eyewear", `Optional: ${listed("eyewear")}. Left out, none.`),
+      accessory: part("accessory", `Optional headwear: ${listed("accessory")}. Left out, none.`),
+      color: { type: "STRING", description: "Optional #RRGGBB (defaults to page accent)." },
       agent: {
         type: "STRING",
-        description: "Optional. The name of the agent file you wrote in ~/.len/agents/ for it (the agent-creation skill says how): what it is for, how it talks and the skills it carries. Write the file first; a file that is missing or doesn't parse is refused.",
+        description: "Optional ~/.len/agents/<name>.md slug (write valid file first via agent-creation skill).",
       },
     },
   },

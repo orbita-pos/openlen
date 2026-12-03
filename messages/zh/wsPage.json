@@ -84,7 +84,8 @@
       "send_message": "正在向子代理发送消息",
       "interrupt_agent": "正在停止子代理",
       "list_agents": "正在列出子代理",
-      "run_code": "正在运行工具脚本"
+      "run_code": "正在运行工具脚本",
+      "search_places": "正在地图上搜索地点"
     },
     "toolApp": {
       "Read": "正在读取代码",

@@ -140,9 +140,10 @@ export function urlDelHilo(projectId: string, ruta: string): string {
   return `/new?project=${encodeURIComponent(projectId)}&codigo=${encodeURIComponent(ruta)}`;
 }
 
-/** Al chat del proyecto (`?chat=1` lo abre `/new`). */
-export function urlDelChat(projectId: string): string {
-  return `/new?project=${encodeURIComponent(projectId)}&chat=1`;
+/** Al chat del proyecto (`?chat=1` lo abre `/new`); con `conversationId`, a ESE chat (`?conversation=`). */
+export function urlDelChat(projectId: string, conversationId?: string | null): string {
+  const chat = conversationId ? `&conversation=${encodeURIComponent(conversationId)}` : "";
+  return `/new?project=${encodeURIComponent(projectId)}&chat=1${chat}`;
 }
 
 // ── Channel object ─────────────────────────────────────────────────────────────

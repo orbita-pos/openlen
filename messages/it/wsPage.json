@@ -84,7 +84,8 @@
       "send_message": "Invio un messaggio a un subagente",
       "interrupt_agent": "Fermo un subagente",
       "list_agents": "Elenco dei subagenti",
-      "run_code": "Esecuzione script di strumenti"
+      "run_code": "Esecuzione script di strumenti",
+      "search_places": "Ricerca di luoghi sulla mappa"
     },
     "toolApp": {
       "Read": "Lettura del codice",

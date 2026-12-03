@@ -856,7 +856,35 @@
       "keySet": "{date}에 설정",
       "changeKey": "변경",
       "connect": "연결",
-      "disconnect": "연결 해제"
+      "disconnect": "연결 해제",
+      "popularTitle": "인기",
+      "connectorBy": "커넥터 · {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "Google 캘린더 일정을 확인하고 이벤트를 추가합니다."
+        },
+        "meshy": {
+          "description": "텍스트나 이미지로 게임·장면용 3D 모델(.glb)을 생성합니다."
+        },
+        "elevenlabs": {
+          "description": "음성, 내레이션, 음악 및 효과음을 생성합니다."
+        },
+        "figma": {
+          "description": "Figma 디자인과 컴포넌트를 읽어 더 나은 UI를 만듭니다."
+        },
+        "notion": {
+          "description": "Notion 페이지와 데이터베이스를 검색·조회·업데이트합니다."
+        },
+        "canva": {
+          "description": "Canva에서 디자인과 브랜드 자산을 검색·생성·내보내기 합니다."
+        },
+        "airtable": {
+          "description": "Airtable의 베이스, 테이블, 레코드를 검색·조회·업데이트합니다."
+        },
+        "stripe": {
+          "description": "Stripe에서 상품, 가격, 결제 링크, 매출을 관리합니다."
+        }
+      }
     }
   },
   "themes": {

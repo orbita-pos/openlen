@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { AssistantHome } from "@/components/workspace-v2/assistant/assistant-home";
 import { permanentRedirect, redirect } from "@/i18n/navigation";
 import { firstMessageOf } from "@/lib/assistants/agent-file";
-import { findFallbackChat } from "@/lib/agent-chats/store";
+import { findFallbackChat, getChat } from "@/lib/agent-chats/store";
 import { assistantsEnabled } from "@/lib/assistants/enabled";
 import { slugFromParam } from "@/lib/assistants/names";
 import { assistantByOldSlug, assistantBySlug } from "@/lib/assistants/store";
@@ -34,7 +34,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return assistant ? { title: assistant.name } : {};
 }
 
-export default async function AssistantPage({ params }: { params: Promise<{ locale: string; name: string }> }) {
+export default async function AssistantPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string; name: string }>;
+  searchParams?: Promise<{ conversation?: string | string[] }>;
+}) {
   if (!assistantsEnabled()) notFound();
   const { locale, name } = await params;
   const session = await auth();
@@ -55,7 +61,13 @@ export default async function AssistantPage({ params }: { params: Promise<{ loca
   if (!project) notFound();
   // Her chat a person wrote in last (spec local 2026-11-28-varios-chats-como-claude-code); none yet → empty, the first
   // turn makes it.
-  const herChat = await findFallbackChat({ projectId: assistant.homeProjectId, assistantId: assistant.id });
+  // A link to one of her chats (`?conversation=`, a scheduled run's email) opens that one when it is hers.
+  const asked = (await searchParams)?.conversation;
+  const named = typeof asked === "string" && asked ? await getChat(asked.slice(0, 100)) : null;
+  const herChat =
+    named && named.projectId === assistant.homeProjectId && named.assistantId === assistant.id
+      ? named
+      : await findFallbackChat({ projectId: assistant.homeProjectId, assistantId: assistant.id });
   const [chat, found] = await Promise.all([
     herChat ? getChatMessages(assistant.homeProjectId, { conversationId: herChat.id }) : Promise.resolve([]),
     assistantOnPage(assistant.homeProjectId).catch(() => null),

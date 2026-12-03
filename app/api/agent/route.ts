@@ -210,6 +210,8 @@ import { gamesEnabled } from "@/lib/games/enabled";
 import { suggestionsOfferedTo } from "@/lib/tools/suggestions";
 import { DECLARACION_PROPOSE_ACTION } from "@/lib/tools/cards/propose";
 import { declarationsOfTool } from "@/lib/agent/tool-mode";
+import { declarationsOfSpace } from "@/lib/space/posture";
+import { declarationsOfTheme } from "@/lib/themes/posture";
 import { parseDesignRequest } from "@/lib/agent/design-request";
 import { designBlock } from "@/lib/agent/design-block";
 import { captureDesignElements, storeDesignCaptures } from "@/lib/agent/design-screenshots";
@@ -457,6 +459,8 @@ type CuerpoDelTurno = {
   /** Len móvil is her app (spec local 2026-11-16-movil-es-tu-asistente, §5.3): the project on the owner's phone, with
    *  `assistantId` only. */
   viewingProjectId?: unknown;
+  /** Optional browser-shared coordinates for `search_places` in this turn only (spec 2026-12-02, never stored in DB). */
+  userLocation?: unknown;
 };
 
 /** The project on her owner's phone: hers (`served`); the owner's own she doesn't serve, by name; someone else's shared
@@ -991,7 +995,13 @@ async function correrTurno(
   }
   const relatedAgents = await relatedAgentsRead;
   const conPostura = (d: Record<string, unknown>[]) => {
-    const conLaDeHerramienta = toolDelTurno ? declarationsOfTool(d) : d;
+    const conLaDeHerramienta = toolDelTurno
+      ? declarationsOfTool(d)
+      : themeDelTurno
+        ? declarationsOfTheme(d)
+        : espacioDelTurno && !asistente
+          ? declarationsOfSpace(d)
+          : d;
     const conLaTarjeta = ofrecerSugerencias ? [...conLaDeHerramienta, { ...DECLARACION_PROPOSE_ACTION }] : conLaDeHerramienta;
     // One `mcp__` namespace, sorted together: the operations' and the connectors' tools; then DeepSeek's resource tools.
     const mcp = mergeMcpDeclarations(operaciones?.declarations ?? [], conectores?.declarations ?? []);
@@ -1516,7 +1526,11 @@ async function correrTurno(
       return suggestionCatalog({ installed: rows.map((r) => toInstalledToolView(r, { locale: idiomaDelCatalogo, requestHost: null, plan: "pro", releaseExists: true })) });
     };
   }
-  const skillsDelTurno = skillsOn ? resolveSkills({ bundled: bundledSkills({ app: appDelTurno ?? null, env: process.env, tool: toolDelTurno, game: gameDelTurno, theme: themeDelTurno, toolSuggestions: ofrecerSugerencias }), project: skillsDelProyecto, personal: skillsPersonales }) : EMPTY_SKILL_SET;
+  const activeDirectoryIds =
+    conectores && conectores.active.size > 0
+      ? (await import("@/lib/mcp-connectors/directory-entries")).activeDirectoryIdsFor(Array.from(conectores.active.values(), (e) => e.url))
+      : undefined;
+  const skillsDelTurno = skillsOn ? resolveSkills({ bundled: bundledSkills({ app: appDelTurno ?? null, env: process.env, tool: toolDelTurno, game: gameDelTurno, theme: themeDelTurno, toolSuggestions: ofrecerSugerencias, activeDirectoryIds }), project: skillsDelProyecto, personal: skillsPersonales }) : EMPTY_SKILL_SET;
   const presupuestoDeSkills = catalogBudgetChars(MODEL_WINDOW_TOKENS);
   const catalogoDelTurno = skillsOn
     ? skillCatalogMessage(
@@ -1828,6 +1842,8 @@ async function correrTurno(
     ...(espacioDelTurno && !asistente ? { space: true as const } : {}),
     // El idioma del panel, para los hallazgos de la revisión de seguridad de `publish`.
     ...(typeof body?.idioma === "string" ? { uiLocale: body.idioma.slice(0, 10) } : {}),
+    // Coordenadas compartidas en esta sesión del navegador para `search_places` (nunca guardadas en DB).
+    ...(body?.userLocation !== undefined ? { userLocation: (await import("@/lib/agent/places-tool")).parseUserLocation(body.userLocation) } : {}),
     // Los PDF de la conversación (26/10), por la ruta con la que Read los abre:
     // los de este mensaje y los de los turnos que Len ve.
     // A video only travels by its URL: never to Read nor to the box.
@@ -2783,6 +2799,7 @@ async function correrTurno(
         if (!creacionDelTurno && proyectoDelChat === projectId) {
           setLiveSideQuestionSnapshot(charlaDelTurno, {
             projectId,
+            speakerId: quien,
             brain: { tools, requestId: projectId, esfuerzoDelTurno, esfuerzoDelUsuario, mode },
             getMessagesBeforeLoop: () => messagesBeforeLoop,
             getLiveTranscript: () => readLiveTranscript?.() ?? [],
@@ -3508,6 +3525,7 @@ async function correrTurno(
           if (rowWritten && transcripcionDelTurno?.length && !compactedThisTurn && !asistenteBorrado && messagesBeforeLoopForSideQuestion) {
             setWarmSideQuestionSnapshot(charlaDelTurno, {
               projectId,
+              speakerId: quien,
               brain: { tools, requestId: projectId, esfuerzoDelTurno, esfuerzoDelUsuario, mode },
               messages: applyScreenshotBudget([...messagesBeforeLoopForSideQuestion, ...transcripcionDelTurno]),
               planActive: planActivo,

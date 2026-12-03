@@ -65,6 +65,8 @@ function launchRun(run: RunRow, task: TaskRow, deps: SchedulerDeps): void {
     : renderReminderFraming({ ...record, scheduledAt: occurrenceAt } as OneShotScheduleRecord);
   const origin: ScheduledOrigin = { kind: "scheduled", taskId: task.id, title: record.title, occurrenceAt };
   const idioma = idiomaDelCorreo(task.locale);
+  // The run as its email will read it: with its chat once the launcher has made it.
+  let current = run;
   deps.launch({
     userId: task.createdBy,
     projectId: task.projectId,
@@ -74,16 +76,21 @@ function launchRun(run: RunRow, task: TaskRow, deps: SchedulerDeps): void {
     timeZone: zoneOf(task),
     locale: task.locale,
     filaId: run.id,
-    // It runs in the chat it was asked in (spec local 2026-11-28-varios-chats-como-claude-code, decision 5).
-    chat: { kind: "stored", owner: { projectId: task.projectId, assistantId: task.assistantId }, conversationId: task.conversationId, titleIfNew: record.title },
+    // Each run is a session of its own, as Claude Code's scheduled tasks: it never re-reads the chat it was asked in. Its
+    // chat is kept under the task (the clock lists the runs) and out of the chats list until a person writes in it.
+    chat: { kind: "new", owner: { projectId: task.projectId, assistantId: task.assistantId }, title: record.title, scheduledTaskId: task.id },
+    onChat: async (conversationId) => {
+      current = { ...current, conversationId };
+      await deps.store.markRun(run.id, { conversationId });
+    },
     // An agent's task runs as the agent: the route reads its id from the request the server makes (delivery 3).
     ...(task.assistantId ? { extraBody: { assistantId: task.assistantId } } : {}),
     onStart: () => deps.store.markRun(run.id, { startedAt: deps.now() }),
-    reply: (text, cards) => deps.deliverResult(run, task, text, cards),
+    reply: (text, cards) => deps.deliverResult(current, task, text, cards),
     // An agent's email can't be replied to: its sentences send the person back to its chat.
     fail: (fallo, cut) =>
       deps.deliverFailure(
-        run,
+        current,
         task,
         cut ? "cut" : outcomeOf(fallo),
         cut ? fraseDeInterrupcionPorCorreo(idioma, task.assistantId !== null) : fraseDeFalloPorCorreo(idioma, fallo, task.assistantId !== null),

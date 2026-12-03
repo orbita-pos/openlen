@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildFunctionDeclarations } from "./catalog";
-import { declarationsOfTool, manualOfTool, promptOfTool, TOOL_POSTURE_CHANGES } from "./tool-mode";
+import { declarationsOfTool, manualOfTool, OUT_IN_TOOL, promptOfTool, TOOL_POSTURE_CHANGES } from "./tool-mode";
 
 const props = (d: Record<string, unknown> | undefined) => (d?.parameters as { properties: Record<string, unknown> }).properties;
 
@@ -34,9 +34,20 @@ describe("declarationsOfTool", () => {
     expect(d).toMatch(/update/);
   });
 
-  it("only the three it names change", () => {
+  it("removes visitor-site-only tools, strips artifact from the eyes, and only mutates the three it names among the rest", () => {
     const before = buildFunctionDeclarations(process.env, {}, "len", app);
-    const changed = declarations.filter((d, i) => JSON.stringify(d) !== JSON.stringify(before[i])).map((d) => d.name);
+    const byBeforeName = new Map(before.map((d) => [String(d.name), d]));
+    for (const removed of OUT_IN_TOOL) {
+      expect(byName(removed), removed).toBeUndefined();
+    }
+    for (const n of ["view_page", "use_page"]) {
+      expect(props(byName(n)).artifact).toBeUndefined();
+    }
+    // Edge Function secrets remain available for Phase 4 tool operations when enabled.
+    expect(byName("request_secrets") !== undefined).toBe(byBeforeName.has("request_secrets"));
+    const changed = declarations
+      .filter((d) => JSON.stringify(d) !== JSON.stringify(byBeforeName.get(String(d.name))))
+      .map((d) => d.name);
     expect(changed.sort()).toEqual([...TOOL_POSTURE_CHANGES].sort());
   });
 });

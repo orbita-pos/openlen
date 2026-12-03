@@ -856,7 +856,35 @@
       "keySet": "设置于 {date}",
       "changeKey": "更改",
       "connect": "连接",
-      "disconnect": "断开连接"
+      "disconnect": "断开连接",
+      "popularTitle": "常用",
+      "connectorBy": "连接器 · 来自 {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "在 Google 日历中查看日程并创建活动。"
+        },
+        "meshy": {
+          "description": "通过文字或图片生成适用于游戏和场景的 3D 模型（.glb）。"
+        },
+        "elevenlabs": {
+          "description": "生成语音、旁白、音乐和音效。"
+        },
+        "figma": {
+          "description": "读取 Figma 设计稿、样式和组件以生成更好的界面。"
+        },
+        "notion": {
+          "description": "在 Notion 中搜索、读取和更新页面与数据库。"
+        },
+        "canva": {
+          "description": "在 Canva 中搜索、创建并导出设计与品牌素材。"
+        },
+        "airtable": {
+          "description": "在 Airtable 中搜索、读取和更新数据库、数据表与记录。"
+        },
+        "stripe": {
+          "description": "在 Stripe 中管理产品、价格、支付链接和销售数据。"
+        }
+      }
     }
   },
   "themes": {

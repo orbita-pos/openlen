@@ -122,6 +122,7 @@ describe("POST /api/agent/side-question", () => {
   it("reuses the cached conversation prefix with brain.closeOut, streams SSE, and charges side_question", async () => {
     setWarmSideQuestionSnapshot("chat-1", {
       projectId: "proj-1",
+      speakerId: "user-1",
       brain: brainSpec,
       messages: prefixMessages,
       planActive: false,
@@ -163,6 +164,40 @@ describe("POST /api/agent/side-question", () => {
       projectId: "proj-1",
       refId: "chat-1",
     });
+  });
+
+  it("charges once what the provider spent when the answer ends in a model error before its usage", async () => {
+    setWarmSideQuestionSnapshot("chat-1", {
+      projectId: "proj-1",
+      speakerId: "user-1",
+      brain: brainSpec,
+      messages: prefixMessages,
+      planActive: false,
+      provider: "deepinfra",
+    });
+    const base = mocks.createAgentBrain.getMockImplementation()!;
+    mocks.createAgentBrain.mockImplementationOnce((...args: unknown[]) => ({
+      ...(base as (...a: unknown[]) => Record<string, unknown>)(...args),
+      closeOut: () =>
+        (async function* () {
+          yield { type: "text_delta" as const, text: "Usé una paleta " };
+          yield { type: "done" as const, stopReason: { kind: "error" as const, error: "upstream reset" } };
+        })(),
+      providersUsed: () => [],
+    }));
+
+    const res = await POST(
+      new Request("http://localhost/api/agent/side-question", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: "proj-1", conversationId: "chat-1", question: "¿Qué colores elegiste?" }),
+      }),
+    );
+    const sseText = await res.text();
+    expect(sseText).toContain("event: error");
+    expect(mocks.chargeCredits).toHaveBeenCalledTimes(1);
+    expect(mocks.chargeCredits.mock.calls[0]?.[1]).toBeGreaterThan(0);
+    expect(mocks.chargeCredits.mock.calls[0]?.[2]).toMatchObject({ surface: "side_question", outcome: "error" });
   });
 
   it("refuses read-only viewers with 403 solo_lectura", async () => {

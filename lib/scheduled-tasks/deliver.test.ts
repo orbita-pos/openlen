@@ -168,6 +168,12 @@ describe("an agent's task", () => {
     expect(sent.removeUrl).not.toBeNull();
   });
 
+  it("links the email to the chat the run ran in", async () => {
+    const { deps } = withAgent();
+    await deliverResult({ ...run, conversationId: "chat-9" }, task, "Listo.", [], deps);
+    expect(deps.chatUrl).toHaveBeenCalledWith("p1", "chat-9");
+  });
+
   it("Len's task is as before: no agent, his reply address and chat", async () => {
     const { deps } = withAgent();
     await deliverResult(run, task, "Listo.", [], deps);

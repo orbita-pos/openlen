@@ -43,8 +43,5 @@
   },
   "engines": {
     "node": ">= 18"
-  },
-  "dependencies": {
-    "openlen": "file:../.."
   }
 }

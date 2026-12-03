@@ -157,7 +157,8 @@
       "tool-development": "Construir, cambiar, instalar o comprobar esta herramienta",
       "tool-suggestions": "Proponer una herramienta para tu OpenLen",
       "verify": "Comprobar en un navegador que lo cambiado funciona",
-      "btw": "Haz una pregunta aparte sin interrumpir el chat"
+      "btw": "Haz una pregunta aparte sin interrumpir el chat",
+      "meshy-3d": "Generar modelos 3D (.glb) con Meshy 3D y cargarlos en Three.js"
     },
     "fileLimit": "Caben 4 archivos por mensaje.",
     "fileTooBig": "Ese archivo pasa de 20 MB.",
@@ -532,6 +533,10 @@
     "next": "Próxima: {when}",
     "lastDone": "Última: ✓ {when}",
     "lastFailed": "Última: no se hizo ({why})",
+    "runs": "Ejecuciones",
+    "runDone": "✓ hecha",
+    "runRunning": "en curso…",
+    "openRun": "Abrir el chat de esta ejecución",
     "edit": "Editar",
     "delete": "Borrar",
     "confirmDelete": "¿Borrar esta tarea?",
@@ -1142,5 +1147,15 @@
     "forking": "Abriendo chat…",
     "clear": "Limpiar preguntas aparte",
     "close": "Cerrar"
+  },
+  "placesMap": {
+    "shareTitle": "Comparte tu ubicación para buscar lugares cercanos",
+    "shareHint": "Solo se usa en esta sesión del navegador — nunca se guarda en tu cuenta.",
+    "shareLocation": "Compartir ubicación",
+    "notNow": "Ahora no",
+    "open": "Abierto",
+    "closed": "Cerrado",
+    "openInMaps": "Maps",
+    "locationDenied": "Se rechazó el permiso de ubicación. También puedes escribir una ciudad o zona."
   }
 }

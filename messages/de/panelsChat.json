@@ -157,7 +157,8 @@
       "tool-development": "Dieses Tool bauen, ändern, installieren oder prüfen",
       "tool-suggestions": "Ein Werkzeug für dein OpenLen vorschlagen",
       "verify": "Im Browser prüfen, ob das Geänderte funktioniert",
-      "btw": "Eine Zwischenfrage stellen, ohne den Chat zu unterbrechen"
+      "btw": "Eine Zwischenfrage stellen, ohne den Chat zu unterbrechen",
+      "meshy-3d": "3D-Modelle (.glb) mit Meshy 3D erzeugen und in Three.js einbinden"
     },
     "fileLimit": "Bis zu 4 Dateien pro Nachricht.",
     "fileTooBig": "Diese Datei ist größer als 20 MB.",
@@ -532,6 +533,10 @@
     "next": "Nächste: {when}",
     "lastDone": "Letzte: ✓ {when}",
     "lastFailed": "Letzte: nicht erledigt ({why})",
+    "runs": "Ausführungen",
+    "runDone": "✓ erledigt",
+    "runRunning": "läuft…",
+    "openRun": "Chat dieser Ausführung öffnen",
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "confirmDelete": "Diese Aufgabe löschen?",
@@ -1142,5 +1147,15 @@
     "forking": "Verzweige…",
     "clear": "Zwischenfragen löschen",
     "close": "Schließen"
+  },
+  "placesMap": {
+    "shareTitle": "Teile deinen Standort, um Orte in der Nähe zu finden",
+    "shareHint": "Nur für diese Browsersitzung verwendet — wird nie in deinem Konto gespeichert.",
+    "shareLocation": "Standort teilen",
+    "notNow": "Nicht jetzt",
+    "open": "Geöffnet",
+    "closed": "Geschlossen",
+    "openInMaps": "Maps",
+    "locationDenied": "Standortberechtigung verweigert. Du kannst auch eine Stadt oder ein Viertel nennen."
   }
 }

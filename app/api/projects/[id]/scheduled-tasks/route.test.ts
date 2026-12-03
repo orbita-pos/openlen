@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/movil/llaves", () => ({ usuarioDeLaLlave: vi.fn(async () => "ana") }));
 vi.mock("@/lib/projects/acceso", () => ({ exigirAcceso: vi.fn() }));
-vi.mock("@/lib/scheduled-tasks/store", () => ({ listTasks: vi.fn(), getRun: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn(), getTask: vi.fn() }));
+vi.mock("@/lib/scheduled-tasks/store", () => ({ listTasks: vi.fn(), getRun: vi.fn(), recentRunsOf: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn(), getTask: vi.fn() }));
 vi.mock("@/lib/event-tasks/enabled", () => ({ eventTasksEnabled: vi.fn(() => true) }));
 vi.mock("@/lib/event-tasks/store", () => ({ listEventTasks: vi.fn(), recordsOf: vi.fn(), getEventTask: vi.fn(), updateEventTask: vi.fn(), deleteEventTask: vi.fn() }));
 const assistants = vi.hoisted(() => ({ assistantById: vi.fn(async (_id: string): Promise<unknown> => null) }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/assistants/store", () => ({ assistantById: assistants.assistantBy
 import { auth } from "@/auth";
 import { exigirAcceso } from "@/lib/projects/acceso";
 import { ScheduleId, createWeeklyScheduleRecord } from "@/lib/scheduled-tasks/deepseek/domain";
-import { deleteTask, getRun, getTask, listTasks, updateTask } from "@/lib/scheduled-tasks/store";
+import { deleteTask, getRun, getTask, listTasks, recentRunsOf, updateTask } from "@/lib/scheduled-tasks/store";
 import type { TaskRow } from "@/lib/scheduled-tasks/store";
 import { eventTasksEnabled } from "@/lib/event-tasks/enabled";
 import { deleteEventTask, getEventTask, listEventTasks, recordsOf, updateEventTask } from "@/lib/event-tasks/store";
@@ -69,6 +69,9 @@ beforeEach(() => {
   vi.mocked(auth).mockResolvedValue({ user: { id: "ana" } } as never);
   vi.mocked(exigirAcceso).mockResolvedValue({ rol: "dueno", duenoId: "ana" } as never);
   vi.mocked(listTasks).mockResolvedValue([row]);
+  vi.mocked(recentRunsOf).mockResolvedValue([
+    { id: "run-1", occurrenceAt: new Date("2026-10-26T15:03:00Z"), outcome: "no_credits", finishedAt: new Date("2026-10-26T15:04:00Z"), conversationId: "chat-1" } as never,
+  ]);
   vi.mocked(getRun).mockResolvedValue({ id: "run-1", occurrenceAt: new Date("2026-10-26T15:03:00Z"), outcome: "no_credits", reason: "Sin créditos." } as never);
   vi.mocked(updateTask).mockImplementation(async (_p, _id, next) => ({ ...row, record: next, scheduledAt: new Date(next.scheduledAt) }));
   vi.mocked(deleteTask).mockResolvedValue(true);
@@ -112,6 +115,8 @@ describe("GET /api/projects/[id]/scheduled-tasks", () => {
     expect(res.status).toBe(200);
     const { tasks } = (await res.json()) as { tasks: Record<string, unknown>[] };
     expect(tasks[0]).toMatchObject({ id: "schedule-1", title: "PDF de resultados", createdBy: "ana", lastRun: { at: "2026-10-26T15:03:00.000Z", outcome: "no_credits", reason: "Sin créditos." } });
+    // Each run with the chat it ran in: the clock opens it.
+    expect(tasks[0]).toMatchObject({ runs: [{ id: "run-1", at: "2026-10-26T15:03:00.000Z", outcome: "no_credits", finished: true, conversationId: "chat-1" }] });
     expect(String(tasks[0]!.scheduledAtLocal)).toMatch(/\[America\/Mexico_City\]$/);
     expect(exigirAcceso).toHaveBeenCalledWith("p1", "ana", "editar");
   });

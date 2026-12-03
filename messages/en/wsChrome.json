@@ -856,7 +856,35 @@
       "keySet": "set on {date}",
       "changeKey": "Change",
       "connect": "Connect",
-      "disconnect": "Disconnect"
+      "disconnect": "Disconnect",
+      "popularTitle": "Popular",
+      "connectorBy": "Connector · By {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "Manage your schedule and coordinate events in Google Calendar."
+        },
+        "meshy": {
+          "description": "Generate 3D models (.glb) from text or images for games and scenes."
+        },
+        "elevenlabs": {
+          "description": "Generate voices, narration, music, and sound effects."
+        },
+        "figma": {
+          "description": "Read Figma frames, styles, and components to build better UI."
+        },
+        "notion": {
+          "description": "Search, read, and update pages and databases in Notion."
+        },
+        "canva": {
+          "description": "Search, create, and export designs and brand assets from Canva."
+        },
+        "airtable": {
+          "description": "Search, read, and update bases, tables, and records in Airtable."
+        },
+        "stripe": {
+          "description": "Manage products, prices, payment links, and sales in Stripe."
+        }
+      }
     }
   },
   "themes": {

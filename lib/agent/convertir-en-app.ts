@@ -93,16 +93,14 @@ export function declaracionConvertirEnApp(conJuegos: boolean): Record<string, un
 export const DECLARACION_CONVERTIR_EN_APP = {
   name: CONVERTIR_EN_APP,
   description:
-    "Turns this page project into a web app, in one step: /index.html becomes the app's shell (keeping the home page's <title> and lang), EVERY page is removed and the project becomes an app from then on. " +
-    `Use it ONLY after the user accepted converting, and only after you have written the whole app in /src: ${ENTRADA} mounting /src/App.tsx inside <HashRouter> into #root, each page as a screen (/menu/index.html → /src/screens/Menu.tsx at #/menu, the home at #/), what repeats as components, the loose JavaScript as React state and each form saving to a table. ` +
-    "If the app in /src doesn't compile, nothing is converted and you get what to fix. After it, in this same turn, view_page and use_page open the app: pass the screen as file_path (\"#/menu\").",
+    `Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (${ENTRADA} mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, forms saving to tables). ` +
+    "Replaces /index.html with the app shell, removes static pages, and aborts with diagnostics if /src fails to compile. Afterwards pass screens as file_path (\"#/menu\") in view_page/use_page.",
   parameters: {
     type: "OBJECT",
     properties: {
       game: {
         type: "BOOLEAN",
-        description:
-          "Convert it into a GAME project instead (only after the user accepted a game): the shell fills the window, Len's game posture applies from then on, and /src needs no <HashRouter> —a game has no routes—, only the entry mounting it into #root.",
+        description: "Convert into a fullscreen GAME project instead (after user approval; no <HashRouter> needed).",
       },
     },
   },

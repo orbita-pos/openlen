@@ -26,7 +26,56 @@ import {
 } from "react";
 
 import { noCreditsText, notifyCreditBalanceChanged } from "@/lib/credits-client";
+import { getSessionUserLocation } from "@/lib/places/session-location";
+import type { PlaceItem, PlacesMapCardData } from "@/lib/places/types";
 import type { AgentAction } from "../agent-action-card";
+
+function placesMapFrom(raw: unknown): PlacesMapCardData | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.query !== "string" || !r.query.trim()) return null;
+  const rawPlaces = Array.isArray(r.places) ? r.places : [];
+  const places: PlaceItem[] = [];
+  for (const item of rawPlaces) {
+    if (!item || typeof item !== "object") continue;
+    const p = item as Record<string, unknown>;
+    if (
+      typeof p.id !== "string" ||
+      typeof p.name !== "string" ||
+      typeof p.lat !== "number" ||
+      typeof p.lng !== "number" ||
+      !Number.isFinite(p.lat) ||
+      !Number.isFinite(p.lng) ||
+      typeof p.mapsUrl !== "string"
+    ) {
+      continue;
+    }
+    places.push({
+      id: p.id,
+      name: p.name,
+      lat: p.lat,
+      lng: p.lng,
+      mapsUrl: p.mapsUrl,
+      ...(typeof p.rating === "number" && Number.isFinite(p.rating) ? { rating: p.rating } : {}),
+      ...(typeof p.ratingCount === "number" && Number.isFinite(p.ratingCount) ? { ratingCount: p.ratingCount } : {}),
+      ...(typeof p.category === "string" ? { category: p.category } : {}),
+      ...(typeof p.address === "string" ? { address: p.address } : {}),
+      ...(typeof p.phone === "string" ? { phone: p.phone } : {}),
+      ...(typeof p.website === "string" ? { website: p.website } : {}),
+      ...(p.openState === "open" || p.openState === "closed" || p.openState === "unknown" ? { openState: p.openState } : {}),
+      ...(typeof p.openText === "string" ? { openText: p.openText } : {}),
+      ...(typeof p.thumbnailUrl === "string" ? { thumbnailUrl: p.thumbnailUrl } : {}),
+    });
+  }
+  const needsLocation = r.needsLocation === true;
+  if (!needsLocation && places.length === 0) return null;
+  return {
+    query: r.query,
+    ...(typeof r.locationLabel === "string" ? { locationLabel: r.locationLabel } : {}),
+    places,
+    ...(needsLocation ? { needsLocation: true } : {}),
+  };
+}
 import { upsertActionInto } from "./action-cards";
 import { answerSummary, asksTheOwner, questionsFrom, type QuestionAnswer, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { composeAnswerMessage, emailDomainAnswerMessage, fallbackDelivery, liveQuestionTurno, outcomeOfResponder, secretsAnswerMessage } from "./question-answer";
@@ -1578,6 +1627,8 @@ export function useAgentChat({
               // PIEZA 3: este chat SABE contestar las preguntas de Len dentro del
               // turno (la tarjeta con opciones y `POST /api/agent/responder`).
               answersQuestions: true,
+              // Optional browser-shared coordinates for `search_places` in this tab session (spec 2026-12-02).
+              ...(getSessionUserLocation() ? { userLocation: getSessionUserLocation() } : {}),
               // THE PERSON'S OWN ASSISTANT: the turn runs as it, in its conversation.
               ...(assistantId ? { assistantId } : {}),
               // THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code); none yet → the server's fallback.
@@ -1853,6 +1904,8 @@ export function useAgentChat({
                 const todos = todosFrom((payload as { todos?: unknown } | null)?.todos);
                 // Lo que entregó `present`, limpio (spec local 2026-10-26-len-skills).
                 const delivered = deliveredFrom((payload as { delivered?: unknown } | null)?.delivered);
+                // Inline map and places card (`search_places`, spec local 2026-12-02).
+                const placesMap = placesMapFrom((payload as { placesMap?: unknown } | null)?.placesMap);
                 // Lo que vio Len: las capturas del paso, limpias.
                 const screenshots = screenshotsFrom((payload as { screenshots?: unknown } | null)?.screenshots);
                 // The run a `subagent` call started: its card follows it (spec local 2026-11-01-subagentes-de-len).
@@ -1898,6 +1951,7 @@ export function useAgentChat({
                     ...(descartada ? { dismissed: true as const } : {}),
                     ...(todos ? { todos } : {}),
                     ...(delivered ? { delivered } : {}),
+                    ...(placesMap ? { placesMap } : {}),
                     ...(subagent ? { subagent } : {}),
                     ...(screenshots ? { screenshots } : {}),
                     ...(widget && textOffset !== null ? { widget, textOffset } : {}),

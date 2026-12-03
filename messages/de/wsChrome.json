@@ -856,7 +856,35 @@
       "keySet": "gesetzt am {date}",
       "changeKey": "Ändern",
       "connect": "Verbinden",
-      "disconnect": "Trennen"
+      "disconnect": "Trennen",
+      "popularTitle": "Beliebt",
+      "connectorBy": "Konnektor · Von {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "Termine in Google Calendar lesen und erstellen."
+        },
+        "meshy": {
+          "description": "3D-Modelle (.glb) aus Text oder Bildern für Spiele und Szenen erzeugen."
+        },
+        "elevenlabs": {
+          "description": "Stimmen, Sprachaufnahmen, Musik und Soundeffekte erzeugen."
+        },
+        "figma": {
+          "description": "Figma-Designs, Stile und Komponenten für besseren Code lesen."
+        },
+        "notion": {
+          "description": "Seiten und Datenbanken in Notion suchen, lesen und aktualisieren."
+        },
+        "canva": {
+          "description": "Designs und Marken-Assets aus Canva suchen, erstellen und exportieren."
+        },
+        "airtable": {
+          "description": "Bases, Tabellen und Datensätze in Airtable suchen, lesen und aktualisieren."
+        },
+        "stripe": {
+          "description": "Produkte, Preise, Zahlungslinks und Umsätze in Stripe verwalten."
+        }
+      }
     }
   },
   "themes": {

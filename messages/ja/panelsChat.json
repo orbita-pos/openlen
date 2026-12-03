@@ -157,7 +157,8 @@
       "tool-development": "このツールを作る・変える・インストールする・確かめる",
       "tool-suggestions": "OpenLen 用のツールを提案する",
       "verify": "変更が動くかブラウザで確認",
-      "btw": "チャットを中断せずに補足質問をする"
+      "btw": "チャットを中断せずに補足質問をする",
+      "meshy-3d": "Meshy 3Dで3Dモデル（.glb）を生成してThree.jsに組み込む"
     },
     "fileLimit": "1つのメッセージに添付できるファイルは4つまでです。",
     "fileTooBig": "そのファイルは20MBを超えています。",
@@ -532,6 +533,10 @@
     "next": "次回: {when}",
     "lastDone": "前回: ✓ {when}",
     "lastFailed": "前回: 未実行（{why}）",
+    "runs": "実行履歴",
+    "runDone": "✓ 完了",
+    "runRunning": "実行中…",
+    "openRun": "この実行のチャットを開く",
     "edit": "編集",
     "delete": "削除",
     "confirmDelete": "このタスクを削除しますか？",
@@ -1142,5 +1147,15 @@
     "forking": "分岐中…",
     "clear": "補足質問をクリア",
     "close": "閉じる"
+  },
+  "placesMap": {
+    "shareTitle": "近くのスポットを探すために位置情報を共有",
+    "shareHint": "このブラウザセッションでのみ使用され、アカウントには保存されません。",
+    "shareLocation": "位置情報を共有",
+    "notNow": "今はしない",
+    "open": "営業中",
+    "closed": "営業時間外",
+    "openInMaps": "マップ",
+    "locationDenied": "位置情報の許可が拒否されました。都市名やエリア名を入力することもできます。"
   }
 }

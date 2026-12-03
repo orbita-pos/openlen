@@ -157,7 +157,8 @@
       "tool-development": "이 도구를 만들고, 바꾸고, 설치하고, 확인하기",
       "tool-suggestions": "OpenLen에서 쓸 도구 제안하기",
       "verify": "바뀐 부분이 작동하는지 브라우저에서 확인",
-      "btw": "대화를 중단하지 않고 부가 질문하기"
+      "btw": "대화를 중단하지 않고 부가 질문하기",
+      "meshy-3d": "Meshy 3D로 3D 모델(.glb)을 생성하고 Three.js에 연결"
     },
     "fileLimit": "메시지당 파일은 4개까지예요.",
     "fileTooBig": "그 파일은 20MB를 넘어요.",
@@ -532,6 +533,10 @@
     "next": "다음: {when}",
     "lastDone": "지난번: ✓ {when}",
     "lastFailed": "지난번: 실행 안 됨 ({why})",
+    "runs": "실행 기록",
+    "runDone": "✓ 완료",
+    "runRunning": "실행 중…",
+    "openRun": "이 실행의 채팅 열기",
     "edit": "편집",
     "delete": "삭제",
     "confirmDelete": "이 작업을 삭제할까요?",
@@ -1142,5 +1147,15 @@
     "forking": "분기 중…",
     "clear": "부가 질문 비우기",
     "close": "닫기"
+  },
+  "placesMap": {
+    "shareTitle": "주변 장소를 찾으려면 위치를 공유하세요",
+    "shareHint": "이 브라우저 세션에서만 사용되며 계정에 저장되지 않습니다.",
+    "shareLocation": "위치 공유",
+    "notNow": "나중에",
+    "open": "영업 중",
+    "closed": "영업 종료",
+    "openInMaps": "지도",
+    "locationDenied": "위치 권한이 거부되었습니다. 도시나 지역 이름을 직접 입력할 수도 있습니다."
   }
 }

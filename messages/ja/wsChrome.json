@@ -856,7 +856,35 @@
       "keySet": "{date} に設定",
       "changeKey": "変更",
       "connect": "接続",
-      "disconnect": "切断"
+      "disconnect": "切断",
+      "popularTitle": "人気",
+      "connectorBy": "コネクター · {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "Googleカレンダーの予定を確認・作成します。"
+        },
+        "meshy": {
+          "description": "テキストや画像からゲーム・シーン用の3Dモデル（.glb）を生成します。"
+        },
+        "elevenlabs": {
+          "description": "音声、ナレーション、音楽、効果音を生成します。"
+        },
+        "figma": {
+          "description": "Figmaのデザインやコンポーネントを読み取りUIを構築します。"
+        },
+        "notion": {
+          "description": "Notionのページやデータベースを検索・閲覧・更新します。"
+        },
+        "canva": {
+          "description": "Canvaのデザインやブランド素材を検索・作成・書き出します。"
+        },
+        "airtable": {
+          "description": "Airtableのベースやテーブル、レコードを検索・閲覧・更新します。"
+        },
+        "stripe": {
+          "description": "Stripeの商品、価格、決済リンク、売上を管理します。"
+        }
+      }
     }
   },
   "themes": {

@@ -9,11 +9,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import {
-  bundleAppNative,
-  bundleFunctionsNative,
-  type NapiDiagnosticMessage,
-} from "@openlen/bundler";
+import type { NapiDiagnosticMessage } from "@openlen/bundler";
 import {
   compilarCarpeta,
   esFuenteCompilable,
@@ -122,6 +118,7 @@ interface NativeTask<T> {
   readonly supersedes?: object;
   readonly execute: () => Promise<T | null>;
   readonly resolve: (value: T | null) => void;
+  readonly reject: (err: unknown) => void;
 }
 
 class NativeBundlerScheduler {
@@ -130,7 +127,7 @@ class NativeBundlerScheduler {
   #scheduled = false;
 
   enqueue<T>(execute: () => Promise<T | null>, supersedes?: object): Promise<T | null> {
-    return new Promise<T | null>((resolve) => {
+    return new Promise<T | null>((resolve, reject) => {
       if (supersedes) {
         for (let i = this.#pending.length - 1; i >= 0; i--) {
           if (this.#pending[i]!.supersedes !== supersedes) continue;
@@ -142,6 +139,7 @@ class NativeBundlerScheduler {
         ...(supersedes ? { supersedes } : {}),
         execute: execute as () => Promise<unknown>,
         resolve: resolve as (v: unknown) => void,
+        reject,
       });
       if (!this.#scheduled) {
         this.#scheduled = true;
@@ -162,7 +160,8 @@ class NativeBundlerScheduler {
         .execute()
         .then(
           (val) => next.resolve(val),
-          () => next.resolve(null),
+          // A native failure reaches the caller, which falls back to esbuild-wasm (async-shadow.ts).
+          (err: unknown) => next.reject(err),
         )
         .finally(() => {
           this.#active--;
@@ -192,14 +191,45 @@ function normalizeDiag(d: NapiDiagnosticMessage): BundlerDiagnosticWire {
   };
 }
 
+type NativeBundler = typeof import("@openlen/bundler");
+
+// LOADED LAZILY: a static import made every importer of this module (canvas, eyes, publish, functions,
+// deliverables) crash when the binding is missing, before OPENLEN_BUNDLER_ENGINE=wasm could be read.
+let nativeLoad: Promise<NativeBundler | null> | null = null;
+function loadNative(): Promise<NativeBundler | null> {
+  nativeLoad ??= import("@openlen/bundler").then(
+    (m) => m as NativeBundler,
+    (err: unknown) => {
+      console.error("[bundler] the native @openlen/bundler binding did not load; using esbuild-wasm", err);
+      return null;
+    },
+  );
+  return nativeLoad;
+}
+
+/** The native engine could not run this job (missing binding or an internal failure, never a timeout). */
+class NativeUnavailable extends Error {}
+
+function rustFailed(surface: string, err: unknown): null {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/bundler_timeout/.test(message)) {
+    console.warn(`[bundler] native ${surface} bundle timed out`);
+    return null;
+  }
+  console.error(`[bundler] native ${surface} bundle failed; falling back to esbuild-wasm`, err);
+  throw new NativeUnavailable(message);
+}
+
 async function runAppRust(
   m: BundlerMessage,
   timeoutMs: number,
   supersedes?: object,
 ): Promise<BundlerOutput | null> {
+  const native = await loadNative();
+  if (!native) throw new NativeUnavailable("binding not loaded");
   return nativeScheduler.enqueue(async () => {
     try {
-      const out = await bundleAppNative({
+      const out = await native.bundleAppNative({
         entries: [...m.entries],
         modules: { ...m.modules },
         virtualModules: { ...m.virtual },
@@ -227,8 +257,8 @@ async function runAppRust(
         errors: out.errors.map(normalizeDiag),
         ms: out.ms,
       };
-    } catch {
-      return null;
+    } catch (err) {
+      return rustFailed("app", err);
     }
   }, supersedes);
 }
@@ -237,9 +267,11 @@ async function runFunctionsRust(
   m: FunctionsWorkerPayload,
   timeoutMs: number,
 ): Promise<FunctionsBundlerOutput | null> {
+  const native = await loadNative();
+  if (!native) throw new NativeUnavailable("binding not loaded");
   return nativeScheduler.enqueue(async () => {
     try {
-      const out = await bundleFunctionsNative({
+      const out = await native.bundleFunctionsNative({
         entry: m.entry,
         sources: { ...m.sources },
         importMapsJson: JSON.stringify(m.importMaps ?? {}),
@@ -256,8 +288,8 @@ async function runFunctionsRust(
         warnings: out.warnings.map(normalizeDiag),
         ms: out.ms,
       };
-    } catch {
-      return null;
+    } catch (err) {
+      return rustFailed("functions", err);
     }
   });
 }

@@ -409,6 +409,9 @@ function NewV2Inner() {
   // (e.g. the global-surfaces bounce-out) has already moved the URL past it;
   // without this the stale response would repopulate loadedProject.
   const projectParamRef = useRef(projectParam);
+  // The project a `?conversation=` link was applied to: once, on arrival — a later reload (focus, another tab) keeps
+  // whatever chat the person opened since.
+  const conversationLinkApplied = useRef<string | null>(null);
   projectParamRef.current = projectParam;
 
   // Derive the entry mode from URL state. ?project=<id> → editing;
@@ -1442,6 +1445,23 @@ function NewV2Inner() {
         if (page && typeof page.html === "string") {
           pages[slug] = { ...page, html: stripEditorInstrumentation(page.html) };
         }
+      }
+      // A LINK TO ONE CHAT (`?conversation=`, a scheduled run's email): that chat's history instead of the one a person
+      // wrote in last — only if it is one of Len's chats of THIS project (the route answers only to whoever may read it).
+      const askedChat = new URLSearchParams(window.location.search).get("conversation");
+      if (askedChat && askedChat !== p.chatId && conversationLinkApplied.current !== p.id) {
+        conversationLinkApplied.current = p.id;
+        try {
+          const res = await fetch(`/api/chats/${encodeURIComponent(askedChat)}/messages`, { cache: "no-store" });
+          const named = res.ok ? ((await res.json()) as { chatHistory?: StoredChatTurn[]; projectId?: string; assistantId?: string | null }) : null;
+          if (named && named.projectId === p.id && !named.assistantId) {
+            p.chatId = askedChat;
+            p.chatHistory = named.chatHistory ?? [];
+          }
+        } catch {
+          /* the chat a person wrote in last, as without the link */
+        }
+        if (projectParamRef.current !== id) return false;
       }
       setLoadedProject({
         id: p.id,

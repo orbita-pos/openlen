@@ -45,6 +45,10 @@ export const CREATE_SCHEDULED_TASKS: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS "scheduledTaskRuns_claimedAt_idx" ON "scheduledTaskRuns" ("claimedAt");`,
   // Pausing a recurring task (spec local 2026-10-31-len-movil, §5.5).
   `ALTER TABLE "scheduledTasks" ADD COLUMN IF NOT EXISTS "pausedAt" timestamptz;`,
+  // The chat each run ran in: every run is a session of its own, as Claude Code's scheduled tasks; the clock lists
+  // a task's runs and the email links to the run's chat.
+  `ALTER TABLE "scheduledTaskRuns" ADD COLUMN IF NOT EXISTS "conversationId" text;`,
+  `CREATE INDEX IF NOT EXISTS "scheduledTaskRuns_taskId_occurrenceAt_idx" ON "scheduledTaskRuns" ("taskId", "occurrenceAt");`,
 ];
 
 /** «Len que avisa» (spec local 2026-11-03-len-que-avisa): event tasks, their records and their cards. Keep in

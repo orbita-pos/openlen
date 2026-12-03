@@ -157,7 +157,8 @@
       "tool-development": "Deze tool bouwen, wijzigen, installeren of controleren",
       "tool-suggestions": "Een tool voor je OpenLen voorstellen",
       "verify": "In een browser controleren of wat veranderd is werkt",
-      "btw": "Stel een zijvraag zonder de chat te onderbreken"
+      "btw": "Stel een zijvraag zonder de chat te onderbreken",
+      "meshy-3d": "3D-modellen (.glb) genereren met Meshy 3D en in Three.js laden"
     },
     "fileLimit": "Maximaal 4 bestanden per bericht.",
     "fileTooBig": "Dat bestand is groter dan 20 MB.",
@@ -532,6 +533,10 @@
     "next": "Volgende: {when}",
     "lastDone": "Laatste: ✓ {when}",
     "lastFailed": "Laatste: niet gedaan ({why})",
+    "runs": "Uitvoeringen",
+    "runDone": "✓ gedaan",
+    "runRunning": "bezig…",
+    "openRun": "Chat van deze uitvoering openen",
     "edit": "Bewerken",
     "delete": "Verwijderen",
     "confirmDelete": "Deze taak verwijderen?",
@@ -1142,5 +1147,15 @@
     "forking": "Aftakken…",
     "clear": "Zijvragen wissen",
     "close": "Sluiten"
+  },
+  "placesMap": {
+    "shareTitle": "Deel je locatie om plekken in de buurt te vinden",
+    "shareHint": "Alleen gebruikt in deze browsersessie — nooit opgeslagen in je account.",
+    "shareLocation": "Locatie delen",
+    "notNow": "Niet nu",
+    "open": "Open",
+    "closed": "Gesloten",
+    "openInMaps": "Maps",
+    "locationDenied": "Locatietoestemming geweigerd. Je kunt ook een stad of wijk noemen."
   }
 }

@@ -856,7 +856,35 @@
       "keySet": "definida em {date}",
       "changeKey": "Trocar",
       "connect": "Conectar",
-      "disconnect": "Desconectar"
+      "disconnect": "Desconectar",
+      "popularTitle": "Mais usados",
+      "connectorBy": "Conector · De {provider}",
+      "directory": {
+        "google-calendar": {
+          "description": "Gerencie sua agenda e crie eventos no Google Calendar."
+        },
+        "meshy": {
+          "description": "Gere modelos 3D (.glb) a partir de texto ou imagens para jogos e cenas."
+        },
+        "elevenlabs": {
+          "description": "Gere vozes, narração, música e efeitos sonoros."
+        },
+        "figma": {
+          "description": "Leia designs, estilos e componentes do Figma para gerar código melhor."
+        },
+        "notion": {
+          "description": "Pesquise, leia e atualize páginas e bancos de dados no Notion."
+        },
+        "canva": {
+          "description": "Pesquise, crie e exporte designs e ativos de marca do Canva."
+        },
+        "airtable": {
+          "description": "Pesquise, leia e atualize bases, tabelas e registros no Airtable."
+        },
+        "stripe": {
+          "description": "Gerencie produtos, preços, links de pagamento e vendas no Stripe."
+        }
+      }
     }
   },
   "themes": {

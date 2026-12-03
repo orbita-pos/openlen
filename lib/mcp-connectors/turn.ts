@@ -12,6 +12,7 @@ import { hostOf, issuerHostOf, type McpApprovalCard } from "./approval";
 import type { McpConnection, openMcp } from "./client";
 import { entryFingerprint, parseMcpConfig, type McpServerEntry } from "./config";
 import { directoryFor, directoryForAnyone, type DirectoryEntry } from "./directory";
+import { GOOGLE_ISSUER } from "./directory-entries";
 import { MOUNT_MAX_ATTEMPTS, serversToMount } from "./mount";
 import { oauthEnabled } from "./oauth/enabled";
 import { asNeedsSignIn, connectionProvider, NeedsSignIn, shortError, type ConnectionProvider, type OAuthDeps, type SignInReason } from "./oauth/provider";
@@ -173,8 +174,11 @@ export async function connectorsForTurn(personId: string, d: TurnDeps): Promise<
   if (!parsed.ok) return EMPTY;
   const config = parsed.config;
   const names = Object.keys(config.servers).sort();
-  // The email only decides which directory entries are theirs: with none to offer anyone, it is never looked up.
-  const email = d.personEmail && directoryForAnyone(config, d.env).length > 0 ? await d.personEmail(personId).catch(() => null) : null;
+  // The email only decides which Google directory entries are theirs (OPENLEN_MCP_GOOGLE_TEST_USERS): with no Google entry
+  // to offer anyone, it is never looked up.
+  const anyone = directoryForAnyone(config, d.env);
+  const needsEmail = Boolean(d.personEmail && anyone.some((e) => e.issuer === GOOGLE_ISSUER));
+  const email = needsEmail ? await d.personEmail!(personId).catch(() => null) : null;
   const directory = directoryFor(email, config, d.env);
   if (names.length === 0 && directory.length === 0) return EMPTY;
   if (names.length === 0) {

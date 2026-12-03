@@ -139,4 +139,25 @@ describe("async-shadow bundler harness", () => {
     expect(fallback?.outputs["main.js"]).toBe("wasm-fallback");
     expect(logged).toHaveLength(2);
   });
+
+  it("in rust mode answers with WASM when Rust cannot run, and does not re-run WASM after a Rust timeout", async () => {
+    process.env.OPENLEN_BUNDLER_ENGINE = "rust";
+    let wasmRuns = 0;
+    const runWasm = async () => {
+      wasmRuns++;
+      return { outputs: { "main.js": "wasm" }, errors: [] };
+    };
+    const unavailable = await runBundlerWithShadow({
+      surface: "app",
+      summary: "/src/main.tsx",
+      runWasm,
+      runRust: async () => {
+        throw new Error("binding not loaded");
+      },
+    });
+    expect(unavailable?.outputs["main.js"]).toBe("wasm");
+    const timedOut = await runBundlerWithShadow({ surface: "app", summary: "/src/main.tsx", runWasm, runRust: async () => null });
+    expect(timedOut).toBeNull();
+    expect(wasmRuns).toBe(1);
+  });
 });

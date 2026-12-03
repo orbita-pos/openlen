@@ -20,9 +20,12 @@ export function ChatHeader({
   closeLabel,
   noFloat = false,
   scheduled,
+  onOpenChat,
   onShowChats,
   showChatsLabel,
 }: {
+  /** Opens a scheduled run's chat from the clock. */
+  onOpenChat?: (conversationId: string) => void;
   /** The «Chats» column is hidden: this shows it again (absent while it shows). */
   onShowChats?: () => void;
   showChatsLabel?: string;
@@ -59,7 +62,7 @@ export function ChatHeader({
         {t.rich("newChat.header.line", { b: (chunks) => <b className="font-semibold fg">{chunks}</b> })}
       </span>
       <span className="ml-auto" />
-      {scheduled && <ScheduledTasksMenu scheduled={scheduled} />}
+      {scheduled && <ScheduledTasksMenu scheduled={scheduled} {...(onOpenChat ? { onOpenChat } : {})} />}
       {/* Sacar, minimizar y volver a anclar: en el móvil no (el panel ya
           ocupa la pantalla). */}
       {layout === "docked" ? (

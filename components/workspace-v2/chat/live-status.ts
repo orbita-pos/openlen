@@ -77,6 +77,7 @@ const ACTIVITY_OF: Readonly<Record<string, Activity>> = {
   image_search: "photos",
   edit_image: "image",
   web_search: "web",
+  search_places: "web",
   web_fetch: "web",
   connect_shopify_store: "web",
   leer_de_internet: "web",
