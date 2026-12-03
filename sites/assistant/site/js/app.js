@@ -14,10 +14,9 @@
   const COPY = {
     es: {
       docTitle: "Los asistentes de OpenLen — Jesús",
-      nav: { sub: "cuaderno · 2026", assistants: "Asistentes" },
+      nav: { label: "Navegación", brand: "Los asistentes", how: "Cómo son", cta: "Crea la tuya" },
       hero: {
         pokeLen: "Tocar a Len",
-        metaAssistants: "Los asistentes",
         title: "Los asistentes",
         sub: "Tu propia asistente, con el nombre, el color y la figura que elijas. Vive en tu web, en la burbuja de tu página y en tu teléfono, sobre el motor de Len.",
         ctaOpen: "Crea la tuya en OpenLen",
@@ -82,10 +81,9 @@
 
     en: {
       docTitle: "OpenLen Assistants — Jesús",
-      nav: { sub: "notebook · 2026", assistants: "Assistants" },
+      nav: { label: "Navigation", brand: "The assistants", how: "Meet them", cta: "Make yours" },
       hero: {
         pokeLen: "Tap Len",
-        metaAssistants: "Assistants",
         title: "The assistants",
         sub: "Your own assistant, with the name, color, and figure you choose. She lives on your website, in your page's bubble, and on your phone, running on Len's engine.",
         ctaOpen: "Make yours on OpenLen",
@@ -515,6 +513,15 @@
     setLanguage("es");
   }
 
+  /* ── Top bar: glass once the page scrolls ───────────────────────────── */
+  function initTopbar() {
+    const bar = document.getElementById("top");
+    if (!bar) return;
+    const sync = () => bar.classList.toggle("is-scrolled", window.scrollY > 8);
+    window.addEventListener("scroll", sync, { passive: true });
+    sync();
+  }
+
   /* ── Boot ────────────────────────────────────────────────────────────── */
   initHero();
   bakeCarouselStickers();
@@ -522,4 +529,5 @@
   initAtelier();
   initBarControls();
   initLanguage();
+  initTopbar();
 })();

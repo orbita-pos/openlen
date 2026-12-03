@@ -19,25 +19,30 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- BESPOKE ARCHITECTURAL WAYFINDING -->
-  <header class="wayfinding" id="top">
-    <a class="author-stamp" href="https://jesusbr.com">
-      <span class="stamp-sig">Jesús<i aria-hidden="true">.</i></span>
-      <span class="stamp-sub" data-i18n="nav.sub">cuaderno · 2026</span>
-    </a>
-
-    <div class="corner-tools">
-      <div class="lang-pair" role="group" aria-label="Idioma / Language">
-        <button type="button" data-lang="es" aria-pressed="true">ES</button>
-        <span aria-hidden="true">/</span>
-        <button type="button" data-lang="en" aria-pressed="false">EN</button>
-      </div>
-      <a class="visit-chip" href="https://openlen.com" target="_blank" rel="noopener">
-        <span class="visit-dot" aria-hidden="true"></span>
-        <span>openlen.com</span>
-        <span aria-hidden="true">↗</span>
+  <header class="topbar" id="top">
+    <nav class="topbar-inner" data-i18n-aria="nav.label" aria-label="Navegación">
+      <a class="brand" href="#top">
+        <img class="brand-mark" src="favicon.svg" width="22" height="22" alt="">
+        <span class="brand-name" data-i18n="nav.brand">Los asistentes</span>
+        <span class="brand-by">OpenLen</span>
       </a>
-    </div>
+
+      <div class="topbar-links">
+        <a href="#asistentes" data-i18n="nav.how">Cómo son</a>
+        <a href="https://len.openlen.com/es/" data-len-link target="_blank" rel="noopener">Len <span aria-hidden="true">↗</span></a>
+      </div>
+
+      <div class="topbar-end">
+        <div class="lang-pair" role="group" aria-label="Idioma / Language">
+          <button type="button" data-lang="es" aria-pressed="true">ES</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <a class="topbar-cta" href="https://openlen.com" target="_blank" rel="noopener">
+          <span data-i18n="nav.cta">Crea la tuya</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </nav>
   </header>
 
   <main>
@@ -46,13 +51,6 @@
          ═══════════════════════════════════════════════════════════════════ -->
     <section class="hero">
       <div class="hero-center">
-        <div class="hero-meta">
-          <a class="meta-white" href="https://jesusbr.com">Jesús</a>
-          <a href="https://openlen.com" target="_blank" rel="noopener">OpenLen</a>
-          <a href="https://len.openlen.com/es/" data-len-link target="_blank" rel="noopener">Len</a>
-          <a href="#asistentes" data-i18n="hero.metaAssistants">Los asistentes</a>
-        </div>
-
         <h1 class="hero-h1" data-i18n="hero.title">Los asistentes</h1>
 
         <p class="hero-sub" data-i18n="hero.sub">
