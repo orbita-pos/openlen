@@ -154,3 +154,19 @@ describe("el estimado contra el tope, en céntimos", () => {
     expect(centimosDelEstimado(estimadoDe(36))).toBe(54);
   });
 });
+
+describe("the Opus arm (plans/len-vs-opus)", () => {
+  it("prices Opus from its cost row and adds the cache-write premium", () => {
+    const g = grabacion("claude-opus-5-5", [[{ ...uso(10_000, 6_000, 1_000), cacheWriteTokens: 2_000 }]]);
+    // 10k input of which 6k read from cache: 4k at $4, 6k at $0.20, 1k out at $20; 2k of the 4k were written at $5.
+    const esperado = (4_000 * 4 + 6_000 * 0.2 + 1_000 * 20 + 2_000 * (5 - 4)) / 1e6;
+    expect(usdDeGrabacion(g as never)).toBeCloseTo(esperado, 12);
+  });
+  it("estimate: $2 a case run, and only the pilot until a pilot has measured it", () => {
+    const r = suiteEstimate({ juego: "dev", cases: 5, runs: 1, turns: 999, agentModel: "claude-opus-5-5" });
+    expect(r.ok && r.usd).toBe(10);
+    expect(suiteEstimate({ juego: "dev", cases: 34, runs: 3, turns: 999, agentModel: "claude-opus-5-5" }).ok).toBe(false);
+    const medido = suiteEstimate({ juego: "dev", cases: 34, runs: 3, turns: 999, agentModel: "claude-opus-5-5", pilot: { usdPerCaseRun: 1 } });
+    expect(medido.ok && medido.usd).toBeCloseTo(34 * 3 * MARGEN_NO_GRABADO, 12);
+  });
+});

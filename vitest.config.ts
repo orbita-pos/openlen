@@ -278,6 +278,8 @@ export default defineConfig({
       "lib/ai/policy-models.test.ts",
       // El segundo proveedor (spec local 2026-10-16-second-provider).
       "lib/ai/providers.test.ts",
+      // The Len-Bench Opus arm (plans/len-vs-opus), with a fake stream: no network, no key.
+      "lib/ai/anthropic-stream-client.test.ts",
       "lib/ai/role-stream-client.test.ts",
       "lib/ai/fireworks-client.test.ts",
       // La carpeta (pieza 9 de Len 2.5): los ojos de Len cargan sus ficheros.

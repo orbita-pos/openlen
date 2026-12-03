@@ -18,7 +18,7 @@
 
 import { SANDBOX_MODEL, SANDBOX_USD_PER_SECOND } from "@/lib/agent/sandbox/size";
 
-export type CostProvider = "fireworks" | "deepinfra" | "openai" | "exa" | "e2b" | "serper";
+export type CostProvider = "fireworks" | "deepinfra" | "anthropic" | "openai" | "exa" | "e2b" | "serper";
 
 export interface TokenPrices {
   readonly input: number;
@@ -31,6 +31,9 @@ export interface TokenCostRate extends TokenPrices {
    *  apply at the listed UTC hours on the listed ISO weekdays (Monday = 1,
    *  Sunday = 7). Absent = one price all day. */
   readonly peak?: TokenPrices & { readonly hoursUtc: readonly number[]; readonly isoDays: readonly number[] };
+  /** Writing the prompt cache, per million tokens, where the provider bills it apart from plain input (Anthropic:
+   *  1.25x for the 5-minute cache). Absent = written tokens cost the plain input price. */
+  readonly cacheWrite?: number;
 }
 
 /** Keyed by `${provider}/${model}`, with the model id the provider is called with. */
@@ -57,6 +60,9 @@ export const TOKEN_COST_RATES: Readonly<Record<string, TokenCostRate>> = {
   // verified live against usage.estimated_cost on 2026-11-25) with Fireworks Serverless at list price as fallback.
   "deepinfra/moonshotai/Kimi-K3.1-Pro": { input: 1.9, cached: 0.19, output: 9.5 },
   "fireworks/accounts/fireworks/models/kimi-k3p1-pro": { input: 2.0, cached: 0.2, output: 10.0 },
+  // Len-Bench only, the Opus arm of plans/len-vs-opus (03/12/2026). Anthropic list price for Claude Opus 5.5, from the
+  // claude-api skill (cached 2026-11-03): $4 input, $20 output, $0.20 cache read, $5 the 5-minute cache write.
+  "anthropic/claude-opus-5-5": { input: 4.0, cached: 0.2, output: 20.0, cacheWrite: 5.0 },
 };
 
 export const UNIT_COSTS_USD = {

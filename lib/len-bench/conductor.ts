@@ -39,7 +39,7 @@ import { CENTICREDITOS_POR_CREDITO } from "@/lib/credits";
 import type { MensajeDelHistorial } from "@/lib/agent/transcripcion";
 import type { ProjectData } from "@/lib/projects/types";
 import { capturarPublicada } from "./capturas";
-import { usdDeProyecto } from "./coste";
+import { grabacionesDeProyecto, usdDeProyecto } from "./coste";
 import { rutasPublicadas } from "./graders";
 import { cardAnswers, decidirComoCliente, MAX_RESPUESTAS_POR_PASO, preguntaSinContestar, respetaLaFicha } from "./cliente-simulado";
 import { DIR_WEB, problemasDelEntorno } from "./entorno";
@@ -457,7 +457,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
           noLeidos: pasosMedidos.notRead,
           repeticiones: pasosMedidos.repeats,
         }
-      : {}),
+      : { modelosDelAgente: [...new Set(grabacionesDeProyecto(o.dirGrabaciones, projectId).map((g) => g.meta.modelId ?? "?"))] }),
     sub,
     conversacion,
   };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_AGENT_PROVIDERS, PROVIDER_DIALECTS, _resetProviderWarnings, resolveAgentProviders, resolveRoleProviders } from "./providers";
+import { benchAgentProvider, DEFAULT_AGENT_PROVIDERS, PROVIDER_DIALECTS, _resetProviderWarnings, resolveAgentProviders, resolveRoleProviders } from "./providers";
 
 const BOTH = { FIREWORKS_API_KEY: "fw-key", DEEPINFRA_API_KEY: "di-key" };
 const ids = (env: Record<string, string | undefined>, only?: readonly ("fireworks" | "deepinfra")[]) =>
@@ -81,5 +81,38 @@ describe("resolveRoleProviders — the reasoner and the vision role, like the ag
     const [first, second] = resolveRoleProviders("odyssey", BOTH);
     expect(first).toMatchObject({ id: "fireworks", modelId: "accounts/fireworks/models/kimi-k3p1-pro" });
     expect(second).toMatchObject({ id: "deepinfra", modelId: "moonshotai/Kimi-K3.1-Pro" });
+  });
+});
+
+describe("benchAgentProvider — the Len-Bench Opus arm (plans/len-vs-opus)", () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    _resetProviderWarnings();
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+  const BENCH = { OPENLEN_WEB_DE_PRUEBA_DIR: "/tmp/bench", ANTHROPIC_API_KEY: "sk-ant-test" };
+
+  it("null without the flag", () => {
+    expect(benchAgentProvider(BENCH)).toBeNull();
+  });
+  it("ignored, with a warning, outside a bench server: production cannot turn it on", () => {
+    expect(benchAgentProvider({ OPENLEN_BENCH_AGENT_MODEL: "claude-opus-5-5", ANTHROPIC_API_KEY: "k" })).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/outside a Len-Bench server/));
+  });
+  it("Anthropic with the model on a bench server", () => {
+    expect(benchAgentProvider({ ...BENCH, OPENLEN_BENCH_AGENT_MODEL: "claude-opus-5-5" })).toMatchObject({
+      id: "anthropic",
+      modelId: "claude-opus-5-5",
+      apiKey: "sk-ant-test",
+      dialect: PROVIDER_DIALECTS.anthropic,
+    });
+  });
+  it("throws on an unknown model or a missing key, never falls back silently", () => {
+    expect(() => benchAgentProvider({ ...BENCH, OPENLEN_BENCH_AGENT_MODEL: "gpt-9" })).toThrow(/not one of/);
+    expect(() => benchAgentProvider({ OPENLEN_WEB_DE_PRUEBA_DIR: "/tmp/bench", OPENLEN_BENCH_AGENT_MODEL: "claude-opus-5-5" })).toThrow(/ANTHROPIC_API_KEY/);
+  });
+  it("OPENLEN_AGENT_PROVIDERS=anthropic is ignored: no role of the policy lists it", () => {
+    expect(resolveAgentProviders({ ...BOTH, ANTHROPIC_API_KEY: "k", OPENLEN_AGENT_PROVIDERS: "anthropic,deepinfra" }).map((p) => p.id)).toEqual(["deepinfra"]);
   });
 });

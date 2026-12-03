@@ -255,6 +255,9 @@ export interface ResultadoDeCorrida {
    *  contestó las llamadas, qué parte de la entrada se leyó de caché (0–1), las escrituras negadas por no
    *  haber leído (F3) y las llamadas en bucle (F4). */
   readonly proveedores?: readonly string[];
+  /** The distinct models the run's recordings say served Len's turns (recordings path only; the Opus arm of
+   *  plans/len-vs-opus checks it, `agent-model.ts`). */
+  readonly modelosDelAgente?: readonly string[];
   readonly cacheLeida?: number;
   readonly noLeidos?: number;
   readonly repeticiones?: number;

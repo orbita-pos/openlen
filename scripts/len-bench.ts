@@ -28,6 +28,7 @@ import { centimosDelEstimado, estimadoExcedeTope, MARGEN_NO_GRABADO, suiteEstima
 import { EVALUATOR_SOURCES, evaluatorFingerprint, evaluatorPartsOf, fingerprintProblem, readEvaluatorFile, writeEvaluatorFile } from "@/lib/len-bench/evaluator-fingerprint";
 import { judgeIdentity } from "@/lib/len-bench/juez";
 import type { ResultadoDeCaso, ResultadoDeCorrida } from "@/lib/len-bench/tipos";
+import { agentModelProblem, parseAgentModel } from "@/lib/len-bench/agent-model";
 
 // El estimado (`USD_POR_TURNO_ESTIMADO`, `MARGEN_NO_GRABADO`) y el tope por
 // defecto viven en lib/len-bench/coste.ts, y el arranque (identidad de eval,
@@ -64,6 +65,10 @@ async function main(): Promise<number> {
     throw new Error(`--mode=${modeArg}: sólo «len» o «dynamis»`);
   }
   const mode = modeArg === "dynamis" ? ("dynamis" as const) : undefined;
+  // LEN VS OPUS, ARM B (plans/len-vs-opus): the bench SERVER serves Len's turns with this model
+  // (`OPENLEN_BENCH_AGENT_MODEL`); the runner prices it and checks each run's recordings say so.
+  const agentModel = parseAgentModel(arg("--modelo-agente"));
+  if (agentModel && mode) throw new Error("--modelo-agente no va con --mode=dynamis: Dynamis no cambia de modelo");
 
   let encargos = await cargarEncargos(juego);
   if (solo) encargos = encargos.filter((e) => solo.includes(e.id));
@@ -80,6 +85,7 @@ async function main(): Promise<number> {
     cases: encargos.length,
     runs,
     turns: turnos,
+    ...(agentModel ? { agentModel } : {}),
     ...(desdeElPiloto ? { pilot: estimateFromPilot(desdeElPiloto) } : {}),
   });
   if (!estimacion.ok) throw new Error(estimacion.reason);
@@ -87,7 +93,8 @@ async function main(): Promise<number> {
   // En céntimos y hacia arriba: ver `estimadoExcedeTope`. Se imprime la MISMA
   // cifra que se compara, así que declarar lo que se lee siempre pasa.
   const estimadoImpreso = (centimosDelEstimado(estimado) / 100).toFixed(2);
-  console.log(`Len-Bench · juego=${juego} · ${encargos.length} encargo(s) × ${runs} corrida(s)${mode ? " · Len Dynamis" : ""}`);
+  console.log(`Len-Bench · juego=${juego} · ${encargos.length} encargo(s) × ${runs} corrida(s)${mode ? " · Len Dynamis" : ""}${agentModel ? ` · agente=${agentModel}` : ""}`);
+  if (agentModel) console.log(`El servidor del banco tiene que arrancar con OPENLEN_BENCH_AGENT_MODEL=${agentModel} (y ANTHROPIC_API_KEY); cada corrida se comprueba en sus grabaciones.`);
   console.log(`Estimado PESIMISTA: ~$${estimadoImpreso} (${estimacion.how})`);
   console.log(`Tope de gasto: $${tope.toFixed(2)}`);
   if (estimadoExcedeTope(estimado, tope)) throw new Error(`RECHAZADO: el estimado ($${estimadoImpreso}) excede el tope. Decláralo: --budget-usd=${estimadoImpreso}`);
@@ -128,6 +135,12 @@ async function main(): Promise<number> {
   // siguen con las grabaciones y el respaldo de Fireworks, como se tomaron sus números.
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
   const medirDesdeLaBase = measuresFromSteps(juego, arg("--medir-desde-la-base") !== undefined);
+  if (agentModel && medirDesdeLaBase) {
+    // The steps path stops on any provider but DeepInfra (steps-of-run.ts), and the customer cases are not sent
+    // to Anthropic (plans/len-vs-opus): the Opus arm runs on the recordings path only.
+    await Promise.all([navegador.close(), pool.end()]);
+    throw new Error(`--modelo-agente no va con «${juego}» ni con --medir-desde-la-base: sólo los juegos sintéticos, medidos por grabaciones`);
+  }
   if (medirDesdeLaBase) {
     const problema = await preflightSteps(poolSql(pool));
     if (problema) {
@@ -188,6 +201,10 @@ async function main(): Promise<number> {
         corridas.push(r);
         saveRun(dir, e.id, i + 1, r);
         if (conservar && r.sub) subs.push(r.sub);
+        if (agentModel) {
+          const problema = agentModelProblem(agentModel, r.modelosDelAgente);
+          if (problema) throw new Error(`${e.id} #${i + 1}: ${problema}`);
+        }
         console.log(
           // El juez, dentro del total y dicho aparte (su `judge_cost_usd`).
           // Pasos y `Edit` fallidos: lo que se espera que baje con la terminal (plans/len-agente-2026, F1).

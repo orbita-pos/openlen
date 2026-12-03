@@ -39,6 +39,9 @@ export type FireworksStreamEvent =
       readonly outputTokens: number;
       readonly cachedTokens: number;
       readonly thinkingTokens: number;
+      /** Tokens written to the prompt cache, a subset of `inputTokens`: only Anthropic bills them apart (at 1.25x the
+       *  input price). Only the Len-Bench Opus arm sets it (lib/ai/anthropic-stream-client.ts). */
+      readonly cacheWriteTokens?: number;
       /** QUIÉN SIRVIÓ la llamada y con qué id de modelo, cuando lo sabe quien eligió el proveedor
        *  (`createRoleStreamClient`). El libro de gasto lo necesita: el coste de una fila se busca por
        *  `proveedor/modelo` (`lib/ai/cost-rates.ts`). Ausente = este cliente a solas, o sea Fireworks. */

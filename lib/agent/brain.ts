@@ -7,7 +7,8 @@ import {
   type FireworksStreamEvent,
   type FireworksStreamRequest,
 } from "@/lib/ai/fireworks-stream-client";
-import { resolveRoleProviders, type ProviderId, type ResolvedProvider } from "@/lib/ai/providers";
+import { benchAgentProvider, resolveRoleProviders, type ProviderId, type ResolvedProvider } from "@/lib/ai/providers";
+import { createAnthropicStreamClient, opusEffort } from "@/lib/ai/anthropic-stream-client";
 import type { WireBody } from "@/lib/ai/fireworks-stream-client";
 import type { CallKind } from "@/lib/agent/telemetry/cache-break";
 import { messagesForFireworks, toolsForFireworks } from "@/lib/agent/fireworks-bridge";
@@ -152,7 +153,7 @@ export const FIRST_EVENT_TIMEOUT_MS = 60_000;
  *  reintenta 5 veces; el respaldo tiene luego sus reintentos completos). */
 export const RETRIES_BEFORE_FALLBACK = 4;
 
-const PROVIDER_LABEL: Readonly<Record<ProviderId, string>> = { fireworks: "Fireworks", deepinfra: "DeepInfra" };
+const PROVIDER_LABEL: Readonly<Record<ProviderId, string>> = { fireworks: "Fireworks", deepinfra: "DeepInfra", anthropic: "Anthropic" };
 
 const zeroUsage = (): UsageTotals => ({ inputTokens: 0, outputTokens: 0, cachedTokens: 0, thinkingTokens: 0 });
 
@@ -311,10 +312,15 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
   //
   // El orden se decide UNA vez, al empezar, para el papel que corre (`agent` u
   // `odyssey`), y el turno se queda en su proveedor salvo que pase al respaldo.
-  const order = providerOrder(resolveRoleProviders(role, env, options.providers), {
-    preferred: options.preferredProvider ?? null,
-    now: Date.now(),
-  });
+  // LEN VS OPUS, ARM B (plans/len-vs-opus): a Len-Bench server that asked for Opus runs every agent turn on it, with
+  // no fallback — a turn that fell back to DeepSeek would be counted under Opus. Odyssey keeps its own model.
+  const bench = isDynamis ? null : benchAgentProvider(env);
+  const order = bench
+    ? [bench]
+    : providerOrder(resolveRoleProviders(role, env, options.providers), {
+        preferred: options.preferredProvider ?? null,
+        now: Date.now(),
+      });
   const legacy = order.length === 0;
   const clients = new Map<ProviderId, FireworksStreamClient>();
   const clientFor = (provider: ResolvedProvider | null): FireworksStreamClient => {
@@ -322,6 +328,9 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
     const made =
       clients.get(provider.id) ??
       options.streamClientFor?.(provider) ??
+      (provider.id === "anthropic"
+        ? createAnthropicStreamClient({ apiKey: provider.apiKey, modelId: provider.modelId, effort: opusEffort(env.OPENLEN_BENCH_OPUS_EFFORT) })
+        : null) ??
       createFireworksStreamClient({
         apiKey: provider.apiKey,
         endpoint: provider.dialect.endpoint,

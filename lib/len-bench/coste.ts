@@ -20,6 +20,7 @@ import path from "node:path";
 import { TOKEN_COST_RATES } from "@/lib/ai/cost-rates";
 import { MODELOS_TARIFADOS, rateFor, usdDeTurno, type TarifaPorMillon } from "@/lib/ai/tarifas-eval";
 import type { TurnoGrabado } from "@/lib/agent/grabacion";
+import { OPUS_PILOT_MAX, OPUS_USD_PER_CASE_RUN } from "@/lib/len-bench/agent-model";
 
 /**
  * La tarifa del modelo que grabó el turno, o un error que lo dice.
@@ -29,7 +30,7 @@ import type { TurnoGrabado } from "@/lib/agent/grabacion";
  * INFORME, que no puede mentir hacia ningún lado. En la fase 1 correrán modelos
  * que la política no conoce: sin su fila, el coste tiene que fallar ruidoso.
  */
-export function tarifaDelModelo(modelId: string): TarifaPorMillon {
+export function tarifaDelModelo(modelId: string): TarifaPorMillon & { readonly cacheWrite?: number } {
   if (!MODELOS_TARIFADOS.includes(modelId)) {
     // EL SEGUNDO PROVEEDOR (spec local 2026-10-16-second-provider §3.5): un
     // modelo que sólo sirve otro proveedor (DeepInfra) no tiene tarifa de cobro
@@ -37,7 +38,7 @@ export function tarifaDelModelo(modelId: string): TarifaPorMillon {
     // clave es `<proveedor>/<modelo>`; se compara el modelo entero.
     const key = Object.keys(TOKEN_COST_RATES).find((k) => k.slice(k.indexOf("/") + 1) === modelId);
     const costo = key ? TOKEN_COST_RATES[key] : undefined;
-    if (costo) return { input: costo.input, cached: costo.cached, output: costo.output };
+    if (costo) return { input: costo.input, cached: costo.cached, output: costo.output, ...(costo.cacheWrite !== undefined ? { cacheWrite: costo.cacheWrite } : {}) };
     throw new Error(
       `el modelo «${modelId}» grabó un turno y no tiene tarifa en lib/ai/tarifas-eval.ts, que la deriva de ` +
         `MODEL_POLICY: sin ella no se puede decir cuánto costó. Añade su papel y su fila en lib/ai/tarifas.ts.`,
@@ -53,6 +54,10 @@ export function usdDeGrabacion(g: TurnoGrabado): number {
     for (const ev of llamada) {
       if (ev.type === "usage") {
         usd += usdDeTurno({ entrada: ev.inputTokens, cacheada: ev.cachedTokens, salida: ev.outputTokens }, tarifa);
+        // What the provider bills apart for WRITING its cache (Anthropic, the Opus arm of plans/len-vs-opus):
+        // `usdDeTurno` charged those tokens as plain input; the difference is added here.
+        const escritos = (ev as { cacheWriteTokens?: number }).cacheWriteTokens ?? 0;
+        if (escritos > 0 && tarifa.cacheWrite !== undefined) usd += (escritos * (tarifa.cacheWrite - tarifa.input)) / 1e6;
       }
     }
   }
@@ -138,6 +143,8 @@ export function suiteEstimate(o: {
   /** Most turns the suite can send (each script step × its replies × runs): the old estimate. */
   readonly turns: number;
   readonly pilot?: { readonly usdPerCaseRun: number };
+  /** `--modelo-agente` (plans/len-vs-opus): Len's turns served by another model, priced per case run. */
+  readonly agentModel?: string;
 }): { ok: true; usd: number; how: string } | { ok: false; reason: string } {
   if (o.pilot) {
     return {
@@ -145,6 +152,12 @@ export function suiteEstimate(o: {
       usd: o.pilot.usdPerCaseRun * o.cases * o.runs * MARGEN_NO_GRABADO,
       how: `piloto: $${o.pilot.usdPerCaseRun.toFixed(4)} por corrida × ${o.cases} casos × ${o.runs} corridas × margen ${MARGEN_NO_GRABADO}`,
     };
+  }
+  if (o.agentModel !== undefined) {
+    if (o.cases > OPUS_PILOT_MAX.cases || o.runs > OPUS_PILOT_MAX.runs) {
+      return { ok: false, reason: `--modelo-agente=${o.agentModel} sin --estimado-desde=<carpeta del piloto> sólo corre el piloto (≤ ${OPUS_PILOT_MAX.cases} casos × ${OPUS_PILOT_MAX.runs} corrida)` };
+    }
+    return { ok: true, usd: OPUS_USD_PER_CASE_RUN * o.cases * o.runs, how: `${o.agentModel} sin medir: $${OPUS_USD_PER_CASE_RUN} por corrida × ${o.cases} casos × ${o.runs} corrida` };
   }
   if (PILOT_ONLY_GAMES.has(o.juego)) {
     if (o.cases > PILOT_MAX.cases || o.runs > PILOT_MAX.runs) {

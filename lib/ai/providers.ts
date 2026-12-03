@@ -18,12 +18,13 @@
 import type { ModelRole } from "@/lib/ai/fireworks-contracts";
 import { modelIdForRole, providersForRole, roleForOperation, type ModelOperation } from "@/lib/generation/model-policy";
 
-export type ProviderId = "fireworks" | "deepinfra";
+/** `anthropic` serves only the Len-Bench Opus arm (`benchAgentProvider`): no role of the policy names it. */
+export type ProviderId = "fireworks" | "deepinfra" | "anthropic";
 
 export interface ProviderDialect {
   readonly id: ProviderId;
   readonly endpoint: string;
-  readonly apiKeyEnv: "FIREWORKS_API_KEY" | "DEEPINFRA_API_KEY";
+  readonly apiKeyEnv: "FIREWORKS_API_KEY" | "DEEPINFRA_API_KEY" | "ANTHROPIC_API_KEY";
   /** The request field that keeps a conversation on a warm prompt cache. */
   readonly affinityField: "user" | "prompt_cache_key";
   /** How the effort travels: a token budget, or the level as a word. */
@@ -48,6 +49,15 @@ export const PROVIDER_DIALECTS: Readonly<Record<ProviderId, ProviderDialect>> = 
     // Measured 2026-10-16 (scripts/provider-probe.ts): a number gets a 422, and
     // without the field V4.1 Flash does not think at all. The word only turns
     // thinking on — `low` thinks as much as `high` here.
+    effortStyle: "word",
+  }),
+  // Len-Bench only (plans/len-vs-opus): the Messages API through its SDK (lib/ai/anthropic-stream-client.ts), which
+  // ignores the two fields below. No role of the policy lists it, so OPENLEN_AGENT_PROVIDERS cannot turn it on.
+  anthropic: Object.freeze({
+    id: "anthropic",
+    endpoint: "https://api.anthropic.com/v1/messages",
+    apiKeyEnv: "ANTHROPIC_API_KEY",
+    affinityField: "user",
     effortStyle: "word",
   }),
 });
@@ -117,6 +127,34 @@ export function resolveRoleProviders(
     out.push({ id, modelId, apiKey, dialect });
   }
   return out;
+}
+
+/** The models the Len-Bench Opus arm may ask for (plans/len-vs-opus). */
+export const BENCH_AGENT_MODELS: readonly string[] = ["claude-opus-5-5"];
+
+/**
+ * LEN VS OPUS, ARM B (plans/len-vs-opus): the provider that serves Len's turns instead of the policy's, or null.
+ *
+ * Only a Len-Bench server asks for it: `OPENLEN_BENCH_AGENT_MODEL` names the model, and it counts only when
+ * `OPENLEN_WEB_DE_PRUEBA_DIR` is also set — the variable the bench (and nothing else) starts its server with
+ * (lib/len-bench/entorno.ts). Anywhere else the request is ignored with a warning, so production cannot turn it
+ * on by accident. Without `ANTHROPIC_API_KEY`, it throws: a bench arm that silently fell back to DeepSeek would
+ * report DeepSeek's numbers under Opus's name.
+ */
+export function benchAgentProvider(env: Readonly<Record<string, string | undefined>>): ResolvedProvider | null {
+  const model = env.OPENLEN_BENCH_AGENT_MODEL?.trim();
+  if (!model) return null;
+  if (!env.OPENLEN_WEB_DE_PRUEBA_DIR?.trim()) {
+    warnOnce("bench:not-bench", `[agent] OPENLEN_BENCH_AGENT_MODEL is set outside a Len-Bench server: ignored`);
+    return null;
+  }
+  if (!BENCH_AGENT_MODELS.includes(model)) {
+    throw new Error(`OPENLEN_BENCH_AGENT_MODEL «${model}» is not one of ${BENCH_AGENT_MODELS.join(", ")}`);
+  }
+  const dialect = PROVIDER_DIALECTS.anthropic;
+  const apiKey = env[dialect.apiKeyEnv]?.trim();
+  if (!apiKey) throw new Error(`OPENLEN_BENCH_AGENT_MODEL=${model} needs ${dialect.apiKeyEnv}`);
+  return { id: "anthropic", modelId: model, apiKey, dialect };
 }
 
 /** The `provider` and `model` of a spend-ledger use: who the usage says served the call, or — a usage from the
