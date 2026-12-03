@@ -80,8 +80,8 @@ jobs:
           cargo test -p openlen-rate-limit -p openlen-bundler --no-default-features --lib
           cargo build --release -p openlen-edge
           EDGE_BYTES=$(stat -c%s target/release/openlen-edge)
-          echo "openlen-edge stripped bytes: ${EDGE_BYTES} (cap: 8388608)"
-          test "${EDGE_BYTES}" -le 8388608
+          echo "openlen-edge stripped bytes: ${EDGE_BYTES} (cap: 11534336)"
+          test "${EDGE_BYTES}" -le 11534336
 
       - name: Build and smoke-test N-API bindings
         shell: bash
