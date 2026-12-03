@@ -25,8 +25,15 @@ BASE=http://127.0.0.1:4399 node scripts/smoke.mjs
 kill $SRV 2>/dev/null || true
 
 REL="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)"
+# Los nombres de styles.css y js/*.js no cambian entre versiones y Cloudflare le dice al
+# navegador que los guarde horas: el HTML nuevo llegaba con el CSS viejo (visto el 03/12, el
+# navbar salía sin estilos). Por eso la copia que se sube los pide con ?v=<huella del fichero>.
+STAGE="$(mktemp -d)"
+cp -r site/. "$STAGE/"
+node scripts/version-assets.mjs "$STAGE"
+
 TGZ="$(mktemp -d)/assistant-$REL.tgz"
-tar -C site -czf "$TGZ" .
+tar -C "$STAGE" -czf "$TGZ" .
 
 PURGE='{"files":["https://assistant.openlen.com/","https://assistant.openlen.com/index.html","https://assistant.openlen.com/styles.css","https://assistant.openlen.com/js/app.js","https://assistant.openlen.com/js/figure-kit.js","https://assistant.openlen.com/robots.txt","https://assistant.openlen.com/sitemap.xml","https://assistant.openlen.com/404.html"]}'
 

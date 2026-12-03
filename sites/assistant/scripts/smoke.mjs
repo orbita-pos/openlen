@@ -17,6 +17,7 @@ const nfBody = await nf.text();
 ok(nf.status === 404, "ruta inventada da 404", nf.status);
 ok(nfBody.includes("No está aquí"), "y es el 404 propio, no la portada", "");
 if (B.startsWith("https://")) {
+  ok(/href="styles\.css\?v=[0-9a-f]{8}"/.test(html) && /src="js\/app\.js\?v=[0-9a-f]{8}"/.test(html), "CSS y JS versionados (?v=)", "");
   ok((home.headers.get("strict-transport-security") || "").includes("max-age"), "HSTS", home.headers.get("strict-transport-security"));
   ok(home.headers.get("x-content-type-options") === "nosniff", "nosniff", home.headers.get("x-content-type-options"));
 }
