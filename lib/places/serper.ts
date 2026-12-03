@@ -88,16 +88,38 @@ function nowMinutesInZone(nowMs: number, timeZone?: string): number {
   }
 }
 
-function parseTodayOpeningHours(
-  openingHours: unknown,
-  nowMs: number,
-  timeZone?: string,
-): { openState?: "open" | "closed" | "unknown"; openText?: string } {
-  if (!openingHours || typeof openingHours !== "object" || Array.isArray(openingHours)) return {};
-  // Serper returns `openingHours` keyed by weekday starting with today's day first.
-  const firstVal = Object.values(openingHours as Record<string, unknown>)[0];
-  const text = cleanText(firstVal, 80);
-  if (!text) return {};
+type OpenResult = { openState?: "open" | "closed" | "unknown"; openText?: string };
+
+/** Google's own "Open · Closes 10 PM" is computed in the place's time: right when fetched, stale later. */
+export const LIVE_OPEN_STATE_FRESH_MS = 15 * 60 * 1000;
+
+const WEEKDAY_LOCALES = ["en", "es", "pt", "fr", "de", "it", "nl", "ja", "ko", "zh"] as const;
+
+function foldKey(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
+/** Today's weekday names in `timeZone` (or the server's), in every locale the hours may be keyed in. */
+function todayNames(nowMs: number, timeZone?: string): Set<string> {
+  const names = new Set<string>();
+  for (const locale of WEEKDAY_LOCALES) {
+    try {
+      names.add(foldKey(new Intl.DateTimeFormat(locale, { weekday: "long", ...(timeZone ? { timeZone } : {}) }).format(new Date(nowMs))));
+    } catch {
+      /* unknown zone: no names, so no guess */
+    }
+  }
+  return names;
+}
+
+/** Today's entry of Serper's `openingHours`, picked by its weekday NAME (never by position). */
+function todayHoursText(hours: Readonly<Record<string, string>>, nowMs: number, timeZone?: string): string | undefined {
+  const names = todayNames(nowMs, timeZone);
+  for (const [day, text] of Object.entries(hours)) if (names.has(foldKey(day))) return text;
+  return undefined;
+}
+
+function judgeHoursText(text: string, nowMs: number, timeZone: string): OpenResult {
   const norm = text.replace(/\u202f|\u00a0/g, " ").toLowerCase();
   if (/\b(open 24 hours|abierto las 24 horas|24 hours|24 horas)\b/.test(norm)) {
     return { openState: "open", openText: text };
@@ -126,23 +148,64 @@ function parseTodayOpeningHours(
   return { openState: matchedAny ? "closed" : "unknown", openText: text };
 }
 
-function parseOpenState(
-  raw: RawSerperPlace,
-  nowMs: number,
-  timeZone?: string,
-): { openState?: "open" | "closed" | "unknown"; openText?: string } {
-  const text = cleanText(raw.openState, 80);
-  if (text) {
-    const lower = text.toLowerCase();
-    if (/\b(?:open|abierto|abierta|ouvert|geöffnet|aperto)\b/.test(lower) && !/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower.slice(0, 12))) {
-      return { openState: "open", openText: text };
-    }
-    if (/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower)) {
-      return { openState: "closed", openText: text };
-    }
-    return { openState: "unknown", openText: text };
+function judgeLiveText(text: string): OpenResult {
+  const lower = text.toLowerCase();
+  if (/\b(?:open|abierto|abierta|ouvert|geöffnet|aperto)\b/.test(lower) && !/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower.slice(0, 12))) {
+    return { openState: "open", openText: text };
   }
-  return parseTodayOpeningHours(raw.openingHours, nowMs, timeZone);
+  if (/\b(?:closed|cerrado|cerrada|fermé|geschlossen|chiuso)\b/.test(lower)) {
+    return { openState: "closed", openText: text };
+  }
+  return { openState: "unknown", openText: text };
+}
+
+/** A place as fetched, before "now" is applied: what the cache keeps. */
+export interface FetchedPlace {
+  readonly item: PlaceItem;
+  readonly hours?: Readonly<Record<string, string>>;
+  readonly liveText?: string;
+}
+
+export interface OpenStateContext {
+  readonly nowMs: number;
+  /** When the provider answered. */
+  readonly fetchedAt: number;
+  /**
+   * The PLACE's time zone, when known. The asker's zone is only passed for searches around the asker's
+   * own shared location; for "ramen in Shibuya" asked from Mazatlán it is absent and hours are only shown.
+   */
+  readonly timeZone?: string;
+}
+
+/** Applies "now" to a fetched place: Google's live text while fresh, else today's hours in the place's zone. */
+export function withOpenState(place: FetchedPlace, ctx: OpenStateContext): PlaceItem {
+  let open: OpenResult = {};
+  if (place.liveText && ctx.nowMs - ctx.fetchedAt <= LIVE_OPEN_STATE_FRESH_MS) {
+    open = judgeLiveText(place.liveText);
+  } else if (place.hours && ctx.timeZone) {
+    const today = todayHoursText(place.hours, ctx.nowMs, ctx.timeZone);
+    if (today) open = judgeHoursText(today, ctx.nowMs, ctx.timeZone);
+  }
+  return {
+    ...place.item,
+    ...(open.openState ? { openState: open.openState } : {}),
+    ...(open.openText ? { openText: open.openText } : {}),
+  };
+}
+
+function cleanHours(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: Record<string, string> = {};
+  let n = 0;
+  for (const [day, text] of Object.entries(v as Record<string, unknown>)) {
+    const d = cleanText(day, 20);
+    const t = cleanText(text, 80);
+    if (d && t && n < 7) {
+      out[d] = t;
+      n++;
+    }
+  }
+  return n > 0 ? out : undefined;
 }
 
 function buildMapsUrl(name: string, lat: number, lng: number, cid?: string, placeId?: string): string {
@@ -160,9 +223,13 @@ export function sanitizeSerperPlaces(
   opts: { readonly nowMs?: number; readonly timeZone?: string } = {},
 ): PlaceItem[] {
   const nowMs = opts.nowMs ?? Date.now();
+  return fetchedSerperPlaces(resp, limit).map((p) => withOpenState(p, { nowMs, fetchedAt: nowMs, timeZone: opts.timeZone }));
+}
+
+function fetchedSerperPlaces(resp: RawSerperResponse, limit = DEFAULT_LIMIT): FetchedPlace[] {
   const cap = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit)));
   const rawList = Array.isArray(resp.places) ? resp.places : [];
-  const out: PlaceItem[] = [];
+  const out: FetchedPlace[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < rawList.length && out.length < cap; i++) {
     const p = rawList[i];
@@ -185,9 +252,10 @@ export function sanitizeSerperPlaces(
     const phone = cleanText(p.phoneNumber, 40);
     const website = safeUrl(p.website, false);
     const thumbnailUrl = safeUrl(p.thumbnailUrl, true);
-    const { openState, openText } = parseOpenState(p, nowMs, opts.timeZone);
+    const hours = cleanHours(p.openingHours);
+    const liveText = cleanText(p.openState, 80);
 
-    out.push({
+    const item: PlaceItem = {
       id,
       name,
       lat,
@@ -199,11 +267,10 @@ export function sanitizeSerperPlaces(
       ...(address ? { address } : {}),
       ...(phone ? { phone } : {}),
       ...(website ? { website } : {}),
-      ...(openState ? { openState } : {}),
-      ...(openText ? { openText } : {}),
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       mapsUrl: buildMapsUrl(name, lat, lng, cid, placeId),
-    });
+    };
+    out.push({ item, ...(hours ? { hours } : {}), ...(liveText ? { liveText } : {}) });
   }
   return out;
 }
@@ -211,11 +278,11 @@ export function sanitizeSerperPlaces(
 export interface SerperProviderOptions {
   readonly apiKey: string;
   readonly fetchImpl?: typeof fetch;
-  readonly cache?: PlacesLruCache;
+  readonly cache?: PlacesLruCache<FetchedPlace>;
   readonly now?: () => number;
 }
 
-const defaultCache = new PlacesLruCache();
+const defaultCache = new PlacesLruCache<FetchedPlace>();
 
 export function createSerperPlacesProvider(opts: SerperProviderOptions): PlacesProvider {
   const fetchImpl = opts.fetchImpl ?? fetch;
@@ -227,7 +294,11 @@ export function createSerperPlacesProvider(opts: SerperProviderOptions): PlacesP
       const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(input.limit ?? DEFAULT_LIMIT)));
       const key = placesCacheKey(input);
       const cached = cache.get(key, now());
-      if (cached) return { places: cached.slice(0, limit), cached: true };
+      const at = now();
+      if (cached) {
+        const ctx = { nowMs: at, fetchedAt: cached.fetchedAt, timeZone: input.timeZone };
+        return { places: cached.places.slice(0, limit).map((p) => withOpenState(p, ctx)), cached: true };
+      }
 
       const q = input.location?.trim() ? `${input.query.trim()} ${input.location.trim()}` : input.query.trim();
       const body: Record<string, unknown> = { q };
@@ -263,9 +334,11 @@ export function createSerperPlacesProvider(opts: SerperProviderOptions): PlacesP
         throw new PlacesSearchError("the place search service returned unreadable JSON");
       }
 
-      const all = sanitizeSerperPlaces(parsed, MAX_LIMIT, { nowMs: now(), timeZone: input.timeZone });
-      cache.set(key, all, now());
-      return { places: all.slice(0, limit), cached: false };
+      const all = fetchedSerperPlaces(parsed, MAX_LIMIT);
+      const fetchedAt = now();
+      cache.set(key, all, fetchedAt);
+      const ctx = { nowMs: fetchedAt, fetchedAt, timeZone: input.timeZone };
+      return { places: all.slice(0, limit).map((p) => withOpenState(p, ctx)), cached: false };
     },
   };
 }

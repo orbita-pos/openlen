@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PlacesLruCache } from "./cache";
 import { placesEnabled } from "./enabled";
-import { createSerperPlacesProvider, PlacesSearchError, sanitizeSerperPlaces } from "./serper";
+import { createSerperPlacesProvider, type FetchedPlace, PlacesSearchError, sanitizeSerperPlaces } from "./serper";
 
 describe("placesEnabled", () => {
   it("is false without SERPER_API_KEY or when OPENLEN_PLACES=0", () => {
@@ -109,6 +109,32 @@ describe("sanitizeSerperPlaces", () => {
     expect(places[0]).toMatchObject({ openState: "open", description: "Terraza en la azotea con café y cenas." });
     expect(places[1]).toMatchObject({ openState: "closed" });
   });
+
+  it("picks today's hours by weekday name, not by position, and says nothing when today is missing", () => {
+    // Wednesday 14:00 in Mazatlán; Serper lists Monday first.
+    const nowMs = Date.parse("2026-12-02T21:00:00Z");
+    const [listed, missing] = sanitizeSerperPlaces(
+      {
+        places: [
+          { title: "A", latitude: 1, longitude: 1, cid: "1", openingHours: { Monday: "Closed", Wednesday: "9 AM–6 PM" } },
+          { title: "B", latitude: 1, longitude: 1, cid: "2", openingHours: { Monday: "9 AM–6 PM" } },
+        ],
+      },
+      8,
+      { nowMs, timeZone: "America/Mazatlan" },
+    );
+    expect(listed).toMatchObject({ openState: "open", openText: "9 AM–6 PM" });
+    expect(missing!.openState).toBeUndefined();
+  });
+
+  it("does not judge 'now' without the place's time zone", () => {
+    const places = sanitizeSerperPlaces(
+      { places: [{ title: "Ramen", latitude: 35.66, longitude: 139.7, cid: "1", openingHours: { Wednesday: "11 AM–10 PM" } }] },
+      8,
+      { nowMs: Date.parse("2026-12-02T17:00:00Z") },
+    );
+    expect(places[0]!.openState).toBeUndefined();
+  });
 });
 
 describe("createSerperPlacesProvider", () => {
@@ -125,7 +151,7 @@ describe("createSerperPlacesProvider", () => {
     const provider = createSerperPlacesProvider({
       apiKey: "test-key",
       fetchImpl: fetchMock as unknown as typeof fetch,
-      cache: new PlacesLruCache(10, 60_000),
+      cache: new PlacesLruCache<FetchedPlace>(10, 60_000),
       now: () => clock,
     });
 
@@ -147,11 +173,38 @@ describe("createSerperPlacesProvider", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("re-judges a cached place at read time: Google's live text goes stale, hours are applied to the new now", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          places: [
+            { title: "Café", latitude: 23.24, longitude: -106.41, cid: "1", openState: "Open · Closes 3 PM", openingHours: { Wednesday: "8 AM–3 PM" } },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    // Wednesday 14:30 in Mazatlán.
+    let clock = Date.parse("2026-12-02T21:30:00Z");
+    const provider = createSerperPlacesProvider({
+      apiKey: "test-key",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      cache: new PlacesLruCache<FetchedPlace>(),
+      now: () => clock,
+    });
+    const input = { query: "cafe", coords: { lat: 23.24, lng: -106.41 }, timeZone: "America/Mazatlan" };
+    expect((await provider.search(input)).places[0]).toMatchObject({ openState: "open" });
+    clock += 5.5 * 60 * 60 * 1000; // 20:00 the same day
+    const later = await provider.search(input);
+    expect(later.cached).toBe(true);
+    expect(later.places[0]).toMatchObject({ openState: "closed", openText: "8 AM–3 PM" });
+  });
+
   it("throws PlacesSearchError on HTTP failure", async () => {
     const provider = createSerperPlacesProvider({
       apiKey: "test-key",
       fetchImpl: (async () => new Response("rate limited", { status: 429 })) as unknown as typeof fetch,
-      cache: new PlacesLruCache(),
+      cache: new PlacesLruCache<FetchedPlace>(),
     });
     await expect(provider.search({ query: "tacos", location: "Mazatlán" })).rejects.toThrow(PlacesSearchError);
   });

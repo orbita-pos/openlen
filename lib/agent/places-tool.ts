@@ -127,7 +127,8 @@ export async function toolSearchPlaces(
         ...(!location && session.userLocation ? { coords: session.userLocation } : {}),
         limit,
         locale: session.uiLocale ?? "en",
-        ...(session.zonaHoraria ? { timeZone: session.zonaHoraria } : {}),
+        // The asker's zone is the place's only around their own shared location; elsewhere, hours without "now".
+        ...(!location && session.userLocation && session.zonaHoraria ? { timeZone: session.zonaHoraria } : {}),
       },
       deps.turnSignal,
     );
@@ -166,7 +167,9 @@ export async function toolSearchPlaces(
           ? p.openText
             ? `Closed now (${p.openText})`
             : "Closed now"
-          : p.openText;
+          : p.openText
+            ? `Hours today: ${p.openText}`
+            : undefined;
     if (openLabel) bits.push(openLabel);
     if (p.address) bits.push(p.address);
     bits.push(p.mapsUrl);

@@ -38,6 +38,7 @@ export interface PlacesSearchInput {
   readonly coords?: UserLocation;
   readonly limit?: number;
   readonly locale?: string;
+  /** The PLACE's time zone, when known (the asker's, only for searches around their shared location). */
   readonly timeZone?: string;
 }
 
