@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Los asistentes de OpenLen — Jesús</title>
+  <meta name="description" content="Tu propia asistente en OpenLen: con el nombre, el color y la figura que elijas, en tu web, en la burbuja de tu página y en tu teléfono.">
+  <meta property="og:title" content="Los asistentes de OpenLen">
+  <meta property="og:description" content="Con el nombre, el color y la figura que elijas, sobre el motor de Len: en tu web, en la burbuja de tu página y en tu teléfono.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://assistant.openlen.com/">
+  <link rel="canonical" href="https://assistant.openlen.com/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+  <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- BESPOKE ARCHITECTURAL WAYFINDING -->
+  <header class="wayfinding" id="top">
+    <a class="author-stamp" href="https://jesusbr.com">
+      <span class="stamp-sig">Jesús<i aria-hidden="true">.</i></span>
+      <span class="stamp-sub" data-i18n="nav.sub">cuaderno · 2026</span>
+    </a>
+
+    <div class="corner-tools">
+      <div class="lang-pair" role="group" aria-label="Idioma / Language">
+        <button type="button" data-lang="es" aria-pressed="true">ES</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="visit-chip" href="https://openlen.com" target="_blank" rel="noopener">
+        <span class="visit-dot" aria-hidden="true"></span>
+        <span>openlen.com</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- ═══════════════════════════════════════════════════════════════════
+         HERO — PURE BLACK, ICONIC CENTER + ASSISTANTS MOVING IN A ROW BELOW
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="hero">
+      <div class="hero-center">
+        <div class="hero-meta">
+          <a class="meta-white" href="https://jesusbr.com">Jesús</a>
+          <a href="https://openlen.com" target="_blank" rel="noopener">OpenLen</a>
+          <a href="https://len.openlen.com/es/" data-len-link target="_blank" rel="noopener">Len</a>
+          <a href="#asistentes" data-i18n="hero.metaAssistants">Los asistentes</a>
+        </div>
+
+        <h1 class="hero-h1" data-i18n="hero.title">Los asistentes</h1>
+
+        <p class="hero-sub" data-i18n="hero.sub">
+          Tu propia asistente, con el nombre, el color y la figura que elijas. Vive en tu web, en la burbuja de tu página y en tu teléfono, sobre el motor de Len.
+        </p>
+
+        <div class="hero-actions">
+          <a class="pill-btn pill-white" href="https://openlen.com" target="_blank" rel="noopener">
+            <span data-i18n="hero.ctaOpen">Crea la tuya en OpenLen</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a class="pill-btn pill-dark" href="https://len.openlen.com/es/" data-len-link target="_blank" rel="noopener">
+            <span data-i18n="hero.ctaLen">Conocer a Len</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- LIVE ROW OF FURRY 3D ASSISTANTS MOVING ACROSS THE BOTTOM -->
+      <div class="parade-stage" aria-label="Fila de asistentes en movimiento">
+        <div class="parade-tooltip" id="parade-tooltip" hidden></div>
+        <div class="parade-mask">
+          <canvas class="parade-canvas" id="parade-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- THIN META BAR + BRIEF AUTHOR INTRO -->
+    <div class="narrow-col">
+      <div class="meta-bar">
+        <div class="meta-bar-left">
+          <button type="button" class="play-chip" id="toggle-motion-btn" aria-pressed="false">
+            <span class="play-icon" id="toggle-motion-icon" aria-hidden="true">❚❚</span>
+            <span id="toggle-motion-label" data-i18n="bar.pause">Pausar movimiento</span>
+          </button>
+          <span class="bar-sep" aria-hidden="true"></span>
+          <span class="bar-dim" data-i18n="bar.reading">Parte de OpenLen · código abierto</span>
+        </div>
+
+        <div class="meta-bar-right">
+          <a class="bar-action" href="https://github.com/orbita-pos/openlen" target="_blank" rel="noopener">GitHub ↗</a>
+          <button type="button" class="bar-action" id="copy-link-btn" data-i18n="bar.share">Compartir</button>
+        </div>
+      </div>
+
+      <p class="lead-italic" data-i18n="intro.italic">
+        Soy Jesús. Dibujé cada figura con su propio motor en WebGL2 y le di a cada asistente el motor de Len: así nace la tuya, con tu nombre y tu color.
+      </p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         ACT III · LOS ASISTENTES — FULL-BLEED PASTEL CAROUSEL (FAITHFUL MOCKS)
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="act-block act-carousel-block" id="asistentes">
+      <div class="narrow-col act-intro">
+        <h2 class="act-h2" data-i18n="s3.title">Los asistentes son una extensión tuya</h2>
+        <p class="act-lead" data-i18n="s3.lead">
+          Con el nombre, el color y la figura que elijas, corren sobre el mismo motor de Len en modo de solo lectura segura: en su propio lugar web, en la burbuja de tu página y en tu teléfono:
+        </p>
+
+        <div class="carousel-arrows" aria-label="Controles del carrusel">
+          <button type="button" class="arrow-btn" id="car-prev" aria-label="Anterior">←</button>
+          <div class="carousel-dots" id="car-dots"></div>
+          <button type="button" class="arrow-btn" id="car-next" aria-label="Siguiente">→</button>
+        </div>
+      </div>
+
+      <div class="pastel-carousel-viewport" id="pastel-viewport">
+        <div class="pastel-track" id="pastel-track">
+
+          <!-- ─────────────────────────────────────────────────────────────
+               SLIDE 0 · LAVENDER (PEEKS LEFT) — PUBLIC BUBBLE + PEDIDOS
+               ───────────────────────────────────────────────────────────── -->
+          <article class="pastel-slide" data-slide="0" style="--card-bg:#ece3ff; --card-ink:#1f1433;">
+            <img class="peeking-fur fur-right-mid" id="sticker-cora" alt="" aria-hidden="true">
+
+            <div class="slide-window-wrap wrap-shift-left">
+              <div class="real-browser-window">
+                <div class="rb-chrome">
+                  <div class="mac-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <div class="rb-url-pill">
+                    <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.8"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
+                    <span>ceramicabrava.openlen.app</span>
+                  </div>
+                  <span class="rb-ro-badge" data-i18n="car.s2Badge">Solo lectura en servidor</span>
+                </div>
+
+                <div class="ceramica-site">
+                  <div class="ceramica-left">
+                    <span class="cer-kicker">CERÁMICA BRAVA · OAXACA</span>
+                    <h4 data-i18n="car.s2StoreTitle">Gres torneado a mano para mesa y restaurante.</h4>
+                    <p data-i18n="car.s2StoreSub">Lotes cortos horneados a 1240 °C con esmaltes de ceniza natural.</p>
+                    <!-- Editorial ceramic vessel illustration -->
+                    <div class="cer-gallery">
+                      <div class="cer-card">
+                        <svg viewBox="0 0 120 90" class="cer-svg" aria-hidden="true">
+                          <ellipse cx="60" cy="76" rx="34" ry="6" fill="#e2d7c7"/>
+                          <path d="M36 36 C34 58, 42 74, 60 74 C78 74, 86 58, 84 36 Z" fill="#c56e4b"/>
+                          <ellipse cx="60" cy="36" rx="24" ry="5.5" fill="#9f5133"/>
+                          <path d="M43 44 Q60 51 77 43" fill="none" stroke="#f3e9dc" stroke-width="2" opacity="0.65"/>
+                        </svg>
+                        <div class="cer-meta"><span>Tazón Monte</span><b>$680</b></div>
+                      </div>
+                      <div class="cer-card">
+                        <svg viewBox="0 0 120 90" class="cer-svg" aria-hidden="true">
+                          <ellipse cx="60" cy="76" rx="28" ry="5" fill="#e2d7c7"/>
+                          <path d="M46 20 L40 68 C40 73, 80 73, 80 68 L74 20 Z" fill="#3d3630"/>
+                          <ellipse cx="60" cy="20" rx="14" ry="3.5" fill="#241f1c"/>
+                        </svg>
+                        <div class="cer-meta"><span>Jarra Ceniza</span><b>$1,150</b></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Real OpenLen Shadow-DOM Visitor Bubble -->
+                  <div class="ol-public-bubble">
+                    <div class="opb-top">
+                      <span class="opb-av" id="mini-cora"></span>
+                      <div class="opb-who">
+                        <strong>Cora</strong>
+                        <span data-i18n="car.s2BubbleSub">Cerámica Brava</span>
+                      </div>
+                      <span class="opb-close" aria-hidden="true">×</span>
+                    </div>
+                    <div class="opb-msgs">
+                      <div class="opb-visitor" data-i18n="car.s2Q">¿Hacen vajilla a medida para un restaurante de 40 mesas?</div>
+                      <div class="opb-reply" data-i18n="car.s2A">Sí, horneamos pedidos especiales en 4 semanas. Dejé tu pedido anotado para que el taller te confirme hoy mismo.</div>
+                    </div>
+                    <div class="opb-owner-toast">
+                      <span class="opb-inbox-dot"></span>
+                      <span data-i18n="car.s2Safe">Guardado en Pedidos → 1 toque para pasarlo a Len</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- ─────────────────────────────────────────────────────────────
+               SLIDE 1 · BLUSH ROSE (CENTERED ON LOAD) — EXACT /assistant/lucia
+               Matches assistant-home.tsx + her-chat.css + her-page.tsx 1:1!
+               ───────────────────────────────────────────────────────────── -->
+          <article class="pastel-slide is-active" data-slide="1" style="--card-bg:#fadce8; --card-ink:#26131c;">
+            <img class="peeking-fur fur-left" id="sticker-lucia" alt="" aria-hidden="true">
+
+            <div class="slide-window-wrap wrap-shift-right">
+              <div class="real-browser-window">
+                <div class="rb-chrome">
+                  <div class="mac-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <div class="rb-tab-chip">Lucía</div>
+                  <div class="rb-url-pill">
+                    <span>openlen.com/es/assistant/lucia</span>
+                  </div>
+                </div>
+
+                <!-- EXACT assistant-home.tsx: NO top bar, 50px left icon rail, her-chat.css center, HerPage card right! -->
+                <div class="her-place-mock" style="--her-tint:#db3f87; --her-glow:rgba(219,63,135,0.22); --her-wash:rgba(219,63,135,0.12);">
+                  <!-- Slim 50px vertical rail (talk, conversations, requests) -->
+                  <aside class="her-rail" aria-hidden="true">
+                    <span class="her-rail-btn is-on" title="Hablar">
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                    </span>
+                    <span class="her-rail-btn" title="Conversaciones">
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <span class="her-rail-btn has-badge" title="Pedidos">
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+                      <b>2</b>
+                    </span>
+                  </aside>
+
+                  <!-- Center: Her Clean Chat (her-chat.css) -->
+                  <div class="her-chat-col">
+                    <div class="her-chat-head">
+                      <div class="her-head-fig" id="mini-lucia"></div>
+                      <strong class="her-head-name">Lucía</strong>
+                      <span class="her-head-st" data-i18n="car.s0Status">Al día contigo</span>
+                    </div>
+
+                    <div class="her-chat-log">
+                      <div class="hc-bubble hc-her" data-i18n="car.s0M1">
+                        Tres clientes preguntaron hoy por envíos nacionales y esa nota no estaba en la portada.
+                      </div>
+                      <div class="hc-bubble hc-me" data-i18n="car.s0M2">
+                        Dile a Len que agregue envíos a todo México arriba del pie.
+                      </div>
+                      <!-- EXACT lenreq card (len-request-card.css): gray bubble + underlined links -->
+                      <div class="hc-lenreq">
+                        <span class="lenreq-kicker" data-i18n="car.s0LenDone">Len terminó · Estudio Margot</span>
+                        <p data-i18n="car.s0LenSaid">Añadí la franja de envíos asegurados a todo el país en index.html y revisé el móvil.</p>
+                        <div class="lenreq-links">
+                          <span data-i18n="car.beforeNow">Antes / Ahora</span>
+                          <b data-i18n="car.publishPlain">Publicar</b>
+                          <span data-i18n="car.seeWork">Ver lo que hizo</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Rounded 26px composer pill -->
+                    <div class="her-composer">
+                      <span class="hc-plus">+</span>
+                      <span class="hc-placeholder" data-i18n="car.writeLucia">Escríbele a Lucía…</span>
+                      <span class="hc-mic">↑</span>
+                    </div>
+                  </div>
+
+                  <!-- Right: HerPage card (her-page.tsx) + floating top-right PanelRight & ··· buttons -->
+                  <div class="her-page-pane">
+                    <div class="her-corner-btns" aria-hidden="true">
+                      <span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></span>
+                      <span>···</span>
+                    </div>
+                    <div class="her-page-card">
+                      <div class="her-page-bar">
+                        <span>↻</span>
+                        <div class="her-page-addr">margot.openlen.app</div>
+                        <span>↗</span>
+                      </div>
+                      <div class="her-page-frame">
+                        <img src="img/margot.webp" alt="Vista previa de Estudio Margot" loading="lazy">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- ─────────────────────────────────────────────────────────────
+               SLIDE 2 · SKY BLUE (PEEKS RIGHT) — EXACT MOBILE APP (her-chat.css)
+               ───────────────────────────────────────────────────────────── -->
+          <article class="pastel-slide" data-slide="2" style="--card-bg:#dceeff; --card-ink:#102033;">
+            <img class="peeking-fur fur-left-low" id="sticker-mateo" alt="" aria-hidden="true">
+
+            <div class="slide-window-wrap wrap-shift-right slide-phone-stage">
+              <div class="phone-stage-info">
+                <span class="slide-pill-tag" data-i18n="car.s1Tag">APP ANDROID · UN SOLO CHAT</span>
+                <h3 data-i18n="car.s1Title">En el teléfono, la app entera es de tu asistente</h3>
+                <p data-i18n="car.s1Desc">
+                  Cero agobio entre dos chats: la interfaz se tiñe de su color, hablas solo con él y los turnos de Len aparecen integrados con enlaces directos para comparar «Antes / Ahora» y publicar.
+                </p>
+
+                <!-- Visual Before / Now comparison card controlled live from inside the phone! -->
+                <div class="mobile-diff-preview" id="mobile-diff-card">
+                  <div class="mdp-head">
+                    <span class="mdp-tag" id="s1-diff-badge">Viendo: Ahora</span>
+                    <span class="mdp-url">cafe-sol.openlen.app</span>
+                  </div>
+                  <div class="mdp-compare-row">
+                    <div class="mdp-box is-old" id="mdp-old">
+                      <small data-i18n="car.beforeLabel">ANTES</small>
+                      <strong>Sáb · 11:00 – 18:00</strong>
+                    </div>
+                    <span class="mdp-arrow">→</span>
+                    <div class="mdp-box is-new is-selected" id="mdp-new">
+                      <small data-i18n="car.nowLabel">AHORA</small>
+                      <strong>Sáb · 09:00 – 19:00</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Exact Phone Hardware + her-chat.css + lenreq -->
+              <div class="real-phone-shell" style="--her-tint:#1d74e8; --her-glow:rgba(29,116,232,0.24);">
+                <div class="rp-screen">
+                  <div class="rp-statusbar" aria-hidden="true">
+                    <span>9:41</span>
+                    <span class="rp-island"></span>
+                    <span>5G ●</span>
+                  </div>
+
+                  <div class="rp-her-top">
+                    <div class="rp-face" id="mini-mateo"></div>
+                    <strong>Mateo</strong>
+                    <span data-i18n="car.s1PhoneSub">Café Sol · En línea</span>
+                  </div>
+
+                  <div class="rp-log">
+                    <div class="hc-bubble hc-me" data-i18n="car.s1U1">
+                      Mateo, abre el horario del sábado desde las 9:00 hasta las 19:00.
+                    </div>
+                    <div class="hc-bubble hc-her" data-i18n="car.s1H1">
+                      Listo, se lo encargué a Len:
+                    </div>
+                    <div class="hc-lenreq">
+                      <span class="lenreq-kicker" data-i18n="car.s1LenDone">Len terminó · Café Sol</span>
+                      <p data-i18n="car.s1LenSaid">Actualicé el horario de sábado en portada y pie de página.</p>
+                      <div class="lenreq-links">
+                        <button type="button" class="lenreq-btn" id="s1-diff-toggle">Antes / Ahora</button>
+                        <a href="https://openlen.com" target="_blank" rel="noopener" class="lenreq-btn is-main" data-i18n="car.publishPlain">Publicar</a>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="her-composer rp-comp">
+                    <span class="hc-plus">+</span>
+                    <span class="hc-placeholder" data-i18n="car.writeMateo">Pedir un cambio a Mateo…</span>
+                    <span class="hc-mic">↑</span>
+                  </div>
+                  <div class="rp-homebar" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- ─────────────────────────────────────────────────────────────
+               SLIDE 3 · LIVE WEBGL2 ATELIER + BEAUTIFUL DATA ANATOMY CARD
+               ───────────────────────────────────────────────────────────── -->
+          <article class="pastel-slide" id="live-atelier-slide" data-slide="3" style="--card-bg:#ffe9dc; --card-ink:#29160c;">
+            <div class="atelier-live-grid">
+              <div class="atelier-live-stage" id="assistant-spotlight">
+                <div class="solo-figure-wrap">
+                  <canvas id="solo-figure-canvas" width="340" height="340"></canvas>
+                  <div id="solo-figure-fallback" hidden></div>
+                </div>
+                <div class="atelier-figure-tag">
+                  <strong id="solo-name">Cora</strong>
+                  <span id="solo-recipe"></span>
+                </div>
+              </div>
+
+              <div class="atelier-live-controls">
+                <span class="slide-pill-tag" data-i18n="car.s3Tag">LA FIGURA ES DATO · NUNCA UNA IMAGEN</span>
+                <h3 data-i18n="car.s3Title">Un objeto diminuto, tres salidas vivas</h3>
+
+                <div class="atelier-btns">
+                  <button type="button" class="at-btn at-btn-solid" id="btn-surprise" data-i18n="s3.surprise">Sorpréndeme ✦</button>
+                  <button type="button" class="at-btn" id="btn-next-shape" data-i18n="s3.shape">Forma</button>
+                  <button type="button" class="at-btn" id="btn-next-eyewear" data-i18n="s3.eyewear">Gafas</button>
+                  <button type="button" class="at-btn" id="btn-next-acc" data-i18n="s3.accessory">Accesorio</button>
+                  <button type="button" class="at-btn" id="btn-next-act" data-i18n="s3.activity">Gesto</button>
+                </div>
+
+                <div class="atelier-swatches" id="solo-colors" role="group" aria-label="Color"></div>
+
+                <!-- Beautiful Live FigureLook Data -> 3 Outputs Anatomy Card -->
+                <div class="figure-anatomy-card">
+                  <pre class="fac-json" id="fac-json"></pre>
+                  <div class="fac-outputs">
+                    <div class="fac-out">
+                      <span class="fac-num" data-i18n="car.out1">① SVG plano</span>
+                      <div class="fac-svg-preview" id="tp-avatar"></div>
+                    </div>
+                    <div class="fac-out">
+                      <span class="fac-num" data-i18n="car.out2">② Tinte accesible</span>
+                      <div class="fac-tint-pill" id="tp-user-msg">4.5:1 AA ✓</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- MINIMAL FOOTER -->
+    <div class="narrow-col">
+      <footer class="footer">
+        <div class="footer-left">
+          <strong>Jesús</strong>
+          <span data-i18n="footer.note">Hecho en abierto · 2026</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://jesusbr.com">jesusbr.com</a>
+          <a href="https://len.openlen.com/es/" data-len-link target="_blank" rel="noopener">len.openlen.com ↗</a>
+          <a href="https://openlen.com" target="_blank" rel="noopener">openlen.com ↗</a>
+          <a href="https://github.com/orbita-pos/openlen" target="_blank" rel="noopener">GitHub ↗</a>
+          <a href="mailto:info@jesusbr.com">info@jesusbr.com</a>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <script src="js/figure-kit.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

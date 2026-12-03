@@ -16,6 +16,11 @@
 #      it stays on .com on purpose, and `len` is reserved in
 #      lib/subdomain/reserved.ts so nobody can claim len.openlen.app.
 #
+#   3b. assistant.openlen.com — our own page about the assistants, a static
+#      site in sites/assistant/site served off disk from
+#      /var/www/assistant-site/current (sites/assistant/scripts/deploy.sh).
+#      `assistant` is reserved in lib/subdomain/reserved.ts like `len`.
+#
 #   4. Custom domains — any hostname not matched above. On the first
 #      TLS handshake Caddy hits the `ask` endpoint below before issuing
 #      a Let's Encrypt cert; only verified rows in `customDomains` are
@@ -860,6 +865,45 @@ len.openlen.com {
 		@notfound expression {http.error.status_code} == 404
 		handle @notfound {
 			root * /var/www/len-site/current
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
+	}
+}
+
+# ─── assistant.openlen.com — la web de los asistentes (sites/assistant) ──
+#
+# Como len.openlen.com: es nuestra, vive en `.com`, va antes del comodín y
+# gana al 308 hacia `.app` por ser el host más específico. Es HTML estático
+# hecho a mano (sites/assistant/site), sin build: los nombres de sus ficheros
+# NO llevan hash, así que nada aquí es `immutable` — deploy.sh purga el borde.
+assistant.openlen.com {
+	tls /etc/letsencrypt/live/openlen.com/fullchain.pem /etc/letsencrypt/live/openlen.com/privkey.pem
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	@assets path *.css *.js *.webp *.png *.jpg *.svg *.woff2 *.ico
+	header @assets Cache-Control "public, max-age=3600, s-maxage=86400"
+	@doc not path *.css *.js *.webp *.png *.jpg *.svg *.woff2 *.ico
+	header @doc Cache-Control "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
+
+	handle {
+		root * /var/www/assistant-site/current
+		# Sin fallback a /index.html: lo que no existe da 404, no la portada.
+		try_files {path} {path}/index.html
+		file_server
+	}
+
+	handle_errors {
+		@notfound expression {http.error.status_code} == 404
+		handle @notfound {
+			root * /var/www/assistant-site/current
 			rewrite * /404.html
 			file_server {
 				status 404
