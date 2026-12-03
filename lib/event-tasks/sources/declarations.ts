@@ -45,40 +45,40 @@ const PARAMS: Record<EventSourceKind, z.ZodTypeAny> = {
 /** `schedule_create`'s `on`, Gemini-style like the file's other schemas (no oneOf). Ours. */
 export const ON_DECLARATION: Record<string, unknown> = {
   type: "OBJECT",
-  description: "Instead of a timing parameter: the source whose changes wake this task. Use it for «tell me when…» requests about what visitors do.",
+  description: "Event trigger instead of timing («tell me when…»).",
   properties: {
     source: {
       type: "STRING",
       enum: [...SOURCE_KINDS],
       description:
-        "app_rows: new rows of a table of the app's production base. form_submissions: what visitors send through the forms of a published page. visitor_chat: what visitors write to the business in the published page's chat (or, with watch signups, who signs up to it). app_users: new sign-ups to the app (its production users). traffic: the published page's visits of each day against the same weekday a week before. github: the connected GitHub repository's issues, pull requests and failed CI checks.",
+        "app_rows: new production table rows. form_submissions: published page form entries. visitor_chat: published chat messages (or signups via watch). app_users: new production app users. traffic: daily visits vs same weekday last week. github: connected repo issues, PRs, failed CI.",
     },
-    table: { type: "STRING", description: "app_rows: the table to watch for new rows." },
-    created_column: { type: "STRING", description: "app_rows: the table's creation timestamp column, such as created_at." },
+    table: { type: "STRING", description: "app_rows: table name." },
+    created_column: { type: "STRING", description: "app_rows: creation timestamp column (e.g. created_at)." },
     after_hours: {
       type: "NUMBER",
-      description: "app_rows: instead of when a row is created, wake N hours after it, if it still matches the conditions then — «a booking still unconfirmed after 24 h». 1 to 720.",
+      description: "app_rows: wake 1–720 h after creation if conditions still match (e.g. unconfirmed after 24 h).",
     },
     form: {
       type: "STRING",
       description:
-        "form_submissions: the form to watch — its own id (f…) when it has one, else its position: bare on the home page (0, 1…), <page>:<position> on another page. Omit it for every form of the project.",
+        "form_submissions: form id (f…) or 0-based index (0 on home, <page>:<index> elsewhere); omit for all forms.",
     },
-    watch: { type: "STRING", enum: ["messages", "signups"], description: "visitor_chat: messages (default) or signups." },
-    metric: { type: "STRING", enum: ["views", "visitors"], description: "traffic: what is compared — views (default) or visitors (people)." },
-    page: { type: "STRING", description: "traffic: one page by its slug (\"/\" for the home page); omit it for the whole site." },
-    change_percent: { type: "NUMBER", description: "traffic: how much the day must change against a week before to wake the task, in percent (default 30, at least 5)." },
-    direction: { type: "STRING", enum: ["up", "down", "either"], description: "traffic: a rise, a fall, or either (default)." },
-    min_views: { type: "NUMBER", description: "traffic: below this many on both days nothing wakes the task (default 20)." },
+    watch: { type: "STRING", enum: ["messages", "signups"], description: "visitor_chat target (default messages)." },
+    metric: { type: "STRING", enum: ["views", "visitors"], description: "traffic metric (default views)." },
+    page: { type: "STRING", description: 'traffic: page slug ("/" for home); omit for whole site.' },
+    change_percent: { type: "NUMBER", description: "traffic: % change vs last week (default 30, min 5)." },
+    direction: { type: "STRING", enum: ["up", "down", "either"], description: "traffic direction (default either)." },
+    min_views: { type: "NUMBER", description: "traffic: minimum count to trigger (default 20)." },
     conditions: {
       type: "ARRAY",
-      description: "Optional: only changes whose fields match all of these wake the task; they are checked before any model looks.",
+      description: "Optional pre-filters that must all match before waking.",
       items: {
         type: "OBJECT",
         properties: {
-          field: { type: "STRING", description: "A column or form field." },
+          field: { type: "STRING", description: "Column or form field." },
           op: { type: "STRING", enum: ["eq", "neq", "contains", "gt", "lt", "exists"] },
-          value: { type: "STRING", description: "Compared as a number when both sides are numbers, else as text; omit it for exists." },
+          value: { type: "STRING", description: "Numeric if both sides parse as numbers, else text; omit for exists." },
         },
         required: ["field", "op"],
       },

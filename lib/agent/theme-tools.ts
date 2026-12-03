@@ -19,15 +19,15 @@ export const SET_THEME = "set_theme";
 export const SET_THEME_DECLARATION = {
   name: SET_THEME,
   description:
-    'Applies a workspace theme for the person you are talking to, like /custom-theme: the scene behind their OpenLen with its glass, or a still ground, a palette or a font. It changes only how OpenLen looks to them — never a page, never anyone else. `theme` is a theme\'s ref, its id as listed or its title (any case): a gallery theme is `bundled:<id>` (e.g. "bundled:honu-lagoon"), one they installed is `installed:<installation id>:<theme id>` (the refs `publish` returns in a theme project). "off" clears the pick of that scope. Use it when they ask for a theme, or to show them one you just installed.',
+    'Applies a workspace theme for the speaker only (never changes a page or anyone else\'s view), like /custom-theme. Pass a ref (`bundled:<id>` or `installed:<installation>:<id>`), id or title; "off" clears.',
   parameters: {
     type: "OBJECT",
     properties: {
-      theme: { type: "STRING", description: 'The theme\'s ref, id or title; "off" clears.' },
+      theme: { type: "STRING", description: 'Theme ref, id or title; "off" clears.' },
       scope: {
         type: "STRING",
         enum: ["everywhere", "project"],
-        description: '"everywhere": all of their OpenLen. "project": only this project, over the everywhere pick.',
+        description: '"everywhere" (all OpenLen) or "project" (overrides everywhere here).',
       },
     },
     required: ["theme", "scope"],

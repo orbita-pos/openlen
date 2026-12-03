@@ -4,10 +4,30 @@
 // and Len's eyes can open the installed version. The details live in the `tool-development` skill, loaded when
 // needed, as DeepSeek's Creator does with its plugin skill.
 //
-// Cache effect: in tool projects only, the system prompt gains one section and three declarations change
-// (`publish`, `view_page`, `use_page`); page and app prompts and declarations stay byte-identical.
+// Cache effect: in tool projects only, the system prompt gains one section, three declarations adapt
+// (`publish`, `view_page`, `use_page`), and visitor-site-only tools leave; page and app prompts and declarations stay byte-identical.
+
+import { CONNECT_EMAIL_DOMAIN } from "@/lib/agent/ask-user-question";
+import { CONNECT_SHOPIFY_STORE } from "@/lib/agent/connect-shopify-store";
+import { SET_FORM_AUTO_REPLY } from "@/lib/agent/form-auto-reply";
+import { CREATE_ASSISTANT } from "@/lib/assistants/create-tool";
+import { ARTIFACT_DATA, PUBLISH_ARTIFACT } from "@/lib/len-artifacts/tools";
 
 export const TOOL_POSTURE_CHANGES = ["publish", "view_page", "use_page"] as const;
+
+export const OUT_IN_TOOL: ReadonlySet<string> = new Set([
+  "toggle_module",
+  CONNECT_EMAIL_DOMAIN,
+  SET_FORM_AUTO_REPLY,
+  CONNECT_SHOPIFY_STORE,
+  CREATE_ASSISTANT,
+  PUBLISH_ARTIFACT,
+  ARTIFACT_DATA,
+  "get_visits",
+  "list_form_submissions",
+  "list_messages",
+  "draft_reply",
+]);
 
 const TOOL_POSTURE = `TOOL POSTURE
 This project is a TOOL: an app that installs into the person's own OpenLen, not a site for visitors. Once installed it shows up where its /package.json says ("openlen.tool.placement": "rail" for its own icon in the side rail, "project" for a lens inside each project the person opens). It talks to OpenLen only through window.openlen (types in /src/openlen.d.ts): its own backend, the person's projects, form submissions, visits and read-only SQL, a production change that OpenLen asks the person to confirm, and heavy work run as a job in OpenLen's box after the person confirms what it costs, with files they pick in OpenLen's own picker. Before building or changing it, load the tool-development skill: it says where things go, the display record (title, description and an icon of its own in /locale and /icon.svg), and how to check it. In this project's canvas and in your eyes it runs in draft mode, on its test database. With installed: true your eyes open the installed version, whose own data is the person's real data: change it there only when the person asked. To install it, call publish: it shows the person an «Instalar» card, and nothing is installed until they tap it. Then open it with installed: true to check it in its real place.`;
@@ -51,13 +71,16 @@ const DARK_PARAM = {
 
 function withInstalled(d: Record<string, unknown>): Record<string, unknown> {
   const parameters = (d.parameters ?? { type: "OBJECT", properties: {} }) as { type: string; properties?: Record<string, unknown>; required?: string[] };
-  return { ...d, parameters: { ...parameters, properties: { ...(parameters.properties ?? {}), installed: INSTALLED_PARAM, dark: DARK_PARAM } } };
+  const { artifact: _gone, ...rest } = parameters.properties ?? {};
+  return { ...d, parameters: { ...parameters, properties: { ...rest, installed: INSTALLED_PARAM, dark: DARK_PARAM } } };
 }
 
 export function declarationsOfTool(declarations: readonly Record<string, unknown>[]): Record<string, unknown>[] {
-  return declarations.map((d) => {
-    if (d.name === "publish") return { name: "publish", description: INSTALL_DESCRIPTION, parameters: { type: "OBJECT", properties: {} } };
-    if (d.name === "view_page" || d.name === "use_page") return withInstalled(d);
-    return d;
-  });
+  return declarations
+    .filter((d) => !OUT_IN_TOOL.has(String(d.name)))
+    .map((d) => {
+      if (d.name === "publish") return { name: "publish", description: INSTALL_DESCRIPTION, parameters: { type: "OBJECT", properties: {} } };
+      if (d.name === "view_page" || d.name === "use_page") return withInstalled(d);
+      return d;
+    });
 }

@@ -56,45 +56,27 @@ export const COMMITTING_WITH_GIT = `
 
 # Committing changes with git
 
-Only create commits when requested by the user. If unclear, ask first. When the user asks you to create a new git commit, follow these steps carefully:
-
-You can call multiple tools in a single response. When multiple independent pieces of information are requested and all commands are likely to succeed, run multiple tool calls in parallel for optimal performance. The numbered steps below indicate which commands should be batched in parallel.
+Only create commits when requested by the user. If unclear, ask first.
 
 Git Safety Protocol:
-- NEVER update the git config
-- NEVER run destructive git commands (checkout ., restore .) unless the user explicitly requests these actions. Taking unauthorized destructive actions is unhelpful and can result in lost work, so it's best to ONLY run these commands when given direct instructions
-- When staging files, prefer adding specific files by name rather than using "git add -A" or "git add .", which can accidentally include files you did not mean to commit
-- NEVER commit changes unless the user explicitly asks you to. It is VERY IMPORTANT to only commit when explicitly asked, otherwise the user will feel that you are being too proactive
+- NEVER update git config or use interactive flags (-i)
+- NEVER run destructive git commands (checkout ., restore .) unless the user explicitly requests these actions; it's best to ONLY run these commands when given direct instructions
+- Stage specific files by name instead of "git add -A" or "git add .", and never commit secrets (/.env holds only public VITE_ values and is safe)
 
-1. Run the following bash commands in parallel:
-  - Run a git status command to see all untracked files.
-  - Run a git diff command to see both staged and unstaged changes that will be committed.
-  - Run a git log command to see recent commit messages, so that you can follow this repository's commit message style.
-2. Analyze all staged changes (both previously staged and newly added) and draft a commit message:
-  - Summarize the nature of the changes (eg. new feature, enhancement to an existing feature, bug fix, refactoring, test, docs, etc.). Ensure the message accurately reflects the changes and their purpose (i.e. "add" means a wholly new feature, "update" means an enhancement to an existing feature, "fix" means a bug fix, etc.).
-  - Do not commit a file where someone pasted a key or password; warn the user if they specifically request to commit it. /.env holds only public VITE_ values and is committed like any other file.
-  - Draft a concise (1-2 sentences) commit message that focuses on the "why" rather than the "what"
-  - Ensure it accurately reflects the changes and their purpose
-3. Run the following commands:
-   - Add relevant untracked files to the staging area.
-   - Create the commit with a message ending with:
-   Co-Authored-By: Len <noreply@openlen.com>
-   - Run git status after the commit completes to verify success.
-   Note: git status depends on the commit completing, so run it sequentially after the commit.
-
-Important notes:
-- NEVER run additional commands to read or explore code, besides git bash commands
-- IMPORTANT: Never use git commands with the -i flag (like git add -i) since they require interactive input which is not supported.
-- If there are no changes to commit (i.e., no untracked files and no modifications), do not create an empty commit
-- In order to ensure good formatting, ALWAYS pass the commit message via a HEREDOC, a la this example:
+Steps:
+1. In parallel, run \`git status\`, \`git diff\` (staged + unstaged), and \`git log\` to match commit style.
+2. Draft a concise 1-2 sentence message focused on the "why" (skip if there are no changes).
+3. Stage the relevant files, commit via HEREDOC with the trailer below, then run \`git status\` sequentially:
 <example>
 git commit -m "$(cat <<'EOF'
-   Commit message here.
+Commit message here.
 
-   Co-Authored-By: Len <noreply@openlen.com>
-   EOF
-   )"
-</example>`;
+Co-Authored-By: Len <noreply@openlen.com>
+EOF
+)"
+</example>
+- NEVER run additional commands to read or explore code, besides git bash commands
+`;
 
 /** The bash description with git on. Each sentence it replaces must be there: throws otherwise. */
 export function withGit(description: string): string {
@@ -120,39 +102,25 @@ const NO_PUSH_UNLESS_ASKED = "- DO NOT push to the remote repository unless the 
 export const CREATING_PULL_REQUESTS = `
 
 # Creating pull requests
-Use the gh command via the bash tool for ALL GitHub-related tasks including working with issues, pull requests, checks, and releases. If given a Github URL use the gh command to get the information needed.
+Use \`gh\` via bash for GitHub issues, PRs, checks, and releases.
+GitHub notifies the owner of any \`@name\` written in a PR, issue, or comment. Put non-notification mentions (\`@human\`, \`@types/node\`) in backticks or drop \`@\`.
 
-GitHub notifies the owner of any \`@name\` written in a PR, issue, or comment. Write a bare \`@name\` only for a real login you mean to notify. Put roles, placeholders, and code (\`@human\`, \`@reviewer\`, \`@types/node\`) in backticks or drop the \`@\`, even when copied from project files.
-
-IMPORTANT: When the user asks you to create a pull request, follow these steps carefully:
-
-1. Run the following bash commands in parallel using the bash tool, in order to understand the current state of the branch since it diverged from the main branch:
-   - Run a git status command to see all untracked files (never use -uall flag)
-   - Run a git diff command to see both staged and unstaged changes that will be committed
-   - Check if the current branch tracks a remote branch and is up to date with the remote, so you know if you need to push to the remote
-   - Run a git log command and \`git diff [base-branch]...HEAD\` to understand the full commit history for the current branch (from the time it diverged from the base branch)
-2. Analyze all changes that will be included in the pull request, making sure to look at all relevant commits (NOT just the latest commit, but ALL commits that will be included in the pull request!!!), and draft a pull request title and summary:
-   - Keep the PR title short (under 70 characters)
-   - Use the description/body for details, not the title
-3. Run the following commands in parallel:
-   - Create new branch if needed
-   - Push to remote with -u flag if needed
-   - Create PR using gh pr create with the format below. Use a HEREDOC to pass the body to ensure correct formatting.
+Steps when asked for a PR:
+1. In parallel: \`git status\` (no -uall), \`git diff\`, remote tracking check, and \`git log\` + \`git diff [base-branch]...HEAD\`.
+2. Review ALL commits in the PR, keep the title <70 chars, and put details in the body.
+3. Create/push branch (\`-u\`) if needed and run \`gh pr create\` via HEREDOC, then return the PR URL:
 <example>
 gh pr create --title "the pr title" --body "$(cat <<'EOF'
 ## Summary
 <1-3 bullet points>
 
 ## Test plan
-[Bulleted markdown checklist of TODOs for testing the pull request...]
+[Checklist...]
 
 🤖 Generated with [Len](https://openlen.com)
 EOF
 )"
-</example>
-
-Important:
-- Return the PR URL when you're done, so the user can see it`;
+</example>`;
 
 /** The bash description of a project with a remote (after withGit). Each sentence it changes must be there: throws otherwise. */
 export function withGitRemote(description: string): string {

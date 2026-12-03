@@ -210,6 +210,8 @@ import { gamesEnabled } from "@/lib/games/enabled";
 import { suggestionsOfferedTo } from "@/lib/tools/suggestions";
 import { DECLARACION_PROPOSE_ACTION } from "@/lib/tools/cards/propose";
 import { declarationsOfTool } from "@/lib/agent/tool-mode";
+import { declarationsOfSpace } from "@/lib/space/posture";
+import { declarationsOfTheme } from "@/lib/themes/posture";
 import { parseDesignRequest } from "@/lib/agent/design-request";
 import { designBlock } from "@/lib/agent/design-block";
 import { captureDesignElements, storeDesignCaptures } from "@/lib/agent/design-screenshots";
@@ -993,7 +995,13 @@ async function correrTurno(
   }
   const relatedAgents = await relatedAgentsRead;
   const conPostura = (d: Record<string, unknown>[]) => {
-    const conLaDeHerramienta = toolDelTurno ? declarationsOfTool(d) : d;
+    const conLaDeHerramienta = toolDelTurno
+      ? declarationsOfTool(d)
+      : themeDelTurno
+        ? declarationsOfTheme(d)
+        : espacioDelTurno && !asistente
+          ? declarationsOfSpace(d)
+          : d;
     const conLaTarjeta = ofrecerSugerencias ? [...conLaDeHerramienta, { ...DECLARACION_PROPOSE_ACTION }] : conLaDeHerramienta;
     // One `mcp__` namespace, sorted together: the operations' and the connectors' tools; then DeepSeek's resource tools.
     const mcp = mergeMcpDeclarations(operaciones?.declarations ?? [], conectores?.declarations ?? []);

@@ -17,45 +17,41 @@ export const PROPOSE_SKILLS = "propose_skills";
 export const PROPOSE_SKILLS_DECLARATION = {
   name: PROPOSE_SKILLS,
   description:
-    "Shows the person a review card of skills of their own to save; it writes nothing. Their skills in ~/.len/skills/ are saved only from this card: " +
-    "writing those files does not save them. When they want a skill added or changed, the proposal is what you deliver: draft it however helps, then propose it, " +
-    "and never hand them a SKILL.md to save themselves. Call it once with all the proposals (at most 3) when they ask to turn a way of working into a skill of theirs, " +
-    "or when an agent of theirs needs a job skill that doesn't exist; not for a one-off task, and not again for a skill they already saw unless they ask for it. " +
-    "To change one of their skills, read its ~/.len/skills/<name>/SKILL.md first and send only your changes as edits; the card shows the whole updated file. " +
-    "OpenLen's own skills can't be changed from the card: to adapt one, propose a new skill under a name of its own whose description says when to use it instead. " +
-    "A project's skills (/.len/skills/) are files of the project: write those with Write, not with this.",
+    "Shows a review card to save personal skills in ~/.len/skills/ (writing there directly does not save them; project skills in /.len/skills/ use Write). " +
+    "Call once with up to 3 proposals when asked for a reusable personal skill or when an agent needs one — not for one-off tasks, and not again for a skill they already saw unless they ask for it. " +
+    "For improvements, Read ~/.len/skills/<name>/SKILL.md whole first and pass edits; to adapt a bundled skill, propose a new name.",
   parameters: {
     type: "OBJECT",
     properties: {
       proposals: {
         type: "ARRAY",
-        description: `The skills to propose, 1 to ${MAX_PROPOSALS}.`,
+        description: `Skills to propose, 1 to ${MAX_PROPOSALS}.`,
         items: {
           type: "OBJECT",
           properties: {
-            name: { type: "STRING", description: 'The skill\'s name: lowercase words joined by "-", at most 64 characters, never containing "claude" or "anthropic".' },
-            kind: { type: "STRING", enum: ["new", "improvement"], description: "new, or improvement of one of the person's own skills." },
-            target: { type: "STRING", description: "For an improvement: the name of the skill it changes (the same as name). Left out for a new one." },
+            name: { type: "STRING", description: 'Lowercase words joined by "-", max 64 chars, never "claude" or "anthropic".' },
+            kind: { type: "STRING", enum: ["new", "improvement"] },
+            target: { type: "STRING", description: "Skill name for improvement; omit for new." },
             description: {
               type: "STRING",
-              description: "One short sentence saying when to use the skill: under 200 characters is best, never over 1024, no angle brackets. It is what decides when the skill is used. For an improvement, keep the current one unless the change alters when it applies.",
+              description: "When to use the skill (<200 chars ideal, max 1024, no angle brackets).",
             },
-            evidence: { type: "ARRAY", items: { type: "STRING" }, description: "Optional: paths of your memory notes where this way of working was seen." },
+            evidence: { type: "ARRAY", items: { type: "STRING" }, description: "Optional memory note paths." },
             edits: {
               type: "ARRAY",
-              description: "For an improvement, instead of skillMd: your changes to its SKILL.md as it is now, applied in order. Each old_string must occur exactly once.",
+              description: "For improvement (instead of skillMd): sequential unique replacements on current SKILL.md.",
               items: {
                 type: "OBJECT",
                 properties: {
-                  old_string: { type: "STRING", description: "The text to replace." },
-                  new_string: { type: "STRING", description: "What goes in its place." },
+                  old_string: { type: "STRING" },
+                  new_string: { type: "STRING" },
                 },
                 required: ["old_string", "new_string"],
               },
             },
             skillMd: {
               type: "STRING",
-              description: "For a new skill, or to rewrite one whole: the complete SKILL.md, its frontmatter between two --- lines and the instructions below. The saved file takes name and description from the fields above; other frontmatter keys are not kept.",
+              description: "Complete SKILL.md (--- frontmatter --- and body) for new or full rewrite.",
             },
           },
           required: ["name", "kind", "description"],

@@ -87,7 +87,11 @@ import { personasDelProyecto } from "@/lib/projects/hilos";
 import { cabeEnElTope, sumarGasto } from "@/lib/projects/miembros";
 import { ZONA_SIN_DATO, zonaValida } from "@/lib/resultados/zona";
 import { leerZona } from "@/lib/resultados/zona-guardada";
+import { declarationsOfSpace } from "@/lib/space/posture";
 import { isSpaceData } from "@/lib/space/types";
+import { themesEnabled } from "@/lib/themes/enabled";
+import { declarationsOfTheme } from "@/lib/themes/posture";
+import { toolsEnabled } from "@/lib/tools/enabled";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -151,9 +155,9 @@ async function buildFallbackPrefix(opts: {
   const mode = rawMode === "dynamis" && (ownerPlan === "max" || ownerPlan === "ultra") ? "dynamis" : "len";
 
   const appDelTurno = project.data?.app ?? null;
-  const toolDelTurno = Boolean(appDelTurno && project.data?.tool);
-  const gameDelTurno = Boolean(appDelTurno && project.data?.game && gamesEnabled());
-  const themeDelTurno = Boolean(project.data?.theme);
+  const toolDelTurno = Boolean(appDelTurno && project.data?.tool && toolsEnabled());
+  const gameDelTurno = Boolean(appDelTurno && project.data?.game && gamesEnabled() && !toolDelTurno);
+  const themeDelTurno = Boolean(!appDelTurno && project.data?.theme && themesEnabled());
   const espacioDelTurno = isSpaceData(project.data);
   const realTerminal = !opts.assistant && realTerminalFor(opts.ownerId, process.env, ownerPaid);
   const artifactKinds = artifactsEnabled() ? availableArtifactKinds() : [];
@@ -170,6 +174,8 @@ async function buildFallbackPrefix(opts: {
     appDelTurno,
   );
   if (toolDelTurno) baseDecls = declarationsOfTool(baseDecls);
+  else if (themeDelTurno) baseDecls = declarationsOfTheme(baseDecls);
+  else if (espacioDelTurno && !opts.assistant) baseDecls = declarationsOfSpace(baseDecls);
   const filtered = opts.isMember
     ? stripArtifactEyes(baseDecls.filter((d) => !ONLY_THE_OWNERS.has(String(d.name))))
     : baseDecls;

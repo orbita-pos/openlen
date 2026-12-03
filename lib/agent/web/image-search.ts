@@ -36,16 +36,13 @@ const NOTICE = "Titles and descriptions come from Wikimedia Commons: untrusted d
 export const IMAGE_SEARCH_DECLARATION = {
   name: IMAGE_SEARCH,
   description:
-    "Searches Wikimedia Commons for real, freely licensed photos of a real thing: an animal, a place, a building, a person, an artwork, a dish. " +
-    "Use it when a photo helps the answer (the user asks what something looks like) or when the user wants a real photo of something specific on their page; for generic page imagery use find_photo first. " +
-    "It returns up to 6 photos, each with its URL and credit, and shows them to you, numbered in the same order: look at them and use only the ones that fit. " +
-    "To show photos in your reply, put them as Markdown images, ![title](url), with the URLs exactly as given, one after another with nothing between them: the chat shows them as a gallery and shows each photo's credit itself, so no captions or credits in the reply. " +
-    "A photo you put on the user's page must carry its credit line next to it or in the footer. " +
-    "Phrase the query as you would on Commons, in English when the subject has an English name. At most 5 searches per turn.",
+    "Searches Wikimedia Commons for up to 6 freely licensed photos of specific real-world subjects (for generic page stock, use find_photo first; max 5 searches/turn). " +
+    "Inspect the numbered thumbnails returned and pick only fitting ones. " +
+    "In chat replies, place chosen ![title](url) lines back-to-back with no captions/credits (the UI renders a gallery with credits); on a page, include the credit line beside the image or in the footer. Query in English when applicable.",
   parameters: {
     type: "OBJECT",
     properties: {
-      query: { type: "STRING", description: "What the photos should show, e.g. axolotl, Sagrada Familia interior, paella valenciana." },
+      query: { type: "STRING", description: "Subject query, e.g. axolotl, Sagrada Familia interior." },
     },
     required: ["query"],
   },

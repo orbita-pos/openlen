@@ -78,65 +78,52 @@ export interface EventTasksToolDeps {
 }
 
 const CREATE_DESCRIPTION =
-  "Create a reminder in this project's chat that delivers prompt when it becomes due. " +
-  "Supply exactly one timing parameter: after_seconds, at, every_seconds, daily, weekly, or cron. " +
-  "Local times that do not exist in the zone are skipped; repeated local times fire once, at the earlier instant. " +
-  "After downtime, a recurring reminder delivers only its latest missed occurrence. " +
-  "Minimum interval is 1 hour. " +
-  'Avoid the :00 and :30 minute marks when the task allows it: when the request is approximate ("every morning around 9"), pick a minute that is not 0 or 30, such as 08:57 or 09:03; use 0 or 30 only when the user names that exact time and clearly means it. ' +
-  "When you tell the user when it will run, give the returned scheduledAtLocal, not the time you asked for.";
+  "Create a scheduled task in this project's chat. Pass exactly one timing parameter: after_seconds, at, every_seconds, daily, weekly, or cron. " +
+  "Nonexistent DST local times are skipped; repeated ones fire once; missed recurring runs deliver only the latest. Minimum interval is 1 hour. " +
+  'Avoid the :00 and :30 minute marks unless the user asked for that exact time (pick e.g. 08:57 or 09:03). ' +
+  "Report the returned scheduledAtLocal to the user.";
 
-const LIST_DESCRIPTION = "List the active reminders in this project's chat.";
+const LIST_DESCRIPTION = "List active scheduled tasks in this project's chat.";
 
-const DELETE_DESCRIPTION =
-  "Delete a reminder in this project's chat, active or inactive. Deletion does not retract a reminder message that is already queued.";
+const DELETE_DESCRIPTION = "Delete a scheduled task by id.";
 
 const UPDATE_DESCRIPTION =
-  "Change a reminder in place, keeping its id. Supply a new title, prompt, or at most one timing parameter; " +
-  "omitted fields keep their stored values. To change a relative delay, create a new reminder.";
+  "Update a scheduled task in place (title, prompt, or at most one timing parameter; omitted fields stay unchanged). To change after_seconds, recreate it.";
 
 const CREATE_TITLE_DESCRIPTION =
-  `Concise task name in the user's language, at most ${MAX_TITLE_LENGTH} characters. ` +
-  "Name only the core action and subject; keep essential target identifiers such as PR numbers and branch names. " +
-  "Do not include execution frequency (e.g. daily, hourly), scheduled dates/times, time zones, task status, " +
-  "or configuration and execution details (e.g. read-only mode, profile-tag filters), even when embedded in the requested or existing title. " +
-  "Do not append parenthetical notes. " +
-  "Put scheduling information in the timing parameters and execution instructions in prompt.";
+  `Concise task name in the user's language (max ${MAX_TITLE_LENGTH} chars): core action and subject only — no frequency, dates/times, time zones, status, or parenthetical notes.`;
 
-const ZONE = { type: "STRING", description: "UTC or IANA Area/Location, for example Asia/Shanghai." };
+const ZONE = { type: "STRING", description: "UTC or IANA zone (e.g. America/Mexico_City)." };
 
 /** DeepSeek's `SELECTOR_PARAMETERS`, as JSON Schema. */
 const SELECTOR_PARAMETERS = {
   every_seconds: {
     type: "NUMBER",
-    description: `Fixed-rate interval in whole seconds, at least ${OPENLEN_MIN_INTERVAL_SECONDS}, aligned to the creation time; changing it with schedule_update re-aligns it to the save time.`,
+    description: `Interval in whole seconds (>= ${OPENLEN_MIN_INTERVAL_SECONDS}), aligned to creation/update time.`,
   },
   daily: {
     type: "OBJECT",
-    description: "Every day at a local time.",
     properties: {
-      time: { type: "STRING", description: "HH:mm:ss with optional 1-3 fractional digits, for example 23:00:00." },
+      time: { type: "STRING", description: "HH:mm:ss (e.g. 09:03:00)." },
       time_zone: ZONE,
     },
     required: ["time", "time_zone"],
   },
   weekly: {
     type: "OBJECT",
-    description: "On the given weekdays at a local time.",
     properties: {
-      time: { type: "STRING", description: "HH:mm:ss with optional 1-3 fractional digits, for example 09:00:00." },
+      time: { type: "STRING", description: "HH:mm:ss." },
       time_zone: ZONE,
-      weekdays: { type: "ARRAY", description: "ISO weekdays, Monday 1 through Sunday 7, without repetitions.", items: { type: "INTEGER" } },
+      weekdays: { type: "ARRAY", description: "Unique ISO weekdays, 1 (Mon) to 7 (Sun).", items: { type: "INTEGER" } },
     },
     required: ["time", "time_zone", "weekdays"],
   },
   cron: {
     type: "OBJECT",
-    description: "Five-field Vixie cron expression in a time zone.",
     properties: {
       expression: {
         type: "STRING",
-        description: 'minute hour day-of-month month day-of-week, for example "*/15 9-17 * * 1-5". When both day fields are restricted, a date matches if either one matches.',
+        description: '5-field cron ("min hour dom mon dow").',
       },
       time_zone: ZONE,
     },
@@ -146,13 +133,21 @@ const SELECTOR_PARAMETERS = {
   // (no `oneOf` in any of Len's schemas), and the parser still takes both.
   at: {
     type: "STRING",
-    description: "Absolute target: an RFC 3339 date-time with offset, for example 2026-11-02T09:03:00-06:00.",
+    description: "RFC 3339 date-time with offset (e.g. 2026-11-02T09:03:00-06:00).",
   },
+} as const;
+
+const UPDATE_SELECTOR_PARAMETERS = {
+  every_seconds: { type: "NUMBER" },
+  daily: { type: "OBJECT", properties: { time: { type: "STRING" }, time_zone: { type: "STRING" } }, required: ["time", "time_zone"] },
+  weekly: { type: "OBJECT", properties: { time: { type: "STRING" }, time_zone: { type: "STRING" }, weekdays: { type: "ARRAY", items: { type: "INTEGER" } } }, required: ["time", "time_zone", "weekdays"] },
+  cron: { type: "OBJECT", properties: { expression: { type: "STRING" }, time_zone: { type: "STRING" } }, required: ["expression", "time_zone"] },
+  at: { type: "STRING" },
 } as const;
 
 /** Ours: what `on` adds to `schedule_create`'s description. */
 const ON_SENTENCE =
-  "Or, instead of a timing parameter, supply on: the task then wakes when its source changes, not on a clock; each change is judged read-only and the owner hears only when it needs them. Put in prompt the facts that judgment needs, such as what counts as a clash; the judge has no terminal and reads the source only by key or by field values, so say what to compare, not commands to run.";
+  "Or pass on instead of timing to wake on source changes: a read-only judge (no terminal, reads by key/fields) notifies the owner only when needed, so put comparison criteria in prompt.";
 
 export const SCHEDULE_DECLARATIONS: Record<string, unknown>[] = [
   {
@@ -161,9 +156,9 @@ export const SCHEDULE_DECLARATIONS: Record<string, unknown>[] = [
     parameters: {
       type: "OBJECT",
       properties: {
-        prompt: { type: "STRING", description: "Reminder content to present when the target becomes due." },
+        prompt: { type: "STRING", description: "Instructions executed when due." },
         title: { type: "STRING", description: CREATE_TITLE_DESCRIPTION },
-        after_seconds: { type: "NUMBER", description: "Delay in whole seconds." },
+        after_seconds: { type: "NUMBER", description: "One-shot delay in whole seconds." },
         ...SELECTOR_PARAMETERS,
       },
       required: ["prompt", "title"],
@@ -173,7 +168,7 @@ export const SCHEDULE_DECLARATIONS: Record<string, unknown>[] = [
   {
     name: SCHEDULE_DELETE,
     description: DELETE_DESCRIPTION,
-    parameters: { type: "OBJECT", properties: { id: { type: "STRING", description: "Exact schedule id." } }, required: ["id"] },
+    parameters: { type: "OBJECT", properties: { id: { type: "STRING" } }, required: ["id"] },
   },
   {
     name: SCHEDULE_UPDATE,
@@ -181,10 +176,10 @@ export const SCHEDULE_DECLARATIONS: Record<string, unknown>[] = [
     parameters: {
       type: "OBJECT",
       properties: {
-        id: { type: "STRING", description: "Schedule id returned by schedule_list." },
-        title: { type: "STRING", description: "New task name; follow the schedule_create title rules." },
-        prompt: { type: "STRING", description: "New reminder content." },
-        ...SELECTOR_PARAMETERS,
+        id: { type: "STRING" },
+        title: { type: "STRING", description: "New title (same rules as schedule_create)." },
+        prompt: { type: "STRING" },
+        ...UPDATE_SELECTOR_PARAMETERS,
       },
       required: ["id"],
     },
