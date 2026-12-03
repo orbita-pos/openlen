@@ -85,7 +85,9 @@ export async function runBundlerWithShadow<T extends ComparableBundleResult>(arg
   readonly fallbackMode?: BundlerEngineMode;
 }): Promise<T | null> {
   const mode = resolveBundlerEngineMode(args.fallbackMode);
-  if (mode === "rust") return args.runRust();
+  // A Rust run that THROWS could not run at all (missing binding, internal failure): WASM answers instead.
+  // One that returns null timed out: running WASM after it would only double the wait.
+  if (mode === "rust") return args.runRust().catch(() => args.runWasm());
   if (mode === "wasm") return args.runWasm();
 
   const tWasm = performance.now();
