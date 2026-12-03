@@ -18,7 +18,7 @@ repository = "https://github.com/jesusbernalrj/inari-pages"
 # regex-removal refactor sketched in the S6 handoff Open Q #3 (~500 KiB
 # savings) — out of scope for migration session.
 [profile.release]
-lto = "thin"
+lto = true
 opt-level = 3
 codegen-units = 1
 strip = true
@@ -105,6 +105,15 @@ opt-level = "s"
 opt-level = "z"
 [profile.release.package.aws-lc-sys]
 opt-level = "z"
+
+# The native bundler (Rolldown + OXC) is far larger than the other crates, and
+# fat LTO over it is what b7ac9e318 avoided by moving ALL of release to thin
+# LTO, which grew openlen-edge from 7.66 MiB to 11.3 MiB past its 8 MiB cap.
+# Only the bundler builds with thin LTO now (`npm run build` in
+# crates/bundler passes --profile bundler-release); release keeps fat LTO.
+[profile.bundler-release]
+inherits = "release"
+lto = "thin"
 
 [profile.bench]
 lto = true
