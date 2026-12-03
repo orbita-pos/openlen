@@ -466,6 +466,8 @@ interface FramedTurn<O extends FramedOrigin> {
   /** THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code, decision 5): where it was born. None →
    *  the chat a person wrote in last, of Len — or of the agent `extraBody.assistantId` names. */
   readonly chat?: ServerTurnChat;
+  /** Told the chat's id as soon as it is chosen, before the turn waits its turn (a scheduled run records it). */
+  readonly onChat?: (conversationId: string) => Promise<void>;
 }
 
 function launchFramedTurn<O extends FramedOrigin>(
@@ -476,7 +478,10 @@ function launchFramedTurn<O extends FramedOrigin>(
   const assistantId = typeof p.extraBody?.assistantId === "string" ? p.extraBody.assistantId : null;
   const pick: ServerTurnChat = p.chat ?? { kind: "fallback", owner: { projectId: p.chatProjectId ?? p.projectId, assistantId } };
   void chatDelTurno(pick, p.userId)
-    .then((chat) => enqueueFramedTurn(p, chat, label, o))
+    .then(async (chat) => {
+      await p.onChat?.(chat).catch((err: unknown) => console.warn(`[${label}] the turn's chat could not be recorded`, err));
+      enqueueFramedTurn(p, chat, label, o);
+    })
     .catch(async (err) => {
       console.error(`[${label}] no chat for the turn`, err);
       await p.fail(null, false).catch(() => {});

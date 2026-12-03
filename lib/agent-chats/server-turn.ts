@@ -13,7 +13,7 @@ export type ServerTurnChat =
    *  with none a new chat titled with the task. */
   | { readonly kind: "stored"; readonly owner: ChatOwner; readonly conversationId: string | null; readonly titleIfNew: string }
   /** ask_len, a code thread, Len Watch, the tool creator: a new chat with its title. */
-  | { readonly kind: "new"; readonly owner: ChatOwner; readonly title: string }
+  | { readonly kind: "new"; readonly owner: ChatOwner; readonly title: string; readonly scheduledTaskId?: string }
   /** An email, a visitor's request: the chat a person wrote in last (or a new one). */
   | { readonly kind: "fallback"; readonly owner: ChatOwner }
   /** A message between Len and an agent: the chat that last SENT the other way — `sentDirection` is the direction of
@@ -38,7 +38,7 @@ export async function chatForServerTurn(pick: ServerTurnChat, createdBy: string 
       return fallback?.id ?? (await createChat(pick.owner, { createdBy, title: pick.titleIfNew, byPerson: false })).id;
     }
     case "new":
-      return (await createChat(pick.owner, { createdBy, title: pick.title, byPerson: false })).id;
+      return (await createChat(pick.owner, { createdBy, title: pick.title, byPerson: false, ...(pick.scheduledTaskId ? { scheduledTaskId: pick.scheduledTaskId } : {}) })).id;
     case "fallback":
       return (await fallbackChat(pick.owner, createdBy)).id;
     case "lastWrote": {

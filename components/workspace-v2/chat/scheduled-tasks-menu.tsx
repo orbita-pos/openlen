@@ -34,6 +34,17 @@ export interface ClockTask {
   readonly lastRun: { readonly at: string; readonly outcome: string | null; readonly reason: string | null } | null;
   /** Paused by a person (spec local 2026-10-31-len-movil, §5.5). */
   readonly paused?: true;
+  /** Its latest runs, newest first: each ran in a chat of its own (absent from an older server). */
+  readonly runs?: readonly ClockRun[];
+}
+
+/** One run of a scheduled task, with the chat it ran in (null: a run from before runs kept their chat). */
+export interface ClockRun {
+  readonly id: string;
+  readonly at: string;
+  readonly outcome: string | null;
+  readonly finished: boolean;
+  readonly conversationId: string | null;
 }
 
 /** One record of an event task: a look at its source and what came of it. */
@@ -264,7 +275,16 @@ function recordLine(r: ClockEventRecord, t: ReturnType<typeof useTranslations>):
 
 /** `agentName`: the clock of an agent's place (spec local 2026-11-19-agentes-para-todos, §6.4), where a new task is asked
  *  of that agent, not of Len. */
-export function ScheduledTasksMenu({ scheduled, agentName }: { scheduled: ScheduledTasks; agentName?: string }) {
+export function ScheduledTasksMenu({
+  scheduled,
+  agentName,
+  onOpenChat,
+}: {
+  scheduled: ScheduledTasks;
+  agentName?: string;
+  /** Opens a run's chat in this panel (absent: the runs are listed without opening). */
+  onOpenChat?: (conversationId: string) => void;
+}) {
   const t = useTranslations("panelsChat");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -272,6 +292,7 @@ export function ScheduledTasksMenu({ scheduled, agentName }: { scheduled: Schedu
   const [failed, setFailed] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "time" | "events">("all");
   const [records, setRecords] = useState<string | null>(null);
+  const [runsOf, setRunsOf] = useState<string | null>(null);
   const menu = useMandoDesplegable({ abierto: open, cerrar: () => setOpen(false) });
   const events = scheduled.events ?? [];
   // A refused or failed pause/delete is said on its own row, not swallowed.
@@ -342,7 +363,55 @@ export function ScheduledTasksMenu({ scheduled, agentName }: { scheduled: Schedu
                             ? t("scheduled.lastDone", { when: when(task.lastRun.at) })
                             : t("scheduled.lastFailed", { why: t(`scheduled.outcome_${task.lastRun.outcome ?? "failed"}`) })
                         }`}
+                      {task.runs && task.runs.length > 0 && (
+                        <>
+                          {" · "}
+                          <button
+                            type="button"
+                            data-scheduled-runs=""
+                            aria-expanded={runsOf === task.id}
+                            onClick={() => setRunsOf((cur) => (cur === task.id ? null : task.id))}
+                            className="font-medium text-[var(--nc-accent-text)] hover:underline"
+                          >
+                            {t("scheduled.runs")}
+                          </button>
+                        </>
+                      )}
                     </small>
+                    {runsOf === task.id && task.runs && (
+                      <ul className="mt-1 list-none space-y-0.5 border-l bd p-0 pl-2 text-[11.5px] fg-muted">
+                        {task.runs.map((r) => {
+                          const what = !r.finished
+                            ? t("scheduled.runRunning")
+                            : r.outcome === "done"
+                              ? t("scheduled.runDone")
+                              : t(`scheduled.outcome_${r.outcome ?? "failed"}`);
+                          const chat = r.conversationId;
+                          return (
+                            <li key={r.id} data-scheduled-run={r.id} className="truncate">
+                              {chat && onOpenChat ? (
+                                <button
+                                  type="button"
+                                  data-scheduled-run-open={chat}
+                                  title={t("scheduled.openRun")}
+                                  onClick={() => {
+                                    onOpenChat(chat);
+                                    setOpen(false);
+                                  }}
+                                  className="w-full truncate rounded px-1 text-left hover:bg-side hover:fg"
+                                >
+                                  <span className="fg-faint">{when(r.at)}</span> · {what}
+                                </button>
+                              ) : (
+                                <span className="px-1">
+                                  <span className="fg-faint">{when(r.at)}</span> · {what}
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                     {failed === task.id && (
                       <p role="alert" className="text-[11.5px] nc-bad">
                         {t("scheduled.actionFailed")}

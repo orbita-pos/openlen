@@ -51,6 +51,15 @@ describe("agent chats store", () => {
     expect((await store.listChats({ projectId: "p1", assistantId: "x" })).map((c) => c.id)).toEqual(["d"]);
   });
 
+  it("keeps a scheduled run's chat out of the list until a person writes in it", async () => {
+    await chat({ id: "mine", lastActive: 1, lastPerson: 1 });
+    await chat({ id: "run", lastActive: 5 });
+    await chat({ id: "run-answered", lastActive: 7, lastPerson: 7 });
+    await pg.query(`update "agentChats" set "scheduledTaskId" = 'task-1' where "id" in ('run', 'run-answered')`);
+    expect((await store.listChats(LEN)).map((c) => c.id)).toEqual(["run-answered", "mine"]);
+    expect((await store.getChat("run"))?.scheduledTaskId).toBe("task-1");
+  });
+
   it("fallback picks the last chat a person wrote in, not a server one", async () => {
     await chat({ id: "person", lastActive: 2, lastPerson: 2 });
     await chat({ id: "server", lastActive: 8, lastPerson: null });

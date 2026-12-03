@@ -519,6 +519,9 @@ export const agentChats = pgTable(
     lastActiveAt: timestamp("lastActiveAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
     lastPersonAt: timestamp("lastPersonAt", { mode: "date", withTimezone: true }),
     deletedAt: timestamp("deletedAt", { mode: "date", withTimezone: true }),
+    /** A scheduled task's run (as Claude Code, every run is a session of its own): listed under its task in the clock,
+     *  out of the chats list until a person writes in it. */
+    scheduledTaskId: text("scheduledTaskId"),
   },
   (t) => [index("agentChats_owner_idx").on(t.projectId, t.assistantId, t.lastActiveAt)],
 );
@@ -2750,8 +2753,10 @@ export const scheduledTaskRuns = pgTable(
     /** What Len said at the end, saved BEFORE the email goes: a failed send is resent, never re-run. */
     reply: text("reply"),
     emailedAt: timestamp("emailedAt", { mode: "date", withTimezone: true }),
+    /** The chat the run ran in (an `agentChats` id): the clock opens it, the email links to it. */
+    conversationId: text("conversationId"),
   },
-  (t) => [index("scheduledTaskRuns_claimedAt_idx").on(t.claimedAt)],
+  (t) => [index("scheduledTaskRuns_claimedAt_idx").on(t.claimedAt), index("scheduledTaskRuns_taskId_occurrenceAt_idx").on(t.taskId, t.occurrenceAt)],
 );
 
 export type ScheduledRunOutcome = "done" | "no_credits" | "member_cap" | "cut" | "failed" | "missed" | "plan_required" | "no_access" | "agent_gone";

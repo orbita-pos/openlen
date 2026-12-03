@@ -227,9 +227,19 @@ export async function claimDue(
 
 export async function markRun(
   runId: string,
-  patch: Partial<Pick<RunRow, "startedAt" | "finishedAt" | "outcome" | "reason" | "reply" | "emailedAt">>,
+  patch: Partial<Pick<RunRow, "startedAt" | "finishedAt" | "outcome" | "reason" | "reply" | "emailedAt" | "conversationId">>,
 ): Promise<void> {
   await db.update(schema.scheduledTaskRuns).set(patch).where(eq(schema.scheduledTaskRuns.id, runId));
+}
+
+/** A task's latest runs, newest first: the clock lists them, each opening its own chat. */
+export async function recentRunsOf(taskId: string, limit: number): Promise<RunRow[]> {
+  return db
+    .select()
+    .from(schema.scheduledTaskRuns)
+    .where(eq(schema.scheduledTaskRuns.taskId, taskId))
+    .orderBy(desc(schema.scheduledTaskRuns.occurrenceAt))
+    .limit(limit);
 }
 
 export async function getRun(runId: string): Promise<RunRow | null> {

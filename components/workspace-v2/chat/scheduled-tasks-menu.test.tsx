@@ -50,6 +50,36 @@ function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
 }
 
 describe("ScheduledTasksMenu", () => {
+  it("lists a task's runs and opens a run's own chat", () => {
+    const onOpenChat = vi.fn();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    const runs = [
+      { id: "r2", at: "2026-11-09T15:03:00.000Z", outcome: "done", finished: true, conversationId: "chat-2" },
+      { id: "r1", at: "2026-11-02T15:03:00.000Z", outcome: null, finished: true, conversationId: null },
+    ];
+    const noop = vi.fn(async () => true);
+    act(() =>
+      root.render(
+        <ScheduledTasksMenu
+          scheduled={{ tasks: [{ ...TASK, runs }], update: vi.fn(async () => ({ ok: true })), remove: noop, setPaused: noop }}
+          onOpenChat={onOpenChat}
+        />,
+      ),
+    );
+    act(() => (host.querySelector("[data-scheduled-clock]") as HTMLButtonElement).click());
+    expect(host.querySelector("[data-scheduled-run]")).toBeNull();
+    act(() => (host.querySelector("[data-scheduled-runs]") as HTMLButtonElement).click());
+    expect(host.querySelectorAll("[data-scheduled-run]")).toHaveLength(2);
+    // A run from before runs kept their chat is listed, not openable.
+    expect(host.querySelectorAll("[data-scheduled-run-open]")).toHaveLength(1);
+    act(() => (host.querySelector('[data-scheduled-run-open="chat-2"]') as HTMLButtonElement).click());
+    expect(onOpenChat).toHaveBeenCalledWith("chat-2");
+    expect(host.querySelector("[data-scheduled-run]")).toBeNull();
+  });
+
   it("without tasks there is no clock", () => {
     expect(paint([]).host.querySelector("[data-scheduled-clock]")).toBeNull();
   });

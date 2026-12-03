@@ -31,7 +31,7 @@ export const GET = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response> =
     const a = await assistantById(chat.assistantId).catch(() => null);
     startsWith = a ? await firstMessageOf(personId, a.agentType ?? null, 0, a.openedAt ?? null).catch(() => null) : null;
   }
-  return json({ chatHistory, ...(startsWith ? { startsWith } : {}) });
+  return json({ chatHistory, projectId: chat.projectId, assistantId: chat.assistantId, ...(startsWith ? { startsWith } : {}) });
 });
 
 export const OPTIONS = respuestaPrevia;

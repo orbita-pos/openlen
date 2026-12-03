@@ -78,8 +78,13 @@ describe("tick", () => {
       timeZone: "America/Mexico_City",
       locale: "es",
       filaId: "run-1",
-      chat: { kind: "new", owner: { projectId: "p1", assistantId: null }, title: "PDF de resultados" },
+      chat: { kind: "new", owner: { projectId: "p1", assistantId: null }, title: "PDF de resultados", scheduledTaskId: "w" },
     });
+    // Its chat is kept on the run, and the result is delivered with it (the email links to that chat).
+    await call.onChat!("chat-of-run-1");
+    expect(m.runs.get("run-1")!.conversationId).toBe("chat-of-run-1");
+    await call.reply("Listo.", []);
+    expect(vi.mocked(d.deliverResult).mock.calls[0]![0]).toMatchObject({ id: "run-1", conversationId: "chat-of-run-1" });
     expect(call.framing.startsWith("[SCHEDULE REMINDER BATCH]\nThis is a scheduled message from the user\nreminders_json: ")).toBe(true);
     expect(call.origin).toEqual({ kind: "scheduled", taskId: "w", title: "PDF de resultados", occurrenceAt: "2026-11-02T15:03:00.000Z" });
     expect(m.tasks.get("w")!.scheduledAt.toISOString()).toBe("2026-11-09T15:03:00.000Z");

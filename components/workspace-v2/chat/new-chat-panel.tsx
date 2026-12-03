@@ -652,7 +652,7 @@ function AgentChatView({
             </button>
           )}
           <div className="absolute right-3 top-3">
-            <ScheduledTasksMenu scheduled={scheduled} agentName={assistant.name} />
+            <ScheduledTasksMenu scheduled={scheduled} agentName={assistant.name} onOpenChat={(id) => void chats.openChat(id)} />
           </div>
           <LiveFigure look={assistant.look} size={76} activity={herActivity} active={herFigureOn} />
           <p className="mt-1 max-w-full truncate text-[14px] font-semibold fg">{assistant.name}</p>
@@ -668,6 +668,7 @@ function AgentChatView({
           closeLabel={tSidebar("sidebar.collapsePanel")}
           noFloat={centered}
           scheduled={scheduled}
+          onOpenChat={(id) => void chats.openChat(id)}
           onShowChats={sidebarShown ? undefined : showChats}
           showChatsLabel={t("chats.show")}
         />

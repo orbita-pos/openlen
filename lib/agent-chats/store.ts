@@ -4,7 +4,7 @@
 // thread, the tool creator).
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { agentChats, type AgentChatRow } from "@/lib/db/schema";
@@ -26,7 +26,7 @@ const cap = (text: string) => text.trim().slice(0, CHAT_TITLE_MAX).trim();
 
 export async function createChat(
   owner: ChatOwner,
-  opts: { createdBy: string | null; title?: string; byPerson: boolean },
+  opts: { createdBy: string | null; title?: string; byPerson: boolean; scheduledTaskId?: string },
 ): Promise<AgentChatRow> {
   const now = new Date();
   const [row] = await db
@@ -40,6 +40,7 @@ export async function createChat(
       createdAt: now,
       lastActiveAt: now,
       lastPersonAt: opts.byPerson ? now : null,
+      ...(opts.scheduledTaskId ? { scheduledTaskId: opts.scheduledTaskId } : {}),
     })
     .returning();
   return row!;
@@ -56,7 +57,14 @@ export async function getChat(id: string): Promise<AgentChatRow | null> {
 }
 
 export async function listChats(owner: ChatOwner, limit = CHAT_LIST_MAX): Promise<AgentChatRow[]> {
-  return db.select().from(agentChats).where(ownerIs(owner)).orderBy(desc(agentChats.lastActiveAt)).limit(limit);
+  // A scheduled run's chat lives under its task (the clock), as Claude Code keeps a scheduled task's runs apart from
+  // the sessions; once a person writes in it, it is their conversation and joins the list.
+  return db
+    .select()
+    .from(agentChats)
+    .where(and(ownerIs(owner), or(isNull(agentChats.scheduledTaskId), isNotNull(agentChats.lastPersonAt))))
+    .orderBy(desc(agentChats.lastActiveAt))
+    .limit(limit);
 }
 
 /** The chat a person wrote in last, or null — only reads (a page load must not create chats). */

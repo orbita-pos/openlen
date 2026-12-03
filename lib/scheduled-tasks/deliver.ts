@@ -38,12 +38,13 @@ export interface DeliverDeps {
   send(email: ScheduledEmail): Promise<void>;
   push(event: LenTurnoEvent, dedupeKey: string): Promise<void>;
   siteUrl: string;
-  chatUrl(projectId: string): string;
+  /** The run's own chat (`conversationId`), or the project's chat for a run from before runs kept theirs. */
+  chatUrl(projectId: string, conversationId?: string | null): string;
   removeUrl(task: TaskRow): string | null;
   /** The agent a task belongs to (spec local 2026-11-19-agentes-para-todos, §6.4), or null if it is gone. */
   agentOf(assistantId: string): Promise<{ id: string; name: string; slug: string } | null>;
   /** Its place: where its email sends the person to answer. */
-  agentUrl(locale: string, slug: string): string;
+  agentUrl(locale: string, slug: string, conversationId?: string | null): string;
 }
 
 /** The agent whose task it is; null for Len's and for one that was deleted (its email is neither Len's nor hers);
@@ -84,7 +85,7 @@ async function emailOf(run: RunRow, task: TaskRow, texto: string, waiting: reado
     texto,
     waiting,
     canReply: replyTo !== null,
-    chatUrl: agent ? deps.agentUrl(task.locale, agent.slug) : deps.chatUrl(task.projectId),
+    chatUrl: agent ? deps.agentUrl(task.locale, agent.slug, run.conversationId ?? null) : deps.chatUrl(task.projectId, run.conversationId ?? null),
     removeUrl: agentGone ? null : deps.removeUrl(task),
     ...(agent ? { agentName: agent.name } : {}),
     ...(agentGone ? { agentGone: true } : {}),
@@ -143,12 +144,13 @@ export async function defaultDeliverDeps(): Promise<DeliverDeps> {
     send: (email) => sendScheduledTaskEmail(email),
     push: (event, dedupeKey) => scheduleNotification(event, dedupeKey),
     siteUrl,
-    chatUrl: (projectId) => siteUrl + urlDelChat(projectId),
+    chatUrl: (projectId, conversationId) => siteUrl + urlDelChat(projectId, conversationId),
     removeUrl: (task) => removeUrl({ siteUrl, locale: task.locale, taskId: task.id }),
     agentOf: async (assistantId) => {
       const a = await assistantById(assistantId);
       return a ? { id: a.id, name: a.name, slug: a.slug } : null;
     },
-    agentUrl: (locale, slug) => `${siteUrl}/${locale}/assistant/${encodeURIComponent(slug)}`,
+    agentUrl: (locale, slug, conversationId) =>
+      `${siteUrl}/${locale}/assistant/${encodeURIComponent(slug)}${conversationId ? `?conversation=${encodeURIComponent(conversationId)}` : ""}`,
   };
 }

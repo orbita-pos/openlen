@@ -10,7 +10,7 @@ import { listEventTasks, recordsOf } from "@/lib/event-tasks/store";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
-import { getRun, listTasks } from "@/lib/scheduled-tasks/store";
+import { getRun, listTasks, recentRunsOf } from "@/lib/scheduled-tasks/store";
 import { viewForModel } from "@/lib/scheduled-tasks/view";
 
 export const runtime = "nodejs";
@@ -19,6 +19,8 @@ export const dynamic = "force-dynamic";
 export const OPTIONS = respuestaPrevia;
 
 const RECORDS = 50;
+/** A task's runs the clock lists, each with its own chat (as Claude Code keeps a scheduled task's runs under it). */
+const RUNS = 10;
 
 export const GET = paraLaApp(async (req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> => {
   const userId = await usuarioDeLaPeticion(req);
@@ -37,11 +39,18 @@ export const GET = paraLaApp(async (req: Request, ctx: { params: Promise<{ id: s
   const now = Date.now();
   const tasks = await Promise.all(
     (await listTasks(id, { scope: { assistantId: assistantId || null } })).map(async (task) => {
-      const run = task.lastRunId ? await getRun(task.lastRunId) : null;
+      const [run, runs] = await Promise.all([task.lastRunId ? getRun(task.lastRunId) : null, recentRunsOf(task.id, RUNS)]);
       return {
         ...viewForModel(task.record, now, task.timeZone, { pausedAt: task.pausedAt }),
         createdBy: task.createdBy,
         lastRun: run ? { at: run.occurrenceAt.toISOString(), outcome: run.outcome, reason: run.reason } : null,
+        runs: runs.map((r) => ({
+          id: r.id,
+          at: r.occurrenceAt.toISOString(),
+          outcome: r.outcome,
+          finished: r.finishedAt !== null,
+          conversationId: r.conversationId,
+        })),
       };
     }),
   );
