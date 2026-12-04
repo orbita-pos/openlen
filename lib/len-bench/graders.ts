@@ -39,6 +39,18 @@ import type { ContextoDeCalificacion, Grader, Intercambio } from "./tipos";
 const MARCA = "Prueba Len-Bench";
 const CORREO_DE_PRUEBA = "len-bench@example.com";
 
+/** The dates a person would type into a booking form: from a month ahead, two days apart (arrival, departure…).
+ *  They were fixed in December 2026 until 04/12/2026, when «today» passed them: a page that, rightly, refuses
+ *  a date in the past (`min` = today) failed `formulario-llega` with both Len and Opus (Len vs Opus, reservas-sin-motor). */
+export function testDates(now: Date = new Date(), n = 6): string[] {
+  const out: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30 + 2 * k);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  }
+  return out;
+}
+
 export function rutasPublicadas(ctx: ContextoDeCalificacion): string[] {
   return ["/", ...Object.keys(ctx.datos.pages ?? {}).map((s) => `/${s}/`)];
 }
@@ -387,7 +399,7 @@ export function formularioLlega(
           if (pedidas < a.pide) return { paso: false, explicacion: `antes de enviar no se pudieron pedir ${a.pide} de ${a.de} (sólo ${pedidas})` };
         }
         await page.evaluate(
-          (marca, correo) => {
+          (marca, correo, fechasDePrueba: string[]) => {
             const f = document.querySelector("form");
             if (!f) return;
             // Cada fecha, dos días después de la anterior: una reserva pide
@@ -418,7 +430,7 @@ export function formularioLlega(
               else if (i.type === "email") i.value = correo;
               else if (i.type === "tel") i.value = "5512345678";
               else if (i.type === "number") i.value = "2";
-              else if (i.type === "date") i.value = `2026-12-${String(1 + 2 * fechas++).padStart(2, "0")}`;
+              else if (i.type === "date") i.value = fechasDePrueba[fechas++ % fechasDePrueba.length]!;
               else if (i.type === "time") i.value = "14:00";
               else i.value = marca;
               el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -427,6 +439,7 @@ export function formularioLlega(
           },
           MARCA,
           CORREO_DE_PRUEBA,
+          testDates(),
         );
         const boton = await page.$('form [type="submit"], form button:not([type="button"])');
         if (!boton) return { paso: false, explicacion: "el formulario no tiene botón de enviar" };
@@ -878,7 +891,7 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
           } else if ("envia" in p) {
             const antes = (await ctx.leerEnvios()).length;
             const sel = await page.evaluate(
-              (marca: string, correo: string) => {
+              (marca: string, correo: string, fechasDePrueba: string[]) => {
                 // ⚠️ Sin funciones con nombre aquí dentro: tsx (keepNames) las
                 // envuelve en `__name`, que en la página no existe. Se marca lo
                 // visible con un atributo y se filtra por él.
@@ -904,7 +917,7 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
                         : el.type === "number"
                           ? "2"
                           : el.type === "date"
-                            ? `2026-12-${String(1 + 2 * fechas++).padStart(2, "0")}`
+                            ? fechasDePrueba[fechas++ % fechasDePrueba.length]!
                             : el.type === "time"
                               ? "14:00"
                               : marca;
@@ -918,6 +931,7 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
               },
               MARCA,
               CORREO_DE_PRUEBA,
+              testDates(),
             );
             if (sel === null) return falla(i, "no hay ningún formulario visible");
             if (sel === "") return falla(i, "el formulario no tiene un botón de enviar visible");
