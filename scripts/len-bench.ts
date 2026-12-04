@@ -236,6 +236,7 @@ async function main(): Promise<number> {
       casos.push(resumirCaso(e.id, e.nivel, corridas));
     }
   } finally {
+    navegador.removeAllListeners("disconnected");
     await navegador.close().catch(() => undefined);
     await pool.end();
   }
