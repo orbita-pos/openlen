@@ -71,6 +71,7 @@ async function main(): Promise<number> {
   if (agentModel && mode) throw new Error("--modelo-agente no va con --mode=dynamis: Dynamis no cambia de modelo");
 
   let encargos = await cargarEncargos(juego);
+  const encargosDelJuego = encargos;
   if (solo) encargos = encargos.filter((e) => solo.includes(e.id));
   if (encargos.length === 0) throw new Error(`no hay encargos que correr en «${juego}»${solo ? ` con --solo=${solo.join(",")}` : ""}`);
   // Como el corredor de Claude Code al cargar: avisa, no para.
@@ -108,8 +109,16 @@ async function main(): Promise<number> {
   const aprobada = arg("--aprobar-evaluador") !== undefined;
   const baseDe = arg("--base-de");
   if (baseDe !== undefined && readEvaluatorFile(baseDe) === undefined) throw new Error(`la columna base ${baseDe} no tiene evaluador.json: no se puede comparar`);
-  for (const esperada of [reanudar !== undefined ? readEvaluatorFile(dir) : undefined, baseDe !== undefined ? readEvaluatorFile(baseDe) : undefined]) {
-    const problema = fingerprintProblem({ ...(esperada !== undefined ? { expected: esperada } : {}), actual: huella, approved: aprobada });
+  // Resuming with --solo picks cases of a folder graded by the WHOLE game's evaluator: what it must match is
+  // that one, not the fingerprint of the cases picked (Len vs Opus, 04/12: the extra runs were refused for it).
+  const huellaDelJuego = solo
+    ? evaluatorFingerprint(evaluatorPartsOf(encargosDelJuego, juezDeLaSuite, EVALUATOR_SOURCES.map((f) => fs.readFileSync(f, "utf8"))))
+    : huella;
+  const huellaDeLaCarpeta = reanudar !== undefined ? readEvaluatorFile(dir) : undefined;
+  const carpetaDelJuegoEntero = huellaDeLaCarpeta !== undefined && huellaDeLaCarpeta === huellaDelJuego && huellaDelJuego !== huella;
+  for (const esperada of [huellaDeLaCarpeta, baseDe !== undefined ? readEvaluatorFile(baseDe) : undefined]) {
+    const actual = carpetaDelJuegoEntero && esperada === huellaDeLaCarpeta ? huellaDelJuego : huella;
+    const problema = fingerprintProblem({ ...(esperada !== undefined ? { expected: esperada } : {}), actual, approved: aprobada });
     if (problema) throw new Error(problema);
   }
   console.log(`Evaluador: ${huella} (juez ${juezDeLaSuite.model})`);
@@ -117,7 +126,7 @@ async function main(): Promise<number> {
     console.log("Esto GASTA dinero real del proveedor. Vuelve a correr con --yes.");
     return 0;
   }
-  writeEvaluatorFile(dir, { huella, judgeModel: juezDeLaSuite.model, cases: encargos.length });
+  if (!carpetaDelJuegoEntero) writeEvaluatorFile(dir, { huella, judgeModel: juezDeLaSuite.model, cases: encargos.length });
 
   const { owner, cookie } = await arrancarCorredor(base);
   const mintCookie = freshCookie(owner);
