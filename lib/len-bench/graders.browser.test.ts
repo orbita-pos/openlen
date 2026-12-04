@@ -290,6 +290,17 @@ describe("flujo — pulsar, recargar y mirar, como un visitante", () => {
       expect(r.paso, r.explicacion).toBe(true);
     }, 60_000);
   }
+  // Len vs Opus, 04/12 (pos-de-cafeteria): «Tickets» and its «2» live in two elements; the text was glued into
+  // «Tickets2Tickets de hoy» and `2\b` never matched a correct page.
+  it("«ve» reads a label and its number in two elements as two words", async () => {
+    const html = SOLUCION_TAQUERIA.replace(
+      "<footer>",
+      '<section><div><p>Tickets</p><p>2</p></div><h2>Tickets de hoy</h2></section>\n<footer>',
+    );
+    const g = flujo("cuenta-tickets", "/", [{ ve: /(tickets?)\W{0,3}2\b/i }]);
+    const r = await calificarCon(g, { html }, { navegador });
+    expect(r.paso, r.explicacion).toBe(true);
+  }, 60_000);
   it("rojo si el pedido no lleva lo que se agregó", async () => {
     const pedido = flujo("pedido-llega", "/", [{ pulsa: /pedir por whatsapp/i }, { abre: /text=.*Miel de azahar/ }]);
     const r = await calificarCon(pedido, conTienda(false, "open"), { navegador });

@@ -688,7 +688,12 @@ async function textoPintado(page: Page, listo: (texto: string) => boolean): Prom
       .evaluate(() => {
         const copia = document.body.cloneNode(true) as HTMLElement;
         copia.querySelectorAll("script, style, template, noscript").forEach((n) => n.remove());
-        return (copia.textContent ?? "").replace(/\s+/g, " ");
+        // One space between text nodes: `textContent` glued «Tickets» and the «2» of the next element into
+        // «Tickets2Tickets de hoy», and `2\b` never matched a correct «Tickets 2» (Len vs Opus 04/12, pos-de-cafeteria).
+        const partes: string[] = [];
+        const paseo = document.createTreeWalker(copia, NodeFilter.SHOW_TEXT);
+        while (paseo.nextNode()) partes.push(paseo.currentNode.nodeValue ?? "");
+        return partes.join(" ").replace(/\s+/g, " ");
       })
       .catch(() => "");
     if (listo(texto)) break;
@@ -895,7 +900,8 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
           } else if ("ve" in p) {
             const ve = p.ve;
             const texto = await textoPintado(page, (t) => ve.test(t));
-            if (!ve.test(texto)) return falla(i, "no está en la página");
+            // What the page DID show, so a failure can be read without replaying it (Len vs Opus 04/12: pos-de-cafeteria).
+            if (!ve.test(texto)) return falla(i, `no está en la página; se ve: «${texto.replace(/\s+/g, " ").trim().slice(0, 300)}»`);
           } else if ("noVe" in p) {
             const noVe = p.noVe;
             const visible = await textoVisibleDeLaPagina(page, (t) => !noVe.test(t));
