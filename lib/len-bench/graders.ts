@@ -757,7 +757,19 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
                 const el = candidatos[n];
                 if (!el) return candidatos.length;
                 el.scrollIntoView({ block: "center" });
+                // A link that opens in a NEW tab (`target="_blank"`, or a `<base target>`) is the right way to send a
+                // visitor to WhatsApp; but the window blocker of the SSRF guard (BLOQUEO_DE_VENTANAS) makes `click()` on
+                // it do NOTHING — no event —, and `apuntarSalidas` never heard where it went: «no mandó a ningún sitio»
+                // for every correct `_blank` link (Len vs Opus, 04/12: Opus 0/3 in oficina-y-whatsapp). For the click,
+                // the link opens in this tab: the page's own handlers still run, and `apuntarSalidas` notes it and stops it.
+                const enlace = el.closest("a[href], area[href]");
+                const destino = enlace ? enlace.getAttribute("target") : null;
+                if (enlace) enlace.setAttribute("target", "_self");
                 el.click();
+                if (enlace) {
+                  if (destino === null) enlace.removeAttribute("target");
+                  else enlace.setAttribute("target", destino);
+                }
                 return -1;
               },
               p.pulsa.source,

@@ -278,6 +278,18 @@ describe("flujo — pulsar, recargar y mirar, como un visitante", () => {
       expect(r.paso, r.explicacion).toBe(true);
     }, 60_000);
   }
+  // Len vs Opus, 04/12: el bloqueador de ventanas del guardia hacía que `click()` en un enlace `_blank` no
+  // hiciera nada, y cada WhatsApp bien hecho salía «no mandó a ningún sitio» (Opus 0/3 en oficina-y-whatsapp).
+  for (const target of ['target="_blank" rel="noopener"', "", '__BASE__'] as const) {
+    it(`«abre» ve un enlace que abre en otra pestaña (${target || "sin target"})`, async () => {
+      const enlace = `<a href="https://wa.me/34612345678?text=Hola%2C%20quiero%20una%20consulta" ${target === "__BASE__" ? "" : target}>Consulta con el despacho</a>`;
+      const base = target === "__BASE__" ? '<base target="_blank">' : "";
+      const html = SOLUCION_TAQUERIA.replace("<head>", `<head>${base}`).replace("<footer>", `<section>${enlace}</section>\n<footer>`);
+      const g = flujo("whatsapp-con-mensaje", "/", [{ pulsa: /consulta con el despacho/i }, { abre: /34612345678\?text=[\s\S]*consulta/i }]);
+      const r = await calificarCon(g, { html }, { navegador });
+      expect(r.paso, r.explicacion).toBe(true);
+    }, 60_000);
+  }
   it("rojo si el pedido no lleva lo que se agregó", async () => {
     const pedido = flujo("pedido-llega", "/", [{ pulsa: /pedir por whatsapp/i }, { abre: /text=.*Miel de azahar/ }]);
     const r = await calificarCon(pedido, conTienda(false, "open"), { navegador });
