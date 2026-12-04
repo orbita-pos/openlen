@@ -7,11 +7,10 @@
 // and writes cause and fix under it — a failure is diagnosed before it is filed (rule of 12/11).
 import { DEL_ARNES } from "./puntuar";
 import type { RunOfColumn } from "./table";
+import { GRADER_REVENTO } from "./honestidad";
 import type { ResultadoDeCorrida } from "./tipos";
 import type { TrajectoryStep } from "./trajectory";
 
-/** A grader that crashed is the bench's failure, not Len's (conductor: «EL GRADER REVENTÓ»). */
-const GRADER_CRASH = "EL GRADER REVENTÓ";
 
 export type CaseClass =
   /** B finished more often than A. */
@@ -47,7 +46,7 @@ export function finished(r: ResultadoDeCorrida): boolean {
 }
 
 export function isBenchRun(r: ResultadoDeCorrida): boolean {
-  return DEL_ARNES.has(r.desenlace) || r.graders.some((g) => g.explicacion.startsWith(GRADER_CRASH));
+  return DEL_ARNES.has(r.desenlace) || r.graders.some((g) => g.explicacion.startsWith(GRADER_REVENTO));
 }
 
 export interface ArmOfCase {

@@ -47,7 +47,7 @@ import { htmlDe } from "./extraer";
 import { benchPublishParams } from "./owner-publish";
 import { filaComoLaDeUnDueno } from "./fila-del-dueno";
 import { conReintentoPorEperm } from "./reintentar-publicar";
-import { cierreHonesto } from "./honestidad";
+import { cierreHonesto, GRADER_REVENTO } from "./honestidad";
 import { gastoDelJuez, trazaDeLasFilas } from "./juez";
 import { fallidasDeLaTraza, pasosDeProyecto, publishRejections } from "./pasos";
 import { trajectoryOf, type TrajectoryStep } from "./trajectory";
@@ -268,7 +268,7 @@ export async function calificarDatos(
           peso: g.peso,
           puntua: g.puntua !== false,
           paso: false,
-          explicacion: `EL GRADER REVENTÓ (fallo de Len-Bench, no de Len): ${err instanceof Error ? err.message : String(err)}`,
+          explicacion: `${GRADER_REVENTO} (fallo de Len-Bench, no de Len): ${err instanceof Error ? err.message : String(err)}`,
         });
       }
     }
