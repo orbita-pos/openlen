@@ -354,7 +354,12 @@ function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey =
           mode: { type: "STRING", description: '"measure" or "screenshot".' },
           question: { type: "STRING", description: "Optional, for measure: natural-language focus." },
           area: { type: "STRING", description: 'Optional block text to target (e.g. "Pricing"); crops screenshot to that block.' },
-          viewport: { type: "STRING", description: 'Optional, for screenshot: "desktop" (default) or "mobile" (390×844).' },
+          areas: {
+            type: "ARRAY",
+            items: { type: "STRING" },
+            description: 'Optional, for screenshot: up to 4 blocks in one call (e.g. ["Pricing", "Contact"]), one image each, instead of one call per block.',
+          },
+          viewport: { type: "STRING", description: 'Optional, for screenshot: "desktop" (default), "mobile" (390×844) or "both" (one image of each).' },
           url: {
             type: "STRING",
             description:

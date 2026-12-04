@@ -2115,6 +2115,66 @@ function keepScreenshots(session: AgentSession, images: readonly InlineImage[] |
   return { screenshots: paths };
 }
 
+/** SEVERAL SHOTS IN ONE CALL (Len-vs-Opus, 04/12): Len took one block or one size per call and chained the calls
+ *  (0.38 screenshot→screenshot per run vs Opus's 0.07). `areas` = several blocks in one visit (one screenshot step
+ *  each), `viewport: "both"` = one visit per size. Every image counts against the turn's screenshot cap. */
+export const MAX_AREAS_PER_LOOK = 4;
+
+export type ScreenshotPlan = { readonly viewports: readonly ("desktop" | "mobile")[]; readonly areas: readonly string[]; readonly images: number };
+
+export function screenshotPlan(args: Record<string, unknown>, isScreenshot: boolean): { ok: true; plan: ScreenshotPlan } | { ok: false; error: string } {
+  const area = typeof args.area === "string" && args.area.trim() ? args.area.trim() : undefined;
+  let areas: string[] = area ? [area] : [];
+  if (args.areas !== undefined) {
+    if (!Array.isArray(args.areas) || args.areas.some((a) => typeof a !== "string" || !a.trim())) {
+      return { ok: false, error: '"areas" is a list of block texts, like ["Pricing", "Contact"].' };
+    }
+    if (!isScreenshot) return { ok: false, error: '"areas" is for mode="screenshot": measure looks at the whole page.' };
+    areas = [...new Set([...areas, ...(args.areas as string[]).map((a) => a.trim())])];
+  }
+  if (areas.length > MAX_AREAS_PER_LOOK) return { ok: false, error: `"areas" takes up to ${MAX_AREAS_PER_LOOK} blocks per call.` };
+  if (args.viewport !== undefined && args.viewport !== "mobile" && args.viewport !== "desktop" && args.viewport !== "both") {
+    return { ok: false, error: '"viewport" has to be "mobile" (a phone, 390×844), "desktop" (the default) or "both".' };
+  }
+  const viewports: ("desktop" | "mobile")[] = args.viewport === "both" ? ["desktop", "mobile"] : args.viewport === "mobile" ? ["mobile"] : ["desktop"];
+  return { ok: true, plan: { viewports, areas, images: viewports.length * Math.max(1, areas.length) } };
+}
+
+/** The turn's cap on looks: the same note as always once it is used up, and how many are left when one call asks for
+ *  more images than remain. */
+function lookOverCap(tipo: "captura" | "medir", usadas: number, cuesta: number, tope: number): ToolOutcome | null {
+  if (usadas >= tope) {
+    return {
+      response: {
+        ok: true,
+        note: `You already took too many looks of mode "${tipo === "captura" ? "screenshot" : "measure"}" in this turn. Stop looking and decide with what you already know: you have the files, and use_page can still read what the page shows.`,
+      },
+    };
+  }
+  if (usadas + cuesta > tope) {
+    return { response: { ok: false, error: `that is ${cuesta} screenshots and ${tope - usadas} are left in this turn: ask for fewer areas or one viewport.` } };
+  }
+  return null;
+}
+
+type Shot = { readonly informe: string; readonly images?: readonly InlineImage[] };
+
+/** One visit per size, each with one screenshot step per block; null when any visit fails. */
+async function takeScreenshots(plan: ScreenshotPlan, visit: (viewport: "desktop" | "mobile", pasos: { screenshot: string }[]) => Promise<Shot | null>): Promise<Shot | null> {
+  const pasos = (plan.areas.length ? plan.areas : ["screen"]).map((screenshot) => ({ screenshot }));
+  const shots: { viewport: string; shot: Shot }[] = [];
+  for (const viewport of plan.viewports) {
+    const shot = await visit(viewport, pasos);
+    if (!shot) return null;
+    shots.push({ viewport, shot });
+  }
+  if (shots.length === 1) return shots[0]!.shot;
+  return {
+    informe: shots.map((s) => `${s.viewport}:\n${s.shot.informe}`).join("\n\n"),
+    images: shots.flatMap((s) => s.shot.images ?? []),
+  };
+}
+
 /** Pieza 4: visitas de `use_page` a la vez en un turno. Cada una arranca su
  *  Chromium; con herramientas en paralelo, dos llamadas seguras pueden pedir
  *  visita a la vez (§11 de la investigación: tope 2 por la carga del navegador
@@ -2153,10 +2213,12 @@ async function toolMirarPagina(
   const zona = typeof args.area === "string" && args.area.trim() ? args.area.trim() : undefined;
   // EL TELÉFONO (ensayo del 25/10: «revísala en móvil, con capturas» y Len sólo
   // podía capturar en escritorio). `measure` ya mide los dos tamaños solo.
-  if (args.viewport !== undefined && args.viewport !== "mobile" && args.viewport !== "desktop") {
-    return { response: { ok: false, error: '"viewport" has to be "mobile" (a phone, 390×844) or "desktop" (the default).' } };
-  }
+  const planned = screenshotPlan(args, tipo === "captura");
+  if (!planned.ok) return { response: { ok: false, error: planned.error } };
+  const plan = planned.plan;
   const enTelefono = args.viewport === "mobile";
+  // What one look costs against the turn's cap: each screenshot image, or one measure.
+  const cuesta = tipo === "captura" ? plan.images : 1;
 
   // ONE OF THIS TURN'S ARTIFACTS (spec local 2026-11-22-artifacts-de-len, §7): opened with its real bridge running on a
   // throwaway copy of its stored data; never requires the project to have a `data.html`.
@@ -2169,39 +2231,35 @@ async function toolMirarPagina(
     }
     const usadas = tipo === "captura" ? (session.screenshotsThisTurn ?? 0) : (session.miradasMedirEsteTurno ?? 0);
     const tope = tipo === "captura" ? MAX_SCREENSHOTS_PER_TURN : MAX_MIRADAS_MEDIR;
-    if (usadas >= tope) {
-      return {
-        response: {
-          ok: true,
-          note: `You already took too many looks of mode "${tipo === "captura" ? "screenshot" : "measure"}" in this turn. Stop looking and decide with what you already know: you have the files, and use_page can still read what the page shows.`,
-        },
-      };
-    }
+    const pasado = lookOverCap(tipo, usadas, cuesta, tope);
+    if (pasado) return pasado;
     // Increment synchronously before awaiting I/O so concurrent `view_page` calls cannot bypass the per-turn cap.
-    if (tipo === "captura") session.screenshotsThisTurn = usadas + 1;
-    else session.miradasMedirEsteTurno = usadas + 1;
+    if (tipo === "captura") session.screenshotsThisTurn = usadas + cuesta;
+    else session.miradasMedirEsteTurno = usadas + cuesta;
     const lenArtifact = await resolveLenArtifactEyes(session, deps, gate, args);
     if ("error" in lenArtifact) {
-      if (tipo === "captura") session.screenshotsThisTurn = Math.max(0, (session.screenshotsThisTurn ?? 1) - 1);
-      else session.miradasMedirEsteTurno = Math.max(0, (session.miradasMedirEsteTurno ?? 1) - 1);
+      if (tipo === "captura") session.screenshotsThisTurn = Math.max(0, (session.screenshotsThisTurn ?? cuesta) - cuesta);
+      else session.miradasMedirEsteTurno = Math.max(0, (session.miradasMedirEsteTurno ?? cuesta) - cuesta);
       return { response: { ok: false, error: lenArtifact.error } };
     }
 
     if (tipo === "captura") {
       const visitar = (session.visitLimit ??= createConcurrencyLimit(MAX_CONCURRENT_VISITS));
       const tab = (session.browserTab ??= newBrowserTabHolder());
-      const visto = await visitar(() =>
-        deps.usarPagina!({
-          html: lenArtifact.html,
-          pasos: [{ screenshot: zona ?? "screen" }],
-          ruta: lenArtifact.ruta,
-          vista: null,
-          tab,
-          ...(enTelefono ? { viewport: "mobile" as const } : {}),
-          toolBridge: lenArtifact.toolBridge,
-          releaseFiles: lenArtifact.releaseFiles,
-        releaseBinaries: lenArtifact.releaseBinaries,
-        }),
+      const visto = await takeScreenshots(plan, (viewport, pasos) =>
+        visitar(() =>
+          deps.usarPagina!({
+            html: lenArtifact.html,
+            pasos,
+            ruta: lenArtifact.ruta,
+            vista: null,
+            tab,
+            ...(viewport === "mobile" ? { viewport: "mobile" as const } : {}),
+            toolBridge: lenArtifact.toolBridge,
+            releaseFiles: lenArtifact.releaseFiles,
+            releaseBinaries: lenArtifact.releaseBinaries,
+          }),
+        ),
       ).catch(() => null);
       if (!visto) {
         return {
@@ -2244,7 +2302,12 @@ async function toolMirarPagina(
   // a pasted address before Len was asked anything and told him it was a style
   // reference. A visit with one screenshot, as for the project's page, and the
   // same eyes budget.
-  if (args.url !== undefined) return lookAtAnotherSite(session, deps, args, tipo, enTelefono);
+  if (args.url !== undefined) {
+    if (args.areas !== undefined || args.viewport === "both") {
+      return { response: { ok: false, error: '"areas" and viewport "both" are for this project\'s pages, not with "url": another site is seen as it opens, one size per call.' } };
+    }
+    return lookAtAnotherSite(session, deps, args, tipo, enTelefono);
+  }
 
   if (tipo === "medir" ? !deps.observarPagina : !deps.usarPagina) {
     return {
@@ -2257,16 +2320,10 @@ async function toolMirarPagina(
 
   const usadas = tipo === "captura" ? (session.screenshotsThisTurn ?? 0) : (session.miradasMedirEsteTurno ?? 0);
   const tope = tipo === "captura" ? MAX_SCREENSHOTS_PER_TURN : MAX_MIRADAS_MEDIR;
-  if (usadas >= tope) {
-    return {
-      response: {
-        ok: true,
-        note: `You already took too many looks of mode "${tipo === "captura" ? "screenshot" : "measure"}" in this turn. Stop looking and decide with what you already know: you have the files, and use_page can still read what the page shows.`,
-      },
-    };
-  }
-  if (tipo === "captura") session.screenshotsThisTurn = usadas + 1;
-  else session.miradasMedirEsteTurno = usadas + 1;
+  const pasado = lookOverCap(tipo, usadas, cuesta, tope);
+  if (pasado) return pasado;
+  if (tipo === "captura") session.screenshotsThisTurn = usadas + cuesta;
+  else session.miradasMedirEsteTurno = usadas + cuesta;
 
   const row = await deps.loadProject(session.projectId, session.userId);
   if (!row) return { response: { ok: false, error: "project not found" } };
@@ -2301,8 +2358,8 @@ async function toolMirarPagina(
     if ("error" in ojosDeHerramienta) return { response: { ok: false, error: ojosDeHerramienta.error } };
     // EN LA PESTAÑA DEL TURNO: la captura es de lo que hay en ella, como la de Claude Code.
     const tab = (session.browserTab ??= newBrowserTabHolder());
-    const visto = await visitar(() =>
-      deps.usarPagina!({ html, pasos: [{ screenshot: zona ?? "screen" }], ruta, vista, tab, ...(enTelefono ? { viewport: "mobile" as const } : {}), ...ojosDeHerramienta }),
+    const visto = await takeScreenshots(plan, (viewport, pasos) =>
+      visitar(() => deps.usarPagina!({ html, pasos, ruta, vista, tab, ...(viewport === "mobile" ? { viewport: "mobile" as const } : {}), ...ojosDeHerramienta })),
     ).catch(() => null);
     if (!visto) {
       return {

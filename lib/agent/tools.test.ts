@@ -707,6 +707,58 @@ describe("view_page", () => {
     assert.equal(out.updatedHtml, undefined);
   });
 
+  // Len-vs-Opus (04/12): Len chained one block or one size per call; now one call can carry them.
+  it("several areas go in ONE visit and «both» is one visit per size; every image counts against the turn", async () => {
+    const { deps } = makeDeps();
+    const visitas: { pasos: unknown[]; viewport?: string }[] = [];
+    const ojos = {
+      ...deps,
+      usarPagina: async (input: { pasos: readonly unknown[]; viewport?: string }) => {
+        visitas.push({ pasos: [...input.pasos], ...(input.viewport ? { viewport: input.viewport } : {}) });
+        return { informe: `${input.pasos.length} screenshots`, images: input.pasos.map(() => CAPTURA) };
+      },
+    } as AgentDeps;
+    const session = makeSession();
+    const out = await runAgentTool(session, ojos, "view_page", { mode: "screenshot", areas: ["Precios", "Contacto"], viewport: "both" });
+    assert.equal(out.response.ok, true);
+    assert.deepEqual(visitas, [
+      { pasos: [{ screenshot: "Precios" }, { screenshot: "Contacto" }] },
+      { pasos: [{ screenshot: "Precios" }, { screenshot: "Contacto" }], viewport: "mobile" },
+    ]);
+    assert.equal(out.images?.length, 4);
+    assert.match(String(out.response.screenshot), /^desktop:\n2 screenshots\n\nmobile:\n2 screenshots$/);
+    assert.equal((out.response.screenshots as string[]).length, 4);
+    // 4 of the 6 are used: asking for 4 more says how many are left and opens nothing.
+    const antes = visitas.length;
+    const mas = await runAgentTool(session, ojos, "view_page", { mode: "screenshot", areas: ["A", "B"], viewport: "both" });
+    assert.equal(mas.response.ok, false);
+    assert.match(String(mas.response.error), /4 screenshots and 2 are left/);
+    assert.equal(visitas.length, antes);
+    // `area` and `areas` add up, without repeating a block.
+    const juntas = await runAgentTool(makeSession(), ojos, "view_page", { mode: "screenshot", area: "Hero", areas: ["Hero", "Pie"] });
+    assert.equal(juntas.response.ok, true);
+    assert.deepEqual(visitas.at(-1), { pasos: [{ screenshot: "Hero" }, { screenshot: "Pie" }] });
+  });
+
+  it("areas that don't fit the shape are said, and nothing is opened", async () => {
+    const { deps } = makeDeps();
+    const pasos: unknown[][] = [];
+    const casos: [Record<string, unknown>, RegExp][] = [
+      [{ mode: "screenshot", areas: "Precios" }, /"areas" is a list of block texts/],
+      [{ mode: "screenshot", areas: ["Precios", ""] }, /"areas" is a list of block texts/],
+      [{ mode: "screenshot", areas: ["a", "b", "c", "d", "e"] }, /up to 4 blocks/],
+      [{ mode: "measure", areas: ["Precios"] }, /"areas" is for mode="screenshot"/],
+      [{ mode: "screenshot", viewport: "tablet" }, /"mobile" \(a phone, 390×844\), "desktop" \(the default\) or "both"/],
+      [{ mode: "screenshot", url: "https://linear.app", viewport: "both" }, /not with "url"/],
+    ];
+    for (const [args, error] of casos) {
+      const out = await runAgentTool(makeSession(), conCaptura(deps, pasos), "view_page", args);
+      assert.equal(out.response.ok, false, JSON.stringify(args));
+      assert.match(String(out.response.error), error);
+    }
+    assert.deepEqual(pasos, []);
+  });
+
   it("la zona: en screenshot recorta ese bloque; en measure viaja; sin ella no se inventa", async () => {
     const { deps } = makeDeps();
     const pasos: unknown[][] = [];
@@ -735,7 +787,7 @@ describe("view_page", () => {
     assert.deepEqual(vistas, ["mobile", undefined]);
     const raro = await runAgentTool(makeSession(), ojos, "view_page", { mode: "screenshot", viewport: "tablet" });
     assert.equal(raro.response.ok, false);
-    assert.match(String(raro.response.error), /"viewport" has to be "mobile" .* or "desktop"/);
+    assert.match(String(raro.response.error), /"viewport" has to be "mobile" .*, "desktop" .* or "both"/);
     assert.equal(vistas.length, 2);
   });
 
