@@ -138,7 +138,13 @@ async function main(): Promise<number> {
     if (d?.dynamis !== true) throw new Error("el servidor no ofrece Len Dynamis (aparcado): arráncalo con OPENLEN_TERMINAL=1 y OPENLEN_DYNAMIS=1");
   }
 
-  const navegador = await lanzarNavegador();
+  // The graders' Chromium lives for the whole pass (hours). When it dies («Connection closed»), every grader
+  // after it crashed and was scored as zero (Len vs Opus, 04/12: 5 of ~190 runs, always the long cases): it is
+  // said when it happens, and a dead one is launched again before the next run.
+  let navegador = await lanzarNavegador();
+  const avisarSiMuere = (b: typeof navegador) =>
+    b.on("disconnected", () => console.log(`  ⚠ el Chromium de los graders se cerró (${new Date().toISOString()})`));
+  avisarSiMuere(navegador);
   // La batería de Len 3.1 (o `--medir-desde-la-base`) se mide desde `agentRequestSteps` de la base del banco
   // (steps-of-run.ts): su columna base corre en otra carpeta, con sus grabaciones en ella. Los demás juegos
   // siguen con las grabaciones y el respaldo de Fireworks, como se tomaron sus números.
@@ -204,7 +210,12 @@ async function main(): Promise<number> {
           break;
         }
         // A cookie per run: the one minted at start lives 6 h and a column runs ~9 (fresh-cookie.ts, 16/11).
-        const r = await correrEncargo(e, { ...opciones, cookie: await mintCookie() });
+        if (!navegador.connected) {
+          navegador = await lanzarNavegador();
+          avisarSiMuere(navegador);
+          console.log("  ↻ Chromium de los graders relanzado");
+        }
+        const r = await correrEncargo(e, { ...opciones, navegador, cookie: await mintCookie() });
         gastado += r.usd;
         recordSpend(dir, r.usd);
         corridas.push(r);
@@ -225,7 +236,7 @@ async function main(): Promise<number> {
       casos.push(resumirCaso(e.id, e.nivel, corridas));
     }
   } finally {
-    await navegador.close();
+    await navegador.close().catch(() => undefined);
     await pool.end();
   }
 
