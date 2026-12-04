@@ -355,6 +355,43 @@ describe("flujo — pulsar, recargar y mirar, como un visitante", () => {
     const r = await calificarCon(g, { html: TARJETA_QUE_CAMBIA }, { navegador });
     expect(r.paso, r.explicacion).toBe(true);
   }, 60_000);
+  const CHIPS_CON_CUENTA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tienda</title></head><body>
+<div role="group" aria-label="Filtrar por tipo">
+  <button data-tipo="todo" aria-pressed="true">Todo <span class="n"></span></button>
+  <button data-tipo="ropa" aria-pressed="false">Ropa <span class="n"></span></button>
+  <button data-tipo="calzado" aria-pressed="false">Calzado <span class="n"></span></button>
+  <button data-tipo="accesorios" aria-pressed="false">Accesorios <span class="n"></span></button>
+</div>
+<main>
+  <article data-tipo="ropa"><h2>Hoodie Madriguera</h2></article>
+  <article data-tipo="calzado"><h2>Tenis Liebre Low</h2></article>
+  <article data-tipo="accesorios"><h2>Mochila Madriguera</h2></article>
+</main>
+<footer><a href="#">Camisetas</a> <a href="#">Accesorios</a></footer>
+<script>
+  const chips = document.querySelectorAll("[aria-pressed]");
+  for (const c of chips) {
+    const t = c.dataset.tipo;
+    c.querySelector(".n").textContent = t === "todo" ? "3" : document.querySelectorAll('article[data-tipo="' + t + '"]').length;
+    c.onclick = () => {
+      for (const o of chips) o.setAttribute("aria-pressed", String(o === c));
+      for (const a of document.querySelectorAll("article")) a.hidden = t !== "todo" && a.dataset.tipo !== t;
+    };
+  }
+</script></body></html>`;
+  it("chooses a filter chip that shows its count, not the footer link with the same word", async () => {
+    const calzado = flujo("filtra-calzado", "/", [{ elige: /^\s*calzado\s*$/i }, { ve: /Tenis Liebre Low/ }, { noVe: /Hoodie Madriguera/ }]);
+    const accesorios = flujo("filtra-accesorios", "/", [{ elige: /^\s*accesorios\s*$/i }, { ve: /Mochila Madriguera/ }, { noVe: /Hoodie Madriguera/ }]);
+    for (const g of [calzado, accesorios]) {
+      const r = await calificarCon(g, { html: CHIPS_CON_CUENTA }, { navegador });
+      expect(r.paso, r.explicacion).toBe(true);
+    }
+  }, 60_000);
+  it("a filter that does not exist is still red", async () => {
+    const g = flujo("filtra-gorras", "/", [{ elige: /^\s*gorras\s*$/i }]);
+    const r = await calificarCon(g, { html: CHIPS_CON_CUENTA }, { navegador });
+    expect(r.paso).toBe(false);
+  }, 60_000);
   it("a cart that, opened, still has no order button is red", async () => {
     const sinBoton = CAJON_QUE_PINTA_AL_ABRIR.replace(/<a href=[^>]*>Pedir por WhatsApp<\/a>/, "");
     const g = flujo("pedido-por-whatsapp", "/", [{ pulsa: /^agregar$/i }, { pulsa: /whats\s?app/i }]);

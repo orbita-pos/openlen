@@ -887,11 +887,14 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
           } else if ("elige" in p) {
             const como = await page.evaluate(
               (fuente: string, flags: string) => {
-                const re = new RegExp(fuente, flags);
+                const re0 = new RegExp(fuente, flags);
+                // A filter often shows how many it has: «Calzado 3», «Calzado (3)». The option is still «Calzado»
+                // (Len vs Opus 04/12: Opus's chips filled a count in by script, and the grader chose the footer link).
+                const re = { test: (t: string) => re0.test(t) || re0.test(t.replace(/\s*[([]?\d+[)\]]?\s*$/, "")) };
                 // 1) La opción de un <select>.
                 for (const s of Array.from(document.querySelectorAll("select"))) {
                   if (s.disabled || getComputedStyle(s).display === "none") continue;
-                  const op = Array.from(s.options).find((o) => re.test((o.textContent ?? "").replace(/\s+/g, " ")));
+                  const op = Array.from(s.options).find((o) => re.test((o.textContent ?? "").replace(/\s+/g, " ").trim()));
                   if (!op) continue;
                   s.value = op.value;
                   s.dispatchEvent(new Event("input", { bubbles: true }));
@@ -907,7 +910,8 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
                   ]
                     .filter(Boolean)
                     .join(" ")
-                    .replace(/\s+/g, " ");
+                    .replace(/\s+/g, " ")
+                    .trim();
                   if (c.disabled || !re.test(etiqueta)) continue;
                   if (!(c.type === "checkbox" && c.checked)) c.click();
                   return "casilla";
@@ -920,7 +924,14 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
                   const cs = getComputedStyle(el);
                   return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden" && re.test((el.innerText || "").replace(/\s+/g, " ").trim());
                 });
-                const el = todos.find((x) => !todos.some((otro) => otro !== x && x.contains(otro)));
+                const hojas = todos.filter((x) => !todos.some((otro) => otro !== x && x.contains(otro)));
+                // A choice (a pressed chip, a tab, a radio, one of a group) before a link with the same word (the footer).
+                const esEleccion = (x: HTMLElement) =>
+                  x.hasAttribute("aria-pressed") ||
+                  x.hasAttribute("aria-selected") ||
+                  /^(radio|option|tab)$/.test(x.getAttribute("role") ?? "") ||
+                  !!x.closest('[role="group"], [role="radiogroup"], [role="tablist"], [role="listbox"]');
+                const el = hojas.find(esEleccion) ?? hojas[0];
                 if (!el) return null;
                 el.scrollIntoView({ block: "center" });
                 el.click();
