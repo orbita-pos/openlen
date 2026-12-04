@@ -637,7 +637,7 @@ async function pedir(page: Page, n: number, de: RegExp): Promise<number> {
   }
   let pedidas = 0;
   for (let k = 0; k < n; k++) {
-    const pulsado = await page.evaluate(
+    const intentar = () => page.evaluate(
       (fuente: string, flags: string) => {
         const re = new RegExp(fuente, flags);
         const agrega = /^\s*\+\s*$|agregar|añadir|sumar|aumentar|al carrito|a la (caja|bolsa|cesta)/i;
@@ -651,6 +651,13 @@ async function pedir(page: Page, n: number, de: RegExp): Promise<number> {
           const texto = (c.innerText || (c as HTMLInputElement).value || c.getAttribute("aria-label") || c.getAttribute("title") || "").replace(/\s+/g, " ").trim();
           if (!agrega.test(texto)) continue;
           for (let a = c.parentElement; a && a !== document.body; a = a.parentElement) {
+            // A container that repeats this button's own label is a list of products, not this product's card: a
+            // button whose own card does not name the product belongs to ANOTHER one (Len vs Opus 04/12: «pedir 2
+            // camisetas» added a hoodie once the camiseta's button had become «En el carrito ✓»).
+            const repetido = Array.from(a.querySelectorAll<HTMLElement>('button, a, [role="button"], input[type="button"]')).some(
+              (x) => x !== c && (x.innerText || (x as HTMLInputElement).value || x.getAttribute("aria-label") || x.getAttribute("title") || "").replace(/\s+/g, " ").trim() === texto,
+            );
+            if (repetido) break;
             const suyo = (a.innerText || "").replace(/\s+/g, " ");
             if (!re.test(suyo)) continue;
             if (suyo.length < tamano) {
@@ -668,6 +675,8 @@ async function pedir(page: Page, n: number, de: RegExp): Promise<number> {
       de.source,
       de.flags,
     );
+    // Its card no longer offers it («En el carrito ✓»): the «+» is in the closed cart, as a visitor finds it.
+    const pulsado = (await intentar()) || ((await abrirCarrito(page)) && (await intentar()));
     if (!pulsado) break;
     pedidas++;
     await new Promise((r) => setTimeout(r, 400));

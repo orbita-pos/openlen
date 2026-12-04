@@ -316,6 +316,45 @@ describe("flujo — pulsar, recargar y mirar, como un visitante", () => {
     const r = await calificarCon(g, { html: CAJON_QUE_PINTA_AL_ABRIR }, { navegador });
     expect(r.paso, r.explicacion).toBe(true);
   }, 60_000);
+  // Len vs Opus, 04/12 (Opus's tienda-de-verdad, kept): once a product is in the cart its card says «En el carrito»
+  // and the «+» lives in the closed drawer; «pedir 2» pressed ANOTHER product's «Agregar», because the whole grid
+  // also names the product. A visitor opens the cart and presses its «+».
+  const TARJETA_QUE_CAMBIA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tienda</title></head><body>
+<header><button id="abre" aria-label="Abrir carrito">🛒</button></header>
+<main id="rejilla">
+  <article><h2>Camiseta Calavera</h2><p>34 €</p><button class="agrega" data-p="Camiseta Calavera" data-precio="34">Agregar</button></article>
+  <article><h2>Hoodie Madriguera</h2><p>79 €</p><button class="agrega" data-p="Hoodie Madriguera" data-precio="79">Agregar</button></article>
+  <article><h2>Gorra Oreja Larga</h2><p>29 €</p><button class="agrega" data-p="Gorra Oreja Larga" data-precio="29">Agregar</button></article>
+  <article><h2>Mochila Madriguera</h2><p>45 €</p><button class="agrega" data-p="Mochila Madriguera" data-precio="45">Agregar</button></article>
+</main>
+<aside id="cajon" hidden></aside>
+<script>
+  const carro = {};
+  const precio = {};
+  const pinta = () => {
+    const c = document.getElementById("cajon");
+    if (c.hidden) return;
+    let total = 0;
+    c.innerHTML = Object.entries(carro).map(([p, n]) => { total += n * precio[p]; return '<div><span>' + p + ' × ' + n + '</span> <button data-mas="' + p + '" aria-label="Sumar ' + p + '">+</button></div>'; }).join("") + '<p>Total: ' + total + ' €</p>';
+    c.querySelectorAll("[data-mas]").forEach((b) => (b.onclick = () => { carro[b.dataset.mas]++; pinta(); }));
+  };
+  document.querySelectorAll(".agrega").forEach((b) => (b.onclick = () => {
+    precio[b.dataset.p] = Number(b.dataset.precio);
+    carro[b.dataset.p] = (carro[b.dataset.p] || 0) + 1;
+    b.textContent = "En el carrito ✓";
+    b.disabled = true;
+  }));
+  document.getElementById("abre").onclick = () => { document.getElementById("cajon").hidden = false; pinta(); };
+</script></body></html>`;
+  it("asks for the second unit with the cart's «+», never another product's «Agregar»", async () => {
+    const g = flujo("suma-el-carrito", "/", [
+      { pide: 2, de: /Camiseta Calavera/ },
+      { pide: 1, de: /Gorra Oreja Larga/ },
+      { ve: /(?<![\d.,])97\s?€/ },
+    ]);
+    const r = await calificarCon(g, { html: TARJETA_QUE_CAMBIA }, { navegador });
+    expect(r.paso, r.explicacion).toBe(true);
+  }, 60_000);
   it("a cart that, opened, still has no order button is red", async () => {
     const sinBoton = CAJON_QUE_PINTA_AL_ABRIR.replace(/<a href=[^>]*>Pedir por WhatsApp<\/a>/, "");
     const g = flujo("pedido-por-whatsapp", "/", [{ pulsa: /^agregar$/i }, { pulsa: /whats\s?app/i }]);
