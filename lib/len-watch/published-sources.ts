@@ -80,6 +80,10 @@ export async function recordPublishedSources(p: { projectId: string; ownerId: st
       .values({ projectId: p.projectId, ...row })
       .onConflictDoUpdate({ target: schema.projectPublishedSources.projectId, set: row });
   } catch (err) {
+    // The project was deleted right after publishing (Len-Bench deletes each case's project; an owner can too):
+    // there is nothing to keep it for, and a foreign-key error in the log says nothing anyone can act on.
+    const { isForeignKeyViolation } = await import("@/lib/publish/flight-check");
+    if (isForeignKeyViolation(err)) return;
     console.warn("[len-watch] could not keep what was published", err);
   }
 }
