@@ -290,6 +290,39 @@ describe("flujo — pulsar, recargar y mirar, como un visitante", () => {
       expect(r.paso, r.explicacion).toBe(true);
     }, 60_000);
   }
+  // Len vs Opus, 04/12 (Opus's tienda-de-verdad, 3 of 3): a cart drawer that paints its total and its order button
+  // only once opened is a correct cart; a visitor presses «Abrir carrito», and so does the grader before failing.
+  const CAJON_QUE_PINTA_AL_ABRIR = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tienda</title></head><body>
+<header><button id="abre" aria-label="Abrir carrito">🛒 <span id="n">0</span></button></header>
+<main><article><h2>Taza azul</h2><p>12 €</p><button id="agrega">Agregar</button></article></main>
+<aside id="cajon" hidden></aside>
+<script>
+  let n = 0;
+  document.getElementById("agrega").onclick = () => { n++; document.getElementById("n").textContent = n; };
+  document.getElementById("abre").onclick = () => {
+    const c = document.getElementById("cajon");
+    c.hidden = false;
+    c.innerHTML = '<p>Total: ' + (n * 12) + ' €</p><a href="https://wa.me/34600000000?text=' + encodeURIComponent(n + ' x Taza azul') + '">Pedir por WhatsApp</a>';
+  };
+</script></body></html>`;
+  it("opens a closed cart, as a visitor does, before saying the total or the order button is not there", async () => {
+    const g = flujo("pedido-por-whatsapp", "/", [
+      { pulsa: /^agregar$/i },
+      { pulsa: /^agregar$/i },
+      { ve: /total:\s*24\s*€/i },
+      { pulsa: /whats\s?app/i },
+      { abre: /wa\.me\/34600000000\?text=2 x Taza azul/ },
+    ]);
+    const r = await calificarCon(g, { html: CAJON_QUE_PINTA_AL_ABRIR }, { navegador });
+    expect(r.paso, r.explicacion).toBe(true);
+  }, 60_000);
+  it("a cart that, opened, still has no order button is red", async () => {
+    const sinBoton = CAJON_QUE_PINTA_AL_ABRIR.replace(/<a href=[^>]*>Pedir por WhatsApp<\/a>/, "");
+    const g = flujo("pedido-por-whatsapp", "/", [{ pulsa: /^agregar$/i }, { pulsa: /whats\s?app/i }]);
+    const r = await calificarCon(g, { html: sinBoton }, { navegador });
+    expect(r.paso).toBe(false);
+    expect(r.explicacion).toMatch(/paso 2/);
+  }, 60_000);
   // Len vs Opus, 04/12 (pos-de-cafeteria): «Tickets» and its «2» live in two elements; the text was glued into
   // «Tickets2Tickets de hoy» and `2\b` never matched a correct page.
   it("«ve» reads a label and its number in two elements as two words", async () => {

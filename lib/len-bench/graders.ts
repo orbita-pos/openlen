@@ -714,6 +714,32 @@ async function textoVisibleDeLaPagina(page: Page, listo: (texto: string) => bool
   return texto;
 }
 
+/**
+ * Opens a closed cart the way a visitor does, pressing the visible control that says so («Abrir carrito», «Ver
+ * cesta», a cart icon labelled «Carrito (2)»). Only when a step did not find what it looks for: a cart drawer that
+ * paints its total and its «Pedir por WhatsApp» only once opened is a correct cart (Len vs Opus, 04/12: Opus's
+ * tienda-de-verdad, the totals and the order button «not on the page» 3 runs of 3). Says whether it pressed one.
+ */
+async function abrirCarrito(page: Page): Promise<boolean> {
+  const pulsado = await page
+    .evaluate(() => {
+      const re = /^(abrir|ver|mostrar|ir al?)?\s*(el |tu |mi )?(carrito|cesta|bolsa|cart|basket)\b/i;
+      const el = Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"], a[href^="#"], a:not([href])')).find((e) => {
+        const r = e.getBoundingClientRect();
+        const cs = getComputedStyle(e);
+        // An icon button says it in its label: «🛒 2» on screen, «Abrir carrito» to a screen reader.
+        const textos = [e.innerText, e.getAttribute("aria-label"), e.getAttribute("title")].map((t) => (t ?? "").replace(/\s+/g, " ").trim());
+        return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden" && textos.some((t) => re.test(t));
+      });
+      if (!el) return false;
+      el.click();
+      return true;
+    })
+    .catch(() => false);
+  if (pulsado) await new Promise((r) => setTimeout(r, 600));
+  return pulsado;
+}
+
 export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[], peso = 3): Grader {
   return {
     nombre,
@@ -746,7 +772,7 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
             await page.evaluate(() => {
               (window as unknown as { __olSalidas: string[] }).__olSalidas = [];
             });
-            const pulsado = await page.evaluate(
+            const intentar = () => page.evaluate(
               (fuente: string, flags: string, n: number) => {
                 const re = new RegExp(fuente, flags);
                 const todos = Array.from(
@@ -781,6 +807,9 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
               p.pulsa.flags,
               p.n ?? 0,
             );
+            let pulsado = await intentar();
+            // Not on the page: maybe inside a closed cart, as a visitor would open it.
+            if (pulsado !== -1 && (await abrirCarrito(page))) pulsado = await intentar();
             if (pulsado !== -1) {
               if (p.siHay) continue;
               return falla(i, `hay ${pulsado} control(es) visibles con ese texto`);
@@ -899,7 +928,8 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
             if (pedidas < p.pide) return falla(i, `sólo se pudieron pedir ${pedidas} de ${p.pide}`);
           } else if ("ve" in p) {
             const ve = p.ve;
-            const texto = await textoPintado(page, (t) => ve.test(t));
+            let texto = await textoPintado(page, (t) => ve.test(t));
+            if (!ve.test(texto) && (await abrirCarrito(page))) texto = await textoPintado(page, (t) => ve.test(t));
             // What the page DID show, so a failure can be read without replaying it (Len vs Opus 04/12: pos-de-cafeteria).
             if (!ve.test(texto)) return falla(i, `no está en la página; se ve: «${texto.replace(/\s+/g, " ").trim().slice(0, 300)}»`);
           } else if ("noVe" in p) {
