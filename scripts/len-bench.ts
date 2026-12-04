@@ -142,9 +142,23 @@ async function main(): Promise<number> {
   // after it crashed and was scored as zero (Len vs Opus, 04/12: 5 of ~190 runs, always the long cases): it is
   // said when it happens, and a dead one is launched again before the next run.
   let navegador = await lanzarNavegador();
-  const avisarSiMuere = (b: typeof navegador) =>
-    b.on("disconnected", () => console.log(`  ⚠ el Chromium de los graders se cerró (${new Date().toISOString()})`));
+  const avisarSiMuere = (b: typeof navegador) => {
+    // How it ended says who ended it: a crash code (0xC0000005…) is Chromium's own; a signal or 1, someone killed it.
+    let salida = "";
+    b.process()?.once("exit", (code, signal) => (salida = ` código ${code ?? "-"} señal ${signal ?? "-"}`));
+    b.on("disconnected", () =>
+      setTimeout(() => console.log(`  ⚠ el Chromium de los graders se cerró (${new Date().toISOString()})${salida}`), 500),
+    );
+  };
   avisarSiMuere(navegador);
+  const relanzar = async () => {
+    navegador.removeAllListeners("disconnected");
+    await navegador.close().catch(() => undefined);
+    navegador = await lanzarNavegador();
+    avisarSiMuere(navegador);
+    console.log("  ↻ Chromium de los graders relanzado");
+    return navegador;
+  };
   // La batería de Len 3.1 (o `--medir-desde-la-base`) se mide desde `agentRequestSteps` de la base del banco
   // (steps-of-run.ts): su columna base corre en otra carpeta, con sus grabaciones en ella. Los demás juegos
   // siguen con las grabaciones y el respaldo de Fireworks, como se tomaron sus números.
@@ -210,12 +224,8 @@ async function main(): Promise<number> {
           break;
         }
         // A cookie per run: the one minted at start lives 6 h and a column runs ~9 (fresh-cookie.ts, 16/11).
-        if (!navegador.connected) {
-          navegador = await lanzarNavegador();
-          avisarSiMuere(navegador);
-          console.log("  ↻ Chromium de los graders relanzado");
-        }
-        const r = await correrEncargo(e, { ...opciones, navegador, cookie: await mintCookie() });
+        if (!navegador.connected) await relanzar();
+        const r = await correrEncargo(e, { ...opciones, navegador, relanzarNavegador: relanzar, cookie: await mintCookie() });
         gastado += r.usd;
         recordSpend(dir, r.usd);
         corridas.push(r);

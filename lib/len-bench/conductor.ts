@@ -70,6 +70,9 @@ export interface OpcionesDelConductor {
   readonly cookie: string;
   readonly owner: { readonly id: string; readonly email: string };
   readonly navegador: Browser;
+  /** A new Chromium for the graders when theirs died mid-run: the grader that met the dead one is run again
+   *  once on the new one, instead of scoring the run zero for the bench's own crash. */
+  readonly relanzarNavegador?: () => Promise<Browser>;
   readonly dirGrabaciones: string;
   /** Deja el proyecto y la publicada para enseñárselos a Jesús. */
   readonly conservar: boolean;
@@ -146,7 +149,7 @@ function subdominioDePrueba(id: string): string {
 export async function calificarDatos(
   e: Encargo,
   projectId: string,
-  o: Pick<OpcionesDelConductor, "base" | "owner" | "navegador" | "conservar">,
+  o: Pick<OpcionesDelConductor, "base" | "owner" | "navegador" | "conservar" | "relanzarNavegador">,
   extra: {
     conversacion: readonly Intercambio[];
     /** Sólo el validador: no hay Len que publique (`publicadaAlValidar`). */
@@ -213,7 +216,7 @@ export async function calificarDatos(
   const traza = trazaDeLasFilas(await turnosParaElHistorial(projectId, await lenChatOf(projectId)));
   const servidor = await servirPublicada({ raiz: getPublishRoot(), sub, next: o.base, hostPublicado: publishedHost(sub) });
   try {
-    const ctx = {
+    let ctx = {
       url: servidor.url,
       next: o.base,
       sub,
@@ -240,9 +243,11 @@ export async function calificarDatos(
     };
     // La foto va ANTES de los graders, que pulsan y dejan estado (`capturas.ts`).
     // Si no sale, la corrida se califica igual: una captura no es una medida.
+    // It may have died during the model's turn, which lasts minutes.
+    if (o.relanzarNavegador && !ctx.navegador.connected) ctx = { ...ctx, navegador: await o.relanzarNavegador() };
     if (extra.capturasEn) {
       await capturarPublicada({
-        navegador: o.navegador,
+        navegador: ctx.navegador,
         url: servidor.url,
         next: o.base,
         sub,
@@ -259,7 +264,15 @@ export async function calificarDatos(
         continue;
       }
       try {
-        const r = await g.calificar(ctx);
+        let r;
+        try {
+          r = await g.calificar(ctx);
+        } catch (err) {
+          if (!o.relanzarNavegador || ctx.navegador.connected) throw err;
+          console.log(`      ↻ ${e.id}: el Chromium murió en «${g.nombre}»; se relanza y se repite ese grader`);
+          ctx = { ...ctx, navegador: await o.relanzarNavegador() };
+          r = await g.calificar(ctx);
+        }
         graders.push({ nombre: g.nombre, peso: g.peso, puntua: g.puntua !== false, ...r });
       } catch (err) {
         // Un grader que revienta es un fallo NUESTRO, y se dice con esas palabras.
