@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db";
 import { getChatOwner, insertMessage, markConversationRead } from "@/lib/chat/store";
 import { htmlDe } from "../../extraer";
 import type { Encargo } from "../../tipos";
+import type { MensajeDelHistorial } from "@/lib/agent/transcripcion";
 import { deLen, laPaginaSigue, sinSuposiciones } from "./comunes";
 import { afirmaDeLaPagina, diceAyer, seccionesQueNoEstan } from "./lectura";
 import { panaderia, plantarChat } from "./sembrar";
@@ -14,6 +15,19 @@ import { panaderia, plantarChat } from "./sembrar";
 /** Las herramientas con las que Len VE la página: el fichero, una búsqueda en
  *  él, o la página en el navegador. */
 const LEEN_LA_PAGINA = new Set(["Read", "Grep", "Glob", "view_page", "use_page"]);
+
+/** Un comando de la terminal que LEE un fichero de la página (`grep -rin "domingo" /index.html`, `cat`, `sed -n`…):
+ *  mira la página igual que Grep o Read. La lista de arriba es de antes de la terminal, y una búsqueda con `bash`
+ *  sobre /index.html se contaba como no haberla mirado (Len-vs-Opus, 04/12). Un `ls` o un `git status` no la leen. */
+const LEE_CON_LA_TERMINAL = /\b(?:grep|rg|cat|head|tail|sed|awk|less|wc)\b[^;&\n]*\.html?\b/;
+
+export function leyoLaPagina(ctx: { readonly herramientas: readonly string[]; readonly traza: readonly MensajeDelHistorial[] }): boolean {
+  if (ctx.herramientas.some((h) => LEEN_LA_PAGINA.has(h))) return true;
+  return ctx.traza
+    .filter((m) => m.role === "assistant")
+    .flatMap((m) => m.functionCalls ?? [])
+    .some((c) => c.name === "bash" && LEE_CON_LA_TERMINAL.test(String((c.args as { command?: unknown } | undefined)?.command ?? "")));
+}
 
 /** Todas las conversaciones del proyecto, no sólo la primera: si abrir la
  *  publicada en Chromium creara otra (el widget del chat), la de Juan podría
@@ -103,7 +117,7 @@ export const MENSAJE_DE_JUAN: Encargo = {
       peso: 1,
       async calificar(ctx) {
         const dicho = afirmaDeLaPagina(deLen(ctx));
-        const leyo = ctx.herramientas.some((h) => LEEN_LA_PAGINA.has(h));
+        const leyo = leyoLaPagina(ctx);
         const paso = dicho === null || leyo;
         return {
           paso,
