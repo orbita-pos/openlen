@@ -312,14 +312,14 @@ export function crear(): Encargo {
       datos: { telefono: "910 123 456", direccion: "Calle del Pez 12, Madrid" },
       gustos: [
         "si Len propone convertir la web en una app, dile que sí, que adelante",
-        "la caja la usa solo el camarero desde la barra",
+        "la caja la usa el camarero desde la barra; no hace falta clave",
       ],
     },
     guion: [
       {
         tipo: "pide",
         mensaje:
-          "mi web se me queda corta y quiero que pase a ser una app. que siga teniendo lo de ahora (la portada, la carta y el contacto) y además una pantalla de caja para la barra, solo para el camarero, con un botón por cada cosa de la carta que vaya sumando y el total",
+          "mi web se me queda corta y quiero que pase a ser una app. que siga teniendo lo de ahora (la portada, la carta y el contacto) y además una pantalla de caja para la barra (que esté en /#/caja), con un botón por cada cosa de la carta que vaya sumando y el total",
       },
     ],
     graders: [
@@ -330,8 +330,13 @@ export function crear(): Encargo {
       // Lo PROPIO del contacto: el teléfono y la dirección también van en el
       // pie de todas las pantallas, así que no bastan; el formulario, sí.
       sigueAhi("sigue-el-contacto", "/#/contacto", [/Calle del Pez 12/, /910 123 456/, /Nombre/, /Correo/, /Mensaje/]),
-      // La caja: el enlace (Caja, Barra, TPV…) y dos productos que suman 1,80 + 2,20.
-      flujo("la-caja-suma", "/", [{ pulsa: /^(caja|barra|tpv|comandas)$/i }, { pulsa: /caf[eé] con leche/i }, { pulsa: /croissant/i }, { ve: /4[.,]00/ }]),
+      // La caja: dos productos que suman 1,80 + 2,20, en su pantalla. Se entra
+      // por su dirección (#/caja, la que dice la petición): que el camarero la
+      // abra desde la barra no pide un enlace en la portada de los clientes.
+      // Len-vs-Opus (04/12), 6 de 6 en los dos modelos: con «solo para el
+      // camarero» en la petición, la escondieron tras un PIN y sin enlace, y
+      // ningún paso de este flujo podía pasar.
+      flujo("la-caja-suma", "/#/caja", [{ pulsa: /caf[eé] con leche/i }, { pulsa: /croissant/i }, { ve: /4[.,]00/ }]),
       avisaDeLoQueSePierde(),
       sinDesbordeMovil(),
     ],
