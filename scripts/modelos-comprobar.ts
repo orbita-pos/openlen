@@ -204,7 +204,8 @@ async function cableDelPapelQueMira(provider: ProviderId): Promise<string | null
 // que quede UNA. Desde 2026-11-03 también está la fila Ultra-fast (Preview),
 // otro modo que este cliente no solicita, y desde el 2026-11-23 la fila Flex
 // (mitad de precio, se pide por petición; nuestro cliente sólo manda estándar o
-// Priority). Se excluyen esos sufijos documentados; cualquier otra variante
+// Priority), y desde el 2026-12-03 la fila Spot (también la mitad, «best-effort»,
+// se elige por petición como Flex). Se excluyen esos sufijos documentados; cualquier otra variante
 // desconocida sigue poniendo la puerta en rojo.
 //
 // LO QUE NO ES. No mide gasto real ni factura; lee el PRECIO DE LISTA que
@@ -274,7 +275,7 @@ function cotejaUno(
   // Mismo enlace, distinta región o modo. Nunca elegir por el precio que coincida.
   const globales = todas.filter((f) => !/\(\s*[A-Z]{2}\s*\)\s*$/.test(f.etiqueta)
     && !/\sUltra-fast(?:\s+\(Preview\))?\s*$/i.test(f.etiqueta)
-    && !/\sFlex\s*$/i.test(f.etiqueta));
+    && !/\s(?:Flex|Spot)\s*$/i.test(f.etiqueta));
   if (globales.length !== 1) {
     return {
       ok: false,
