@@ -93,7 +93,7 @@ export function declaracionConvertirEnApp(conJuegos: boolean): Record<string, un
 export const DECLARACION_CONVERTIR_EN_APP = {
   name: CONVERTIR_EN_APP,
   description:
-    `Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (${ENTRADA} mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, forms saving to tables). ` +
+    `Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (${ENTRADA} mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, a contact form posting to import.meta.env.VITE_OPENLEN_FORM_URL so it still reaches the Inbox). ` +
     "Replaces /index.html with the app shell, removes static pages, and aborts with diagnostics if /src fails to compile. Afterwards pass screens as file_path (\"#/menu\") in view_page/use_page.",
   parameters: {
     type: "OBJECT",

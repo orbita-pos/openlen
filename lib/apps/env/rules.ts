@@ -21,7 +21,7 @@ export const MAX_ENV_NAMES = 100;
 export const MAX_DOTENV_BYTES = 16 * 1024;
 
 /** Los que pone OpenLen (`lib/apps/entorno.ts`): ni el ajuste ni `/.env` los cambian. */
-export const PLATFORM_ENV_NAMES = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_ANON_KEY"] as const;
+export const PLATFORM_ENV_NAMES = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_ANON_KEY", "VITE_OPENLEN_FORM_URL"] as const;
 
 export function isPlatformEnvName(name: string): boolean {
   return (PLATFORM_ENV_NAMES as readonly string[]).includes(name);

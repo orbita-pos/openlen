@@ -1205,7 +1205,7 @@ export async function publishProject(
   // UNA APP WEB (spec local 2026-10-07-apps): su carpeta se compila al
   // publicar (`publishToDir`) con su `import.meta.env` público. Sin traducción
   // automática: su texto vive en el código, no en el documento (H15).
-  const entornoDeLaApp = app ? await entornoPublicoDeLaApp(params.projectId, "production", ownProductionEnv) : undefined;
+  const entornoDeLaApp = app ? await entornoPublicoDeLaApp(params.projectId, "production", ownProductionEnv, { sub: v.value }) : undefined;
   let publishResult: {
     sha: string;
     html: string;

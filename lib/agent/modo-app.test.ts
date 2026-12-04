@@ -153,11 +153,14 @@ describe("el manual de una app (/AGENTS.md)", () => {
     expect(manual).not.toContain(RUTA_LIBRERIAS);
   });
 
-  it("🔴 no dice lo que en una app es falso: «un solo <!doctype html>», «sin JSX», «los formularios llegan a tu correo»", () => {
+  it("🔴 no dice lo que en una app es falso: «un solo <!doctype html>», «sin JSX», «cada <form> se conecta solo»", () => {
     expect(manual).not.toMatch(/No JSX/);
     expect(manual).not.toMatch(/ONE complete, self-contained/);
     expect(manual).not.toMatch(/^- Forms work:/m);
-    expect(manual).toMatch(/An app's forms don't reach the user's email/);
+    // Un formulario de la app llega a la bandeja si su código lo manda a la URL
+    // que pone OpenLen (lib/apps/form-url.ts); nadie lo reescribe al publicar.
+    expect(manual).toMatch(/import.meta.env.VITE_OPENLEN_FORM_URL/);
+    expect(manual).not.toMatch(/An app's forms don't reach the user's email/);
   });
 
   it("el backend es la sección de la página entera, con supabase-js importado de /src/lib/supabase.js", () => {

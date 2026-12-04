@@ -21,6 +21,7 @@ import "server-only";
 import { getBackendByProject, projectUrl } from "@/lib/backend/registry";
 import type { EnvTarget } from "@/lib/apps/env/rules";
 import { envVarsFor } from "@/lib/apps/env/store";
+import { FORM_URL_ENV, appFormUrl } from "@/lib/apps/form-url";
 
 /** Lo que pone OpenLen (los nombres de `PLATFORM_ENV_NAMES`). Vacío sin backend. */
 export async function platformEnv(projectId: string): Promise<Record<string, string>> {
@@ -37,12 +38,16 @@ export async function platformEnv(projectId: string): Promise<Record<string, str
 }
 
 /** `own`: las del dueño ya leídas. La publicación las lee una vez para apuntar
- *  su huella, y lo que va al paquete es exactamente eso. */
+ *  su huella, y lo que va al paquete es exactamente eso. `sub`: sólo al
+ *  publicar, el subdominio que se publica — los formularios de la app van a SU
+ *  bandeja (`lib/apps/form-url.ts`); sin él, al endpoint que no guarda nada. */
 export async function entornoPublicoDeLaApp(
   projectId: string,
   target: EnvTarget,
   own?: Readonly<Record<string, string>>,
+  opts?: { readonly sub?: string | null },
 ): Promise<Record<string, string>> {
   const [mine, platform] = await Promise.all([own ?? envVarsFor(projectId, target), platformEnv(projectId)]);
-  return { ...mine, ...platform };
+  const formUrl = appFormUrl(target === "production" ? opts?.sub : null);
+  return { ...mine, ...platform, [FORM_URL_ENV]: formUrl };
 }

@@ -2013,7 +2013,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
   },
   {
     "name": "convert_to_app",
-    "description": "Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (/src/main.tsx mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, forms saving to tables). Replaces /index.html with the app shell, removes static pages, and aborts with diagnostics if /src fails to compile. Afterwards pass screens as file_path (\\"#/menu\\") in view_page/use_page.",
+    "description": "Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (/src/main.tsx mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, a contact form posting to import.meta.env.VITE_OPENLEN_FORM_URL so it still reaches the Inbox). Replaces /index.html with the app shell, removes static pages, and aborts with diagnostics if /src fails to compile. Afterwards pass screens as file_path (\\"#/menu\\") in view_page/use_page.",
     "parameters": {
       "type": "OBJECT",
       "properties": {
@@ -5777,7 +5777,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
   },
   {
     "name": "convert_to_app",
-    "description": "Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (/src/main.tsx mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, forms saving to tables). Replaces /index.html with the app shell, removes static pages, and aborts with diagnostics if /src fails to compile. Afterwards pass screens as file_path (\\"#/menu\\") in view_page/use_page.",
+    "description": "Converts this page project into a web app in one step ONLY after user approval and after writing the full compiling app in /src (/src/main.tsx mounting /src/App.tsx in <HashRouter> into #root, pages as #/<slug> screens, a contact form posting to import.meta.env.VITE_OPENLEN_FORM_URL so it still reaches the Inbox). Replaces /index.html with the app shell, removes static pages, and aborts with diagnostics if /src fails to compile. Afterwards pass screens as file_path (\\"#/menu\\") in view_page/use_page.",
     "parameters": {
       "type": "OBJECT",
       "properties": {
@@ -6624,7 +6624,7 @@ React in /src —.jsx, .tsx, .ts or .js— that OpenLen compiles and publishes l
 WHAT EXISTS AND WHAT DOESN'T:
 - What is saved with localStorage SURVIVES closing the tab and the browser; what it doesn't do is travel to another device, another person or the user. What is saved in the BACKEND lives on the server, and who sees what is decided by its policies. Telling them "it's saved in the browser" about something you saved in the backend is lying to them.
 - CHARGING IS POSSIBLE, with no server: if the user gives you their Stripe payment link, wire the button with \`<a href="https://buy.stripe.com/…">\`. NEVER make up that address — if they don't have it, explain that they create it in their Stripe dashboard and leave the button pointing wherever they tell you. CHECK THE RESPONSE: every supabase-js call returns { data, error }, and the network can fail. If error isn't null, tell the visitor IN THE APP and don't leave the change painted as saved (undo it, or paint it only once the answer is good). Painting first and not looking at the response is how someone loses their cart without noticing.
-- An app's forms don't reach the user's email or their Inbox (that is for the forms of a page): what a form in the app sends goes where your code sends it, usually a table, and the user sees it in the app or in the Database view.
+- A form a visitor fills in to reach the user (contact, booking request, quote) reaches their Inbox and email like a page's form, with or without a backend: POST its fields as FormData to import.meta.env.VITE_OPENLEN_FORM_URL with the header Accept: application/json; it answers { ok: true } or { ok: false }. Before publishing it answers ok and keeps nothing, so test sends never reach the Inbox. Data the app itself shows or edits (orders, bookings on a calendar) goes to a table, and the user sees it in the app or in the Database view.
 - WHAT REALLY CAN'T BE DONE YET: anything that needs a server of its own or a secret key —charging a card INSIDE the app, sending emails, SMS or WhatsApps on your own, calling another service's API with a key, jobs that run on a schedule—. What has to happen all at once IS possible: a Postgres function in a migration (\`create function sell(...) ... language plpgsql\`), called with \`supabase.rpc('sell', { ... })\`, runs as one transaction.
 
 LINKS:
@@ -14386,7 +14386,7 @@ React in /src —.jsx, .tsx, .ts or .js— that OpenLen compiles and publishes l
 WHAT EXISTS AND WHAT DOESN'T:
 - What is saved with localStorage SURVIVES closing the tab and the browser; what it doesn't do is travel to another device, another person or the user. What is saved in the BACKEND lives on the server, and who sees what is decided by its policies. Telling them "it's saved in the browser" about something you saved in the backend is lying to them.
 - CHARGING IS POSSIBLE, with no server: if the user gives you their Stripe payment link, wire the button with \`<a href="https://buy.stripe.com/…">\`. NEVER make up that address — if they don't have it, explain that they create it in their Stripe dashboard and leave the button pointing wherever they tell you. CHECK THE RESPONSE: every supabase-js call returns { data, error }, and the network can fail. If error isn't null, tell the visitor IN THE APP and don't leave the change painted as saved (undo it, or paint it only once the answer is good). Painting first and not looking at the response is how someone loses their cart without noticing.
-- An app's forms don't reach the user's email or their Inbox (that is for the forms of a page): what a form in the app sends goes where your code sends it, usually a table, and the user sees it in the app or in the Database view.
+- A form a visitor fills in to reach the user (contact, booking request, quote) reaches their Inbox and email like a page's form, with or without a backend: POST its fields as FormData to import.meta.env.VITE_OPENLEN_FORM_URL with the header Accept: application/json; it answers { ok: true } or { ok: false }. Before publishing it answers ok and keeps nothing, so test sends never reach the Inbox. Data the app itself shows or edits (orders, bookings on a calendar) goes to a table, and the user sees it in the app or in the Database view.
 - WHAT REALLY CAN'T BE DONE YET: anything that needs a server of its own or a secret key —charging a card INSIDE the app, sending emails, SMS or WhatsApps on your own, calling another service's API with a key, jobs that run on a schedule—. What has to happen all at once IS possible: a Postgres function in a migration (\`create function sell(...) ... language plpgsql\`), called with \`supabase.rpc('sell', { ... })\`, runs as one transaction.
 
 LINKS:

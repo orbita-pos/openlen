@@ -106,6 +106,8 @@ export default defineConfig({
       // The person's own assistant (spec local 2026-11-06-asistente-propio).
       "app/api/assistants/**/*.test.ts",
       "app/api/figures/**/*.test.ts",
+      // El endpoint de borrador de los formularios de una app (lib/apps/form-url.ts). LISTA BLANCA.
+      "app/api/f/[[]sub]/route.draft.test.ts",
       "app/api/oauth/**/*.test.ts",
       "components/mcp/**/*.test.tsx",
       "lib/agent/version-labels.test.ts",

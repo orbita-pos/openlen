@@ -9,6 +9,7 @@ import { normalizeCountry, parseUserAgent } from "@/lib/analytics/parse";
 import { parseCid } from "@/lib/analytics/cid";
 import { parseAbTag } from "@/lib/analytics/ab-tag";
 import { FORM_ID_FIELD } from "@/lib/publish/form-identity";
+import { DRAFT_FORM_SUB } from "@/lib/apps/form-url";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public form-submission endpoint. A <form> on a published page (wired by
@@ -40,6 +41,15 @@ export async function POST(
   { params }: { params: Promise<{ sub: string }> },
 ): Promise<Response> {
   const { sub } = await params;
+
+  // An app's form outside its published site (the canvas, Len's eyes): answer
+  // like a stored submission and keep nothing (lib/apps/form-url.ts).
+  if (sub === DRAFT_FORM_SUB) {
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+    });
+  }
 
   // ¿Viene esta petición de la página de ESTE proyecto?
   //
