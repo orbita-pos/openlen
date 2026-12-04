@@ -12,6 +12,11 @@ const row = (name: string, prices = "$0.30 / $0.006 / $1.20") => "| [" + name + 
 // DeepInfra's public models list, as the judge's price is read from it (15/11): Qwen3.8 27B at its list price,
 // served by DeepInfra itself (`is_partner: false`).
 const QWEN = { model_name: "Qwen/Qwen3.8-27B", type: "text-generation", is_partner: false, pricing: { type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00025, rate_per_input_token_cached: 0.25 } };
+// The policy's other DeepInfra models (the reasoner/vision/agent's DeepSeek since 15/11, odyssey's Kimi since 25/11),
+// as DeepInfra's list showed them on 2026-12-03, and Kimi's standard row on Fireworks' page of that day.
+const DEEPSEEK = { model_name: "deepseek-ai/DeepSeek-V4.1-Flash-1017", type: "text-generation", is_partner: false, pricing: { discount: 0.51, type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00006, rate_per_input_token_cached: 0.03, rate_per_service_tier_flex: 0.8 } };
+const KIMI = { model_name: "moonshotai/Kimi-K3.1-Pro", type: "text-generation", is_partner: false, pricing: { discount: 0.05, type: "tokens", cents_per_input_token: 0.0002, cents_per_output_token: 0.001, rate_per_input_token_cached: 0.1, rate_per_service_tier_priority: 1.5, rate_per_service_tier_flex: 0.8 } };
+const KIMI_ROW = "| [Kimi K3.1 Pro](https://app.fireworks.ai/models/fireworks/kimi-k3p1-pro) | $2.00 / $0.20 / $10.00 | $3.00 / $0.30 / $15.00 |";
 
 /** What the vision role's streamed call answers (the checker's cable check, 15/11). */
 interface Cable {
@@ -35,8 +40,8 @@ function check(rows: string[], o: { readonly deepinfraList?: unknown; readonly e
   const preload = "globalThis.fetch = async (input, init) => { const url = String(input); "
     + "if (url.endsWith('/chat/completions')) { if (JSON.parse(String((init && init.body) || '{}')).stream) "
     + "return new Response(" + JSON.stringify(sse(o.cable ?? {})) + "); console.error('ASKED ' + url); return new Response('{}'); } "
-    + "if (url === 'https://docs.fireworks.ai/serverless/pricing.md') return new Response(" + JSON.stringify(rows.join("\n")) + "); "
-    + "if (url === 'https://api.deepinfra.com/models/list') return new Response(" + JSON.stringify(JSON.stringify(o.deepinfraList ?? [QWEN])) + "); "
+    + "if (url === 'https://docs.fireworks.ai/serverless/pricing.md') return new Response(" + JSON.stringify([...rows, KIMI_ROW].join("\n")) + "); "
+    + "if (url === 'https://api.deepinfra.com/models/list') return new Response(" + JSON.stringify(JSON.stringify(o.deepinfraList ?? [QWEN, DEEPSEEK, KIMI])) + "); "
     + "throw new Error('Unexpected network request: ' + url); };";
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -66,12 +71,12 @@ describe("modelos:comprobar asks each provider the policy names (the judge is De
   // 15/11: Qwen3.8-Flash was a partner's model — DeepInfra handed it on, and the partner's moderation refused a
   // customer's page. The judge reads customers' text: it must be served by DeepInfra itself.
   it("a judge DeepInfra hands to a partner is not a pass", () => {
-    const r = check([row(label)], { deepinfraList: [{ ...QWEN, is_partner: true }] });
+    const r = check([row(label)], { deepinfraList: [{ ...QWEN, is_partner: true }, DEEPSEEK, KIMI] });
     expect(r.status).toBe(1);
     expect(r.stdout + r.stderr).toMatch(/socio/);
   });
   it("a judge whose list price moved is a drift, not a pass", () => {
-    const r = check([row(label)], { deepinfraList: [{ ...QWEN, pricing: { ...QWEN.pricing, cents_per_output_token: 0.0004 } }] });
+    const r = check([row(label)], { deepinfraList: [{ ...QWEN, pricing: { ...QWEN.pricing, cents_per_output_token: 0.0004 } }, DEEPSEEK, KIMI] });
     expect(r.status).toBe(1);
     expect(r.stdout).toMatch(/salida: nosotros 2\.5, ellos 4\b/);
   });
@@ -126,6 +131,21 @@ describe("modelos:comprobar published price selection", () => {
     ]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain("cuestan lo que decimos");
+  });
+  // 03/12: a Spot row too (half price, best-effort, chosen per request like Flex), with the same id.
+  it("checks the standard row when the same id also has a Spot row (the page of 03/12)", () => {
+    const r = check([
+      row(label),
+      row(label + " Flex", "$0.15 / $0.003 / $0.60"),
+      row(label + " Ultra-fast", "$1.20 / $0.024 / $4.80"),
+      row(label + " (US)", "$0.45 / $0.009 / $1.80"),
+      row(label + " Spot", "$0.15 / $0.003 / $0.60"),
+    ]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("cuestan lo que decimos");
+  });
+  it("never treats a Spot-only row as standard even when its numbers match", () => {
+    expect(check([row(label + " Spot")]).status).toBe(1);
   });
   it("never treats a Flex-only row as standard even when its numbers match", () => {
     expect(check([row(label + " Flex")]).status).toBe(1);
