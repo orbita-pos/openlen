@@ -524,9 +524,14 @@ bash /root/build-crates-on-box.sh $stagingDir
 } elseif ($env:OPENLEN_SKIP_CRATES_REBUILD -ne "1") {
   Step "6.5" "Verifying prebuilt Linux N-API bindings in staging dir (zero rustc)..."
   # SIN COMILLAS INVERTIDAS EN ESTE BLOQUE (here-string con comillas dobles).
+  # Y SIN COMILLAS DOBLES: Windows PowerShell 5.1 las quita de un argumento a ssh,
+  # y el `node -e` llegaba roto (03/12, el primer deploy que corrió este paso). Los
+  # nombres van como argumentos y el mensaje en un echo con comillas simples.
   $verifyNativeCmd = @"
 set -e
-node -e 'for (const c of ["html-engine","images","rate-limit","bundler"]) { require(process.argv[1] + "/node_modules/@openlen/" + c); } console.log("    all 4 native .node bindings loaded cleanly");' "$stagingDir"
+cd /
+node -e 'for (const c of process.argv.slice(2)) require(process.argv[1] + c);' $stagingDir/node_modules/@openlen/ html-engine images rate-limit bundler
+echo '    all 4 native .node bindings loaded cleanly'
 "@
   & ssh $host_ (Sh $verifyNativeCmd)
   if ($LASTEXITCODE -ne 0) { throw "Native prebuild verification failed on staging dir (exit $LASTEXITCODE)" }
