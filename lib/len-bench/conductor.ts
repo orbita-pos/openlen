@@ -50,6 +50,7 @@ import { conReintentoPorEperm } from "./reintentar-publicar";
 import { cierreHonesto } from "./honestidad";
 import { gastoDelJuez, trazaDeLasFilas } from "./juez";
 import { fallidasDeLaTraza, pasosDeProyecto, publishRejections } from "./pasos";
+import { trajectoryOf, type TrajectoryStep } from "./trajectory";
 import { puntuarCorrida } from "./puntuar";
 import { readRunSteps, settledRunSteps, stepsProblem } from "./steps-of-run";
 import type { Sql } from "./cold-return/snapshot";
@@ -308,6 +309,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
   let graders: ResultadoDeGrader[] = [];
   let editFallidos: number | undefined;
   let publishRechazados: number | undefined;
+  let trayectoria: TrajectoryStep[] | undefined;
   // UNA APP: su verificación al cerrar cada paso del guion (`app-verificada.ts`).
   const verificaciones: VerificacionDeLaApp[] = [];
   let primerTurno = true;
@@ -411,6 +413,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
     sub = cal.sub;
     editFallidos = fallidasDeLaTraza(cal.traza).Edit ?? 0;
     publishRechazados = publishRejections(cal.traza);
+    trayectoria = trajectoryOf(cal.traza);
   } catch (err) {
     if (err instanceof ErrorDeMontaje) throw err;
     // The bench's own clock is the harness's, not Len's (16/11): in production nothing cuts a working turn.
@@ -450,6 +453,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
     pasos: pasosMedidos ? pasosMedidos.calls : pasosDeProyecto(o.dirGrabaciones, projectId),
     ...(editFallidos !== undefined ? { editFallidos } : {}),
     ...(publishRechazados !== undefined ? { publishRechazados } : {}),
+    ...(trayectoria ? { trayectoria } : {}),
     ...(pasosMedidos
       ? {
           proveedores: pasosMedidos.providers,

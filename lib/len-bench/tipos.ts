@@ -15,6 +15,7 @@
 import type { Browser } from "puppeteer";
 import type { MensajeDelHistorial } from "@/lib/agent/transcripcion";
 import type { ProjectData } from "@/lib/projects/types";
+import type { TrajectoryStep } from "./trajectory";
 
 export type Nivel = "N1" | "N2" | "N3";
 
@@ -258,6 +259,9 @@ export interface ResultadoDeCorrida {
   /** The distinct models the run's recordings say served Len's turns (recordings path only; the Opus arm of
    *  plans/len-vs-opus checks it, `agent-model.ts`). */
   readonly modelosDelAgente?: readonly string[];
+  /** What Len did: each tool call, whether it answered ok and why not (`trajectory.ts`). Absent if the run did not
+   *  get as far as grading, and in runs from before 03/12/2026. */
+  readonly trayectoria?: readonly TrajectoryStep[];
   readonly cacheLeida?: number;
   readonly noLeidos?: number;
   readonly repeticiones?: number;
