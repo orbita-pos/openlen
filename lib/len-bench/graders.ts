@@ -863,7 +863,8 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
               return "pulsado";
             }, fuente, fuera);
             if ((await enDialogo("^\\W*tarjeta\\b")) === "pulsado") await new Promise((r) => setTimeout(r, 400));
-            if ((await enDialogo("^\\s*(cobrar|confirmar|pagar|aceptar|registrar)")) === "pulsado") {
+            // By the stem: a till of 05/12 confirmed with «Cobrado» (marking it paid), and `cobrar` left that sale unconfirmed.
+            if ((await enDialogo("^\\s*(cobr|confirm|pag|acept|registr)")) === "pulsado") {
               await new Promise((r) => setTimeout(r, 600));
               // A «Cobrado» window that stays open covers the till: a cashier taps «Nueva venta» before the next sale.
               // Without it the next «Cobrar» reopened that same window and the second sale was never confirmed.
