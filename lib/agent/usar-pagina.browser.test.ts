@@ -173,6 +173,22 @@ describe("use_page — un control que no es único o no existe no se pulsa al az
     expect(elegido).toContain("«Nada» → «Pediste vela»");
   }, 90_000);
 
+  it("🔴 what is read on screen wins over a hidden label; asking for the label still finds it", async () => {
+    // A till once a product is on the ticket: its icon buttons are named only by aria-label
+    // («Quitar uno de Café con leche»). Both Len and Opus had «Café con leche» refused as ambiguous.
+    const caja = marco(`
+      <button id="p">Café con leche<br>1,80 €</button>
+      <div><span>Café con leche</span>
+        <button aria-label="Quitar uno de Café con leche" id="m"><svg width="16" height="16"><path d="M2 8h12"/></svg></button>
+        <button aria-label="Añadir uno de Café con leche" id="a"><svg width="16" height="16"><path d="M8 2v12M2 8h12"/></svg></button></div>
+      <p id="t">Nada</p>
+      <script>document.querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { document.getElementById("t").textContent = "Pulsado " + b.id; }); });</script>`);
+    const producto = await visitar(caja, [{ click: "Café con leche" }]);
+    const quitar = await visitar(caja, [{ click: "Quitar uno de Café con leche" }]);
+    expect(producto).toContain("«Nada» → «Pulsado p»");
+    expect(quitar).toContain("«Nada» → «Pulsado m»");
+  }, 90_000);
+
   it("🔴 si uno lo dice exacto y otros lo contienen, pulsa el exacto y NOMBRA los otros", async () => {
     // precios-y-whatsapp #3 de E: el «WhatsApp» del menú iba bien y el roto era
     // «Agenda por WhatsApp →». Callar los otros escondía justo el roto.

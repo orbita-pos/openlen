@@ -279,8 +279,18 @@ export const PRELUDIO_DE_USO = `
     }
     return "";
   }
+  // What is READ on screen wins over a hidden label, as a person reads it (and as
+  // Playwright's getByText matches): once a product is on a till's ticket, «Café con
+  // leche» also named the ticket's icon buttons (aria-label «Quitar uno de Café con
+  // leche», «Añadir uno de…»), and the click was refused as ambiguous in every till
+  // of Len and of Opus — a visit lost each time (Len vs Opus, 04/12). Only when some
+  // of them show it: asking for «Quitar uno de Café con leche» still finds the icon.
+  function leidos(lista, q) {
+    var vistos = lista.filter(function (el) { return norm(el.innerText || el.value).indexOf(q) >= 0; });
+    return vistos.length > 0 ? vistos : lista;
+  }
   function elegir(lista, q, dentro, que) {
-    var c = dentroDe(masAdentro(exactos(lista, q)), dentro);
+    var c = leidos(dentroDe(masAdentro(exactos(lista, q)), dentro), q);
     if (c.length === 1) {
       R.elegido = c[0];
       var el = c[0];

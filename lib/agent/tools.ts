@@ -2593,8 +2593,13 @@ async function toolUsarPagina(
   const newVisit = args.new_visit === true;
   const ojos = await toolEyesOf(session, args);
   if ("error" in ojos) return { response: { ok: false, error: ojos.error } };
-  const visto = await visitar(() => usarPagina({ html, pasos: v.pasos, ruta, vista, signedInAs, tab, ...(newVisit ? { newVisit } : {}), ...ojos }))
-    .catch(() => null)
+  const abrir = (nueva: boolean) =>
+    visitar(() => usarPagina({ html, pasos: v.pasos, ruta, vista, signedInAs, tab, ...(nueva ? { newVisit: true } : {}), ...ojos })).catch(() => null);
+  // The tab kept between visits can die with its browser; every later visit then failed the same way until
+  // the model asked for `new_visit` itself (Len vs Opus, 04/12: four calls lost in one run). One retry in a
+  // fresh tab first; the visit's own text then says it is a new visitor, so nothing is hidden.
+  const visto = await abrir(newVisit)
+    .then((r) => r ?? (newVisit ? null : abrir(true)))
     .finally(() => end?.().catch(() => undefined));
   if (!visto) {
     // No poder abrirla no es que funcione ni que no: se dice así, para que no

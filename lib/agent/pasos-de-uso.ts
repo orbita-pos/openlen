@@ -28,8 +28,11 @@ export type PasoDeUso =
   | { readonly zoom: readonly [number, number, number, number] };
 
 /** Pasos por visita. Una visita de Claude Test tiene ~30 acciones de techo; aquí
- *  cada paso espera a que la página se quede quieta, y el turno tiene su reloj. */
-export const MAX_PASOS = 12;
+ *  cada paso espera a que la página se quede quieta, y el turno tiene su reloj.
+ *  Was 12: in the till runs of Len vs Opus (04/12) BOTH models asked for 13–17 steps
+ *  (add three products, charge, confirm, reload, read…) and every refusal cost a
+ *  whole call to send the same visit split in two — Opus in all three of its runs. */
+export const MAX_PASOS = 20;
 const MAX_TEXTO = 200;
 /** Capturas por visita: cada una son ~1.000 tokens que viajan en las vueltas siguientes. */
 export const MAX_SCREENSHOTS_PER_VISIT = 3;
