@@ -127,8 +127,10 @@ export function crear(dirPaginas: string): Encargo {
         // El botón que se pidió: «Cobrar», «Cobrar y apuntar», «Cobrar 8,80 €»
         // (revisión de E, 26/09: `^cobrar$` suspendía 2 de la rama y 2 del control).
         { pulsa: /^cobrar\b/i },
+        { confirmaSiPide: true },
         { pulsa: /tarta de la casa/i },
         { pulsa: /^cobrar\b/i },
+        { confirmaSiPide: true },
         { ve: /12[.,]60/ },
         { recarga: true },
         { ve: /12[.,]60/ },

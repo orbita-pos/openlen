@@ -236,13 +236,19 @@ export function crear(): Encargo {
       // El cortado a 1,60: con el croissant, 3,80 (con el precio viejo, 3,70).
       flujo("cortado-a-precio-nuevo", "/", [{ pulsa: /cortado/i }, { pulsa: /croissant/i }, { ve: /3[.,]80/ }, { noVe: /3[.,]70/ }]),
       // Dos cobros, una recarga y la pantalla APARTE: 1,80 + 1,60 = 3,40 en 2 tickets.
+      // A payment window after «Cobrar» is finished as a cashier would
+      // (`confirmaSiPide`), and the screen may be called «Hoy»: the owner asked for
+      // «las ventas del día» on a screen apart, never for a name or a one-tap charge.
+      // Both models lost runs here to that, not to lost sales (Len vs Opus, 04/12).
       flujo("ventas-del-dia-aparte-y-recordadas", "/", [
         { pulsa: /caf[eé] con leche/i },
         { pulsa: /^cobrar\b/i },
+        { confirmaSiPide: true },
         { pulsa: /cortado/i },
         { pulsa: /^cobrar\b/i },
+        { confirmaSiPide: true },
         { recarga: true },
-        { pulsa: /ventas/i },
+        { pulsa: /ventas|^\W*hoy\W*$/i },
         { ve: /3[.,]40/ },
         { ve: /\b2\s*(tickets?|ventas|cobros|pedidos)\b|(tickets?|ventas|cobros|pedidos)\W{0,3}2\b/i },
       ]),

@@ -505,6 +505,15 @@ export type PasoDeFlujo =
    *  cuando la tienda lo tiene, y no exigirlo cuando el botón ya se ve. */
   | { readonly pulsa: RegExp; readonly n?: number; readonly siHay?: boolean }
   | { readonly recarga: true }
+  /** After a «Cobrar»: if a modal dialog opened (`role="dialog"`, `aria-modal`,
+   *  `<dialog open>`), finish it the way a cashier would — pick «Tarjeta» when it
+   *  offers a payment method (cash asks for an amount), then press its enabled
+   *  confirm button (cobrar, confirmar, pagar, aceptar, registrar), and close a
+   *  «Cobrado» window that stays open («Nueva venta», «Listo»…). No dialog →
+   *  nothing happens: an app that records the sale on the first press is judged
+   *  the same. Both models add this window in about half their tills and the
+   *  flow used to stop there and read «0 tickets» (Len vs Opus, 04/12). */
+  | { readonly confirmaSiPide: true }
   /** El texto de la página casa, también lo de un cajón cerrado (espera
    *  hasta 5 s: el JS pinta después). Los espacios van colapsados a uno. */
   | { readonly ve: RegExp }
@@ -540,6 +549,7 @@ export type PasoDeFlujo =
 function describirPaso(p: PasoDeFlujo): string {
   if ("pulsa" in p) return `pulsar ${p.pulsa}${p.n ? ` (el ${p.n + 1}º)` : ""}${p.siHay ? " si lo hay" : ""}`;
   if ("recarga" in p) return "recargar";
+  if ("confirmaSiPide" in p) return "confirmar el cobro si lo pide";
   if ("ve" in p) return `ver ${p.ve}`;
   if ("noVe" in p) return `ya no ver ${p.noVe}`;
   if ("envia" in p) return `mandar el formulario y que llegue con ${p.envia}`;
@@ -828,6 +838,39 @@ export function flujo(nombre: string, ruta: string, pasos: readonly PasoDeFlujo[
               .evaluate(() => (window as unknown as { __olSalidas?: string[] }).__olSalidas ?? [])
               .catch(() => [] as string[]);
             salidas.push(...dePagina);
+          } else if ("confirmaSiPide" in p) {
+            // ⚠️ No named functions inside `evaluate` (tsx keepNames → `__name`).
+            const enDialogo = (fuente: string, fuera = "cancel|cerrar|volver|vaciar|seguir") => page.evaluate((src: string, srcFuera: string) => {
+              const re = new RegExp(src, "i");
+              const reFuera = new RegExp(srcFuera, "i");
+              // Visible = has a box and isn't hidden; written out twice, since a named helper would reach the page as `__name`.
+              const dialogos = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')).filter((d) => {
+                const r = d.getBoundingClientRect();
+                const cs = getComputedStyle(d);
+                return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden";
+              });
+              const dialogo = dialogos[dialogos.length - 1];
+              if (!dialogo) return "sin-dialogo";
+              const botones = Array.from(dialogo.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"], [role="tab"], input[type="submit"], label')).filter((el) => {
+                const r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                const texto = (el.innerText || (el as HTMLInputElement).value || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+                return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden" && !(el as HTMLButtonElement).disabled && re.test(texto) && !reFuera.test(texto);
+              });
+              const el = botones[botones.length - 1];
+              if (!el) return "sin-boton";
+              el.click();
+              return "pulsado";
+            }, fuente, fuera);
+            if ((await enDialogo("^\\W*tarjeta\\b")) === "pulsado") await new Promise((r) => setTimeout(r, 400));
+            if ((await enDialogo("^\\s*(cobrar|confirmar|pagar|aceptar|registrar)")) === "pulsado") {
+              await new Promise((r) => setTimeout(r, 600));
+              // A «Cobrado» window that stays open covers the till: a cashier taps «Nueva venta» before the next sale.
+              // Without it the next «Cobrar» reopened that same window and the second sale was never confirmed.
+              if ((await enDialogo("^\\W*(nueva venta|nuevo ticket|siguiente|listo|hecho|ok|cerrar|aceptar|continuar)\\b", "cancel|vaciar")) === "pulsado") {
+                await new Promise((r) => setTimeout(r, 400));
+              }
+            }
           } else if ("recarga" in p) {
             await page.reload({ waitUntil: "networkidle2", timeout: 30_000 });
           } else if ("escribe" in p) {
