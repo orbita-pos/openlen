@@ -151,7 +151,7 @@ export function AuthCheckbox({
     <label className="flex items-start gap-2.5 cursor-pointer group select-none">
       <span
         className={cn(
-          "relative inline-flex h-4 w-4 items-center justify-center rounded-[5px] ring-1 transition mt-0.5",
+          "relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] ring-1 transition mt-0.5",
           checked
             ? "bg-coral-500 ring-coral-500"
             : "bg-white dark:bg-[#0a0a0a] ring-zinc-300 dark:ring-zinc-700 group-hover:ring-zinc-400",

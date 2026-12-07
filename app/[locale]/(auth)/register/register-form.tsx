@@ -8,6 +8,7 @@ import { signIn } from "next-auth/react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Card } from "@/components/auth/card";
 import { OAuthButton } from "@/components/auth/oauth-button";
+import { useInAppBrowser } from "@/components/auth/use-in-app-browser";
 import {
   AuthButton,
   AuthCheckbox,
@@ -34,6 +35,7 @@ export function RegisterForm({
   const t = useTranslations("auth");
   const locale = useLocale();
   const router = useRouter();
+  const inApp = useInAppBrowser();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNext(searchParams.get("next"));
   const [email, setEmail] = useState("");
@@ -109,17 +111,23 @@ export function RegisterForm({
       )}
       {error && !exists && <ErrorBanner>{error}</ErrorBanner>}
 
-      <div className="space-y-2.5">
-        <OAuthButton
-          provider="google"
-          loading={oauthLoading === "google"}
-          disabled={!oauth.google}
-          disabledHint="Set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET to enable"
-          onClick={() => onOAuth("google")}
-        />
-      </div>
+      {inApp ? (
+        <p className="text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">{t("oauth.inAppBrowser")}</p>
+      ) : (
+        <>
+          <div className="space-y-2.5">
+            <OAuthButton
+              provider="google"
+              loading={oauthLoading === "google"}
+              disabled={!oauth.google}
+              disabledHint="Set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET to enable"
+              onClick={() => onOAuth("google")}
+            />
+          </div>
 
-      <AuthDivider>{t("register.divider")}</AuthDivider>
+          <AuthDivider>{t("register.divider")}</AuthDivider>
+        </>
+      )}
 
       <form onSubmit={onSubmit} className="space-y-4">
         <AuthInput
@@ -223,7 +231,7 @@ export function RegisterForm({
       <div className="pt-2 text-center text-[13px] text-zinc-500 dark:text-zinc-400">
         {t("register.haveAccount")}{" "}
         <Link
-          href="/login"
+          href={`/login?next=${encodeURIComponent(nextPath)}`}
           className="font-medium text-coral-700 dark:text-coral-400 hover:underline"
         >
           {t("register.signIn")}

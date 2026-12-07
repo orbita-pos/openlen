@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Card } from "@/components/auth/card";
 import { OAuthButton } from "@/components/auth/oauth-button";
+import { useInAppBrowser } from "@/components/auth/use-in-app-browser";
 import {
   AuthButton,
   AuthDivider,
@@ -26,6 +27,7 @@ export function LoginForm({
   const t = useTranslations("auth");
   const locale = useLocale();
   const router = useRouter();
+  const inApp = useInAppBrowser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -75,17 +77,23 @@ export function LoginForm({
         </ErrorBanner>
       )}
 
-      <div className="space-y-2.5">
-        <OAuthButton
-          provider="google"
-          loading={oauthLoading === "google"}
-          disabled={!oauth.google}
-          disabledHint="Set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET to enable"
-          onClick={() => onOAuth("google")}
-        />
-      </div>
+      {inApp ? (
+        <p className="text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">{t("oauth.inAppBrowser")}</p>
+      ) : (
+        <>
+          <div className="space-y-2.5">
+            <OAuthButton
+              provider="google"
+              loading={oauthLoading === "google"}
+              disabled={!oauth.google}
+              disabledHint="Set GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET to enable"
+              onClick={() => onOAuth("google")}
+            />
+          </div>
 
-      <AuthDivider>{t("login.divider")}</AuthDivider>
+          <AuthDivider>{t("login.divider")}</AuthDivider>
+        </>
+      )}
 
       <form onSubmit={onSubmit} className="space-y-4">
         <AuthInput
@@ -152,7 +160,7 @@ export function LoginForm({
       <div className="pt-2 text-center text-[13px] text-zinc-500 dark:text-zinc-400">
         {t("login.noAccount")}{" "}
         <Link
-          href="/register"
+          href={`/register?next=${encodeURIComponent(next)}`}
           className="font-medium text-coral-700 dark:text-coral-400 hover:underline"
         >
           {t("login.createOne")}
