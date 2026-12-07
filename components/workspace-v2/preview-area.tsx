@@ -60,6 +60,7 @@ import { PageBuildingLoader } from "./page-building-loader";
 import { AppBirthMinimalGrid } from "./app-birth-calm";
 import type { AppBirthView } from "./use-app-birth";
 import { ScanOverlay } from "./scan-overlay";
+import { canvasFitScale } from "./canvas-fit";
 import { resaltarController } from "@/lib/workspace-v2/resaltar-controller";
 import { onFolderChanged } from "@/lib/lienzo/carpeta-cambiada";
 
@@ -897,24 +898,19 @@ export function PreviewArea({
       if (rafId !== null) return;
       rafId = requestAnimationFrame(() => {
         rafId = null;
-        const cw = el.clientWidth;
-        const ch = el.clientHeight;
-        const availW = cw - 24;
-        const availH = ch - 24;
-        const sW = availW / deviceWidth;
-        const sH = availH / 800;
-        // 🔴 NUNCA POR DEBAJO DE CERO, y no es defensa por si acaso.
-        //
-        // `avail*` resta 24 al tamaño del contenedor, así que un contenedor
-        // que mide 0 —el primer render antes de que el layout se asiente, una
-        // ventana muy estrecha, un panel que se abre— da -24, y -24/800 es
-        // exactamente el -3% que Jesús vio el 2026-08-27 con el lienzo en
-        // NEGRO: una escala negativa voltea el iframe y lo saca de la vista.
-        //
-        // Lo destapó una fila que añadí encima, pero el fallo llevaba ahí
-        // desde siempre esperando a un contenedor pequeño. El suelo del 5% no
-        // se ve nunca en uso normal; sólo impide lo imposible.
-        const next = Math.max(0.05, Math.min(1, sW, sH));
+        // The room is the content box: the container's OWN padding (`p-3 sm:p-4`), read off the
+        // element. A fixed 24 left 8px too little at `sm` and up and the canvas stuttered (26/11).
+        const cs = getComputedStyle(el);
+        const next = canvasFitScale(
+          {
+            clientWidth: el.clientWidth,
+            clientHeight: el.clientHeight,
+            paddingX: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight),
+            paddingY: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom),
+          },
+          deviceWidth,
+          800,
+        );
         setFitScale((prev) => (Math.abs(next - prev) < 0.005 ? prev : next));
       });
     };
