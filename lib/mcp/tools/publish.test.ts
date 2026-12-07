@@ -62,7 +62,7 @@ beforeEach(() => {
 describe("publish", () => {
   it.each([
     [1, "upgrade at openlen.com"],
-    [10, "No plan allows more"],
+    [100, "No plan allows more"],
   ])("at the cap of %i it only suggests upgrading if a plan allows more", async (limit, says) => {
     const { SubdomainLimitError } = await import("@/lib/projects");
     m.openProject.mockResolvedValue(owner(null));

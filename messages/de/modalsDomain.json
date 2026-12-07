@@ -27,7 +27,7 @@
       "networkRemove": "Netzwerkfehler beim Entfernen der Domain."
     },
     "autoPublish": {
-      "limitReached": "Du hast in deinem Tarif bereits {limit, plural, one {# veröffentlichtes Projekt} other {# veröffentlichte Projekte}}. Hebe die Veröffentlichung eines anderen Projekts auf{more, select, yes { oder wechsle zu Pro für mehr Subdomains} other {}}.",
+      "limitReached": "Du hast in deinem Tarif bereits {limit, plural, one {# veröffentlichtes Projekt} other {# veröffentlichte Projekte}}. Hebe die Veröffentlichung eines anderen Projekts auf{more, select, yes { oder wechsle zu einem höheren Tarif} other {}}.",
       "notFound": "Projekt nicht gefunden. Lade die Seite neu.",
       "invalid": "Es konnte keine gültige interne Subdomain erzeugt werden. Nutze Veröffentlichen manuell.",
       "reserved": "Die interne Subdomain kollidiert mit einem reservierten Namen. Nutze Veröffentlichen manuell.",

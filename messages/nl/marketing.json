@@ -178,6 +178,10 @@
     "comingSoon": "Binnenkort beschikbaar",
     "mostPopular": "Meest gekozen",
     "footnote": "Prijzen in Amerikaanse dollars (USD). Betaalde abonnementen voegen credits en gemak toe: heel OpenLen is open source onder AGPLv3.",
+    "limits": {
+      "projects": "{count, number} gepubliceerde pagina’s of apps",
+      "chatPeople": "{count, number} mensen die de chat van elk project beantwoorden"
+    },
     "free": {
       "name": "Gratis",
       "suffix": "voor altijd",

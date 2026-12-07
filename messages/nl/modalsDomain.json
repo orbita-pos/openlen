@@ -27,7 +27,7 @@
       "networkRemove": "Netwerkfout tijdens het verwijderen van het domein."
     },
     "autoPublish": {
-      "limitReached": "Je hebt al {limit, plural, one {# gepubliceerd project} other {# gepubliceerde projecten}} in je abonnement. Maak een ander project ongepubliceerd{more, select, yes { of upgrade naar Pro voor meer subdomeinen} other {}}.",
+      "limitReached": "Je hebt al {limit, plural, one {# gepubliceerd project} other {# gepubliceerde projecten}} in je abonnement. Maak een ander project ongepubliceerd{more, select, yes { of upgrade naar een hoger abonnement} other {}}.",
       "notFound": "Project niet gevonden. Probeer de pagina opnieuw te laden.",
       "invalid": "Er kon geen geldig intern subdomein worden gegenereerd. Gebruik Publiceren handmatig.",
       "reserved": "Het interne subdomein botst met een gereserveerde naam. Gebruik Publiceren handmatig.",

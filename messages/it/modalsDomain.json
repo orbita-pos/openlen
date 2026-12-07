@@ -27,7 +27,7 @@
       "networkRemove": "Errore di rete durante la rimozione del dominio."
     },
     "autoPublish": {
-      "limitReached": "Hai già {limit, plural, one {# progetto pubblicato} other {# progetti pubblicati}} nel tuo piano. Rimuovi la pubblicazione di un altro progetto{more, select, yes { oppure passa a Pro per avere più sottodomini} other {}}.",
+      "limitReached": "Hai già {limit, plural, one {# progetto pubblicato} other {# progetti pubblicati}} nel tuo piano. Rimuovi la pubblicazione di un altro progetto{more, select, yes { oppure passa a un piano superiore} other {}}.",
       "notFound": "Progetto non trovato. Prova a ricaricare la pagina.",
       "invalid": "Impossibile generare un sottodominio interno valido. Usa Pubblica manualmente.",
       "reserved": "Il sottodominio interno è in conflitto con un nome riservato. Usa Pubblica manualmente.",

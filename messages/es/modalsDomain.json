@@ -27,7 +27,7 @@
       "networkRemove": "Error de red al eliminar el dominio."
     },
     "autoPublish": {
-      "limitReached": "Ya tienes {limit, plural, one {# proyecto publicado} other {# proyectos publicados}} en tu plan. Despublica otro proyecto{more, select, yes { o pásate a Pro para tener más subdominios} other {}}.",
+      "limitReached": "Ya tienes {limit, plural, one {# proyecto publicado} other {# proyectos publicados}} en tu plan. Despublica otro proyecto{more, select, yes { o pásate a un plan mayor} other {}}.",
       "notFound": "No se encontró el proyecto. Prueba a recargar la página.",
       "invalid": "No se pudo generar un subdominio interno válido. Usa Publicar manualmente.",
       "reserved": "El subdominio interno coincide con un nombre reservado. Usa Publicar manualmente.",

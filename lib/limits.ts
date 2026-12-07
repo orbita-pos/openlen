@@ -25,8 +25,8 @@ import {
 import { planFromDb, type Plan } from "@/lib/plan";
 export type { Plan };
 
-// Tunable agent-seat caps per plan. Max and Ultra = Pro (lib/plan.ts).
-export const AGENT_LIMITS: Record<Plan, number> = { free: 0, pro: 3, max: 3, ultra: 3 };
+// People who answer a project's chat, per plan.
+export const AGENT_LIMITS: Record<Plan, number> = { free: 0, pro: 3, max: 5, ultra: 10 };
 
 export interface LimitWindow {
   /** Sliding window in milliseconds (e.g. 60 * 60 * 1000 for 1 hour). */

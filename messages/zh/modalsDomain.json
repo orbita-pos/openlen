@@ -27,7 +27,7 @@
       "networkRemove": "移除域名时出现网络错误。"
     },
     "autoPublish": {
-      "limitReached": "你的套餐已有 {limit, plural, one {# 个已发布项目} other {# 个已发布项目}}。请取消发布其他项目{more, select, yes {，或升级到 Pro 以获得更多子域名} other {}}。",
+      "limitReached": "你的套餐已有 {limit, plural, one {# 个已发布项目} other {# 个已发布项目}}。请取消发布其他项目{more, select, yes {，或升级到更高套餐} other {}}。",
       "notFound": "未找到项目。请尝试重新加载页面。",
       "invalid": "无法生成有效的内部子域名。请手动使用“发布”。",
       "reserved": "内部子域名与保留名称冲突。请手动使用“发布”。",

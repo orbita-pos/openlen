@@ -27,7 +27,7 @@
       "networkRemove": "Network error while removing domain."
     },
     "autoPublish": {
-      "limitReached": "You already have {limit, plural, one {# published project} other {# published projects}} on your plan. Unpublish another project{more, select, yes {, or upgrade to Pro for more subdomains} other {}}.",
+      "limitReached": "You already have {limit, plural, one {# published project} other {# published projects}} on your plan. Unpublish another project{more, select, yes { or upgrade to a higher plan} other {}}.",
       "notFound": "Project not found. Try reloading the page.",
       "invalid": "Could not generate a valid internal subdomain. Use Publish manually.",
       "reserved": "Internal subdomain conflicts with a reserved name. Use Publish manually.",

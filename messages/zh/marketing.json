@@ -178,6 +178,10 @@
     "comingSoon": "即将推出",
     "mostPopular": "最受欢迎",
     "footnote": "价格以美元（USD）计。付费方案增加的是额度和便利：OpenLen 全部基于 AGPLv3 开源。",
+    "limits": {
+      "projects": "可发布 {count, number} 个页面或应用",
+      "chatPeople": "每个项目可由 {count, number} 人回复聊天"
+    },
     "free": {
       "name": "免费版",
       "suffix": "永久",

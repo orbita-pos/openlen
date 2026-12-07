@@ -27,7 +27,7 @@
       "networkRemove": "Erreur réseau lors de la suppression du domaine."
     },
     "autoPublish": {
-      "limitReached": "Vous avez déjà {limit, plural, one {# projet publié} other {# projets publiés}} sur votre forfait. Dépubliez un autre projet{more, select, yes {, ou passez à Pro pour plus de sous-domaines} other {}}.",
+      "limitReached": "Vous avez déjà {limit, plural, one {# projet publié} other {# projets publiés}} sur votre forfait. Dépubliez un autre projet{more, select, yes { ou passez à un forfait supérieur} other {}}.",
       "notFound": "Projet introuvable. Essayez de recharger la page.",
       "invalid": "Impossible de générer un sous-domaine interne valide. Utilisez Publier manuellement.",
       "reserved": "Le sous-domaine interne entre en conflit avec un nom réservé. Utilisez Publier manuellement.",
