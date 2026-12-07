@@ -8,17 +8,15 @@ rust-version = "1.95"
 license = "AGPL-3.0-only"
 repository = "https://github.com/jesusbernalrj/inari-pages"
 
-# openlen-edge binary size cap: **≤ 8.0 MiB stripped** (Linux x86_64; the
-# Windows `.exe` we build for dev mirrors it within ~50 KiB). Tracked as a
-# soft target — exceeding it should trigger a profile review, not block work.
-# The cap was 7.5 MiB through F2 S6; S6's Prometheus exporter (~200 KiB net)
-# pushed the binary to 7.66 MiB, and F2 S7 promotes the cap to 8.0 MiB to
-# accommodate the metrics surface plus headroom for the apex / shared-uploads
-# routing additions in this session. A future drop is available via the
-# regex-removal refactor sketched in the S6 handoff Open Q #3 (~500 KiB
-# savings) — out of scope for migration session.
+# openlen-edge binary size cap: **≤ 11.0 MiB stripped** (Linux x86_64), checked by
+# rust.yml. A soft target: exceeding it should trigger a profile review, not block
+# work. It was 8.0 MiB from F2 S7 (the binary then: 7.66 MiB), but CI only began
+# checking it on 2026-12-01, by which time the A/B sidecar and the rest had taken it
+# to 10.33 MiB stripped with fat LTO (10.83 MB measured in CI on 2026-12-03). 11 MiB
+# leaves ~650 KiB of headroom. The regex-removal refactor sketched in the S6 handoff
+# Open Q #3 (~500 KiB) is still available.
 [profile.release]
-lto = "thin"
+lto = true
 opt-level = 3
 codegen-units = 1
 strip = true
@@ -105,6 +103,15 @@ opt-level = "s"
 opt-level = "z"
 [profile.release.package.aws-lc-sys]
 opt-level = "z"
+
+# The native bundler (Rolldown + OXC) is far larger than the other crates, and
+# fat LTO over it is what b7ac9e318 avoided by moving ALL of release to thin
+# LTO, which also cost openlen-edge ~1 MiB (10.33 MiB fat vs 11.31 MiB thin).
+# Only the bundler builds with thin LTO now (`npm run build` in
+# crates/bundler passes --profile bundler-release); release keeps fat LTO.
+[profile.bundler-release]
+inherits = "release"
+lto = "thin"
 
 [profile.bench]
 lto = true

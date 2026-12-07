@@ -12,6 +12,13 @@ import { fileURLToPath } from "node:url";
 
 export const NATIVE_CRATES = ["html-engine", "images", "rate-limit", "bundler"];
 
+// Where the Linux binaries are built, folded into the tag: a .node links against
+// the runner's glibc, so the same sources built on another image are another
+// release. It must be the production box's Ubuntu (24.04, glibc 2.39) and match
+// `runs-on` of the Linux build in rust-prebuild.yml. On 2026-12-03 ubuntu-latest
+// built against glibc 2.43 and the box refused every binary (deploy step 6.5).
+export const LINUX_BUILD_IMAGE = "ubuntu-24.04";
+
 const TEXT_EXT = /\.(?:toml|lock|rs|json|sql|md)$/i;
 
 function walkFiles(dir, baseDir, out) {
@@ -55,6 +62,7 @@ export function collectTrackedCrateInputs(repoRoot = process.cwd()) {
 export function computeCratesTreeHash(repoRoot = process.cwd()) {
   const files = collectTrackedCrateInputs(repoRoot);
   const hash = createHash("sha256");
+  hash.update(`linux-build-image:${LINUX_BUILD_IMAGE}\0`);
   for (const rel of files) {
     const abs = path.join(repoRoot, rel);
     const raw = readFileSync(abs);

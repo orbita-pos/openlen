@@ -27,7 +27,7 @@ import { cn } from "@/lib/cn";
 import { SpeedCard } from "@/components/workspace/speed-card";
 import { PUBLISH_LOCALES } from "@/lib/publish/publish-locales";
 import { PUBLISHED_BASE_HOST } from "@/lib/publish/base-host";
-import { MAX_SUBDOMAINS_PER_PLAN } from "@/lib/subdomain/limits";
+import { MAX_SUBDOMAINS_PER_PLAN, upgradeRaisesSubdomainLimit } from "@/lib/subdomain/limits";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Publish-to-openlen.com modal.
@@ -103,7 +103,7 @@ type CheckState =
   | { kind: "invalid" }
   | { kind: "reserved" }
   | { kind: "taken" }
-  | { kind: "limit" };
+  | { kind: "limit"; limit?: number };
 
 const BASE_HOST = PUBLISHED_BASE_HOST;
 
@@ -270,12 +270,13 @@ export function PublishModal({
             | {
                 available: false;
                 reason: "invalid" | "reserved" | "taken" | "limit_reached";
+                limit?: number;
               };
           if (data.available) {
             setCheck({ kind: "available" });
             return;
           }
-          if (data.reason === "limit_reached") setCheck({ kind: "limit" });
+          if (data.reason === "limit_reached") setCheck({ kind: "limit", limit: data.limit });
           else if (data.reason === "taken") setCheck({ kind: "taken" });
           else if (data.reason === "reserved") setCheck({ kind: "reserved" });
           else setCheck({ kind: "invalid" });
@@ -992,7 +993,7 @@ function Status({
   if (check.kind === "limit") {
     return (
       <span className="text-[11px] text-red-600 dark:text-red-400">
-        {t("publish.status.limit")}
+        {t("publish.status.limit", { more: check.limit !== undefined && upgradeRaisesSubdomainLimit(check.limit) ? "yes" : "no" })}
       </span>
     );
   }

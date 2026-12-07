@@ -12,10 +12,15 @@ import type { Plan } from "@/lib/limits";
 export const MAX_SUBDOMAINS_PER_PLAN = {
   free: 1,
   pro: 10,
-  max: 10,
-  ultra: 10,
+  max: 25,
+  ultra: 100,
 } as const satisfies Record<Plan, number>;
 
 export function subdomainLimitForPlan(plan: Plan): number {
   return MAX_SUBDOMAINS_PER_PLAN[plan];
+}
+
+/** Whether some plan allows more than `limit`: only then is «upgrade» true advice to someone who reached it. */
+export function upgradeRaisesSubdomainLimit(limit: number): boolean {
+  return Math.max(...Object.values(MAX_SUBDOMAINS_PER_PLAN)) > limit;
 }

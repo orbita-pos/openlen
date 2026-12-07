@@ -27,7 +27,7 @@
     }
   },
   "scripts": {
-    "build": "napi build --platform --release",
+    "build": "napi build --platform --profile bundler-release",
     "build:debug": "napi build --platform",
     "test:rust": "cargo test",
     "test:node": "node --test __test__/*.test.mjs",

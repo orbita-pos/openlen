@@ -66,6 +66,7 @@ export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   // infra/caddy/Caddyfile). Reservado para que nadie ocupe len.openlen.app.
   "len",
   // assistant.openlen.com es la web de los asistentes (sites/assistant/).
+  "lab",
   "assistant",
   "mcp", // el servidor MCP vive en mcp.openlen.com (plans/mcp-de-openlen)
   "preview", // la vista previa de los entregables de Len 3.0 (preview.openlen.com)

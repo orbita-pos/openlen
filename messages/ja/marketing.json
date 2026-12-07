@@ -178,6 +178,10 @@
     "comingSoon": "近日公開",
     "mostPopular": "一番人気",
     "footnote": "価格は米ドル（USD）表示です。有料プランで増えるのはクレジットと手軽さ。OpenLenはすべてAGPLv3のオープンソースです。",
+    "limits": {
+      "projects": "公開できるページ・アプリ {count, number}件",
+      "chatPeople": "各プロジェクトのチャット対応 {count, number}人"
+    },
     "free": {
       "name": "Free",
       "suffix": "ずっと",

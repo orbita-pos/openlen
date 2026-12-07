@@ -27,7 +27,7 @@
       "networkRemove": "Netwerkfout tijdens het verwijderen van het domein."
     },
     "autoPublish": {
-      "limitReached": "Je hebt al {limit, plural, one {# gepubliceerd project} other {# gepubliceerde projecten}} in je abonnement. Maak een ander project ongepubliceerd of upgrade naar Pro voor meer subdomeinen.",
+      "limitReached": "Je hebt al {limit, plural, one {# gepubliceerd project} other {# gepubliceerde projecten}} in je abonnement. Maak een ander project ongepubliceerd{more, select, yes { of upgrade naar een hoger abonnement} other {}}.",
       "notFound": "Project niet gevonden. Probeer de pagina opnieuw te laden.",
       "invalid": "Er kon geen geldig intern subdomein worden gegenereerd. Gebruik Publiceren handmatig.",
       "reserved": "Het interne subdomein botst met een gereserveerde naam. Gebruik Publiceren handmatig.",
@@ -125,7 +125,7 @@
       "invalid": "Gebruik kleine letters, cijfers en koppeltekens (niet aan het begin of einde).",
       "reserved": "Deze naam is gereserveerd. Probeer een andere.",
       "taken": "Al in gebruik. Probeer een andere.",
-      "limit": "Abonnementslimiet bereikt — maak een ander project ongepubliceerd of upgrade."
+      "limit": "Abonnementslimiet bereikt — maak een ander project ongepubliceerd{more, select, yes { of upgrade} other {}}."
     },
     "speedCard": {
       "title": "Paginasnelheid",

@@ -178,6 +178,10 @@
     "comingSoon": "출시 예정",
     "mostPopular": "가장 인기",
     "footnote": "가격은 미국 달러(USD) 기준입니다. 유료 플랜은 크레딧과 편의성을 더할 뿐, OpenLen 전체가 AGPLv3 오픈 소스입니다.",
+    "limits": {
+      "projects": "페이지 또는 앱 {count, number}개 게시",
+      "chatPeople": "프로젝트마다 채팅 응답 인원 {count, number}명"
+    },
     "free": {
       "name": "무료",
       "suffix": "영원히",

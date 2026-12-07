@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { upgradeRaisesSubdomainLimit } from "@/lib/subdomain/limits";
 import { useFocusTrap } from "./use-focus-trap";
 import { useToast } from "./toast";
 import {
@@ -271,6 +272,7 @@ export function CustomDomainModal({
             : body.error === "limit_reached"
               ? t("customDomain.autoPublish.limitReached", {
                   limit: body.limit ?? 1,
+                  more: upgradeRaisesSubdomainLimit(body.limit ?? 1) ? "yes" : "no",
                 })
               : body.error === "not_found"
                 ? t("customDomain.autoPublish.notFound")

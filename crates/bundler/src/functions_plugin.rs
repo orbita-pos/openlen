@@ -24,6 +24,7 @@ use rolldown_plugin::{
     HookResolveIdReturn, HookUsage, Plugin, PluginContext, SharedLoadPluginContext,
 };
 use serde::{Deserialize, Serialize};
+#[cfg(windows)]
 use url::Url;
 
 use crate::diagnostics::{

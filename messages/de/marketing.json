@@ -178,6 +178,10 @@
     "comingSoon": "Demnächst",
     "mostPopular": "Am beliebtesten",
     "footnote": "Preise in US-Dollar (USD). Bezahlte Pläne bringen mehr Credits und Komfort: Ganz OpenLen ist Open Source unter AGPLv3.",
+    "limits": {
+      "projects": "{count, number} veröffentlichte Seiten oder Apps",
+      "chatPeople": "{count, number} Personen, die den Chat jedes Projekts beantworten"
+    },
     "free": {
       "name": "Kostenlos",
       "suffix": "für immer",

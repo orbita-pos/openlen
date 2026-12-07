@@ -178,6 +178,10 @@
     "comingSoon": "Em breve",
     "mostPopular": "Mais popular",
     "footnote": "Preços em dólares americanos (USD). Os planos pagos somam créditos e comodidade: todo o OpenLen é código aberto sob AGPLv3.",
+    "limits": {
+      "projects": "{count, number} páginas ou apps publicados",
+      "chatPeople": "{count, number} pessoas respondendo ao chat de cada projeto"
+    },
     "free": {
       "name": "Grátis",
       "suffix": "para sempre",

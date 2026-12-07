@@ -178,6 +178,10 @@
     "comingSoon": "Coming soon",
     "mostPopular": "Most popular",
     "footnote": "Prices in US dollars (USD). Paid plans add credits and convenience: all of OpenLen is open source under AGPLv3.",
+    "limits": {
+      "projects": "{count, number} published pages or apps",
+      "chatPeople": "{count, number} people answering each project’s chat"
+    },
     "free": {
       "name": "Free",
       "suffix": "forever",

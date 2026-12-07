@@ -119,11 +119,12 @@ test("inline script stripped, Tailwind CDN kept", () => {
   assert.equal(r.sanitizeRemoved.scripts, 1);
 });
 
-test("normalize-chain marker scripts survive sanitize on round-trip", () => {
-  // The streaming pipeline whitelists `<script data-ol-*>` blocks
-  // emitted by the normalize chain so re-feeding the streaming
-  // output preserves them — required for idempotence (see Rust
-  // tests `idempotence_on_streaming_output`).
+test("normalize-chain marker scripts come back on round-trip", () => {
+  // Sanitize no longer trusts `<script data-ol-*>` (an attribute
+  // authenticates nothing: 83a5a1f8f), so a second pass strips the three
+  // theme scripts and normalize_born_canonical re-injects them in end().
+  // The document stays byte-identical (see Rust
+  // `theme_scripts_survive_a_second_pass`).
   const s1 = new HtmlStream();
   s1.write('<div class="rounded-xl">x</div>');
   const r1 = s1.end();
@@ -131,9 +132,9 @@ test("normalize-chain marker scripts survive sanitize on round-trip", () => {
   s2.write(r1.finalHtml);
   const r2 = s2.end();
   assert.equal(r1.finalHtml, r2.finalHtml);
-  // Second pass: zero new sanitize removals (the marker scripts
-  // matched the data-ol-* whitelist, not stripped).
-  assert.equal(r2.sanitizeRemoved.scripts, 0);
+  // Second pass: the three theme scripts (radius, space, type) were
+  // stripped and put back, never passed through.
+  assert.equal(r2.sanitizeRemoved.scripts, 3);
 });
 
 // -- Counters surface ----------------------------------------------------

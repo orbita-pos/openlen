@@ -75,7 +75,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # The production box's Ubuntu (glibc 2.39), never ubuntu-latest: a .node
+          # links against the runner's glibc. Same value as LINUX_BUILD_IMAGE in
+          # scripts/crates-tree-hash.mjs, which folds it into the release tag.
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             triple: linux-x64-gnu
           - os: windows-latest

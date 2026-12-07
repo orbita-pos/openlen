@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { NATIVE_CRATES } from "../../scripts/crates-tree-hash.mjs";
+import { LINUX_BUILD_IMAGE, NATIVE_CRATES } from "../../scripts/crates-tree-hash.mjs";
 
 describe("production deploy native crate packaging", () => {
   it("materializes every native package wrapper and fetches Linux prebuilds before creating the standalone tarball", () => {
@@ -35,6 +35,24 @@ describe("production deploy native crate packaging", () => {
     expect(script).toContain(
       '& $bsdTar --options "gzip:compression-level=1" -czf $tarballName -C .next/standalone .',
     );
+  });
+
+  // 2026-12-03: ubuntu-latest built against glibc 2.43 and the box (Ubuntu 24.04, glibc 2.39) refused every .node.
+  it("builds the Linux prebuilds on the image the release tag names, and never on ubuntu-latest", () => {
+    const workflow = readFileSync(join(process.cwd(), ".github", "workflows", "rust-prebuild.yml"), "utf8");
+    const linux = workflow.match(/- os: ([\w.-]+)\s+target: x86_64-unknown-linux-gnu/)?.[1];
+    expect(linux).toBe(LINUX_BUILD_IMAGE);
+    expect(LINUX_BUILD_IMAGE).not.toBe("ubuntu-latest");
+  });
+
+  // Windows PowerShell 5.1 drops the double quotes inside an argument to a native program (ssh), so a remote
+  // command with them arrives broken: step 6.5's `node -e` did, on the first deploy that ran it (2026-12-03).
+  it("sends the native check to the box without double quotes", () => {
+    const script = readFileSync(join(process.cwd(), "infra", "scripts", "deploy.ps1"), "utf8");
+    const block = script.match(/\$verifyNativeCmd = @"\r?\n([\s\S]*?)\r?\n"@/)?.[1];
+    expect(block, "deploy.ps1 ya no declara $verifyNativeCmd").toBeDefined();
+    expect(block).not.toContain('"');
+    for (const crate of NATIVE_CRATES) expect(block).toContain(crate);
   });
 
   it("mantiene exactamente la misma lista de crates nativos en deploy.ps1, build-crates-on-box.sh, crates-tree-hash.mjs, rust-prebuild.yml y next.config.ts", () => {

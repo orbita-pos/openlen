@@ -151,7 +151,8 @@ fn carries_every_token_the_model_wrote() {
 fn roles_are_not_repeated_in_their_raw_form() {
     // Repetirlos crudos pisaría lo que ponga una temática, que escribe --ol-*
     // en la raíz. Sólo pueden salir como --ol-*.
-    let html = "<head><style>:root.dark{--bg:#0a0a0a;--fg:#fafafa;--fg-muted:#888888}</style></head>";
+    let html =
+        "<head><style>:root.dark{--bg:#0a0a0a;--fg:#fafafa;--fg-muted:#888888}</style></head>";
     let out = normalize_color_modes(html);
     let bloque = out
         .split("data-ol-modes")

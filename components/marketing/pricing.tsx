@@ -13,6 +13,8 @@ import { Button, type ButtonVariant } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { countTemplates } from "@/lib/templates/store";
 import { dynamisAvailable } from "@/lib/agent/dynamis";
+import { AGENT_LIMITS, type Plan } from "@/lib/limits";
+import { MAX_SUBDOMAINS_PER_PLAN } from "@/lib/subdomain/limits";
 import {
   MAX_CREDITS,
   MAX_PRICE,
@@ -52,6 +54,11 @@ export async function Pricing() {
   const locale = await getLocale();
   const templateCount = await countTemplates().catch(() => 0);
 
+  const limits = (plan: Exclude<Plan, "free">) => [
+    t("pricing.limits.projects", { count: MAX_SUBDOMAINS_PER_PLAN[plan] }),
+    t("pricing.limits.chatPeople", { count: AGENT_LIMITS[plan] }),
+  ];
+
   // CUATRO PLANES Y EL SELF-HOST APARTE (04/10; Ultra $99.99 desde el 09/10).
   // Gratis, Pro, Max y Ultra son la misma cosa —Len trabajando para ti— con más
   // o menos créditos, y el crédito sale más barato en cada uno; el
@@ -84,6 +91,7 @@ export async function Pricing() {
       features: [
         t("pricing.pro.features.0"),
         t("pricing.pro.features.1", { credits: PRO_CREDITS }),
+        ...limits("pro"),
         t("pricing.pro.features.2"),
         t("pricing.pro.features.3"),
         t("pricing.pro.features.4"),
@@ -98,6 +106,7 @@ export async function Pricing() {
       features: [
         t("pricing.max.features.0"),
         t("pricing.max.features.1", { credits: MAX_CREDITS, times: timesPro(MAX_CREDITS) }),
+        ...limits("max"),
         t("pricing.max.features.2", {
           cents: centsPerCredit(MAX_PRICE, MAX_CREDITS),
           proCents: centsPerCredit(PRO_PRICE, PRO_CREDITS),
@@ -114,6 +123,7 @@ export async function Pricing() {
       features: [
         t("pricing.ultra.features.0"),
         t("pricing.ultra.features.1", { credits: ULTRA_CREDITS, times: timesPro(ULTRA_CREDITS) }),
+        ...limits("ultra"),
         t("pricing.ultra.features.2", {
           cents: centsPerCredit(ULTRA_PRICE, ULTRA_CREDITS),
           proCents: centsPerCredit(PRO_PRICE, PRO_CREDITS),

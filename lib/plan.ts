@@ -4,11 +4,13 @@
 // (lib/limits.ts, lib/credits.ts) y componentes de cliente por igual.
 //
 // 04/10: Max entra como tercer plan (Pro $9.99 y Max $19.99, «vender a mayoreo»).
-// Max es Pro con más créditos: mismos topes en todo lo demás (decisión de
-// Jesús), así que los mapas por plan le dan los valores de Pro.
+// Entonces Max era Pro con más créditos y los mismos topes; ya no.
 
-// 09/10: Ultra ($99.99) entra como cuarto plan, por encima de Max, con la misma
-// regla: es Pro con más créditos.
+// 09/10: Ultra ($99.99) entra como cuarto plan, por encima de Max.
+
+// 06/12: Max y Ultra suben también los topes (decisión de Jesús): proyectos
+// publicados, mensajes del asistente y personas en el chat. Cada mapa por plan
+// tiene sus números.
 
 export type Plan = "free" | "pro" | "max" | "ultra";
 
