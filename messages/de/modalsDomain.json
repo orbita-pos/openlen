@@ -27,7 +27,7 @@
       "networkRemove": "Netzwerkfehler beim Entfernen der Domain."
     },
     "autoPublish": {
-      "limitReached": "Du hast in deinem Tarif bereits {limit, plural, one {# veröffentlichtes Projekt} other {# veröffentlichte Projekte}}. Hebe die Veröffentlichung eines anderen Projekts auf oder wechsle zu Pro für mehr Subdomains.",
+      "limitReached": "Du hast in deinem Tarif bereits {limit, plural, one {# veröffentlichtes Projekt} other {# veröffentlichte Projekte}}. Hebe die Veröffentlichung eines anderen Projekts auf{more, select, yes { oder wechsle zu Pro für mehr Subdomains} other {}}.",
       "notFound": "Projekt nicht gefunden. Lade die Seite neu.",
       "invalid": "Es konnte keine gültige interne Subdomain erzeugt werden. Nutze Veröffentlichen manuell.",
       "reserved": "Die interne Subdomain kollidiert mit einem reservierten Namen. Nutze Veröffentlichen manuell.",
@@ -125,7 +125,7 @@
       "invalid": "Verwende Kleinbuchstaben, Zahlen und Bindestriche (nicht am Anfang/Ende).",
       "reserved": "Dieser Name ist reserviert. Versuche einen anderen.",
       "taken": "Bereits vergeben. Versuche einen anderen.",
-      "limit": "Tariflimit erreicht — hebe die Veröffentlichung eines anderen Projekts auf oder führe ein Upgrade durch."
+      "limit": "Tariflimit erreicht — hebe die Veröffentlichung eines anderen Projekts auf{more, select, yes { oder führe ein Upgrade durch} other {}}."
     },
     "speedCard": {
       "title": "Seitengeschwindigkeit",

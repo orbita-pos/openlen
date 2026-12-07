@@ -60,6 +60,19 @@ beforeEach(() => {
 });
 
 describe("publish", () => {
+  it.each([
+    [1, "upgrade at openlen.com"],
+    [10, "No plan allows more"],
+  ])("at the cap of %i it only suggests upgrading if a plan allows more", async (limit, says) => {
+    const { SubdomainLimitError } = await import("@/lib/projects");
+    m.openProject.mockResolvedValue(owner(null));
+    m.checkApproval.mockResolvedValue("ok");
+    m.publishProject.mockRejectedValue(new SubdomainLimitError(limit));
+    const out = text(await publishTool.run({ project_id: "p1", subdomain: "cafe", approval_id: "AP1" }, caller));
+    expect(out).toContain("limit_reached");
+    expect(out).toContain(says);
+  });
+
   it("🔴 la primera vez pide aprobación: URL en openlen.com y NO publica", async () => {
     m.openProject.mockResolvedValue(owner(null));
     const out = parse(await publishTool.run({ project_id: "p1", subdomain: "cafe" }, caller));

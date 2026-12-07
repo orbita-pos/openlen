@@ -16,6 +16,7 @@ import {
 import { conAutor } from "@/lib/projects/autor-del-cambio";
 import { securityReviewer } from "@/lib/security-review/real";
 import { agentBlockedText, ENDING_FOR_MCP } from "@/lib/security-review/view";
+import { upgradeRaisesSubdomainLimit } from "@/lib/subdomain/limits";
 import { validateSubdomain } from "@/lib/subdomain/validate";
 import { openProject } from "../access";
 import { approvalUrl, checkApproval, createApproval, hasTrustedPublish, markApprovalUsed, type ApprovalRequest } from "../approvals";
@@ -64,7 +65,7 @@ function publishError(err: unknown, projectId: string): ToolResult {
   if (err instanceof SubdomainLimitError) {
     return toolError(
       "limit_reached",
-      `The user's plan allows ${err.limit} published projects and they are all in use. They can unpublish one or upgrade at openlen.com.`,
+      `The user's plan allows ${err.limit} published projects and they are all in use. ${upgradeRaisesSubdomainLimit(err.limit) ? "They can unpublish one or upgrade at openlen.com." : "No plan allows more: they have to unpublish one first."}`,
     );
   }
   if (err instanceof ProjectNotFoundError) return toolError("not_found", "The project no longer exists.");

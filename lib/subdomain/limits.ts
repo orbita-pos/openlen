@@ -19,3 +19,8 @@ export const MAX_SUBDOMAINS_PER_PLAN = {
 export function subdomainLimitForPlan(plan: Plan): number {
   return MAX_SUBDOMAINS_PER_PLAN[plan];
 }
+
+/** Whether some plan allows more than `limit`: only then is «upgrade» true advice to someone who reached it. */
+export function upgradeRaisesSubdomainLimit(limit: number): boolean {
+  return Math.max(...Object.values(MAX_SUBDOMAINS_PER_PLAN)) > limit;
+}

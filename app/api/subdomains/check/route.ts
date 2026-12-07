@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 // POST /api/subdomains/check
 //
 // Body: { subdomain: string }
-// Returns: { available: boolean, reason?: "invalid" | "reserved" | "taken" | "limit_reached" }
+// Returns: { available: boolean, reason?: "invalid" | "reserved" | "taken" | "limit_reached", limit?: number }
 //
 // Used by the publish modal to drive a debounced live-availability check.
 // Strictly read-only — no rows are inserted, no DB mutation. Auth-gated to
@@ -72,7 +72,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
     ownedRows.map((r) => r.subdomain).filter((s): s is string => !!s),
   );
   if (!owned.has(v.value) && owned.size >= cap) {
-    return json({ available: false, reason: "limit_reached" }, 200);
+    return json({ available: false, reason: "limit_reached", limit: cap }, 200);
   }
 
   // Cheap unique-check — leverages the projects_subdomain_unique constraint

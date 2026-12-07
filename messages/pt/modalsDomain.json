@@ -27,7 +27,7 @@
       "networkRemove": "Erro de rede ao remover o domínio."
     },
     "autoPublish": {
-      "limitReached": "Você já tem {limit, plural, one {# projeto publicado} other {# projetos publicados}} no seu plano. Despublique outro projeto ou faça upgrade para o Pro e tenha mais subdomínios.",
+      "limitReached": "Você já tem {limit, plural, one {# projeto publicado} other {# projetos publicados}} no seu plano. Despublique outro projeto{more, select, yes { ou faça upgrade para o Pro e tenha mais subdomínios} other {}}.",
       "notFound": "Projeto não encontrado. Tente recarregar a página.",
       "invalid": "Não foi possível gerar um subdomínio interno válido. Use o Publicar manualmente.",
       "reserved": "O subdomínio interno conflita com um nome reservado. Use o Publicar manualmente.",
@@ -125,7 +125,7 @@
       "invalid": "Use letras minúsculas, números e hifens (não no início nem no fim).",
       "reserved": "Este nome é reservado. Tente outro.",
       "taken": "Já está em uso. Tente outro.",
-      "limit": "Limite do plano atingido — despublique outro projeto ou faça upgrade."
+      "limit": "Limite do plano atingido — despublique outro projeto{more, select, yes { ou faça upgrade} other {}}."
     },
     "speedCard": {
       "title": "Velocidade da página",

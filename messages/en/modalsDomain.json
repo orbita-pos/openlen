@@ -27,7 +27,7 @@
       "networkRemove": "Network error while removing domain."
     },
     "autoPublish": {
-      "limitReached": "You already have {limit, plural, one {# published project} other {# published projects}} on your plan. Unpublish another project, or upgrade to Pro for more subdomains.",
+      "limitReached": "You already have {limit, plural, one {# published project} other {# published projects}} on your plan. Unpublish another project{more, select, yes {, or upgrade to Pro for more subdomains} other {}}.",
       "notFound": "Project not found. Try reloading the page.",
       "invalid": "Could not generate a valid internal subdomain. Use Publish manually.",
       "reserved": "Internal subdomain conflicts with a reserved name. Use Publish manually.",
@@ -125,7 +125,7 @@
       "invalid": "Use lowercase letters, numbers, and hyphens (not leading/trailing).",
       "reserved": "This name is reserved. Try another.",
       "taken": "Already taken. Try another.",
-      "limit": "Plan cap reached — unpublish another project or upgrade."
+      "limit": "Plan cap reached — unpublish another project{more, select, yes { or upgrade} other {}}."
     },
     "speedCard": {
       "title": "Page speed",
