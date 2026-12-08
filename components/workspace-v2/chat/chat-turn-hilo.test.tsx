@@ -60,8 +60,8 @@ describe("un turno desde un hilo del código, en la charla", () => {
     expect(avatar.textContent).toBe("Z");
     expect(avatar.getAttribute("title")).toBe("zoe@ejemplo.com");
     expect(pintar({ ...turn, autor: "bruno" }).querySelector("[data-autor-del-turno]")!.textContent).toBe("B");
-    // Sin autor (lo acaba de mandar quien mira), la suya.
-    expect(pintar({ ...turn, autor: undefined }).querySelector("[data-autor-del-turno]")!.textContent).toBe("A");
+    // Alone with Len (no author, nobody else in the project) there is no avatar (the 2027 chat).
+    expect(pintar({ ...turn, autor: undefined }).querySelector("[data-autor-del-turno]")).toBeNull();
   });
 
   it("🔴 el turno lleva la foto de quien lo pidió; recién mandado (sin autor), la de quien mira", () => {

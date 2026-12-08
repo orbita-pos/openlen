@@ -32,7 +32,7 @@ export function GenteDelChat({
             title={t("mencionar", { nombre: p.nombre })}
             aria-label={t("mencionar", { nombre: p.nombre })}
             onClick={() => onMencionar(p.nombre)}
-            className="grid h-6 w-6 place-items-center overflow-hidden rounded-full text-[10.5px] font-bold text-white"
+            className="grid h-7 w-7 place-items-center overflow-hidden rounded-full text-[12px] font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)] focus-visible:outline-offset-2 max-md:h-[34px] max-md:w-[34px]"
             style={{ background: colorDe(p.userId) }}
           >
             <AvatarContent avatar={p.avatar} initial={(p.nombre.trim()[0] ?? "?").toUpperCase()} />

@@ -12,12 +12,11 @@
 // la salida de la terminal, `SalidaEnLaTarjeta`. Esto sólo cambia la piel.
 
 import { useEffect, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   AlertTriangle,
   BarChart3,
   Bookmark,
-  Check,
   ChevronRight,
   ExternalLink,
   Eye,
@@ -36,10 +35,11 @@ import {
 } from "lucide-react";
 
 import { KNOWN_TOOLS, coberturaTitle, reasonLine, summaryLabel, type AgentAction } from "../agent-action-card";
+import { LogoStack, SourceRows, sourcesOfActions } from "./sources";
 import { SalidaEnLaTarjeta } from "../salida-en-la-tarjeta";
 import { avisoDelTurno } from "../panels/turno-cerrado";
 import { rutaDeLaTarjeta } from "@/lib/workspace-v2/abrir-fichero";
-import { duracionLegible, procesoDelTurno } from "@/lib/workspace-v2/proceso-del-turno";
+import { procesoDelTurno } from "@/lib/workspace-v2/proceso-del-turno";
 import { activityOf, openQuestionIndex, type Activity } from "./live-status";
 import { Lightbox, type GalleryPhoto } from "./photo-gallery";
 import { asksTheOwner } from "@/lib/agent/ask-user-question";
@@ -115,7 +115,7 @@ export function StepsCard({
   speakerName?: string;
 }) {
   const t = useTranslations("panelsChat");
-  const locale = useLocale();
+  const tTools = useTranslations("wsPage");
   const all = turn.actions ?? [];
   const steps = visibleSteps(all);
   const process = procesoDelTurno({
@@ -128,7 +128,8 @@ export function StepsCard({
     startedAt: turn.startedAt,
     appliedAt: turn.appliedAt,
   });
-  const foldable = process.plegable;
+  // While he works it is ONE line too (the step he is on); it opens by itself only when a turn ends badly.
+  const foldable = process.plegable || turn.status === "streaming";
   const [open, setOpen] = useState(!foldable);
   const box = useRef<HTMLDivElement>(null);
   const before = useRef(foldable);
@@ -148,9 +149,6 @@ export function StepsCard({
   if (steps.length === 0) return null;
   const running = turn.status === "streaming";
   const hasWarn = steps.some((a) => a.status === "warning" || a.status === "error");
-  // La duración: la del servidor si la dijo (también al recargar); si no, la
-  // que vio esta pestaña.
-  const durationMs = turn.durationMs ?? (process.plegable ? process.duracionMs : null);
   const title = speakerName
     ? running
       ? t("ownAssistant.speaker.working", { name: speakerName })
@@ -159,35 +157,35 @@ export function StepsCard({
       ? t("newChat.steps.running")
       : t("newChat.steps.done", { count: steps.length });
 
+  // The step he is on (or the last one), in words.
+  const current = [...steps].reverse().find((a) => a.status === "running") ?? steps[steps.length - 1]!;
+  const currentDetail = summaryLabel(current, tTools);
+  const sources = sourcesOfActions(steps);
+
   return (
-    <div className="nc-card-in rounded-[14px] border bd bg-elev">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((x) => !x)}
-        className="flex w-full items-center gap-2 rounded-[14px] px-3 py-2.5 text-left text-[12.5px]"
-      >
-        <span className="grid h-3.5 w-3.5 place-items-center">
-          {running ? (
-            <span className="nc-spin" />
-          ) : hasWarn ? (
-            <AlertTriangle size={14} className="nc-warn" />
-          ) : (
-            <Check size={14} className="nc-ok" />
-          )}
-        </span>
-        <span className={`font-semibold ${running ? "nc-shimmer" : ""}`}>{title}</span>
-        {durationMs !== null && !running && (
-          <span className="fg-muted tabular-nums">· {duracionLegible(durationMs, locale)}</span>
+    <div className="flex min-w-0 flex-col items-stretch">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className="nc-work group w-fit">
+        {sources.length > 0 && <LogoStack sources={sources} />}
+        {hasWarn && !running && <AlertTriangle size={14} className="nc-warn shrink-0" />}
+        {running ? (
+          <>
+            <span className="sr-only">{title}</span>
+            <span aria-hidden className="nc-shimmer min-w-0 truncate">
+              {stepLabel(current, tTools, esApp)}
+              {currentDetail && current.status === "running" ? ` ${currentDetail}` : ""}
+            </span>
+          </>
+        ) : (
+          <span className="min-w-0 truncate">{title}</span>
         )}
         <ChevronRight
           size={14}
-          className={`ml-auto fg-faint transition-transform duration-300 ${open ? "rotate-90" : ""}`}
+          className={`shrink-0 fg-faint transition-transform duration-300 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
         />
       </button>
       <div className="nc-fold" data-open={open}>
         <div>
-          <div ref={box} className="px-1.5 pb-1.5">
+          <div ref={box} className="pb-1 pt-1">
             {steps.map((a, i) => (
               <StepRow
                 key={`${a.tool}-${i}`}
@@ -225,7 +223,7 @@ function StepScreenshots({ urls, speakerName }: { urls: readonly string[]; speak
       data-step-screenshots=""
       role="group"
       aria-label={speakerName ? t("ownAssistant.speaker.saw", { name: speakerName }) : t("newChat.steps.screenshots")}
-      className="flex flex-wrap gap-1.5 px-3 pb-3"
+      className="mt-1.5 flex flex-wrap gap-2"
     >
       {photos.map((p, i) => (
         <button
@@ -236,7 +234,7 @@ function StepScreenshots({ urls, speakerName }: { urls: readonly string[]; speak
             opener.current = e.currentTarget;
             setOpen(i);
           }}
-          className="group overflow-hidden rounded-[9px] border bd bg-app"
+          className="group overflow-hidden rounded-[12px] bg-app ring-1 ring-[color:var(--nc-line)]"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -274,6 +272,27 @@ const ARTIFACT_FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write"] as co
 type ArtifactToolLabel = typeof ARTIFACT_FILE_TOOLS extends Set<infer T> ? T : never;
 const isArtifactFile = (path: string) => /^\/?\.len\/artifacts\//.test(path);
 
+/** A step's name, in the reader's language. */
+function stepLabel(action: AgentAction, t: ReturnType<typeof useTranslations<"wsPage">>, esApp: boolean): string {
+  // El nombre de hoy: una fila guardada antes del 2026-10-06 trae el de antes
+  // (como `agent-action-card.tsx`).
+  const tool = currentToolName(action.tool);
+  // An installed tool's operation (spec local 2026-11-04-herramientas-hechas-por-len, §4.7), named as Claude Code
+  // shows an MCP tool: «server - operation (MCP)».
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(action.tool);
+  return mcp
+    ? `${mcp[1]} - ${mcp[2]} (MCP)`
+    : !KNOWN_TOOLS.has(tool)
+    ? action.tool
+    : ARTIFACT_FILE_TOOLS.has(tool as ArtifactToolLabel) && isArtifactFile(action.summary)
+      ? t(`agent.toolArtifact.${tool as ArtifactToolLabel}`)
+    : esApp && APP_TOOL_LABELS.has(tool as AppToolLabel)
+      ? t(`agent.toolApp.${tool as AppToolLabel}`)
+    : ARTIFACT_FILE_TOOLS.has(tool as ArtifactToolLabel) && isOtherFile(action.summary)
+      ? t(`agent.toolFile.${tool as ArtifactToolLabel}`)
+      : t(`agent.tool.${tool}`);
+}
+
 function StepRow({
   action,
   terminal,
@@ -287,23 +306,7 @@ function StepRow({
 }) {
   const t = useTranslations("wsPage");
   const [open, setOpen] = useState(false);
-  // El nombre de hoy: una fila guardada antes del 2026-10-06 trae el de antes
-  // (como `agent-action-card.tsx`).
-  const tool = currentToolName(action.tool);
-  // An installed tool's operation (spec local 2026-11-04-herramientas-hechas-por-len, §4.7), named as Claude Code
-  // shows an MCP tool: «server - operation (MCP)».
-  const mcp = /^mcp__(.+?)__(.+)$/.exec(action.tool);
-  const label = mcp
-    ? `${mcp[1]} - ${mcp[2]} (MCP)`
-    : !KNOWN_TOOLS.has(tool)
-    ? action.tool
-    : ARTIFACT_FILE_TOOLS.has(tool as ArtifactToolLabel) && isArtifactFile(action.summary)
-      ? t(`agent.toolArtifact.${tool as ArtifactToolLabel}`)
-    : esApp && APP_TOOL_LABELS.has(tool as AppToolLabel)
-      ? t(`agent.toolApp.${tool as AppToolLabel}`)
-    : ARTIFACT_FILE_TOOLS.has(tool as ArtifactToolLabel) && isOtherFile(action.summary)
-      ? t(`agent.toolFile.${tool as ArtifactToolLabel}`)
-      : t(`agent.tool.${tool}`);
+  const label = stepLabel(action, t, esApp);
   const detail = summaryLabel(action, t);
   const coverage = coberturaTitle(action, t);
   // Qué porqué y en qué color: `reasonLine` (N41) — en rojo, nunca lo que leyó el modelo.
@@ -319,10 +322,8 @@ function StepRow({
 
   const row = (
     <>
-      <span className="nc-step-ic" data-running={action.status === "running"} data-tone={tone}>
-        <Icon size={14} />
-      </span>
-      <span className="shrink-0 max-w-full break-words font-semibold">{label}</span>
+      <Icon size={16} className={`shrink-0 ${tone === "bad" ? "nc-bad" : tone === "warn" ? "nc-warn" : ""}`} />
+      <span className={`max-w-full shrink-0 break-words ${action.status === "running" ? "nc-shimmer" : "fg"}`}>{label}</span>
       <span className={`min-w-0 flex-1 truncate ${tone === "warn" ? "nc-warn" : "fg-muted"}${action.tool === "bash" ? " font-mono text-[12px]" : ""}`}>
         {action.status === "error" && action.tool !== "bash" ? [t("agent.failed"), reason].filter(Boolean).join(" · ") : detail}
       </span>
@@ -336,10 +337,8 @@ function StepRow({
       ) : null}
       <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] fg-faint">
         {action.status === "running" ? (
-          <span className="nc-spin" style={{ borderColor: "var(--border-strong)", borderTopColor: "var(--accent)" }} />
-        ) : action.status === "done" ? (
-          <Check size={14} className="nc-ok nc-pop" />
-        ) : (
+          <span className="nc-spin" />
+        ) : action.status === "done" ? null : (
           <AlertTriangle size={14} className={tone === "bad" ? "nc-bad" : "nc-warn"} />
         )}
         {path ? (
@@ -357,14 +356,23 @@ function StepRow({
         type="button"
         onClick={() => onOpenFile(path)}
         title={reason || coverage || t("agent.abrirFichero")}
-        className="group nc-up flex w-full items-center gap-2.5 rounded-[9px] p-1.5 text-left text-[13px] hover:bg-side"
+        className="group nc-step nc-up w-full text-left hover:text-[color:var(--fg)]"
       >
         {row}
       </button>
     );
   }
   if (!expandable) {
-    return <div className="nc-up flex w-full items-center gap-2.5 rounded-[9px] p-1.5 text-[13px]">{row}</div>;
+    return (
+      <>
+        <div className="nc-step nc-up w-full">{row}</div>
+        {action.sources && action.sources.length > 0 && (
+          <div className="mb-2 mt-1 pl-[26px]">
+            <SourceRows sources={action.sources} />
+          </div>
+        )}
+      </>
+    );
   }
   return (
     <div className="nc-up">
@@ -372,16 +380,16 @@ function StepRow({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((x) => !x)}
-        className="flex w-full items-center gap-2.5 rounded-[9px] p-1.5 text-left text-[13px] hover:bg-side"
+        className="nc-step w-full text-left hover:text-[color:var(--fg)]"
       >
         {row}
       </button>
       <div className="nc-fold" data-open={open}>
         <div>
           {open && (
-            <div className="pb-2.5 pl-[39px] pr-1.5">
+            <div className="pb-2.5 pl-[26px]">
               {isTerminal && terminal ? (
-                <div className="overflow-hidden rounded-[9px] border bd bg-app">
+                <div className="nc-soft overflow-hidden [&>div]:border-t-0">
                   <SalidaEnLaTarjeta
                     donde={terminal}
                     resumen={action.summary}
@@ -391,12 +399,12 @@ function StepRow({
                 </div>
               ) : null}
               {reason ? (
-                <div className="nc-notice-warn mt-1 rounded-[9px] px-2.5 py-1.5 text-[12px] leading-snug break-words">
+                <div className="mt-1 break-words text-[13px] leading-snug fg-muted">
                   {reason}
                 </div>
               ) : null}
               {coverage && !reason ? (
-                <p className="mt-1 whitespace-pre-line text-[11.5px] leading-snug fg-muted">{coverage}</p>
+                <p className="mt-1 whitespace-pre-line text-[13px] leading-snug fg-muted">{coverage}</p>
               ) : null}
             </div>
           )}

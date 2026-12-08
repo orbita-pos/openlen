@@ -333,6 +333,9 @@
       "after": "변경 후",
       "drag": "드래그해서 비교"
     },
+    "sources": {
+      "count": "출처 {count}개"
+    },
     "close": {
       "applied": "적용됨",
       "appliedEdits": "적용됨 · {count, plural, other {편집 #개}}",

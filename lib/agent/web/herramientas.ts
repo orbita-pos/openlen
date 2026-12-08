@@ -23,6 +23,7 @@ import { CLAVE_TOOL_RESULT } from "@/lib/agent/ficheros/resultado";
 import { ErrorDeLaWeb, WebUnavailableError, type FuenteWeb } from "./buscar";
 import type { OwnerReason } from "@/lib/agent/owner-reason";
 import { htmlAMarkdown } from "./markdown";
+import { sourcesFrom } from "./sources";
 
 export const NOMBRE_WEB_SEARCH = "web_search";
 export const NOMBRE_WEB_FETCH = "web_fetch";
@@ -168,9 +169,11 @@ export async function toolWebSearch(session: AgentSession, deps: AgentDeps, args
     return fallo(lo.primerError ?? "the search failed", { code: lo.noDisponible ? "web_unavailable" : "search_failed" });
   }
   const { fuentes, hayMas } = mezclarFuentes(resultados.map((r) => (r as PromiseFulfilledResult<readonly FuenteWeb[]>).value));
+  const sources = sourcesFrom(fuentes.map((f) => ({ url: f.url, title: f.titulo })));
   return {
     response: { ok: true, [CLAVE_TOOL_RESULT]: textoDeLaBusqueda(fuentes, hayMas) },
     action: { tool: NOMBRE_WEB_SEARCH, ok: true, summary: v.consultas.join(" · ").slice(0, 60) },
+    ...(sources ? { sources } : {}),
   };
 }
 
@@ -194,8 +197,10 @@ export async function toolWebFetch(session: AgentSession, deps: AgentDeps, args:
   const sinCuerpo = `${cabeza}\n\n${AVISO}\n\n`;
   const cabe = MAX_SALIDA_DE_PAGINA - sinCuerpo.length;
   const texto = markdown.length > cabe ? `${sinCuerpo}${markdown.slice(0, Math.max(0, cabe - CORTADO.length - 2))}\n\n${CORTADO}` : `${sinCuerpo}${markdown}`;
+  const sources = sourcesFrom([{ url: p.url, title: titulo }]);
   return {
     response: { ok: true, [CLAVE_TOOL_RESULT]: texto },
     action: { tool: NOMBRE_WEB_FETCH, ok: true, summary: p.url.slice(0, 60) },
+    ...(sources ? { sources } : {}),
   };
 }

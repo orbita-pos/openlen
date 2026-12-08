@@ -726,6 +726,9 @@ export default defineConfig({
       // Len's MCP connectors (spec local 2026-11-06-conectores-mcp). LISTA BLANCA.
       "lib/mcp-connectors/**/*.test.ts",
       "app/api/mcp-connectors/**/*.test.ts",
+      // The logos of the sites Len looked at. LISTA BLANCA.
+      "lib/site-logo/**/*.test.ts",
+      "app/api/site-logo/**/*.test.ts",
       // OpenLen's own Google Calendar MCP server (spec local 2026-11-24-servidor-de-google-calendar). LISTA BLANCA;
       // its route's tests are under app/api/mcp/**, already listed above.
       "lib/google-calendar-mcp/**/*.test.ts",

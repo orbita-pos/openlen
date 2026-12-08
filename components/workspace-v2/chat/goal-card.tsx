@@ -7,7 +7,7 @@
 // sin encargo o completo: el cierre de Len ya contó lo hecho.
 
 import { useTranslations } from "next-intl";
-import { Flag } from "lucide-react";
+import { Flag, Play, X } from "lucide-react";
 
 import { goalCard, type GoalView } from "./goal-state";
 
@@ -38,52 +38,37 @@ export function GoalCardView({
       : stoppedForCredits && card.kind === "paused"
         ? t("newChat.goal.noCredits")
         : null;
-  const tono =
-    card.kind === "running"
-      ? "text-[var(--nc-accent-text)]"
-      : card.kind === "blocked"
-        ? "nc-warn"
-        : "fg-muted";
+  const tono = card.kind === "blocked" ? "nc-warn" : "";
 
   return (
-    // Los botones bajan a su propia línea cuando no caben (el móvil): la cabecera
-    // y el objetivo se leen enteros antes que los controles.
-    <div className="nc-up mb-2 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-[12px] border bd bg-elev px-3 py-2">
-      <span className="mt-0.5 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[8px] bg-accent-soft text-[var(--nc-accent-text)]">
-        <Flag size={13} />
+    // One quiet line; the objective truncates (whole in its title) and the rest wraps under it when it doesn't fit.
+    <div className="nc-up mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 text-[13px] leading-normal fg-muted">
+      <Flag size={15} className="shrink-0" />
+      <span className="min-w-[8rem] flex-1 truncate" title={card.objective}>
+        {t("newChat.goal.label")}: <b className="font-medium fg">{card.objective}</b>
       </span>
-      <div className="flex min-w-[13rem] flex-1 flex-col leading-[1.35]">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[11.5px]">
-          <b className="font-semibold fg">{t("newChat.goal.label")}</b>
-          <span className="tabular-nums fg-muted">{t("newChat.goal.round", { round: card.round, max: card.maxGoalRounds })}</span>
-          <span className={`font-semibold ${tono}`}>· {estado}</span>
-        </div>
-        <span className="line-clamp-2 break-words text-[12.5px] fg" title={card.objective}>
-          {card.objective}
-        </span>
-        {motivo && <span className="mt-0.5 line-clamp-2 break-words text-[11.5px] italic fg-faint">{motivo}</span>}
-      </div>
-      {card.kind !== "running" && (
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 self-center">
-          {card.canResume && (
-            <button
-              type="button"
-              onClick={onResume}
-              disabled={busy}
-              className="rounded-full bg-[var(--accent-strong)] px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              {t("newChat.goal.resume")}
+      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <span className="tabular-nums">{t("newChat.goal.round", { round: card.round, max: card.maxGoalRounds })}</span>
+        <span className={tono}>· {estado}</span>
+        {card.kind !== "running" && (
+          <span className="flex items-center">
+            {card.canResume && (
+              <button type="button" onClick={onResume} disabled={busy} title={t("newChat.goal.resume")} className="nc-icon-btn disabled:opacity-40 max-md:!h-[34px] max-md:!w-[34px]">
+                <Play size={15} aria-hidden />
+                <span className="sr-only">{t("newChat.goal.resume")}</span>
+              </button>
+            )}
+            <button type="button" onClick={onClear} disabled={busy} title={t("newChat.goal.clear")} className="nc-icon-btn disabled:opacity-40 max-md:!h-[34px] max-md:!w-[34px]">
+              <X size={15} aria-hidden />
+              <span className="sr-only">{t("newChat.goal.clear")}</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClear}
-            disabled={busy}
-            className="rounded-full border bd-strong px-3 py-1 text-[12px] font-semibold fg hover:bg-side disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            {t("newChat.goal.clear")}
-          </button>
-        </div>
+          </span>
+        )}
+      </span>
+      {motivo && (
+        <span className="line-clamp-2 w-full break-words pl-[25px]" title={motivo}>
+          {motivo}
+        </span>
       )}
     </div>
   );

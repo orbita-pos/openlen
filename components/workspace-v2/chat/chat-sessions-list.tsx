@@ -37,15 +37,15 @@ export function ChatSessionsList({
 }) {
   const t = useTranslations("panelsChat");
   return (
-    <nav className="flex h-full min-h-0 flex-col text-[13px]" data-chat-sessions="" aria-label={t("chats.title")}>
-      <div className="flex h-11 shrink-0 items-center gap-1 px-2">
+    <nav className="nc flex h-full min-h-0 flex-col text-[14px]" data-chat-sessions="" aria-label={t("chats.title")}>
+      <div className="flex h-12 shrink-0 items-center gap-1 px-2">
         <button
           type="button"
           data-chat-new=""
           onClick={onCreate}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left fg hover:bg-elev"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-[11px] px-2.5 py-2 text-left font-medium fg hover:bg-[color:var(--nc-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]"
         >
-          <SquarePen size={14} className="shrink-0" />
+          <SquarePen size={16} className="shrink-0" />
           <span className="truncate">{t("chats.new")}</span>
         </button>
         <button
@@ -54,12 +54,12 @@ export function ChatSessionsList({
           onClick={onHide}
           aria-label={t("chats.hide")}
           title={t("chats.hide")}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
+          className="nc-icon-btn shrink-0 max-md:!h-[34px] max-md:!w-[34px]"
         >
           <PanelLeftClose size={15} />
         </button>
       </div>
-      <p className="px-4 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide fg-faint">{t("chats.title")}</p>
+      <p className="px-[18px] pb-1 pt-3 text-[13px] fg-faint">{t("chats.title")}</p>
       {sessions && sessions.length > 0 && (
         <ul className="nice-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
           {sessions.map((s) => (
@@ -122,7 +122,7 @@ function ChatRow({
             }
           }}
           onBlur={() => setEditing(false)}
-          className="w-full rounded-md border bd bg-elev px-2 py-1 text-[13px] fg outline-none"
+          className="nc-input !px-2.5 !py-1.5"
         />
       </li>
     );
@@ -130,7 +130,7 @@ function ChatRow({
 
   return (
     <li data-chat-session-row={session.id} className="group relative">
-      <div className={`flex items-center gap-1 rounded-lg ${current ? "bg-elev" : "hover:bg-elev"}`}>
+      <div className={`flex items-center gap-1 rounded-[11px] ${current ? "bg-[color:var(--nc-soft)]" : "hover:bg-[color:var(--nc-soft)]"}`}>
         <button
           type="button"
           data-chat-open=""
@@ -138,10 +138,10 @@ function ChatRow({
           onClick={() => onOpen(session.id)}
           // Like Claude Code's and Gemini's sidebars, the row is the title; when it was last active shows on hover.
           title={`${title} · ${relativeTime(Date.parse(session.lastActiveAt))}`}
-          className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-[11px] px-2.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]"
         >
-          {session.working && <span data-chat-working="" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--accent)]" />}
-          <span className={`truncate ${current ? "fg font-medium" : "fg"}`}>{title}</span>
+          {session.working && <span data-chat-working="" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
+          <span className="truncate fg">{title}</span>
         </button>
         <div ref={menu.refContenedor} onKeyDown={menu.alPulsarTecla} className="relative">
           <button
@@ -152,12 +152,12 @@ function ChatRow({
             aria-label={t("chats.more")}
             title={t("chats.more")}
             onClick={() => setMenuOpen((o) => !o)}
-            className={`grid h-7 w-7 place-items-center rounded-md fg-muted hover:fg focus-visible:opacity-100 group-hover:opacity-100 ${menuOpen || current ? "opacity-100" : "opacity-0 max-md:opacity-100"}`}
+            className={`nc-icon-btn max-md:!h-[34px] max-md:!w-[34px] focus-visible:opacity-100 group-hover:opacity-100 ${menuOpen || current ? "opacity-100" : "opacity-0 max-md:opacity-100"}`}
           >
             <MoreHorizontal size={14} />
           </button>
           {menuOpen && (
-            <div role="menu" className="absolute right-0 top-8 z-20 w-40 rounded-lg border bd bg-side p-1 shadow-lg">
+            <div role="menu" className="absolute right-0 top-8 z-20 nc-pop w-44">
               <button
                 type="button"
                 role="menuitem"
@@ -167,7 +167,7 @@ function ChatRow({
                   setDraft(session.title);
                   setEditing(true);
                 }}
-                className="w-full rounded-md px-2 py-1.5 text-left fg hover:bg-elev"
+                className="nc-pop-row"
               >
                 {t("chats.rename")}
               </button>
@@ -180,19 +180,19 @@ function ChatRow({
                   setNotice(null);
                   setConfirming(true);
                 }}
-                className="w-full rounded-md px-2 py-1.5 text-left text-[color:var(--danger,#d33)] hover:bg-elev"
+                className="nc-pop-row"
               >
-                {t("chats.delete")}
+                <span className="nc-bad">{t("chats.delete")}</span>
               </button>
             </div>
           )}
         </div>
       </div>
       {confirming && (
-        <div className="mx-2 mb-1 rounded-md border bd bg-elev px-2 py-1.5 text-[12px] fg" role="alertdialog">
+        <div className="mb-2 px-2.5 py-1.5 text-[13.5px] fg" role="alertdialog">
           <p>{t("chats.deleteConfirm")}</p>
-          <div className="mt-1 flex justify-end gap-2">
-            <button type="button" onClick={() => setConfirming(false)} className="rounded px-2 py-0.5 fg-muted hover:fg">
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={() => setConfirming(false)} className="nc-btn nc-btn-sm max-md:!min-h-[34px]">
               {t("chats.cancel")}
             </button>
             <button
@@ -203,12 +203,12 @@ function ChatRow({
                 if (r === "ok") setConfirming(false);
                 else setNotice(r);
               }}
-              className="rounded px-2 py-0.5 font-medium text-[color:var(--danger,#d33)]"
+              className="nc-btn nc-btn-sm !text-[color:var(--nc-bad)] max-md:!min-h-[34px]"
             >
               {t("chats.delete")}
             </button>
           </div>
-          {notice && <p className="mt-1 fg-muted">{notice === "busy" ? t("chats.busy") : t("chats.failed")}</p>}
+          {notice && <p className="nc-state mt-2">{notice === "busy" ? t("chats.busy") : t("chats.failed")}</p>}
         </div>
       )}
     </li>

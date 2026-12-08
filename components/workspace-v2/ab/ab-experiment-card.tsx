@@ -3,9 +3,10 @@
 // Active experiment surface inside `InsightsPanel`:
 //   - `draft` → shows «Comparar A y B» / «Lanzar 50/50» modal launcher
 //   - `running` | `winner_ready` | `inconclusive` | `paused_harm` → renders `AbDecisionCard`
+import "../chat/new-chat.css";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Columns2, FlaskConical } from "lucide-react";
+import { Columns2 } from "lucide-react";
 
 import type { AbExperimentView } from "@/lib/ab/types";
 import { AbCompareModal } from "./ab-compare-modal";
@@ -23,27 +24,24 @@ export function AbExperimentCard({
 
   if (experiment.status === "draft") {
     return (
-      <>
+      <div className="nc">
         <div
           data-ab-draft-card={experiment.id}
-          className="rounded-md ring-1 ring-[color:var(--accent)]/30 bg-accent-soft p-2.5 text-[12px]"
+          className="nc-need"
         >
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] fg-muted">
-            <FlaskConical size={12} className="text-[var(--nc-accent-text)]" />
-            <span>{t("ownAssistant.ab.draftTitle")}</span>
-          </div>
-          <p className="mt-1 font-medium fg">{experiment.name}</p>
+          <p className="text-[13px] fg-faint">{t("ownAssistant.ab.draftTitle")}</p>
+          <p className="nc-need-title">{experiment.name}</p>
           {experiment.hypothesis && (
-            <p className="mt-0.5 text-[11px] fg-muted leading-relaxed">{experiment.hypothesis}</p>
+            <p className="nc-need-sub">{experiment.hypothesis}</p>
           )}
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className="nc-need-actions">
             <button
               type="button"
               data-ab-open-compare=""
               onClick={() => setComparing(true)}
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-strong)] px-2.5 text-[11.5px] font-medium text-white shadow-coral transition hover:brightness-105"
+              className="nc-btn nc-btn-primary"
             >
-              <Columns2 size={12} />
+              <Columns2 size={14} />
               <span>{t("ownAssistant.ab.compare")}</span>
             </button>
           </div>
@@ -55,7 +53,7 @@ export function AbExperimentCard({
             onUpdated={onUpdated}
           />
         )}
-      </>
+      </div>
     );
   }
 
@@ -63,7 +61,7 @@ export function AbExperimentCard({
     <div className="space-y-1.5">
       <AbDecisionCard experiment={experiment} onUpdated={onUpdated} />
       {experiment.status === "running" && experiment.metrics && (
-        <p className="px-1 text-[10px] fg-faint">
+        <p className="px-1 text-[12.5px] fg-faint">
           {t("ownAssistant.ab.collectingHint", {
             views: experiment.metrics.a.views + experiment.metrics.b.views,
           })}

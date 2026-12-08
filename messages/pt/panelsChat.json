@@ -333,6 +333,9 @@
       "after": "Depois",
       "drag": "Arraste para comparar"
     },
+    "sources": {
+      "count": "{count, plural, one {# fonte} other {# fontes}}"
+    },
     "close": {
       "applied": "Aplicado",
       "appliedEdits": "Aplicado · {count, plural, one {# edição} other {# edições}}",

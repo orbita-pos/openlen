@@ -6,7 +6,7 @@
 // turn goes only the address it will send from. The DNS lines are in the tab.
 
 import { useEffect, useState } from "react";
-import { Check, Loader, Mail, X } from "lucide-react";
+import { Check, Loader, X } from "lucide-react";
 
 import { EMAIL_DOMAIN_QUESTION_ID, type QuestionAnswer } from "@/lib/agent/ask-user-question";
 
@@ -48,9 +48,9 @@ export function EmailDomainCardView({
 
   if (!open) {
     return (
-      <div className="nc-up flex min-w-0 items-center gap-2 rounded-[10px] border bd bg-elev px-2.5 py-1.5 text-[12px] fg-muted">
-        {cancelled ? <X size={13} className="shrink-0 fg-faint" /> : <Check size={13} className="nc-ok shrink-0" />}
-        <span className="min-w-0 truncate">{cancelled ? t("newChat.question.cancelled") : answer ? t("emailDomain.connected", { host: answer }) : t("emailDomain.skipped")}</span>
+      <div className="nc-up flex min-w-0 items-center gap-2 text-[13.5px] fg-muted">
+        {cancelled ? <X size={13} className="shrink-0 fg-faint" /> : <Check size={13} className="shrink-0 fg-faint" />}
+        <span className="min-w-0 break-words">{cancelled ? t("newChat.question.cancelled") : answer ? t("emailDomain.connected", { host: answer }) : t("emailDomain.skipped")}</span>
       </div>
     );
   }
@@ -82,12 +82,9 @@ export function EmailDomainCardView({
   };
 
   return (
-    <div className="nc-ask px-3.5 py-3">
-      <div className="mb-1 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--nc-accent-text)]">
-        <Mail size={13} />
-        {t("emailDomain.cardLabel")}
-      </div>
-      <p className="m-0 mb-2 text-[11.5px] fg-muted">{t("emailDomain.cardHint")}</p>
+    <div className="nc-need nc-card-in">
+      <h4 className="nc-need-title m-0">{t("emailDomain.cardLabel")}</h4>
+      <p className="nc-need-sub m-0 mb-3">{t("emailDomain.cardHint")}</p>
       <input
         type="text"
         value={field}
@@ -96,24 +93,24 @@ export function EmailDomainCardView({
         autoComplete="off"
         spellCheck={false}
         disabled={!answerable || state.kind === "connecting"}
-        className="h-8 w-full rounded-md border bd bg-transparent px-2.5 font-mono text-[12.5px] fg outline-none focus:border-[var(--accent-strong)]"
+        className="nc-input font-mono"
       />
-      <label className="mt-1.5 flex items-center gap-2 text-[11.5px] fg-muted">
+      <label className="mt-2.5 flex items-start gap-2 break-words text-[13px] fg-muted [&>input]:mt-1">
         <input type="checkbox" checked={showAsRoot} onChange={(e) => setShowAsRoot(e.target.checked)} disabled={!answerable} />
         {t("emailDomain.showAsRoot", { domain: field.trim() || t("emailDomain.placeholder") })}
       </label>
       {state.kind === "error" ? (
-        <p role="alert" className="m-0 mt-2 text-[11.5px] text-red-600 dark:text-red-400">
+        <p role="alert" className="nc-state m-0 mt-3" data-tone="bad">
           {state.text}
         </p>
       ) : null}
       {answerable ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="nc-need-actions">
           <button
             type="button"
             onClick={() => void connect()}
             disabled={state.kind === "connecting" || !field.trim()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white disabled:opacity-50"
+            className="nc-btn nc-btn-primary order-last"
           >
             {state.kind === "connecting" ? (
               <>
@@ -124,7 +121,7 @@ export function EmailDomainCardView({
               t("emailDomain.connect")
             )}
           </button>
-          <button type="button" onClick={() => reply([])} disabled={state.kind === "connecting"} className="h-7 rounded-md px-2.5 text-[11.5px] font-medium fg-faint hover:bg-hover hover:fg">
+          <button type="button" onClick={() => reply([])} disabled={state.kind === "connecting"} className="nc-btn">
             {t("emailDomain.skip")}
           </button>
         </div>

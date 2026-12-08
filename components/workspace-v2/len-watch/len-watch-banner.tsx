@@ -5,7 +5,6 @@
 // when Len has one. A publish gate (428) opens the usual Publish review.
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ShieldAlert } from "lucide-react";
 
 import { notifyFolderChanged } from "@/lib/lienzo/carpeta-cambiada";
 import type { ReviewView } from "@/lib/security-review/types";
@@ -31,14 +30,13 @@ export function LenWatchBanner({ projectId, soloLectura, onOpenPublish }: { proj
   // The crash's own fix (it changes tables) is in the draft: the owner's publish carries it, with its migration.
   if (view.kind === "publish") {
     return (
-      <div className="mx-4 mt-3 flex shrink-0 flex-col gap-2 rounded-xl border bd bg-elev px-3 py-2.5 text-[12.5px]" role="status" data-len-watch-banner="publish">
-        <div className="flex items-start gap-2">
-          <ShieldAlert size={14} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
-          <span className="fg">{t("lenWatch.publishBrought")}</span>
+      <div className="nc-need mx-4 mt-3 shrink-0" role="status" data-len-watch-banner="publish">
+        <div className="nc-state font-medium" data-tone="ok">
+          <span>{t("lenWatch.publishBrought")}</span>
         </div>
         {!soloLectura && onOpenPublish && (
-          <div className="pl-[22px]">
-            <button type="button" onClick={onOpenPublish} className="inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white shadow-coral transition hover:brightness-105">
+          <div className="nc-need-actions">
+            <button type="button" onClick={onOpenPublish} className="nc-btn nc-btn-primary">
               {t("lenWatch.publishNow")}
             </button>
           </div>
@@ -67,19 +65,18 @@ export function LenWatchBanner({ projectId, soloLectura, onOpenPublish }: { proj
       else await reload();
     };
     return (
-      <div className="mx-4 mt-3 flex shrink-0 flex-col gap-2 rounded-xl border bd bg-elev px-3 py-2.5 text-[12.5px]" role="status" data-len-watch-banner="bring">
-        <div className="flex items-start gap-2">
-          <ShieldAlert size={14} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
-          <span className="fg">
+      <div className="nc-need mx-4 mt-3 shrink-0" role="status" data-len-watch-banner="bring">
+        <div className="nc-state font-medium" data-tone="ok">
+          <span>
             {tFix("title")}. {tFix("body")}
           </span>
         </div>
         {!soloLectura && (
-          <div className="flex flex-col items-start gap-1.5 pl-[22px]">
-            <button type="button" disabled={busy} onClick={() => void bring()} className="inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white shadow-coral transition hover:brightness-105 disabled:opacity-50">
+          <div className="nc-need-actions">
+            <button type="button" disabled={busy} onClick={() => void bring()} className="nc-btn nc-btn-primary order-last">
               {busy ? tFix("bringing") : tFix("bring")}
             </button>
-            {bringNote && <span className="fg-muted">{tFix(bringNote)}</span>}
+            {bringNote && <span className="mr-auto min-w-0 break-words text-[13.5px] fg-muted">{tFix(bringNote)}</span>}
           </div>
         )}
       </div>
@@ -123,35 +120,34 @@ export function LenWatchBanner({ projectId, soloLectura, onOpenPublish }: { proj
 
   const text = view.kind === "working" ? t("lenWatch.working") : view.kind === "down" ? t("lenWatch.down") : t("lenWatch.ready");
   return (
-    <div className="mx-4 mt-3 flex shrink-0 flex-col gap-2 rounded-xl border bd bg-elev px-3 py-2.5 text-[12.5px]" role="status" data-len-watch-banner={view.kind}>
-      <div className="flex items-start gap-2">
-        <ShieldAlert size={14} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
-        <span className="fg">
+    <div className={`mx-4 mt-3 shrink-0 ${view.kind === "working" ? "" : "nc-need"}`} role="status" data-len-watch-banner={view.kind}>
+      <div className="nc-state font-medium" data-tone={view.kind === "working" ? "info" : view.kind === "ready" ? "ok" : "bad"}>
+        <span>
           {text}
           {view.kind === "ready" && view.shipsUnpublished && <> {t("lenWatch.shipsUnpublished")}</>}
         </span>
       </div>
       {!soloLectura && view.kind !== "working" && (
-        <div className="flex items-center gap-2 pl-[22px]">
-          <button type="button" disabled={busy} onClick={() => void act(view.kind === "ready" ? "approve" : "fix")} className="inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white shadow-coral transition hover:brightness-105 disabled:opacity-50">
+        <div className="nc-need-actions">
+          <button type="button" disabled={busy} onClick={() => void act(view.kind === "ready" ? "approve" : "fix")} className="nc-btn nc-btn-primary order-last">
             {view.kind === "ready" ? t("lenWatch.approve") : t("lenWatch.fix")}
           </button>
-          {note === "review" && <span className="fg-muted">{t("lenWatch.review")}</span>}
-          {note === "failed" && <span className="fg-muted">{t("lenWatch.failed")}</span>}
-          {note === "reviewRunning" && <span className="fg-muted">{t("lenWatch.reviewRunning")}</span>}
-          {note === "secretsMissing" && <span className="fg-muted">{t("lenWatch.secretsMissing", { names: missing.join(", ") })}</span>}
+          {note === "review" && <span className="mr-auto min-w-0 break-words text-[13.5px] fg-muted">{t("lenWatch.review")}</span>}
+          {note === "failed" && <span className="mr-auto min-w-0 break-words text-[13.5px] fg-muted">{t("lenWatch.failed")}</span>}
+          {note === "reviewRunning" && <span className="mr-auto min-w-0 break-words text-[13.5px] fg-muted">{t("lenWatch.reviewRunning")}</span>}
+          {note === "secretsMissing" && <span className="mr-auto min-w-0 break-words text-[13.5px] fg-muted">{t("lenWatch.secretsMissing", { names: missing.join(", ") })}</span>}
         </div>
       )}
       {!soloLectura && note === "changed" && (
-        <div className="flex flex-col items-start gap-1.5 pl-[22px]">
-          <span className="fg-muted">{t("lenWatch.changed")}</span>
-          <button type="button" disabled={busy} onClick={() => void act("approve", { confirmChanged: true })} className="inline-flex h-7 items-center rounded-md border bd px-3 text-[11.5px] font-medium fg hover:bg-hover disabled:opacity-50">
+        <div className="nc-need-actions">
+          <span className="mr-auto min-w-0 break-words text-[13.5px] fg-muted">{t("lenWatch.changed")}</span>
+          <button type="button" disabled={busy} onClick={() => void act("approve", { confirmChanged: true })} className="nc-btn">
             {t("lenWatch.publishAnyway")}
           </button>
         </div>
       )}
       {!soloLectura && findings && (
-        <div className="pl-[22px]">
+        <div className="mt-3">
           <SecurityPanel
             view={findings}
             busy={busy}

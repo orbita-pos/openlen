@@ -247,8 +247,8 @@ export function useMentionMenu(args: {
 
   const menu: ReactNode =
     open && rows.length > 0 ? (
-      <div role="listbox" data-mention-menu="" className="mention-menu nice-scroll max-h-[320px] overflow-y-auto rounded-[10px] border bd bg-app py-1 shadow-sm">
-        {atLimit && <div className="mention-menu-note px-2.5 py-1.5 text-[11.5px] fg-muted">{t("mentions.limit", { max: MAX_MENTIONS })}</div>}
+      <div role="listbox" data-mention-menu="" className="mention-menu nc-pop nice-scroll max-h-[320px] overflow-y-auto">
+        {atLimit && <div className="mention-menu-note px-2.5 py-1.5 text-[13px] fg-muted">{t("mentions.limit", { max: MAX_MENTIONS })}</div>}
         {rows.map((row, i) => {
           const selected = row === current;
           const common = {
@@ -259,12 +259,12 @@ export function useMentionMenu(args: {
               e.preventDefault();
               pick(row);
             },
-            className: `mention-row ${selected ? "mention-row-active" : ""}`,
+            className: `mention-row !h-9 rounded-[12px] !border-t-0 !text-[13.5px] ${selected ? "mention-row-active" : ""}`,
           };
           if (row.kind === "person") {
             return (
               <div key={`p:${row.userId ?? "len"}`} {...common}>
-                <span className={row.userId ? "font-medium" : "font-medium text-accent"} style={row.userId && colorOf ? { color: colorOf(row.userId) } : undefined}>
+                <span className={row.userId ? "font-medium" : "font-medium"} style={row.userId && colorOf ? { color: colorOf(row.userId) } : undefined}>
                   @{row.label}
                 </span>
               </div>
@@ -273,7 +273,7 @@ export function useMentionMenu(args: {
           if (row.kind === "canvas") {
             return (
               <div key="canvas" {...common}>
-                <Crosshair size={13} className="shrink-0 fg-muted" />
+                <Crosshair size={15} className="shrink-0 fg-muted" />
                 <span>{t("mentions.pickOnCanvas")}</span>
               </div>
             );
@@ -281,8 +281,8 @@ export function useMentionMenu(args: {
           if (row.kind === "file") {
             return (
               <div key={`f:${row.ruta}`} {...common}>
-                <FileText size={13} className="shrink-0 fg-muted" />
-                <span className="mention-row-mono truncate">{row.ruta}</span>
+                <FileText size={15} className="shrink-0 fg-muted" />
+                <span className="mention-row-mono truncate !text-[12px]">{row.ruta}</span>
               </div>
             );
           }
@@ -291,14 +291,14 @@ export function useMentionMenu(args: {
           return (
             <div key={e.key} {...common} style={{ paddingLeft: 10 + row.depth * 14 }}>
               <span className="w-3 shrink-0">{row.hasChildren && <ChevronRight size={12} className={`fg-faint transition ${row.open ? "rotate-90" : ""}`} />}</span>
-              <span className={`mention-kind mention-kind-${e.kind}`}>{t(`mentions.kind.${e.kind}`)}</span>
+              <span className={`mention-kind mention-kind-${e.kind} !bg-transparent !p-0 !text-[12.5px] !font-normal !text-[color:var(--fg-faint)]`}>{t(`mentions.kind.${e.kind}`)}</span>
               <span className="min-w-0 truncate">{e.name}</span>
-              <span className="mention-row-mono ml-auto shrink-0">{e.target.type === "app" ? `${basename(e.ruta)}:${e.line}` : e.tag}</span>
-              {note && <span className="shrink-0 text-[11px] fg-faint">{note}</span>}
+              <span className="mention-row-mono ml-auto shrink-0 !text-[12px]">{e.target.type === "app" ? `${basename(e.ruta)}:${e.line}` : e.tag}</span>
+              {note && <span className="shrink-0 text-[12px] fg-faint">{note}</span>}
             </div>
           );
         })}
-        {more > 0 && <div className="mention-menu-note px-2.5 py-1 text-[11px] fg-faint">{t("mentions.more", { count: more })}</div>}
+        {more > 0 && <div className="mention-menu-note px-2.5 py-1.5 text-[12.5px] fg-faint">{t("mentions.more", { count: more })}</div>}
       </div>
     ) : null;
 

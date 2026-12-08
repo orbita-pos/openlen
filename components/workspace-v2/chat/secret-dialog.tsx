@@ -8,7 +8,6 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { KeyRound } from "lucide-react";
 
 import { secretMode, suggestSecretName, type FoundSecret } from "@/lib/apps/env/secret-patterns";
 import { secretNameProblem } from "@/lib/functions/secret-names";
@@ -59,7 +58,7 @@ export function SecretDialogView({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+      className="nc fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
       onKeyDown={(e) => {
         // /new escucha Escape en `document`: se marca para que no haga lo suyo.
         if (e.key === "Escape") {
@@ -68,21 +67,20 @@ export function SecretDialogView({
         }
       }}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="secreto-titulo" className="w-full max-w-[420px] rounded-[14px] border bd bg-elev p-4 shadow-xl">
-        <h2 id="secreto-titulo" className="m-0 mb-1 flex items-center gap-1.5 text-[14px] font-semibold fg">
-          <KeyRound size={14} />
+      <div role="dialog" aria-modal="true" aria-labelledby="secreto-titulo" className="nc-need nice-scroll max-h-full w-full max-w-[420px] overflow-y-auto">
+        <h2 id="secreto-titulo" className="nc-need-title m-0">
           {t("functionSecrets.dialogTitle")}
         </h2>
-        <p className="m-0 mb-3 text-[12px] fg-muted">{t("functionSecrets.cardHint")}</p>
+        <p className="nc-need-sub m-0 mb-3">{t("functionSecrets.cardHint")}</p>
         <label className="mb-3 flex flex-col gap-1">
-          <span className="text-[11.5px] fg-muted">{t("functionSecrets.nameField")}</span>
+          <span className="text-[13px] fg-muted">{t("functionSecrets.nameField")}</span>
           <input
             value={nombre}
             onChange={(e) => setNombre(e.target.value.toUpperCase())}
             autoComplete="off"
             spellCheck={false}
             disabled={guardando}
-            className="h-8 rounded-md border bd bg-app px-2 font-mono text-[12px] fg outline-none"
+            className="nc-input font-mono"
           />
         </label>
         <SecretFieldsView
@@ -96,15 +94,15 @@ export function SecretDialogView({
           t={t}
         />
         {error && (
-          <p role="alert" className="m-0 mt-2 text-[11.5px] text-red-600 dark:text-red-400">
+          <p role="alert" className="nc-state m-0 mt-3" data-tone="bad">
             {error}
           </p>
         )}
-        <div className="mt-3 flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={guardando} className="h-8 rounded-md px-3 text-[12px] font-medium fg-faint hover:bg-hover hover:fg">
+        <div className="nc-need-actions">
+          <button type="button" onClick={onClose} disabled={guardando} className="nc-btn">
             {t("functionSecrets.cancel")}
           </button>
-          <button type="button" onClick={() => void guardar()} disabled={guardando} className="h-8 rounded-md bg-[var(--accent-strong)] px-3 text-[12px] font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={() => void guardar()} disabled={guardando} className="nc-btn nc-btn-primary">
             {t("functionSecrets.save")}
           </button>
         </div>

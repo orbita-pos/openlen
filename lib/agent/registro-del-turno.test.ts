@@ -29,6 +29,13 @@ describe("la fila del turno que escribe el servidor", () => {
     expect(r.tarjetas[0]).toMatchObject({ tool: "ask_len", lenRequest: { filaId: "f1", projectId: "p1" } });
   });
 
+  it("the pages Len looked at stay in their card", () => {
+    const r = crearRegistroDelTurno();
+    const sources = [{ url: "https://es.wikipedia.org/wiki/Pan", title: "Pan" }];
+    r.observar({ type: "action", tool: "web_search", status: "done", summary: "pan", sources });
+    expect(r.tarjetas[0]).toMatchObject({ tool: "web_search", sources });
+  });
+
   it("lo que vio Len: guarda las capturas del paso en su tarjeta", () => {
     const r = crearRegistroDelTurno();
     const screenshots = ["https://u/uploads/p1/screenshot-1.jpg"];

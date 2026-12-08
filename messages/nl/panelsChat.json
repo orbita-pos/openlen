@@ -333,6 +333,9 @@
       "after": "Na",
       "drag": "Sleep om te vergelijken"
     },
+    "sources": {
+      "count": "{count, plural, one {# bron} other {# bronnen}}"
+    },
     "close": {
       "applied": "Toegepast",
       "appliedEdits": "Toegepast · {count, plural, one {# bewerking} other {# bewerkingen}}",

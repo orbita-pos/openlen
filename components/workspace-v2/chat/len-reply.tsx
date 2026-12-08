@@ -18,7 +18,7 @@ import { VisualFrame } from "./visual-frame";
 
 // Each block keeps its own lines (`TextoDeLen`); the wrapper is a `div` because a list or a table
 // cannot live inside a `<p>`.
-const TEXT_CLASS = "m-0 break-words text-[14px] leading-[1.62] fg [text-wrap:pretty]";
+const TEXT_CLASS = "m-0 break-words text-[15px] leading-[1.62] fg [text-wrap:pretty]";
 
 export function LenReply({
   turn,

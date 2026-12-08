@@ -18,7 +18,6 @@ import { changeValueText } from "@/lib/backend/change-value-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Bell } from "lucide-react";
 
 import { EXPIRED, INTERRUPTED, NOT_SENT_CHANGE, WITHDRAWN, type CardActionRecord } from "@/lib/event-tasks/actions/types";
 import type { EventTaskOrigin } from "@/lib/projects/types";
@@ -95,7 +94,8 @@ function useEventCards(projectId: string, busy: boolean) {
   return { cards, repliesTo, decide };
 }
 
-function Card({ card, highlight, children }: { card: EventCard; highlight: boolean; children: React.ReactNode }) {
+/** `quiet`: already decided — plain text, no box. */
+function Card({ card, highlight, quiet = false, children }: { card: EventCard; highlight: boolean; quiet?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (highlight) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -105,7 +105,7 @@ function Card({ card, highlight, children }: { card: EventCard; highlight: boole
       ref={ref}
       data-event-card={card.id}
       data-highlight={highlight}
-      className={`rounded-xl border bg-elev px-3 py-2.5 text-[12.5px] ${highlight ? "bd-strong ring-2 ring-[var(--accent)]" : "bd"}`}
+      className={`text-[14px] ${quiet ? "rounded-[10px] py-1" : "nc-need"} ${highlight ? "outline outline-2 outline-offset-2 outline-[color:var(--fg)]" : ""}`}
     >
       {children}
     </div>
@@ -139,17 +139,17 @@ function stateLine(rec: CardActionRecord, t: T): { text: string; tone: "ok" | "w
   return { text: t("eventTasks.actionFailed", { error: rec.error ?? "" }), tone: "bad" };
 }
 
-const TONE = { ok: "text-[var(--nc-ok)]", warn: "text-[var(--nc-warn)]", bad: "nc-bad" } as const;
-
 function StateLine({ rec, t }: { rec: CardActionRecord; t: T }) {
   const line = stateLine(rec, t);
   if (!line) return null;
   return (
-    <p data-event-state={rec.state} className={`mt-1 text-[11.5px] font-medium ${TONE[line.tone]}`}>
+    <p data-event-state={rec.state} className="nc-state mt-1.5 !text-[13.5px]" data-tone={line.tone}>
+      <span className="min-w-0 break-words">
       {line.text}
       {(rec.state === "blocked" || (rec.state === "failed" && rec.action.kind === "data_change")) && rec.result ? (
         <span className="block font-normal fg-muted">{t("eventTasks.rowNow", { now: rec.result })}</span>
       ) : null}
+      </span>
     </p>
   );
 }
@@ -158,12 +158,12 @@ function StateLine({ rec, t }: { rec: CardActionRecord; t: T }) {
  *  confirmation (spec local 2026-11-04-herramientas-hechas-por-len, §4.4) show it the same way. */
 export function DataChangeRows({ change }: { change: { readonly set: Readonly<Record<string, unknown>>; readonly before: Readonly<Record<string, unknown>> } }) {
   return (
-    <table className="mt-1 w-full text-[12px]">
+    <table className="mt-1 w-full text-[13.5px]">
       <tbody>
         {Object.entries(change.set).map(([col, value]) => (
           <tr key={col} data-event-column={col}>
-            <td className="py-0.5 pr-2 font-mono text-[11.5px] fg-muted">{col}</td>
-            <td className="py-0.5 fg">
+            <td className="py-0.5 pr-3 align-top font-mono text-[12.5px] fg-muted">{col}</td>
+            <td className="break-words py-0.5 fg">
               <span className="fg-faint line-through">{changeValueText(change.before[col])}</span>
               <span className="px-1.5 fg-faint">→</span>
               <span className="font-medium">{changeValueText(value)}</span>
@@ -178,13 +178,13 @@ export function DataChangeRows({ change }: { change: { readonly set: Readonly<Re
 /** One block per action, with its state once «Hazlo» ran it. */
 function ActionBlocks({ card, repliesTo, t }: { card: EventCard; repliesTo: string | null; t: T }) {
   return (
-    <div className="mt-2 flex flex-col gap-1.5">
+    <div className="mt-3 flex flex-col gap-2.5">
       {(card.actions ?? []).map((rec, i) => {
         const a = rec.action;
         if (a.kind === "data_change") {
           return (
-            <div key={i} data-event-action="data_change" className="rounded-lg border bd px-2.5 py-1.5">
-              <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] fg-faint">{t("eventTasks.actionData", { table: a.table })}</span>
+            <div key={i} data-event-action="data_change" className="border-t border-[color:var(--nc-line)] pt-2.5">
+              <span className="block text-[13px] fg-muted">{t("eventTasks.actionData", { table: a.table })}</span>
               <DataChangeRows change={a} />
               <StateLine rec={rec} t={t} />
             </div>
@@ -192,8 +192,8 @@ function ActionBlocks({ card, repliesTo, t }: { card: EventCard; repliesTo: stri
         }
         if (a.kind === "reply") {
           return (
-            <div key={i} data-event-action="reply" className="rounded-lg border bd px-2.5 py-1.5">
-              <span className="block text-[11px] fg-faint">
+            <div key={i} data-event-action="reply" className="border-t border-[color:var(--nc-line)] pt-2.5">
+              <span className="block break-words text-[13px] fg-muted">
                 {a.channel === "chat"
                   ? t("eventTasks.actionReplyChat", { to: a.toLabel ?? a.to })
                   : a.channel === "github"
@@ -201,15 +201,15 @@ function ActionBlocks({ card, repliesTo, t }: { card: EventCard; repliesTo: stri
                     : t("eventTasks.actionReply", { to: a.to })}
               </span>
               {a.subject ? <b className="mt-0.5 block font-semibold fg">{a.subject}</b> : null}
-              <p className="mt-1 whitespace-pre-line rounded-md bg-side px-2 py-1.5 leading-snug fg">{a.body}</p>
-              {repliesTo && a.channel === "email" ? <span className="mt-1 block text-[11px] fg-faint">{t("eventTasks.repliesGoTo", { email: repliesTo })}</span> : null}
+              <p className="mt-1 whitespace-pre-line break-words leading-normal fg">{a.body}</p>
+              {repliesTo && a.channel === "email" ? <span className="mt-1 block text-[13px] fg-muted">{t("eventTasks.repliesGoTo", { email: repliesTo })}</span> : null}
               <StateLine rec={rec} t={t} />
             </div>
           );
         }
         return (
-          <div key={i} data-event-action="project" className="rounded-lg bg-accent-soft px-2.5 py-1.5">
-            <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--nc-accent-text)]">{t("eventTasks.proposed")}</span>
+          <div key={i} data-event-action="project" className="border-t border-[color:var(--nc-line)] pt-2.5">
+            <span className="block text-[13px] fg-muted">{t("eventTasks.proposed")}</span>
             <span className="fg">{a.text}</span>
             <StateLine rec={rec} t={t} />
           </div>
@@ -271,41 +271,38 @@ export function EventCards({
     const kinds = new Set((c.actions ?? []).map((r) => r.action.kind));
     return kinds.has("data_change") ? (kinds.has("reply") ? t("eventTasks.applyAndSend") : t("eventTasks.apply")) : t("eventTasks.accept");
   };
-  const ghost = "inline-flex h-7 items-center rounded-md px-3 text-[11.5px] font-medium fg-muted transition hover:bg-side hover:fg disabled:opacity-50";
+  const ghost = "nc-btn";
 
   return (
     <div className="mx-4 mt-3 flex shrink-0 flex-col gap-2" role="status">
       {live.map((card) => (
         <Card key={card.id} card={card} highlight={highlight === card.id}>
-          <div className="flex items-center gap-1.5 text-[11px] fg-faint">
-            <Bell size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
-            <span className="truncate">{t("eventTasks.cardFrom", { task: card.taskTitle })}</span>
-          </div>
-          <b className="mt-1 block text-[13px] font-semibold fg">{card.title}</b>
-          <p className="mt-0.5 leading-snug fg-muted">{card.summary}</p>
+          <p className="truncate text-[13px] fg-faint">{t("eventTasks.cardFrom", { task: card.taskTitle })}</p>
+          <b className="nc-need-title block">{card.title}</b>
+          <p className="nc-need-sub">{card.summary}</p>
           {card.actions ? (
             <ActionBlocks card={card} repliesTo={repliesTo} t={t} />
           ) : (
-            <div data-event-proposed="" className="mt-2 rounded-lg bg-accent-soft px-2.5 py-1.5">
-              <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--nc-accent-text)]">{t("eventTasks.proposed")}</span>
+            <div data-event-proposed="" className="mt-3 border-t border-[color:var(--nc-line)] pt-2.5">
+              <span className="block text-[13px] fg-muted">{t("eventTasks.proposed")}</span>
               <span className="fg">{card.proposedAction}</span>
             </div>
           )}
           {failed?.card === card.id && (
-            <p role="alert" className="mt-1.5 text-[11.5px] nc-bad">
+            <p role="alert" className="nc-state mt-3" data-tone="bad">
               {failed.error === "daily_limit" ? t("eventTasks.dailyLimit") : t("eventTasks.failed")}
             </p>
           )}
-          {card.status === "accepted" && lookingAgain.has(card.id) && !card.lookedAgain && <p className="mt-1.5 text-[11.5px] fg-muted">{t("eventTasks.lookingAgain")}</p>}
+          {card.status === "accepted" && lookingAgain.has(card.id) && !card.lookedAgain && <p className="mt-2 text-[13.5px] fg-muted">{t("eventTasks.lookingAgain")}</p>}
           {!soloLectura && card.status === "pending" && (
             <>
-              <div className="mt-2 flex items-center gap-1.5">
+              <div className="nc-need-actions">
                 <button
                   type="button"
                   data-event-accept=""
                   disabled={deciding === card.id}
                   onClick={() => void press(card, { action: "accept" })}
-                  className="inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white shadow-coral transition hover:brightness-105 disabled:opacity-50"
+                  className="nc-btn nc-btn-primary order-last"
                 >
                   {acceptLabel(card)}
                 </button>
@@ -323,7 +320,7 @@ export function EventCards({
                 </button>
               </div>
               {noting === card.id && (
-                <div className="mt-2 flex flex-col gap-1.5">
+                <div className="mt-3 flex flex-col gap-2">
                   <textarea
                     data-event-note=""
                     value={note}
@@ -331,10 +328,10 @@ export function EventCards({
                     placeholder={t("eventTasks.whatWouldYouChange")}
                     maxLength={1000}
                     rows={2}
-                    className="w-full resize-none rounded-lg border bd bg-app px-2.5 py-1.5 text-[12.5px] fg placeholder:fg-faint focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                    className="nc-input resize-none"
                   />
                   <div className="flex justify-end">
-                    <button type="button" data-event-dismiss-confirm="" disabled={deciding === card.id} onClick={() => dismiss(card)} className={`${ghost} border bd`}>
+                    <button type="button" data-event-dismiss-confirm="" disabled={deciding === card.id} onClick={() => dismiss(card)} className={ghost}>
                       {note.trim() ? t("eventTasks.askAgain") : t("eventTasks.dismissConfirm")}
                     </button>
                   </div>
@@ -343,9 +340,9 @@ export function EventCards({
             </>
           )}
           {!soloLectura && card.status === "accepted" && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="nc-need-actions">
               {has(card, "blocked") && !lookingAgain.has(card.id) && (
-                <button type="button" data-event-look-again="" disabled={deciding === card.id} onClick={() => void press(card, { action: "look_again" })} className={`${ghost} border bd`}>
+                <button type="button" data-event-look-again="" disabled={deciding === card.id} onClick={() => void press(card, { action: "look_again" })} className={ghost}>
                   {t("eventTasks.lookAgain")}
                 </button>
               )}
@@ -361,33 +358,32 @@ export function EventCards({
         </Card>
       ))}
       {decided.length > 0 && (
-        <details data-event-earlier="" open={decided.some((c) => c.id === highlight) || undefined} className="text-[12px]">
+        <details data-event-earlier="" open={decided.some((c) => c.id === highlight) || undefined} className="text-[13px]">
           <summary className="cursor-pointer select-none px-1 fg-faint hover:fg">{`${t("eventTasks.earlier")} (${decided.length})`}</summary>
-          <div className="mt-1.5 flex flex-col gap-1.5">
+          <div className="mt-1 flex flex-col px-1">
             {decided.map((card) => (
-              <Card key={card.id} card={card} highlight={highlight === card.id}>
+              <Card key={card.id} card={card} highlight={highlight === card.id} quiet>
                 <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] fg-faint">{card.taskTitle}</span>
-                    <b className="block truncate font-semibold fg">{card.title}</b>
-                  </div>
+                  <p className="min-w-0 flex-1 truncate text-[13.5px] fg-faint">
+                    <span className="fg-muted">{card.title}</span> · {card.taskTitle}
+                  </p>
                   {card.status === "accepted" && card.acceptedRowId ? (
                     <button
                       type="button"
                       data-event-done=""
                       onClick={() => openRow(card.acceptedRowId!)}
-                      className="shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--nc-accent-text)] hover:bg-side"
+                      className="nc-link shrink-0 text-[13px] fg-muted max-md:min-h-[34px]"
                     >
                       {stateOf(card)}
                     </button>
                   ) : (
-                    <span className="shrink-0 text-[11.5px] fg-muted">{stateOf(card)}</span>
+                    <span className="shrink-0 text-[13px] fg-muted">{stateOf(card)}</span>
                   )}
                 </div>
                 {/* What each did; a project action's «Hecho» is the card's own state already. */}
                 {card.status === "accepted" && (card.actions ?? []).map((rec, i) => (rec.action.kind === "project" ? null : <StateLine key={i} rec={rec} t={t} />))}
-                {card.dismissNote ? <p className="mt-1 text-[11.5px] fg-muted">{t("eventTasks.yourNote", { note: card.dismissNote })}</p> : null}
-                {card.lookedAgain ? <p data-event-looked-again="" className="mt-1 text-[11.5px] fg">{t("eventTasks.lookedAgain", { answer: card.lookedAgain })}</p> : null}
+                {card.dismissNote ? <p className="mt-1 text-[13px] fg-muted">{t("eventTasks.yourNote", { note: card.dismissNote })}</p> : null}
+                {card.lookedAgain ? <p data-event-looked-again="" className="mt-1 text-[13px] fg">{t("eventTasks.lookedAgain", { answer: card.lookedAgain })}</p> : null}
               </Card>
             ))}
           </div>

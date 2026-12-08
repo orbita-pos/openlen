@@ -333,6 +333,9 @@
       "after": "変更後",
       "drag": "ドラッグして比べる"
     },
+    "sources": {
+      "count": "情報源 {count} 件"
+    },
     "close": {
       "applied": "適用済み",
       "appliedEdits": "適用済み · {count, plural, other {# 件の編集}}",

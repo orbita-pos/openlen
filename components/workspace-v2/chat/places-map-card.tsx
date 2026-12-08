@@ -13,7 +13,7 @@ import type { PlacesMapCardData } from "@/lib/places/types";
 
 const PlacesMapCanvas = dynamic(() => import("./places-map-canvas"), {
   ssr: false,
-  loading: () => <div className="h-[260px] w-full animate-pulse bg-zinc-900/40" />,
+  loading: () => <div className="h-[260px] w-full animate-pulse bg-[color:var(--nc-soft)]" />,
 });
 
 function LocationPromptBanner({
@@ -51,31 +51,31 @@ function LocationPromptBanner({
   if (dismissed) return null;
 
   return (
-    <div className="mt-2 rounded-xl border bd bg-elev px-3.5 py-3" data-places-location-banner="">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium fg">{t("placesMap.shareTitle")}</p>
-          <p className="mt-0.5 text-[12px] fg-muted">{t("placesMap.shareHint")}</p>
+    <div className="nc-need mt-2" data-places-location-banner="">
+      <div>
+        <div>
+          <p className="nc-need-title">{t("placesMap.shareTitle")}</p>
+          <p className="nc-need-sub">{t("placesMap.shareHint")}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="nc-need-actions">
           <button
             type="button"
             disabled={busy}
             onClick={share}
-            className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50"
+            className="nc-btn nc-btn-primary order-last"
           >
             {t("placesMap.shareLocation")}
           </button>
           <button
             type="button"
             onClick={() => setDismissed(true)}
-            className="rounded-lg border bd px-2.5 py-1.5 text-[12px] fg-muted hover:fg"
+            className="nc-btn"
           >
             {t("placesMap.notNow")}
           </button>
         </div>
       </div>
-      {denied ? <p className="mt-1.5 text-[12px] text-amber-500">{t("placesMap.locationDenied")}</p> : null}
+      {denied ? <p className="nc-state mt-3">{t("placesMap.locationDenied")}</p> : null}
     </div>
   );
 }
@@ -104,9 +104,11 @@ function SinglePlacesMapCard({
   if (data.places.length === 0) return null;
 
   return (
-    <div className="mt-2.5 overflow-hidden rounded-xl border bd bg-elev" data-places-map-card="">
-      <PlacesMapCanvas places={data.places} selectedId={selectedId} onSelect={handleSelect} />
-      <div className="flex gap-2.5 overflow-x-auto p-2.5 [scrollbar-width:thin]" data-places-carousel="">
+    <div className="mt-2" data-places-map-card="">
+      <div className="overflow-hidden rounded-[18px]">
+        <PlacesMapCanvas places={data.places} selectedId={selectedId} onSelect={handleSelect} />
+      </div>
+      <div className="mt-2 flex gap-1.5 overflow-x-auto p-0.5 pb-1.5 [scrollbar-width:thin]" data-places-carousel="">
         {data.places.map((p) => {
           const active = p.id === selectedId;
           const showThumb = Boolean(p.thumbnailUrl) && !brokenThumbs[p.id];
@@ -127,8 +129,8 @@ function SinglePlacesMapCard({
                 }
               }}
               data-place-card={p.id}
-              className={`flex w-[228px] shrink-0 cursor-pointer gap-2.5 rounded-lg border p-2 text-left transition-colors ${
-                active ? "border-[var(--accent)] bg-app" : "bd bg-app/60 hover:bg-hover"
+              className={`flex w-[228px] shrink-0 cursor-pointer gap-2.5 rounded-[14px] p-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)] ${
+                active ? "bg-[color:var(--nc-soft-2)]" : "hover:bg-[color:var(--nc-soft)]"
               }`}
             >
               {showThumb ? (
@@ -138,19 +140,19 @@ function SinglePlacesMapCard({
                   referrerPolicy="no-referrer"
                   loading="lazy"
                   onError={() => setBrokenThumbs((prev) => ({ ...prev, [p.id]: true }))}
-                  className="h-14 w-14 shrink-0 rounded-md object-cover bg-zinc-800"
+                  className="h-14 w-14 shrink-0 rounded-[11px] bg-[color:var(--nc-soft)] object-cover"
                 />
               ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border bd bg-elev fg-muted">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[11px] bg-[color:var(--nc-soft)] fg-muted">
                   <MapPin className="h-5 w-5" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[12.5px] font-semibold fg">{p.name}</p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] fg-muted">
+                <p className="truncate text-[14px] font-medium fg">{p.name}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12.5px] fg-muted">
                   {p.rating !== undefined ? (
                     <span className="inline-flex items-center gap-0.5 font-medium fg">
-                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                      <Star className="h-3 w-3 fill-current nc-warn" />
                       {p.rating.toFixed(1)}
                       {p.ratingCount ? <span className="fg-faint">({p.ratingCount})</span> : null}
                     </span>
@@ -159,11 +161,11 @@ function SinglePlacesMapCard({
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   {p.openState === "open" ? (
-                    <span className="text-[11px] font-medium text-emerald-500">{t("placesMap.open")}</span>
+                    <span className="text-[12.5px] nc-ok">{t("placesMap.open")}</span>
                   ) : p.openState === "closed" ? (
-                    <span className="text-[11px] font-medium text-rose-500">{t("placesMap.closed")}</span>
+                    <span className="text-[12.5px] nc-bad">{t("placesMap.closed")}</span>
                   ) : p.address ? (
-                    <span className="truncate text-[11px] fg-faint">{p.address}</span>
+                    <span className="truncate text-[12.5px] fg-faint">{p.address}</span>
                   ) : (
                     <span />
                   )}
@@ -172,7 +174,7 @@ function SinglePlacesMapCard({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[var(--accent)] hover:underline"
+                    className="nc-link inline-flex shrink-0 items-center gap-0.5 text-[12.5px] fg-muted"
                   >
                     {t("placesMap.openInMaps")}
                     <ExternalLink className="h-2.5 w-2.5" />

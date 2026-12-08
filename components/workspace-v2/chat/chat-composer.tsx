@@ -251,12 +251,12 @@ export function ChatComposer({
         className={
           compacta
             ? "nc-composer nc-composer-compacta relative flex flex-wrap items-center gap-x-[3px] px-1.5 py-1.5"
-            : "nc-composer relative rounded-[16px] border bd-strong bg-elev px-3 pb-[7px] pt-2 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition"
+            : "nc-composer nc-composer-box relative rounded-[26px] bg-elev px-3 pb-2.5 pt-3 transition-shadow"
         }
       >
         {secretoPendiente && secretGuard && (
-          <div role="alert" className="mb-1.5 flex basis-full flex-wrap items-center gap-2 rounded-[10px] border bd bg-app px-2.5 py-1.5 text-[12px] fg">
-            <KeyRound size={13} className="shrink-0 text-amber-600" />
+          <div role="alert" className="nc-soft mb-2 flex basis-full flex-wrap items-center gap-2 px-3 py-2 text-[13px] fg">
+            <KeyRound size={15} className="nc-warn shrink-0" />
             <span className="min-w-0 flex-1">{t("functionSecrets.composerFound")}</span>
             <button
               type="button"
@@ -264,7 +264,7 @@ export function ChatComposer({
                 secretGuard.onSaveAsSecret(secretoPendiente);
                 setSecretoPendiente(null);
               }}
-              className="h-6 rounded-md bg-[var(--accent-strong)] px-2 text-[11.5px] font-medium text-white"
+              className="nc-btn nc-btn-sm nc-btn-primary"
             >
               {t("functionSecrets.saveAsSecret")}
             </button>
@@ -274,7 +274,7 @@ export function ChatComposer({
                 setSecretoPendiente(null);
                 onSubmit();
               }}
-              className="h-6 rounded-md px-2 text-[11.5px] font-medium fg-faint hover:bg-hover hover:fg"
+              className="nc-btn nc-btn-sm"
             >
               {t("functionSecrets.sendAnyway")}
             </button>
@@ -289,7 +289,7 @@ export function ChatComposer({
                 {...(onRemoveQuote ? { onRemove: () => onRemoveQuote(q.id) } : {})}
                 removeLabel={t("composer.removeQuote")}
               >
-                <Quote size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <Quote size={12} className="shrink-0 fg-muted" />
                 <span data-quote-chip="" className="min-w-0 max-w-[220px] truncate fg-muted">
                   {q.text.replace(/\s+/g, " ")}
                 </span>
@@ -300,7 +300,7 @@ export function ChatComposer({
                 elige al mandar, como el modo y el esfuerzo). */}
             {planMode && onTogglePlan && (
               <Chip title={t("newChat.plan.optionHint")} onRemove={busy ? undefined : onTogglePlan} removeLabel={t("newChat.plan.chipOff")}>
-                <ListChecks size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <ListChecks size={12} className="shrink-0 fg-muted" />
                 <b className="shrink-0 font-semibold">{t("newChat.plan.chip")}</b>
               </Chip>
             )}
@@ -308,13 +308,13 @@ export function ChatComposer({
                 lo que mandes es el objetivo, y Len sigue solo hasta terminarlo. */}
             {goalChip && onToggleGoal && (
               <Chip title={t("newChat.goal.optionHint")} onRemove={busy ? undefined : onToggleGoal} removeLabel={t("newChat.goal.chipOff")}>
-                <Flag size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <Flag size={12} className="shrink-0 fg-muted" />
                 <b className="shrink-0 font-semibold">{t("newChat.goal.chip")}</b>
               </Chip>
             )}
             {comments.map((c) => (
               <Chip key={c.id} title={c.texto} onRemove={() => onRemoveComment(c.id)} removeLabel={t("comentarios.quitar")}>
-                <MessageSquare size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <MessageSquare size={12} className="shrink-0 fg-muted" />
                 <b className="shrink-0 font-mono text-[11px] font-semibold">
                   {c.ruta.replace(/^\/+/, "")}:{c.linea}
                 </b>
@@ -323,7 +323,7 @@ export function ChatComposer({
             ))}
             {scopedSelection && (
               <Chip onRemove={onClearScope} removeLabel={t("composer.clearScope")}>
-                <Crosshair size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <Crosshair size={12} className="shrink-0 fg-muted" />
                 <b className="shrink-0 font-semibold">{t("composer.scoped")}</b>
                 <span className="min-w-0 truncate font-mono text-[11px]">{scopedSelection.hint}</span>
               </Chip>
@@ -339,9 +339,9 @@ export function ChatComposer({
             {attachedFiles.map((f) => (
               <Chip key={f.url} title={f.name} {...(onRemoveFile ? { onRemove: () => onRemoveFile(f.url) } : {})} removeLabel={t("composer.removeFile")}>
                 {isVideoFile(f) ? (
-                  <Film size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                  <Film size={12} className="shrink-0 fg-muted" />
                 ) : (
-                  <FileText size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+                  <FileText size={12} className="shrink-0 fg-muted" />
                 )}
                 <b className="shrink-0 font-semibold">{kindOf(f).toUpperCase()}</b>
                 <span className="min-w-0 max-w-[200px] truncate">{f.name}</span>
@@ -350,7 +350,7 @@ export function ChatComposer({
             {pendingUploads.map((u) => (
               <Chip key={u.id} title={u.name} {...(onCancelUpload ? { onRemove: () => onCancelUpload(u.id) } : {})} removeLabel={t("composer.cancelUpload")}>
                 <span role="status" className="inline-flex min-w-0 items-center gap-1.5">
-                  <Loader size={12} className="shrink-0 animate-spin text-[var(--nc-accent-text)] motion-reduce:animate-none" aria-label={t("composer.uploading")} />
+                  <Loader size={12} className="shrink-0 animate-spin fg-muted motion-reduce:animate-none" aria-label={t("composer.uploading")} />
                   <span className="min-w-0 max-w-[200px] truncate">{u.name}</span>
                 </span>
               </Chip>
@@ -402,7 +402,7 @@ export function ChatComposer({
           // escribe, se encienden los colores sin desmontarla ni quitarle el foco.
           // Lo mismo al escribir una URL, que se pinta de azul (como la caja de Claude).
           return (
-            <div className={compacta ? "order-2 min-w-0 flex-1 pt-[7px]" : "mt-0.5"}>
+            <div className={compacta ? "order-2 min-w-0 flex-1 pt-[7px]" : "px-1.5"}>
               {(mention.menu ?? arroba.menu ?? barra.menu) && <div className="absolute bottom-full left-0 right-0 z-20 mb-1.5">{mention.menu ?? arroba.menu ?? barra.menu}</div>}
               <CajaConMenciones
                 {...caja}
@@ -411,13 +411,13 @@ export function ChatComposer({
                 etiquetas={mention.labels}
                 gente={mencionables?.gente ?? NADIE}
                 colorDe={mencionables?.colorDe ?? SIN_COLOR}
-                medida="text-[14px] leading-normal"
+                medida={compacta ? "text-[14px] leading-normal" : "text-[15px] leading-normal"}
                 className="outline-none placeholder:fg-faint nice-scroll"
               />
             </div>
           );
         })()}
-        <div className={compacta ? "contents" : "mt-0.5 flex items-center gap-[3px]"}>
+        <div className={compacta ? "contents" : "mt-1 flex items-center gap-1"}>
           <div className="relative order-1" ref={plus.refContenedor} onKeyDown={plus.alPulsarTecla}>
             <button
               type="button"
@@ -428,17 +428,17 @@ export function ChatComposer({
               aria-expanded={plusOpen}
               onClick={() => setPlusOpen((x) => !x)}
               disabled={busy}
-              className={`grid h-[30px] w-[30px] place-items-center rounded-[9px] transition disabled:opacity-40 ${
-                attachedImage || scopedSelection ? "text-[var(--nc-accent-text)]" : "fg-muted"
-              } hover:bg-side hover:fg`}
+              className={`grid place-items-center rounded-full transition disabled:opacity-40 ${compacta ? "h-[30px] w-[30px]" : "h-9 w-9"} ${
+                attachedImage || scopedSelection ? "fg" : "fg-muted"
+              } hover:bg-hover hover:fg`}
             >
-              <Plus size={16} className={`transition-transform duration-200 ${plusOpen ? "rotate-45" : ""}`} />
+              <Plus size={compacta ? 16 : 19} className={`transition-transform duration-200 ${plusOpen ? "rotate-45" : ""}`} />
             </button>
             {plusOpen && (
               <div
                 role="menu"
                 aria-label={t("newChat.composer.plus")}
-                className="nc-card-in absolute bottom-[calc(100%+8px)] left-0 z-20 w-[290px] rounded-[14px] border bd-strong bg-elev p-1.5 shadow-[0_18px_40px_-12px_rgb(20_10_5/0.35)]"
+                className="nc-pop nc-card-in absolute bottom-[calc(100%+8px)] left-0 z-20 w-[290px] max-w-[calc(100vw-3rem)]"
               >
                 <PlusOption
                   icon={<ImageIcon size={15} />}
@@ -515,9 +515,9 @@ export function ChatComposer({
               aria-pressed={sectionSelectMode}
               onClick={() => onToggleSectionSelect(!sectionSelectMode)}
               disabled={busy}
-              className={`order-3 inline-flex h-[30px] items-center gap-1 rounded-[9px] transition hover:bg-side disabled:opacity-40 ${
-                compacta ? "w-[30px] justify-center" : "px-2 text-[12.5px] font-medium"
-              } ${sectionSelectMode ? "bg-side text-[var(--nc-accent-text)]" : "fg-muted hover:fg"}`}
+              className={`order-3 inline-flex h-[30px] items-center gap-1.5 rounded-full transition hover:bg-hover disabled:opacity-40 ${
+                compacta ? "w-[30px] justify-center" : "px-2 text-[13px]"
+              } ${sectionSelectMode ? "bg-hover fg" : "fg-muted hover:fg"}`}
             >
               <Crosshair size={16} />
               {/* Its name on it, not only in the tooltip (spec local 2026-10-27); the
@@ -525,7 +525,7 @@ export function ChatComposer({
               {!compacta && <span>{t("composer.pointLabel")}</span>}
             </button>
           )}
-          <div className="order-3 ml-auto flex items-center gap-1.5">
+          <div className="order-3 ml-auto flex min-w-0 items-center gap-0.5">
             {onModeChange && (
               <ModePicker
                 mode={mode}
@@ -567,23 +567,23 @@ export function ChatComposer({
             disabled={(!busy && !hasContent) || (bloqueado && typed) || (uploading && typed)}
             aria-label={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
             title={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
-            className={`order-4 ml-1 flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] text-white transition hover:-translate-y-px disabled:translate-y-0 disabled:cursor-default ${
+            className={`order-4 ml-1 flex shrink-0 items-center justify-center gap-1.5 rounded-full transition active:scale-95 disabled:cursor-default disabled:active:scale-100 motion-reduce:active:scale-100 ${
+              compacta ? "h-8 min-w-8" : "h-9 min-w-9"
+            } ${
               bloqueado && typed
-                ? "bg-[var(--border-strong)]"
+                ? "bg-[var(--nc-soft-2)] fg-faint"
                 : busy && typed && !sendOverrideLabel
-                ? "bg-[var(--accent-strong)] px-2.5 text-[12.5px] font-semibold"
-                : busy && !(typed && sendOverrideLabel)
-                  ? "bg-[var(--fg)] !text-[var(--bg)]"
-                  : hasContent
-                    ? "bg-[var(--accent-strong)]"
-                    : "bg-[var(--border-strong)]"
+                  ? "bg-[var(--fg)] px-3 text-[13px] font-medium text-[color:var(--bg-elev)]"
+                  : busy || hasContent
+                    ? "bg-[var(--fg)] text-[color:var(--bg-elev)]"
+                    : "bg-[var(--nc-soft-2)] fg-faint"
             }`}
           >
             {busy && !typed ? (
               <Square size={12} className="fill-current" />
             ) : (
               <>
-                <ArrowUp size={16} />
+                <ArrowUp size={18} />
                 {busy && !sendOverrideLabel && <span>{t("composer.steer")}</span>}
               </>
             )}
@@ -591,7 +591,7 @@ export function ChatComposer({
         </div>
       </div>
       {debajo}
-      {!compacta && <p className="mb-[-4px] mt-[7px] text-center text-[11px] fg-faint">{disclaimer ?? t(esJuego ? "newChat.composer.disclaimerGame" : esApp ? "newChat.composer.disclaimerApp" : "newChat.composer.disclaimer")}</p>}
+      {!compacta && <p className="mb-[-2px] mt-2 text-center text-[12px] fg-faint">{disclaimer ?? t(esJuego ? "newChat.composer.disclaimerGame" : esApp ? "newChat.composer.disclaimerApp" : "newChat.composer.disclaimer")}</p>}
     </div>
   );
 }
@@ -610,7 +610,7 @@ function Chip({
   return (
     <span
       title={title}
-      className="nc-pop inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[color:color-mix(in_oklab,var(--accent)_30%,transparent)] bg-accent-soft py-[3px] pl-[7px] pr-1 text-[11.5px] fg"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-[10px] bg-[var(--nc-soft)] py-1 pl-2.5 pr-1 text-[12.5px] fg"
     >
       {children}
       {onRemove && (
@@ -618,7 +618,7 @@ function Chip({
           type="button"
           onClick={onRemove}
           aria-label={removeLabel}
-          className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] fg-muted hover:bg-[color-mix(in_oklab,var(--accent)_15%,transparent)] hover:fg"
+          className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full fg-muted hover:bg-[var(--nc-soft-2)] hover:fg"
         >
           <X size={10} />
         </button>
@@ -650,16 +650,16 @@ function PlusOption({
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
-      className="nc-up flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left hover:bg-side disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+      className="nc-pop-row disabled:cursor-default disabled:opacity-50"
     >
-      <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-[var(--nc-accent-text)]">
+      <span className="grid w-6 shrink-0 place-items-center fg-muted">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[13px] font-semibold">{title}</b>
-        <small className="block text-[11.5px] leading-snug fg-muted">{hint}</small>
+        <b className="block text-[14px] font-medium">{title}</b>
+        <small className="block text-[12.5px] leading-snug fg-muted">{hint}</small>
       </span>
-      {on && <span className="shrink-0 text-[11px] font-semibold text-[var(--nc-accent-text)]">{onLabel}</span>}
+      {on && <span className="shrink-0 text-[12px] font-medium fg">{onLabel}</span>}
     </button>
   );
 }

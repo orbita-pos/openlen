@@ -15,11 +15,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Clock, RotateCcw, Sparkles, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronDown, Copy, RotateCcw } from "lucide-react";
 
 import { CENTICREDITOS_POR_CREDITO } from "@/lib/credits-client";
 import { duracionLegible } from "@/lib/workspace-v2/proceso-del-turno";
 import type { FeedbackReason, TurnFeedback } from "@/lib/chat/feedback-reasons";
+import type { WebSource } from "@/lib/agent/web/sources";
+import { LogoStack, SourceRows } from "./sources";
 import { avisoDelTurno } from "../panels/turno-cerrado";
 import { ofreceDeshacer, planDeUndo, textoDelFallo, type FalloDeUndo } from "../panels/undo-turn";
 import { isLenWatchOrigin } from "@/lib/projects/types";
@@ -35,6 +37,8 @@ export function creditsIn(locale: string, centicredits: number): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(centicredits / CENTICREDITOS_POR_CREDITO);
 }
 
+const NO_SOURCES: readonly WebSource[] = [];
+
 export function TurnClose({
   turn,
   currentPage,
@@ -45,7 +49,16 @@ export function TurnClose({
   onClearRate,
   esApp = false,
   noPage = false,
+  when,
+  copyText = "",
+  sources = NO_SOURCES,
 }: {
+  /** When it was («hace 2 min»): the turn has no header to say it. */
+  when?: string;
+  /** What «Copy» copies: Len's words. */
+  copyText?: string;
+  /** The pages he looked at. */
+  sources?: readonly WebSource[];
   turn: DesignTurn;
   currentPage: string | null;
   vote: TurnFeedback | undefined;
@@ -64,6 +77,8 @@ export function TurnClose({
   const tAgent = useTranslations("wsPage.agent");
   const locale = useLocale();
   const [form, setForm] = useState(false);
+  const [showSources, setShowSources] = useState(false);
+  const [copied, setCopied] = useState(false);
   // Lo que se dice junto a los pulgares: «Gracias» cuando el servidor guardó el
   // voto, y que no se pudo cuando no (antes decía «Gracias» aunque el guardado
   // fallara, y el voto volvía atrás en silencio).
@@ -77,12 +92,13 @@ export function TurnClose({
 
   if (turn.status === "error") {
     return (
-      <div className="nc-notice-bad nc-up flex items-start gap-2 rounded-[9px] px-2.5 py-1.5 text-[12px] leading-snug">
-        <X size={14} className="mt-px shrink-0" />
-        <span className="min-w-0 flex-1 break-words">{turn.errorText ?? t("errors.generic")}</span>
-        <button type="button" onClick={() => onRetry(turn)} className="shrink-0 font-semibold underline">
-          {t("error.retry")}
-        </button>
+      <div className="nc-state nc-up" data-tone="bad">
+        <span className="min-w-0 flex-1 break-words">
+          {turn.errorText ?? t("errors.generic")}{" "}
+          <button type="button" onClick={() => onRetry(turn)} className="nc-link whitespace-nowrap">
+            {t("error.retry")}
+          </button>
+        </span>
       </div>
     );
   }
@@ -93,6 +109,7 @@ export function TurnClose({
       ? turn.appliedAt - turn.startedAt
       : null);
   const stats = [
+    when ?? null,
     durationMs !== null ? duracionLegible(durationMs, locale) : null,
     typeof turn.centicredits === "number"
       ? t("newChat.close.credits", { credits: creditsIn(locale, turn.centicredits) })
@@ -136,55 +153,79 @@ export function TurnClose({
 
   return (
     <div className="space-y-1.5">
-      <div className="nc-up flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        {showLabel && <span className="inline-flex items-center gap-1.5 rounded-lg border bd bg-elev px-2 py-[3px] text-[11.5px] fg-muted">
-          {turn.status === "reverted" ? (
-            <>
-              <RotateCcw size={12} className="text-[var(--accent)]" />
-              {t("reverted")}
-            </>
-          ) : turn.noDocChange ? (
-            t(esApp ? "noChange.labelApp" : "noChange.label")
-          ) : (
-            <>
-              <Sparkles size={12} className="text-[var(--accent)]" />
-              {edits > 0 ? t("newChat.close.appliedEdits", { count: edits }) : t("newChat.close.applied")}
-              {onUndo && !enUnWorktree && ofreceDeshacer(plan) && (
-                <button
-                  type="button"
-                  onClick={() => onUndo(turn)}
-                  disabled={turn.undoEnCurso === true}
-                  className="font-semibold text-[var(--nc-accent-text)] hover:underline disabled:opacity-50 disabled:no-underline"
-                >
-                  {turn.undoEnCurso ? t("applied.undoing") : t("applied.undo")}
-                </button>
-              )}
-            </>
-          )}
-        </span>}
-        {stats.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] tabular-nums fg-faint">
-            <Clock size={12} />
-            {stats.join(" · ")}
+      <div className="nc-up -ml-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 text-[12.5px] fg-faint">
+        {sources.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={showSources}
+            onClick={() => setShowSources((x) => !x)}
+            className="nc-btn nc-btn-sm ml-1.5 mr-1 !pl-2"
+            data-turn-sources=""
+          >
+            <LogoStack sources={sources} max={3} size={16} />
+            {t("newChat.sources.count", { count: sources.length })}
+            <ChevronDown size={13} className={`transition-transform motion-reduce:transition-none ${showSources ? "rotate-180" : ""}`} />
+          </button>
+        )}
+        {copyText.trim() !== "" && (
+          <button
+            type="button"
+            aria-label={t(copied ? "sideQuestion.copied" : "sideQuestion.copy")}
+            title={t(copied ? "sideQuestion.copied" : "sideQuestion.copy")}
+            onClick={() => {
+              void navigator.clipboard?.writeText(copyText).then(
+                () => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1600);
+                },
+                () => {},
+              );
+            }}
+            className="nc-icon-btn"
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+        )}
+        <FeedbackButtons vote={vote} onUp={up} onDown={down} />
+        {turn.status === "applied" && !turn.noDocChange && onUndo && !enUnWorktree && ofreceDeshacer(plan) && (
+          <button
+            type="button"
+            onClick={() => onUndo(turn)}
+            disabled={turn.undoEnCurso === true}
+            className="nc-btn nc-btn-sm !bg-transparent !px-2 fg-muted hover:!bg-[var(--nc-soft)]"
+          >
+            <RotateCcw size={14} />
+            {turn.undoEnCurso ? t("applied.undoing") : t("applied.undo")}
+          </button>
+        )}
+        {showLabel && (
+          <span className="px-1.5">
+            {turn.status === "reverted"
+              ? t("reverted")
+              : turn.noDocChange
+                ? t(esApp ? "noChange.labelApp" : "noChange.label")
+                : edits > 0
+                  ? t("newChat.close.appliedEdits", { count: edits })
+                  : t("newChat.close.applied")}
           </span>
         )}
+        {stats.length > 0 && <span className="nc-fb px-0.5 tabular-nums">{stats.join(" · ")}</span>}
         {typeof turn.compactedTokens === "number" && (
           // A11 · como el «Compacted» de Claude Code: aquí se resumió la
           // conversación. Es para quien lee el chat; el modelo nunca lo ve.
-          <span className="text-[11.5px] tabular-nums fg-faint" data-compacted="">
+          <span className="px-1.5 tabular-nums" data-compacted="">
             {t("newChat.close.compacted", { tokens: new Intl.NumberFormat(locale).format(turn.compactedTokens) })}
           </span>
         )}
-        {said === "thanks" && <span className="text-[11.5px] fg-faint">{t("newChat.feedback.thanks")}</span>}
-        {said === "failed" && <span className="text-[11.5px] nc-bad">{t("newChat.feedback.failed")}</span>}
-        <FeedbackButtons vote={vote} onUp={up} onDown={down} />
+        {said === "thanks" && <span className="px-1.5">{t("newChat.feedback.thanks")}</span>}
+        {said === "failed" && <span className="px-1.5 nc-bad">{t("newChat.feedback.failed")}</span>}
       </div>
+      {showSources && <SourceRows sources={sources} />}
       {plan?.kind === "imposible" && plan.motivo === "otra-pagina" && (
-        <p className="text-[11.5px] leading-snug fg-faint">{t("applied.otherPage")}</p>
+        <p className="text-[12.5px] leading-snug fg-faint">{t("applied.otherPage")}</p>
       )}
       {notice && (
-        <div className="nc-notice-warn flex items-start gap-2 rounded-[9px] px-2.5 py-1.5 text-[12px] leading-snug">
-          <TriangleAlert size={14} className="mt-px shrink-0" />
+        <div className="nc-state pt-1">
           <span className="min-w-0 flex-1 break-words">{notice}</span>
         </div>
       )}
@@ -192,7 +233,7 @@ export function TurnClose({
       {turn.status === "reverted" && turn.noSeDeshizo && turn.noSeDeshizo.length > 0 && (
         // F2: deshecho, pero lo que cambió el turno en la base de datos, la
         // memoria o los ajustes no vuelve con él. Se dice.
-        <p className="text-[11.5px] leading-snug fg-faint">{t("undo.notUndone", { rutas: turn.noSeDeshizo.join(", ") })}</p>
+        <p className="text-[12.5px] leading-snug fg-faint">{t("undo.notUndone", { rutas: turn.noSeDeshizo.join(", ") })}</p>
       )}
       {form && (
         <FeedbackForm
@@ -223,8 +264,7 @@ function UndoFailedNotice({ failure }: { failure: FalloDeUndo }) {
     box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [failure]);
   return (
-    <div ref={box} role="alert" className="nc-notice-bad flex items-start gap-2 rounded-[9px] px-2.5 py-1.5 text-[12px] leading-snug">
-      <X size={14} className="mt-px shrink-0" />
+    <div ref={box} role="alert" className="nc-state pt-1" data-tone="bad">
       <span className="min-w-0 flex-1 break-words">
         {t(textoDelFallo(failure).clave, textoDelFallo(failure).valores)}
       </span>

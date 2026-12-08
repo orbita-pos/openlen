@@ -23,18 +23,18 @@ export function FeedbackButtons({
 }) {
   const t = useTranslations("panelsChat");
   const base =
-    "grid h-[26px] w-[26px] place-items-center rounded-[7px] fg-faint transition hover:bg-[color-mix(in_oklab,var(--fg)_7%,transparent)] hover:fg";
+    "nc-icon-btn";
   return (
-    <span className="nc-fb ml-auto inline-flex items-center gap-px" data-voted={vote ? "true" : "false"}>
+    <span className="nc-fb inline-flex items-center" data-voted={vote ? "true" : "false"}>
       <button
         type="button"
         onClick={onUp}
         aria-pressed={vote?.rating === "up"}
         aria-label={t("newChat.feedback.up")}
         title={t("newChat.feedback.up")}
-        className={`${base} ${vote?.rating === "up" ? "!text-[var(--nc-accent-text)]" : ""}`}
+        className={`${base} ${vote?.rating === "up" ? "!text-[color:var(--fg)]" : ""}`}
       >
-        <ThumbsUp size={14} className={vote?.rating === "up" ? "nc-pop fill-[color-mix(in_oklab,var(--accent)_24%,transparent)]" : ""} />
+        <ThumbsUp size={15} className={vote?.rating === "up" ? "nc-pop-in fill-[color-mix(in_oklab,var(--fg)_18%,transparent)]" : ""} />
       </button>
       <button
         type="button"
@@ -42,9 +42,9 @@ export function FeedbackButtons({
         aria-pressed={vote?.rating === "down"}
         aria-label={t("newChat.feedback.down")}
         title={t("newChat.feedback.down")}
-        className={`${base} ${vote?.rating === "down" ? "!text-[var(--nc-accent-text)]" : ""}`}
+        className={`${base} ${vote?.rating === "down" ? "!text-[color:var(--fg)]" : ""}`}
       >
-        <ThumbsDown size={14} className={vote?.rating === "down" ? "nc-pop fill-[color-mix(in_oklab,var(--accent)_24%,transparent)]" : ""} />
+        <ThumbsDown size={15} className={vote?.rating === "down" ? "nc-pop-in fill-[color-mix(in_oklab,var(--fg)_18%,transparent)]" : ""} />
       </button>
     </span>
   );

@@ -175,6 +175,13 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
     expect(guardada().screenshots).toEqual(screenshots);
   });
 
+  it("the pages Len looked at reach the row, and a malformed one drops without a 400", async () => {
+    const sources = [{ url: "https://es.wikipedia.org/wiki/Pan", title: "Pan" }];
+    const res = await guardar(turno([{ tool: "web_search", status: "done", summary: "pan", sources: [...sources, { url: "javascript:1", title: "x" }, 3] }]));
+    expect(res.status).toBe(200);
+    expect(guardada().sources).toEqual(sources);
+  });
+
   it("a subagent's launch: its run reaches the row, and a malformed one drops without a 400", async () => {
     const res = await guardar(turno([
       { tool: "subagent", status: "done", summary: "Find", subagent: { id: "r1", preset: "Explore" } },

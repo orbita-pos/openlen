@@ -105,6 +105,7 @@ import { SHOW_WIDGET, widgetFrom } from "@/lib/agent/visuals/widget";
 import { cleanVisualContext, VISUAL_STATES_MAX, visualStatesPayload } from "@/lib/agent/visuals/model-context";
 import { deliveredFrom } from "@/lib/agent/skills/present";
 import { screenshotsFrom } from "@/lib/agent/step-screenshots";
+import { sourcesFrom } from "@/lib/agent/web/sources";
 import { createWidgetOffsets } from "@/lib/visuals/widget-offsets";
 import { fusionarConversacion } from "@/lib/chat/fusionar-conversacion";
 import { withServerStatus } from "./server-status";
@@ -1906,6 +1907,8 @@ export function useAgentChat({
                 const delivered = deliveredFrom((payload as { delivered?: unknown } | null)?.delivered);
                 // Inline map and places card (`search_places`, spec local 2026-12-02).
                 const placesMap = placesMapFrom((payload as { placesMap?: unknown } | null)?.placesMap);
+                // The pages he looked at, cleaned.
+                const sources = sourcesFrom((payload as { sources?: unknown } | null)?.sources);
                 // Lo que vio Len: las capturas del paso, limpias.
                 const screenshots = screenshotsFrom((payload as { screenshots?: unknown } | null)?.screenshots);
                 // The run a `subagent` call started: its card follows it (spec local 2026-11-01-subagentes-de-len).
@@ -1952,6 +1955,7 @@ export function useAgentChat({
                     ...(todos ? { todos } : {}),
                     ...(delivered ? { delivered } : {}),
                     ...(placesMap ? { placesMap } : {}),
+                    ...(sources ? { sources } : {}),
                     ...(subagent ? { subagent } : {}),
                     ...(screenshots ? { screenshots } : {}),
                     ...(widget && textOffset !== null ? { widget, textOffset } : {}),

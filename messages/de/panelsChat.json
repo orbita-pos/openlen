@@ -333,6 +333,9 @@
       "after": "Nachher",
       "drag": "Zum Vergleichen ziehen"
     },
+    "sources": {
+      "count": "{count, plural, one {# Quelle} other {# Quellen}}"
+    },
     "close": {
       "applied": "Übernommen",
       "appliedEdits": "Übernommen · {count, plural, one {# Änderung} other {# Änderungen}}",

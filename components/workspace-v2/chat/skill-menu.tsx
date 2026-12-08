@@ -98,9 +98,9 @@ export function useSkillSlash(text: string, setText: (t: string) => void, ref: R
     return false;
   };
   const menu: ReactNode = !open ? null : options.length === 0 ? (
-    <span className="mt-1 block rounded-md border bd bg-app px-2 py-1 text-[11.5px] fg-muted shadow-sm">{t("composer.noSkills")}</span>
+    <span className="nc-pop mt-1 block !px-3 !py-2.5 text-[13.5px] fg-muted">{t("composer.noSkills")}</span>
   ) : (
-    <span ref={listRef} role="listbox" aria-label={t("composer.skills")} className="relative mt-1 block max-h-56 overflow-y-auto rounded-md border bd bg-app shadow-sm nice-scroll">
+    <span ref={listRef} role="listbox" aria-label={t("composer.skills")} className="nc-pop relative mt-1 block max-h-64 overflow-y-auto nice-scroll">
       {options.map((o, i) => (
         <button
           key={o.name}
@@ -111,10 +111,10 @@ export function useSkillSlash(text: string, setText: (t: string) => void, ref: R
             e.preventDefault();
             pick(o.name);
           }}
-          className={`flex w-full items-baseline gap-2 px-2 py-1 text-left text-[11.5px] ${i === chosen ? "bg-hover fg" : "fg-muted"}`}
+          className={`nc-pop-row ${i === chosen ? "bg-[color:var(--nc-soft)]" : ""}`}
         >
-          <span className="shrink-0 font-medium text-accent">/{o.name}</span>
-          <span className="min-w-0 truncate">{menuDescription(o, t)}</span>
+          <span className="shrink-0 font-medium">/{o.name}</span>
+          <span className="min-w-0 truncate fg-muted">{menuDescription(o, t)}</span>
         </button>
       ))}
     </span>

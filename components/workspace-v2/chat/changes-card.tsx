@@ -56,25 +56,19 @@ export function ChangesCard({
   const hidden = changes.length - SHOWN;
 
   return (
-    <div className={`nc-card-in rounded-[14px] border bd bg-elev px-3 py-2.5 ${turn.status === "reverted" ? "opacity-55" : ""}`}>
+    <div className={`nc-list ${turn.status === "reverted" ? "opacity-55" : ""}`}>
       {shown.map((c, i) => (
         <div
           key={`${c.tipo}-${c.indice}-${i}`}
-          className={`nc-up flex items-center gap-2 py-1.5 ${i > 0 ? "border-t bd" : ""}`}
+          className="nc-item nc-up"
         >
           <span
             aria-hidden
-            className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ${
-              c.tipo === "anadida"
-                ? "nc-ok bg-[color-mix(in_oklab,var(--nc-ok)_12%,transparent)]"
-                : c.tipo === "quitada"
-                  ? "nc-bad bg-[color-mix(in_oklab,var(--nc-bad)_10%,transparent)]"
-                  : "bg-accent-soft text-[var(--nc-accent-text)]"
-            }`}
+            className="nc-tile"
           >
-            {c.tipo === "anadida" ? <Plus size={13} /> : c.tipo === "quitada" ? <Minus size={13} /> : <Pencil size={12} />}
+            {c.tipo === "anadida" ? <Plus size={17} /> : c.tipo === "quitada" ? <Minus size={17} /> : <Pencil size={16} />}
           </span>
-          <span id={`${rowId}-${i}`} className="min-w-0 flex-1 truncate text-[12.5px] fg">
+          <span id={`${rowId}-${i}`} className="nc-item-body break-words fg">
             {c.etiqueta ? t(`diff.${c.tipo}`, { que: c.etiqueta }) : t(`diff.${c.tipo}SinNombre`)}
           </span>
           {c.veces > 1 && <span className="shrink-0 tabular-nums text-[11.5px] fg-faint">×{c.veces}</span>}
@@ -83,7 +77,7 @@ export function ChangesCard({
               type="button"
               aria-describedby={`${rowId}-${i}`}
               onClick={() => resaltarController.resaltar(c.ruta ?? c.indice)}
-              className="shrink-0 rounded-md px-1.5 py-1 text-[12.5px] font-semibold text-[var(--nc-accent-text)] hover:bg-accent-soft"
+              className="nc-btn nc-btn-sm shrink-0"
             >
               {t("diff.ver")}
             </button>
@@ -95,7 +89,7 @@ export function ChangesCard({
           type="button"
           onClick={() => setAll((x) => !x)}
           aria-expanded={all}
-          className="mt-0.5 py-1 text-[11.5px] font-medium fg-muted hover:fg"
+          className="py-1.5 text-[13px] fg-muted hover:fg"
         >
           {all ? t("newChat.changes.showLess") : t("newChat.changes.showAll", { count: changes.length })}
         </button>
@@ -105,7 +99,7 @@ export function ChangesCard({
           <button
             type="button"
             onClick={() => setComparing(true)}
-            className="inline-flex items-center gap-1.5 rounded-[9px] border bd-strong px-2.5 py-1 text-[12.5px] hover:border-[color:var(--accent-ring)]"
+            className="nc-btn nc-btn-sm"
           >
             <ArrowLeftRight size={13} />
             {t("newChat.changes.compare")}

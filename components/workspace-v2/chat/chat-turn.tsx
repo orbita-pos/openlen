@@ -35,7 +35,7 @@ import { questionOf, questionsOf } from "./live-status";
 import { asksTheOwner, questionText, type QuestionAnswer, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { QuestionCard, withoutTrailingQuestion } from "./question-card";
 import { StepsCard, visibleSteps } from "./steps-card";
-import { LenFace } from "./len-face";
+import { TurnSources, sourcesOfActions } from "./sources";
 import { TurnClose } from "./turn-close";
 import type { DesignTurn } from "./use-agent-chat";
 import { roundOfTurn } from "./goal-state";
@@ -122,9 +122,9 @@ export function UserMessage({
   if (ronda && ronda.round > 1) {
     return (
       <div className="flex flex-col items-end gap-1.5">
-        <div className="nc-up flex w-full items-center gap-2 text-[11.5px] fg-faint">
+        <div className="nc-up flex w-full items-center gap-2 text-[12.5px] fg-faint">
           <span className="h-px flex-1 bg-[var(--border)]" />
-          <Flag size={11} className="shrink-0 text-[var(--nc-accent-text)]" />
+          <Flag size={11} className="shrink-0" />
           <span className="shrink-0 tabular-nums">{t("newChat.goal.roundLine", { round: ronda.round, max: ronda.maxGoalRounds })}</span>
           <span className="h-px flex-1 bg-[var(--border)]" />
         </div>
@@ -136,13 +136,13 @@ export function UserMessage({
   }
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <div className="nc-up flex items-end justify-end gap-2">
-        <div data-user-bubble="" className="max-w-[84%] whitespace-pre-wrap break-words rounded-[16px_16px_4px_16px] border bd bg-elev px-3 py-2 text-[14px] leading-relaxed fg">
+      <div className="nc-up flex w-full items-end justify-end gap-2">
+        <div data-user-bubble="" className="max-w-[86%] whitespace-pre-wrap break-words rounded-[20px] border border-transparent bg-[var(--nc-bubble)] px-4 py-2.5 text-[15px] leading-[1.5] fg">
           {fotos.length > 0 && (
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11.5px] fg-muted">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] fg-muted">
               {fotos.map((f) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={f.url} src={workspaceSrc(projectId, f.url)} alt="" className="h-9 w-9 rounded-[7px] object-cover" />
+                <img key={f.url} src={workspaceSrc(projectId, f.url)} alt="" className="h-16 w-16 rounded-[12px] object-cover" />
               ))}
               {fotos.length > 1 ? t("turn.imagesSent", { count: fotos.length }) : t("turn.imageSent")}
             </div>
@@ -154,27 +154,27 @@ export function UserMessage({
               href={f.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted hover:fg"
+              className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted hover:fg"
             >
               {isVideoFile(f) ? (
-                <Film size={13} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <Film size={13} className="shrink-0" />
               ) : (
-                <FileText size={13} className="shrink-0 text-[var(--nc-accent-text)]" />
+                <FileText size={13} className="shrink-0" />
               )}
               <span className="min-w-0 truncate">{f.name}</span>
             </a>
           ))}
           {turn.scope && (
-            <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[11.5px] fg-muted">
-              <Crosshair size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[12.5px] fg-muted">
+              <Crosshair size={12} className="shrink-0" />
               <span className="min-w-0 truncate font-mono">{turn.scope.hint}</span>
             </div>
           )}
           {turn.origen && isScheduledOrigin(turn.origen) ? (
             // A SCHEDULED TASK'S RUN (spec local 2026-10-29-tareas-programadas, §7.5): its prompt, as
             // the person's message, with when it ran in the reader's own clock.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-scheduled-turn="">
-              <AlarmClock size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-scheduled-turn="">
+              <AlarmClock size={12} className="shrink-0" />
               <span className="min-w-0 truncate">
                 {t("turn.scheduled", {
                   title: turn.origen.title,
@@ -185,61 +185,61 @@ export function UserMessage({
             </div>
           ) : turn.origen && isLenWatchOrigin(turn.origen) ? (
             // A LEN WATCH TURN (spec local 2026-10-30-len-watch, §5.4): the published site stopped loading.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-len-watch-turn="">
-              <ShieldAlert size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-len-watch-turn="">
+              <ShieldAlert size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.lenWatch")}</span>
             </div>
           ) : turn.origen && isSubagentOrigin(turn.origen) ? (
             // THE SUBAGENTS' RESULTS (spec local 2026-11-01-subagentes-de-len, §4.6): Len was idle when they
             // ended, so their notices started this turn; nobody wrote anything.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-subagents-turn="">
-              <Bot size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-subagents-turn="">
+              <Bot size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.fromSubagents")}</span>
             </div>
           ) : turn.origen && isEventTaskOrigin(turn.origen) ? (
             // «HAZLO» ON AN EVENT TASK'S CARD (spec local 2026-11-03-len-que-avisa, §7.7): the owner approved its
             // proposed action; nobody typed this turn's message.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-event-task-turn="">
-              <Bell size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-event-task-turn="">
+              <Bell size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("eventTasks.cardFrom", { task: turn.origen.title })}</span>
             </div>
           ) : turn.origen && isToolCreationOrigin(turn.origen) ? (
             // «CREAR» ON A TOOL CARD (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): the host turn in the
             // person's tool project that launched the Creator; nobody typed it.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-tool-creation-turn="">
-              <Wrench size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-tool-creation-turn="">
+              <Wrench size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.toolCreation")}</span>
             </div>
           ) : turn.origen && isAssistantRequestOrigin(turn.origen) ? (
             // «LUCÍA, DILE A LEN…» (spec local 2026-11-06-asistente-propio, §4.2): the owner's words, passed on by their
             // own assistant with `ask_len`.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-assistant-request-turn="">
-              <MessageCircleHeart size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-assistant-request-turn="">
+              <MessageCircleHeart size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.fromAssistant", { name: turn.origen.assistantName })}</span>
             </div>
           ) : turn.origen && isLenMessageOrigin(turn.origen) ? (
             // LEN'S MESSAGE TO AN AGENT (spec local 2026-11-21-len-y-el-agente-conversan): the agent's turn it woke, in the
             // agent's own conversation. The row's text is Len's message; the label says from where («De Len · <page>»).
             // An agent's message to Len is the `assistant` origin above (`message: true`), «De <agent>» as ever.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] fg-muted" data-len-message-turn="">
-              <MessageSquareText size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-len-message-turn="">
+              <MessageSquareText size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.fromLen", { project: turn.origen.projectTitle })}</span>
             </div>
           ) : turn.origen && "ruta" in turn.origen && typeof turn.origen.ruta === "string" ? (
             <button
               type="button"
               onClick={() => onAbrirOrigen?.((turn.origen as { ruta: string }).ruta)}
-              className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-left text-[11.5px] fg-muted hover:fg"
+              className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-left text-[12.5px] fg-muted hover:fg"
               data-origen-del-turno=""
             >
-              <AtSign size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
+              <AtSign size={12} className="shrink-0" />
               <span className="min-w-0 truncate">
                 {t("turn.desdeElHilo", { donde: `${turn.origen.ruta.replace(/^\/+/, "")}:${turn.origen.linea}` })}
               </span>
             </button>
           ) : null}
           {ronda && (
-            <div className="mb-1 flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--nc-accent-text)]">
+            <div className="mb-1 flex items-center gap-1.5 text-[12.5px] font-medium">
               <Flag size={12} className="shrink-0" />
               {t("newChat.goal.label")}
             </div>
@@ -250,7 +250,7 @@ export function UserMessage({
             <blockquote
               key={qi}
               data-user-quote=""
-              className="mb-1.5 border-l-2 border-[var(--accent)] pl-2.5 text-[12.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
+              className="mb-1.5 border-l-2 bd-strong pl-2.5 text-[12.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
             >
               {q}
             </blockquote>
@@ -272,14 +272,17 @@ export function UserMessage({
             </span>
           )}
         </div>
-        <span
-          aria-hidden
-          title={turn.autor}
-          className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#FF7E55] to-[#C72E10] text-[10.5px] font-bold text-white"
-          data-autor-del-turno={turn.autor ?? ""}
-        >
-          <AvatarContent avatar={avatar} initial={turn.autor ? inicialDe(turn.autor) : initial} />
-        </span>
+        {/* In a shared project, whose message it is; alone with Len it goes without saying. */}
+        {(turn.autor || gente.length > 1) && (
+          <span
+            aria-hidden
+            title={turn.autor}
+            className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--nc-soft-2)] text-[10.5px] font-semibold fg"
+            data-autor-del-turno={turn.autor ?? ""}
+          >
+            <AvatarContent avatar={avatar} initial={turn.autor ? inicialDe(turn.autor) : initial} />
+          </span>
+        )}
       </div>
       {corrections.map((c, i) => (
         <CorrectionBubble key={i} text={c} />
@@ -291,14 +294,14 @@ export function UserMessage({
 function CorrectionBubble({ text }: { text: string }) {
   const { quotes, rest } = splitLeadingQuotes(text);
   return (
-    <div className="nc-up mr-8 flex max-w-[88%] items-start gap-1.5 rounded-[16px_16px_4px_16px] border border-dashed bd-strong bg-elev px-2.5 py-1.5 text-[12.5px] fg">
-      <CornerDownRight size={13} className="mt-0.5 shrink-0 text-[var(--nc-accent-text)]" />
+    <div className="nc-up flex max-w-[86%] items-start gap-2 rounded-[20px] bg-[var(--nc-soft)] px-4 py-2 text-[14px] fg">
+      <CornerDownRight size={13} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         {quotes.map((q, qi) => (
           <blockquote
             key={qi}
             data-user-quote=""
-            className="mb-1 border-l-2 border-[var(--accent)] pl-2 text-[11.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
+            className="mb-1 border-l-2 bd-strong pl-2 text-[11.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
           >
             {q}
           </blockquote>
@@ -394,6 +397,7 @@ export function LenTurn({
     (path: string) => abrirFicheroDelTurno(projectId, turn.id, path, { cambios: cambiosEnVivo, codigo: abrirEnElCodigo }),
     [projectId, turn.id],
   );
+  const sources = useMemo(() => sourcesOfActions(turn.actions), [turn.actions]);
   const question = questionOf(turn);
   // Alinear con DeepSeek: las preguntas que el dueño DESCARTÓ, asentadas y
   // «canceladas», con el plan a la vista (allí la fila queda en el hilo).
@@ -419,23 +423,13 @@ export function LenTurn({
   if (streaming && !hasSteps && text.length === 0 && !liveQuestions && !(todos && todos.length > 0) && !turn.liveWidget) return null;
 
   return (
-    // `data-chat-row`: an event-task card's «Hecho» goes to the turn it started.
-    <div className="nc-turn nc-up flex flex-col gap-2.5" data-last={isLast} data-chat-row={turn.id}>
-      {/* In her place her figure and her name head the chat: a row repeating them over every answer is noise. Her
-          name stays for whoever does not see the page. */}
-      {speaker ? (
-        <b className="sr-only">{speaker.name}</b>
-      ) : (
-        <div className="flex items-center gap-1.5 text-[12.5px]">
-          <LenFace size={18} className="shrink-0" />
-          <b className="font-semibold">Len</b>
-          <span className="text-[11.5px] fg-faint">{when}</span>
-          {!samePage && (
-            <span className="ml-auto rounded-full border bd px-2 py-px text-[10.5px] fg-faint">
-              {turn.page ? `/${turn.page}` : t("turn.homePage")}
-            </span>
-          )}
-        </div>
+    <TurnSources.Provider value={sources}>
+    {/* `data-chat-row`: an event-task card's «Hecho» goes to the turn it started. */}
+    <div className="nc-turn nc-up flex flex-col gap-3" data-last={isLast} data-chat-row={turn.id}>
+      {/* No name over every answer: on the right it is you, on the left who answers. Screen readers hear it. */}
+      <b className="sr-only">{speaker ? speaker.name : "Len"}</b>
+      {!speaker && !samePage && (
+        <span className="text-[12.5px] fg-faint">{turn.page ? `/${turn.page}` : t("turn.homePage")}</span>
       )}
       {hasSteps && <StepsCard turn={turn} projectId={projectId} onOpenFile={openFile} esApp={esApp} {...(speaker ? { speakerName: speaker.name } : {})} />}
       {/* LOS VISUALES (spec local 2026-10-16): el texto con sus visuales donde los puso Len. */}
@@ -443,7 +437,7 @@ export function LenTurn({
         // What she says is a bubble, as what her owner says is (tokens.css tints the owner's); with an edge, because
         // the light theme's bubble and ground are ~1.1:1. Its time goes under it.
         <div className="flex max-w-[88%] flex-col items-start gap-1 self-start">
-          <div data-her-bubble="" className="rounded-[16px_16px_16px_4px] border bd bg-elev px-3 py-2">
+          <div data-her-bubble="" className="rounded-[20px] border bd bg-elev px-4 py-2.5">
             <LenReply turn={turn} text={text} streaming={streaming} paths={paths} onOpenFile={openFile} {...(onContinue ? { onPrompt: onContinue } : {})} {...(onVisualState ? { onState: onVisualState } : {})} />
           </div>
           <span data-her-time="" className="pl-1 text-[11px] fg-faint">
@@ -529,6 +523,9 @@ export function LenTurn({
         currentPage={currentPage}
         vote={vote}
         onUndo={onUndo}
+        {...(speaker ? {} : { when })}
+        copyText={text}
+        sources={sources}
         onRetry={onRetry}
         onRate={onRate}
         onClearRate={onClearRate}
@@ -536,5 +533,6 @@ export function LenTurn({
         noPage={noPage}
       />
     </div>
+    </TurnSources.Provider>
   );
 }

@@ -15,10 +15,12 @@ import type { Definition, ListItem, Nodes, Paragraph, PhrasingContent, Root, Roo
 
 import { parseLenMarkdown, safeHref, wholeHttpUrl } from "@/lib/chat/markdown-de-len";
 import { isCommonsCopy } from "@/lib/chat/commons-image";
+import { siteHost } from "@/lib/agent/web/sources";
+import { SiteLogo, useIsSource } from "./chat/sources";
 import { PhotoGallery, type GalleryPhoto } from "./chat/photo-gallery";
 import { rutaMencionada } from "@/lib/workspace-v2/abrir-fichero";
 
-const CODE_CLASS = "font-mono text-[11.5px] rounded px-1 border bd";
+const CODE_CLASS = "font-mono text-[0.86em] rounded-[6px] px-1.5 py-0.5 bg-[color-mix(in_oklab,var(--fg)_6%,transparent)]";
 
 /** Un trozo de código del texto de Len; si nombra un fichero del turno, lo abre. */
 function CodigoDeLen({
@@ -36,15 +38,33 @@ function CodigoDeLen({
       type="button"
       onClick={() => onAbrir(ruta)}
       title={ruta}
-      className={`${CODE_CLASS} text-accent hover:underline align-baseline`}
+      className={`${CODE_CLASS} align-baseline underline decoration-[color-mix(in_oklab,currentColor_30%,transparent)] underline-offset-2 hover:decoration-current`}
     >
       {texto}
     </button>
   );
 }
 
+/** A longer text stays a link inside the sentence. */
+const PILL_TEXT = 36;
+/** A link's words, or nothing when it holds more than text. A bare address counts as short. */
+function plainText(nodes: readonly PhrasingContent[]): { text?: string } {
+  if (nodes.some((n) => n.type !== "text")) return {};
+  const text = nodes.map((n) => (n.type === "text" ? n.value : "")).join("");
+  return { text: wholeHttpUrl(text) ? "" : text };
+}
+
 /** Un enlace del chat: se abre en otra pestaña, sin darle a la página de destino acceso a ésta. */
-export function ChatLink({ href, children }: { href: string; children: ReactNode }) {
+export function ChatLink({ href, children, text }: { href: string; children: ReactNode; /** What it says, when plain: a page Len looked at shows as a pill. */ text?: string }) {
+  const isSource = useIsSource(href);
+  if (isSource && text !== undefined && text.length <= PILL_TEXT) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" title={href} className="nc-cite" data-cite="">
+        <SiteLogo url={href} size={15} />
+        <span className="min-w-0 truncate">{wholeHttpUrl(text) || text.trim() === "" ? siteHost(href) : children}</span>
+      </a>
+    );
+  }
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className="text-link underline-offset-2 hover:underline break-all">
       {children}
@@ -60,7 +80,7 @@ interface Pintar {
 }
 
 /** Cada bloque separado del anterior; el primero, pegado. Y sus líneas, las de Len. */
-const BLOQUE = "mt-2 first:mt-0";
+const BLOQUE = "mt-3 first:mt-0";
 const LINEAS = "whitespace-pre-wrap break-words";
 
 function enLinea(nodos: readonly PhrasingContent[], p: Pintar): ReactNode[] {
@@ -86,11 +106,11 @@ function frase(n: PhrasingContent, p: Pintar): ReactNode {
       return <br />;
     case "link": {
       const href = safeHref(n.url);
-      return href ? <ChatLink href={href}>{enLinea(n.children, p)}</ChatLink> : enLinea(n.children, p);
+      return href ? <ChatLink href={href} {...plainText(n.children)}>{enLinea(n.children, p)}</ChatLink> : enLinea(n.children, p);
     }
     case "linkReference": {
       const href = safeHref(p.definiciones.get(n.identifier)?.url);
-      return href ? <ChatLink href={href}>{enLinea(n.children, p)}</ChatLink> : enLinea(n.children, p);
+      return href ? <ChatLink href={href} {...plainText(n.children)}>{enLinea(n.children, p)}</ChatLink> : enLinea(n.children, p);
     }
     case "image":
     case "imageReference": {
@@ -212,7 +232,7 @@ function bloque(n: RootContent, p: Pintar, cola?: ReactNode): ReactNode {
     }
     case "code":
       return (
-        <pre className={`m-0 ${BLOQUE} overflow-x-auto rounded-lg border bd px-3 py-2 font-mono text-[12px] leading-[1.5]`}>
+        <pre className={`m-0 ${BLOQUE} overflow-x-auto rounded-[14px] bg-[color-mix(in_oklab,var(--fg)_5.5%,transparent)] px-3.5 py-3 font-mono text-[12.5px] leading-[1.55]`}>
           <code>{n.value}</code>
         </pre>
       );
@@ -225,7 +245,7 @@ function bloque(n: RootContent, p: Pintar, cola?: ReactNode): ReactNode {
           tag,
           {
             key: j,
-            className: `border bd px-2 py-1 ${tag === "th" ? "font-semibold" : ""}`,
+            className: `border-b bd py-1.5 pr-4 ${tag === "th" ? "font-semibold" : ""}`,
             style: { textAlign: n.align?.[j] ?? "left" },
           },
           enLinea(c.children, p),

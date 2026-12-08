@@ -17,6 +17,7 @@ import type { TodoItem } from "@/lib/agent/todo-list";
 import type { VisualWidget } from "@/lib/agent/visuals/widget";
 import type { DeliveredFile } from "@/lib/agent/skills/present";
 import type { PlacesMapCardData } from "@/lib/places/types";
+import type { WebSource } from "@/lib/agent/web/sources";
 
 export interface AgentAction {
   tool: string;
@@ -111,6 +112,8 @@ export interface AgentAction {
   delivered?: readonly DeliveredFile[];
   /** Inline interactive map and places card (`search_places`, spec local 2026-12-02). */
   placesMap?: PlacesMapCardData;
+  /** The pages `web_search` or `web_fetch` looked at. */
+  sources?: readonly WebSource[];
   /** The run a `subagent` call started (spec local 2026-11-01-subagentes-de-len): its card, not a step. */
   subagent?: SubagentRef;
   /** Lo que vio Len: las URLs de las capturas del paso (`screenshotsFrom`), que la tarjeta de pasos enseña siempre. */

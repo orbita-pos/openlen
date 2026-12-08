@@ -21,6 +21,7 @@
 // The wait for the way back belongs to this card (R2): a new tap and the card going away abort it (`signal`), so nothing
 // keeps polling for a card that isn't there, and a success that comes after the person closed the window still shows
 // (`onLate`).
+import "./new-chat.css";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -157,19 +158,36 @@ export function McpApprovalCardView({ card }: { card: McpApprovalCard }) {
     }
   }
 
+  // Decided: one quiet line, no box. «Connected» names the server; its keys and hosts were read before the tap.
+  if (state.kind === "connected" || state.kind === "oauth-connected" || state.kind === "dismissed") {
+    return (
+      <div className="nc mt-2 text-[14px] leading-relaxed fg-muted" data-mcp-approval={card.server}>
+        <p className="break-words">
+          <span className="fg">{card.suggest ? card.suggest.name : card.server}</span> ·{" "}
+          {state.kind === "connected"
+            ? t("mcpApproval.connected", { tools: state.tools })
+            : state.kind === "oauth-connected"
+              ? t("mcpApproval.oauthConnected")
+              : t("mcpApproval.dismissed")}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-2 rounded-lg border bd bg-elev px-3 py-2.5 text-[13px]" data-mcp-approval={card.server}>
-      <p className="font-semibold fg">
+    <div className="nc mt-2">
+    <div className="nc-need" data-mcp-approval={card.server}>
+      <p className="nc-need-title">
         {card.suggest ? t("mcpApproval.suggestTitle", { name: card.suggest.name, host: card.suggest.host }) : t("mcpApproval.title", { server: card.server, host: card.host })}
       </p>
       {oauth ? (
-        <p className="mt-1 fg-muted" data-mcp-sign-in="">
+        <p className="nc-need-sub" data-mcp-sign-in="">
           {signInLine(oauth)}
         </p>
       ) : null}
       {card.credentials.map((c) => (
-        <div key={c.name} className="mt-1">
-          <p className="fg-muted" data-mcp-sends="">
+        <div key={c.name}>
+          <p className="nc-need-sub" data-mcp-sends="">
             {c.destinationHosts.length > 0
               ? t("mcpApproval.sends", { name: c.name, host: c.destinationHosts.join(", ") })
               : oauth
@@ -177,12 +195,12 @@ export function McpApprovalCardView({ card }: { card: McpApprovalCard }) {
                 : t("mcpApproval.sends", { name: c.name, host: card.host })}
           </p>
           {c.otherHosts.length > 0 ? (
-            <p className="text-[12px] text-red-600" data-mcp-key-warning="">
-              {t("mcpApproval.usedElsewhere", { name: c.name, hosts: c.otherHosts.join(", ") })}
+            <p className="nc-state mt-2 font-semibold" data-tone="bad" data-mcp-key-warning="">
+              <span className="nc-bad min-w-0 break-words">{t("mcpApproval.usedElsewhere", { name: c.name, hosts: c.otherHosts.join(", ") })}</span>
             </p>
           ) : c.firstTime ? (
-            <p className="text-[12px] text-red-600" data-mcp-key-warning="">
-              {t("mcpApproval.firstTime", { name: c.name, host: c.destinationHosts.join(", ") || card.host })}
+            <p className="nc-state mt-2 font-semibold" data-tone="bad" data-mcp-key-warning="">
+              <span className="nc-bad min-w-0 break-words">{t("mcpApproval.firstTime", { name: c.name, host: c.destinationHosts.join(", ") || card.host })}</span>
             </p>
           ) : null}
         </div>
@@ -190,50 +208,50 @@ export function McpApprovalCardView({ card }: { card: McpApprovalCard }) {
       {state.kind === "idle" || state.kind === "connecting" || state.kind === "error" || state.kind === "sign-in-failed" ? (
         <>
           {missing.map((c) => (
-            <label key={c.name} className="mt-2 block text-[12px] fg-muted">
+            <label key={c.name} className="mt-3 block text-[13px] fg-muted">
               {t("mcpApproval.paste", { name: c.name })}
               <input
                 type="password"
                 autoComplete="off"
-                className="mt-1 block w-full rounded-md border bd bg-app px-2 py-1 fg"
+                className="nc-input mt-1.5 block"
                 value={values[c.name] ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, [c.name]: e.target.value }))}
               />
             </label>
           ))}
-          <div className="mt-2 flex gap-2">
+          <div className="nc-need-actions">
             <button
               type="button"
               disabled={state.kind === "connecting"}
               onClick={() => void connect()}
-              className="rounded-md bg-[var(--accent)] px-3 py-1 text-[13px] font-medium text-white disabled:opacity-50"
+              className="nc-btn nc-btn-primary order-last"
             >
               {state.kind === "sign-in-failed" ? t("mcpApproval.tryAgain") : t("mcpApproval.connect")}
             </button>
-            <button type="button" onClick={() => setState({ kind: "dismissed" })} className="rounded-md border bd px-3 py-1 text-[13px] fg">
+            <button type="button" onClick={() => setState({ kind: "dismissed" })} className="nc-btn">
               {t("mcpApproval.no")}
             </button>
           </div>
-          {state.kind === "error" ? <p className="mt-1 text-[12px] text-red-600">{state.text}</p> : null}
+          {state.kind === "error" ? <p className="nc-state mt-3" data-tone="bad">{state.text}</p> : null}
           {state.kind === "sign-in-failed" ? (
-            <div className="mt-1 text-[12px] text-red-600" role="alert" data-mcp-sign-in-error="">
+            <div className="nc-state mt-3" data-tone="bad" role="alert" data-mcp-sign-in-error="">
+              <div className="min-w-0 break-words">
               <p>{t(`mcpApproval.errors.${signInErrorKey(state.code)}`)}</p>
               {state.detail && showsDetail(state.code) ? <p className="fg-muted">{state.detail}</p> : null}
+              </div>
             </div>
           ) : null}
         </>
       ) : null}
-      {state.kind === "connected" ? <p className="mt-1 fg">{t("mcpApproval.connected", { tools: state.tools })}</p> : null}
-      {state.kind === "oauth-connected" ? <p className="mt-1 fg">{t("mcpApproval.oauthConnected")}</p> : null}
-      {state.kind === "failed" ? <p className="mt-1 text-red-600">{t("mcpApproval.failed", { error: state.error })}</p> : null}
+      {state.kind === "failed" ? <p className="nc-state mt-3" data-tone="bad"><span className="min-w-0 break-words">{t("mcpApproval.failed", { error: state.error })}</span></p> : null}
       {state.kind === "failed" || state.kind === "sign-in-failed" ? (
         // The person can look at it where it lives, without losing this chat (a new tab).
-        <a className="mt-1 block text-[12px] fg-muted underline" href="/new?view=tools" target="_blank" rel="noopener noreferrer" data-mcp-open-connectors="">
+        <a className="nc-link mt-2 inline-block text-[13px] fg-muted" href="/new?view=tools" target="_blank" rel="noopener noreferrer" data-mcp-open-connectors="">
           {t("mcpApproval.openConnectors")}
         </a>
       ) : null}
-      {state.kind === "changed" ? <p className="mt-1 fg-muted">{t("mcpApproval.changed")}</p> : null}
-      {state.kind === "dismissed" ? <p className="mt-1 fg-muted">{t("mcpApproval.dismissed")}</p> : null}
+      {state.kind === "changed" ? <p className="nc-state mt-3"><span>{t("mcpApproval.changed")}</span></p> : null}
+    </div>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { todosFrom } from "@/lib/agent/todo-list";
 import { deliveredFrom } from "@/lib/agent/skills/present";
 import { subagentRefFrom } from "@/lib/agent/subagents/card";
 import { screenshotsFrom } from "@/lib/agent/step-screenshots";
+import { sourcesFrom } from "@/lib/agent/web/sources";
 import { widgetFrom } from "@/lib/agent/visuals/widget";
 import {
   appendChatMessage,
@@ -179,6 +180,8 @@ const ActionSchema = z.object({
     .unknown()
     .transform((v) => screenshotsFrom(v) ?? undefined)
     .optional(),
+  /** The pages `web_search` or `web_fetch` looked at: cleaned, like the others. */
+  sources: z.unknown().transform(sourcesFrom).optional(),
   /**
    * QUÉ cambió, resuelto por el servidor mientras los `data-op-id` valían.
    *

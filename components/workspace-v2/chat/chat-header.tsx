@@ -43,7 +43,7 @@ export function ChatHeader({
   const t = useTranslations("panelsChat");
 
   return (
-    <div className={`flex h-11 shrink-0 items-center gap-1.5 border-b bd ${onShowChats ? "pl-2" : "pl-4"} pr-2.5 text-[13px]`}>
+    <div className={`flex h-11 shrink-0 items-center gap-1 ${onShowChats ? "pl-2" : "pl-4"} pr-2.5 text-[14px]`}>
       {onShowChats && (
         <button
           type="button"
@@ -51,7 +51,7 @@ export function ChatHeader({
           onClick={onShowChats}
           aria-label={showChatsLabel}
           title={showChatsLabel}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
+          className="nc-icon-btn shrink-0"
         >
           <PanelLeftOpen size={15} />
         </button>
@@ -71,7 +71,7 @@ export function ChatHeader({
           onClick={() => onLayout("floating")}
           aria-label={t("newChat.layout.float")}
           title={t("newChat.layout.float")}
-          className="hidden h-7 w-7 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg md:grid"
+          className="nc-icon-btn max-md:!hidden"
         >
           <PictureInPicture2 size={15} />
         </button>
@@ -82,7 +82,7 @@ export function ChatHeader({
             onClick={() => onLayout("minimized")}
             aria-label={t("newChat.layout.minimize")}
             title={t("newChat.layout.minimize")}
-            className="grid h-7 w-7 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
+            className="nc-icon-btn"
           >
             <Minimize2 size={15} />
           </button>
@@ -91,7 +91,7 @@ export function ChatHeader({
             onClick={() => onLayout("docked")}
             aria-label={t("newChat.layout.dock")}
             title={t("newChat.layout.dock")}
-            className="grid h-7 w-7 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg"
+            className="nc-icon-btn"
           >
             <PanelLeft size={15} />
           </button>
@@ -102,7 +102,7 @@ export function ChatHeader({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="grid h-7 w-7 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg md:hidden"
+          className="nc-icon-btn md:!hidden"
         >
           <X size={15} />
         </button>

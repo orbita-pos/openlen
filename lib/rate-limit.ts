@@ -55,6 +55,8 @@ export const RATE_LIMITS = {
   /** OpenLen's Google Calendar MCP server, per Google token (`gcal:<sha256 of the token, 16 hex>`): a loop can't spend
    *  the openlen-connectors project's Calendar quota (spec local 2026-11-24-servidor-de-google-calendar, §5.7). */
   gcalMcp: { limit: 60, windowMs: 60 * 1000 },
+  /** Logos of the sites Len looked at (`site-logo:<userId>`). Only the ones our server has to fetch count. */
+  siteLogo: { limit: 300, windowMs: 60 * 60 * 1000 },
 } as const;
 
 function formatRetry(sec: number): string {

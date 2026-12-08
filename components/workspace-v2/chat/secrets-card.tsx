@@ -6,8 +6,9 @@
 // qué se guardó dónde (`NOMBRE:draft`), nunca un valor. Los campos también los
 // usan «Guardar como secreto» del compositor y los que faltan al publicar.
 
+import "./new-chat.css";
 import { useState } from "react";
-import { AlertTriangle, Check, ExternalLink, KeyRound, Loader, X } from "lucide-react";
+import { Check, ExternalLink, Loader, X } from "lucide-react";
 
 import { SECRETS_QUESTION_ID, type QuestionAnswer, type SecretRequest } from "@/lib/agent/ask-user-question";
 import { secretModeWarning } from "@/lib/apps/env/secret-patterns";
@@ -85,31 +86,32 @@ export function SecretFieldsView({
 }) {
   const k = keyName ?? secret.name;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    // `nc` of its own: the publish dialog and the Database view mount these fields outside the chat.
+    <div className="nc flex min-w-0 flex-col gap-2">
       {showHeader && (
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <code className="text-[12.5px] font-semibold fg">{secret.name}</code>
+          <code className="break-all text-[13px] font-semibold fg">{secret.name}</code>
           {secret.url ? (
-            <a href={secret.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-[11.5px] text-[var(--nc-accent-text)] hover:underline">
+            <a href={secret.url} target="_blank" rel="noreferrer noopener" className="nc-link inline-flex items-center gap-1 text-[13px] fg-muted">
               {t("functionSecrets.whereToGet")}
               <ExternalLink size={10} />
             </a>
           ) : null}
         </div>
       )}
-      {showHeader && secret.description ? <p className="m-0 text-[12px] leading-snug fg-muted">{secret.description}</p> : null}
-      {secret.name === "STRIPE_SECRET_KEY" ? <p className="m-0 text-[11.5px] leading-snug fg-muted">{t("functionSecrets.stripe.hint")}</p> : null}
+      {showHeader && secret.description ? <p className="m-0 text-[13px] leading-snug fg-muted">{secret.description}</p> : null}
+      {secret.name === "STRIPE_SECRET_KEY" ? <p className="m-0 text-[13px] leading-snug fg-muted">{t("functionSecrets.stripe.hint")}</p> : null}
       {environments.map((env) => {
         const valor = values[claveDe(k, env)] ?? "";
         const aviso = valor.trim() ? secretModeWarning(env, valor) : null;
         const etiqueta = t(env === "draft" ? "functionSecrets.draftField" : "functionSecrets.liveField");
         return (
           <label key={env} className="flex flex-col gap-1">
-            <span className="text-[11.5px] fg-muted">
+            <span className="text-[13px] fg-muted">
               {etiqueta}
               {env === "live" && environments.length > 1 ? <span className="fg-faint"> · {t("functionSecrets.liveLater")}</span> : null}
               {secret.name === "STRIPE_SECRET_KEY" ? (
-                <a href={STRIPE_KEYS_PAGE[env]} target="_blank" rel="noreferrer noopener" className="ml-1.5 inline-flex items-center gap-0.5 text-[var(--nc-accent-text)] hover:underline">
+                <a href={STRIPE_KEYS_PAGE[env]} target="_blank" rel="noreferrer noopener" className="nc-link ml-1.5 inline-flex items-center gap-0.5">
                   {t("functionSecrets.stripe.dashboard")}
                   <ExternalLink size={9} />
                 </a>
@@ -125,12 +127,11 @@ export function SecretFieldsView({
               disabled={disabled}
               value={valor}
               onChange={(e) => onChange(claveDe(k, env), e.target.value)}
-              className="h-8 rounded-md border bd bg-app px-2 font-mono text-[12px] fg outline-none"
+              className="nc-input font-mono"
             />
             {aviso ? (
-              <span role="note" className="flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-300">
-                <AlertTriangle size={11} className="mt-0.5 shrink-0" />
-                {t(aviso === "live_in_draft" ? "functionSecrets.liveInDraft" : "functionSecrets.testInLive")}
+              <span role="note" className="nc-state !text-[13px]">
+                <span>{t(aviso === "live_in_draft" ? "functionSecrets.liveInDraft" : "functionSecrets.testInLive")}</span>
               </span>
             ) : null}
           </label>
@@ -162,9 +163,9 @@ export function SecretsCardView({
 
   if (answer !== null || cancelled) {
     return (
-      <div className="nc-up flex min-w-0 items-center gap-2 rounded-[10px] border bd bg-elev px-2.5 py-1.5 text-[12px] fg-muted">
-        {cancelled ? <X size={13} className="shrink-0 fg-faint" /> : <Check size={13} className="nc-ok shrink-0" />}
-        <span className="min-w-0 truncate">{cancelled ? t("newChat.question.cancelled") : savedSummary(answer ?? "", t)}</span>
+      <div className="nc-up flex min-w-0 items-center gap-2 text-[13.5px] fg-muted">
+        {cancelled ? <X size={13} className="shrink-0 fg-faint" /> : <Check size={13} className="shrink-0 fg-faint" />}
+        <span className="min-w-0 break-words">{cancelled ? t("newChat.question.cancelled") : savedSummary(answer ?? "", t)}</span>
       </div>
     );
   }
@@ -193,13 +194,10 @@ export function SecretsCardView({
   };
 
   return (
-    <div className="nc-ask px-3.5 py-3">
-      <div className="mb-1 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--nc-accent-text)]">
-        <KeyRound size={13} />
-        {t("functionSecrets.cardLabel")}
-      </div>
-      <p className="m-0 mb-2 text-[11.5px] fg-muted">{t("functionSecrets.cardHint")}</p>
-      <div className="flex flex-col gap-3">
+    <div className="nc-need nc-card-in">
+      <h4 className="nc-need-title m-0">{t("functionSecrets.cardLabel")}</h4>
+      <p className="nc-need-sub m-0 mb-3">{t("functionSecrets.cardHint")}</p>
+      <div className="flex flex-col gap-4">
         {secrets.map((s) => (
           <SecretFieldsView
             key={s.name}
@@ -213,17 +211,17 @@ export function SecretsCardView({
         ))}
       </div>
       {estado.kind === "error" ? (
-        <p role="alert" className="m-0 mt-2 text-[11.5px] text-red-600 dark:text-red-400">
+        <p role="alert" className="nc-state m-0 mt-3" data-tone="bad">
           {estado.text}
         </p>
       ) : null}
       {contestable ? (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="nc-need-actions">
           <button
             type="button"
             onClick={() => void guardar()}
             disabled={estado.kind === "saving"}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white disabled:opacity-50"
+            className="nc-btn nc-btn-primary order-last"
           >
             {estado.kind === "saving" ? (
               <>
@@ -234,7 +232,7 @@ export function SecretsCardView({
               t("functionSecrets.save")
             )}
           </button>
-          <button type="button" onClick={() => contestar([])} disabled={estado.kind === "saving"} className="h-7 rounded-md px-2.5 text-[11.5px] font-medium fg-faint hover:bg-hover hover:fg">
+          <button type="button" onClick={() => contestar([])} disabled={estado.kind === "saving"} className="nc-btn">
             {t("functionSecrets.skip")}
           </button>
         </div>

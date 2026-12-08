@@ -5,6 +5,7 @@
 
 import type { AgentAction } from "../agent-action-card";
 import type { SubagentStatus, WorktreeOutcome } from "@/lib/agent/subagents/notice";
+import { sourcesFrom } from "@/lib/agent/web/sources";
 
 export interface SubagentRunView {
   readonly id: string;
@@ -33,7 +34,8 @@ function stepFrom(v: unknown): AgentAction | null {
   const tool = str(o.tool, 64);
   if (!tool || !STEP_STATUSES.includes(o.status as AgentAction["status"])) return null;
   const motivo = str(o.motivo, 200);
-  return { tool, status: o.status as AgentAction["status"], summary: str(o.summary, 200) ?? "", ...(motivo ? { motivo } : {}) };
+  const sources = sourcesFrom(o.sources);
+  return { tool, status: o.status as AgentAction["status"], summary: str(o.summary, 200) ?? "", ...(motivo ? { motivo } : {}), ...(sources ? { sources } : {}) };
 }
 
 function runFrom(projectId: string, v: unknown): SubagentRunView | null {

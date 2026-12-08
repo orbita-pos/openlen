@@ -3,9 +3,10 @@
 // Reusable A/B decision card shared by InsightsPanel, Tu Asistente («Pedidos»),
 // and Len's chat (for projects without Tu Asistente). Displays live A vs B metrics,
 // confidence/lift, SRM warning, and one-click decision actions with conflict recovery.
+import "../chat/new-chat.css";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, Check, FlaskConical, Sparkles, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 
 import { isUnbroughtWinner } from "@/lib/ab/cards";
 import type { AbExperimentView } from "@/lib/ab/types";
@@ -175,22 +176,17 @@ export function AbDecisionCard({
   const bPrimary = current.winnerVariant !== "a";
 
   return (
+    // `nc` of its own: Insights and «Pedidos» mount this card outside the chat.
+    <div className="nc">
     <div
       ref={ref}
       data-ab-decision-card={current.id}
       data-ab-status={current.status}
       data-highlight={highlight}
-      className={`rounded-xl border bg-elev px-3 py-2.5 text-[12px] ${
-        highlight ? "bd-strong ring-2 ring-[var(--accent)]" : "bd"
-      }`}
+      className={`nc-need ${highlight ? "outline outline-2 outline-offset-2 outline-[color:var(--fg)]" : ""}`}
     >
-      <div className="flex items-center gap-1.5 text-[10.5px] fg-faint">
-        {current.status === "winner_ready" ? (
-          <Sparkles size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
-        ) : (
-          <FlaskConical size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
-        )}
-        <span className="truncate font-medium">
+      <div className="flex items-center gap-1.5 text-[13px] fg-faint">
+        <span className="truncate">
           {assistantName
             ? t("ownAssistant.ab.from", { name: assistantName })
             : t("ownAssistant.ab.badge")}
@@ -199,7 +195,7 @@ export function AbDecisionCard({
           <span className="truncate fg-faint">· {current.projectTitle}</span>
         ) : null}
         {probPct > 0 && current.status !== "paused_harm" && (
-          <span className="ml-auto shrink-0 rounded-full bg-app px-1.5 py-0.5 text-[10px] font-medium fg-muted tabular-nums">
+          <span className="ml-auto shrink-0 fg-muted tabular-nums">
             {t("ownAssistant.ab.confidence", { prob: probPct })}
           </span>
         )}
@@ -210,21 +206,21 @@ export function AbDecisionCard({
             aria-label={t("ownAssistant.ab.close")}
             title={t("ownAssistant.ab.close")}
             onClick={onDismiss}
-            className="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md fg-faint hover:bg-hover hover:fg"
+            className="nc-icon-btn -my-1 ml-auto shrink-0 max-md:!h-[34px] max-md:!w-[34px]"
           >
-            <X size={12} />
+            <X size={15} />
           </button>
         )}
       </div>
 
-      <div className="mt-1 flex items-baseline justify-between gap-2">
-        <b className="text-[12.5px] font-semibold fg">{headline}</b>
+      <div className="flex items-baseline justify-between gap-2">
+        <b className="nc-need-title">{headline}</b>
         {stats && stats.relativeLift !== 0 && (
           <span
-            className={`shrink-0 text-[11px] font-semibold tabular-nums ${
+            className={`shrink-0 text-[13.5px] font-medium tabular-nums ${
               liftPct > 0
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-amber-600 dark:text-amber-400"
+                ? "nc-ok"
+                : "nc-warn"
             }`}
           >
             {liftPct > 0
@@ -234,15 +230,15 @@ export function AbDecisionCard({
         )}
       </div>
 
-      <p className="mt-0.5 text-[11px] fg-muted truncate" title={current.name}>
+      <p className="nc-need-sub truncate" title={current.name}>
         {current.name}
         {current.targetPath !== "/" ? ` (${current.targetPath})` : ""}
       </p>
 
       {metrics && (
-        <div className="mt-2 space-y-1.5">
-          <div className="space-y-0.5">
-            <div className="flex items-center justify-between text-[11px]">
+        <div className="mt-3 space-y-2.5">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 text-[13px]">
               <span className="fg-muted">{t("ownAssistant.ab.controlLabel")}</span>
               <span className="fg tabular-nums font-medium">
                 {formatPct(metrics.a.rate)}{" "}
@@ -252,7 +248,7 @@ export function AbDecisionCard({
                 </span>
               </span>
             </div>
-            <div className="h-1.5 rounded-full bg-app overflow-hidden">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[color:var(--nc-soft-2)]">
               <div
                 className="h-full rounded-full bg-[color:var(--fg-faint)]/60"
                 style={{ width: `${aWidth}%` }}
@@ -260,8 +256,8 @@ export function AbDecisionCard({
             </div>
           </div>
 
-          <div className="space-y-0.5">
-            <div className="flex items-center justify-between text-[11px]">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 text-[13px]">
               <span className="fg font-medium">{t("ownAssistant.ab.variantLabel")}</span>
               <span className="fg tabular-nums font-semibold">
                 {formatPct(metrics.b.rate)}{" "}
@@ -271,9 +267,9 @@ export function AbDecisionCard({
                 </span>
               </span>
             </div>
-            <div className="h-1.5 rounded-full bg-app overflow-hidden">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[color:var(--nc-soft-2)]">
               <div
-                className="h-full rounded-full bg-[var(--accent-strong)]"
+                className="h-full rounded-full bg-[var(--fg)]"
                 style={{ width: `${bWidth}%` }}
               />
             </div>
@@ -282,30 +278,28 @@ export function AbDecisionCard({
       )}
 
       {current.status === "paused_harm" && (
-        <p className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
-          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+        <p className="nc-state mt-3">
           <span>{t("ownAssistant.ab.pausedHarmNotice")}</span>
         </p>
       )}
 
       {stats?.srmWarning && current.status !== "paused_harm" && (
-        <p className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
-          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+        <p className="nc-state mt-3">
           <span>{t("ownAssistant.ab.srmWarning")}</span>
         </p>
       )}
 
       {isUnbroughtWinner(current) && (
-        <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-800 dark:text-amber-200" data-ab-bring={current.bringState}>
-          <p>{current.bringState === "pending" ? t("ownAssistant.ab.bringPendingNotice") : t("ownAssistant.ab.conflictNotice")}</p>
+        <div className="mt-3" data-ab-bring={current.bringState}>
+          <p className="nc-state">{current.bringState === "pending" ? t("ownAssistant.ab.bringPendingNotice") : t("ownAssistant.ab.conflictNotice")}</p>
           {!readonly && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="nc-need-actions">
               <button
                 type="button"
                 data-ab-bring-retry=""
                 disabled={busyAction !== null}
                 onClick={() => void retryBring()}
-                className="inline-flex h-6 items-center rounded-md border bd bg-elev px-2 text-[11px] font-medium fg hover:bg-hover disabled:opacity-50"
+                className="nc-btn nc-btn-primary order-last"
               >
                 {busyAction === "bring" ? t("ownAssistant.ab.applying") : t("ownAssistant.ab.retryMerge")}
               </button>
@@ -314,7 +308,7 @@ export function AbDecisionCard({
                 data-ab-bring-discard=""
                 disabled={busyAction !== null}
                 onClick={() => void discardBring()}
-                className="inline-flex h-6 items-center rounded-md px-2 text-[11px] font-medium fg-muted hover:bg-hover disabled:opacity-50"
+                className="nc-btn"
               >
                 {busyAction === "discard" ? t("ownAssistant.ab.applying") : t("ownAssistant.ab.discardBring")}
               </button>
@@ -324,20 +318,20 @@ export function AbDecisionCard({
       )}
 
       {doneMsg && (
-        <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-          <Check size={12} />
+        <p className="mt-3 flex items-center gap-1.5 text-[13.5px] fg-muted">
+          <Check size={14} />
           <span>{doneMsg}</span>
         </p>
       )}
 
       {errorMsg && (
-        <p role="alert" className="mt-1.5 text-[11px] nc-bad">
+        <p role="alert" className="nc-state mt-3" data-tone="bad">
           {errorMsg}
         </p>
       )}
 
       {canDecide && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <div className="nc-need-actions">
           <button
             type="button"
             data-ab-promote-b=""
@@ -345,8 +339,8 @@ export function AbDecisionCard({
             onClick={() => void decide("promote_b")}
             className={
               bPrimary
-                ? "inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-2.5 text-[11px] font-medium text-white shadow-coral transition hover:brightness-105 disabled:opacity-50"
-                : "inline-flex h-7 items-center rounded-md border bd bg-app px-2.5 text-[11px] font-medium fg transition hover:bg-hover disabled:opacity-50"
+                ? "nc-btn nc-btn-primary order-last"
+                : "nc-btn"
             }
           >
             {busyAction === "promote_b" ? t("ownAssistant.ab.applying") : t("ownAssistant.ab.promoteB")}
@@ -358,8 +352,8 @@ export function AbDecisionCard({
             onClick={() => void decide("keep_a")}
             className={
               !bPrimary
-                ? "inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-2.5 text-[11px] font-medium text-white shadow-coral transition hover:brightness-105 disabled:opacity-50"
-                : "inline-flex h-7 items-center rounded-md border bd bg-app px-2.5 text-[11px] font-medium fg transition hover:bg-hover disabled:opacity-50"
+                ? "nc-btn nc-btn-primary order-last"
+                : "nc-btn"
             }
           >
             {busyAction === "keep_a" ? t("ownAssistant.ab.applying") : t("ownAssistant.ab.keepA")}
@@ -369,12 +363,13 @@ export function AbDecisionCard({
             data-ab-extend=""
             disabled={busyAction !== null}
             onClick={() => void decide("extend")}
-            className="inline-flex h-7 items-center rounded-md px-2 text-[11px] font-medium fg-muted transition hover:bg-side hover:fg disabled:opacity-50"
+            className="nc-btn order-first"
           >
             {busyAction === "extend" ? t("ownAssistant.ab.applying") : t("ownAssistant.ab.extend")}
           </button>
         </div>
       )}
+    </div>
     </div>
   );
 }

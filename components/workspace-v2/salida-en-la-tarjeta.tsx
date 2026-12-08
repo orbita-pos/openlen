@@ -104,10 +104,10 @@ export function SalidaEnLaTarjeta({
   const codigo = comando?.exitCode;
 
   return (
-    <div className="border-t bd px-2.5 py-2 font-mono text-[11px] leading-[1.5]">
+    <div className="border-t bd px-3.5 py-2.5 font-mono text-[12px] leading-[1.5]">
       {comando ? (
         <pre className="whitespace-pre-wrap break-words">
-          <span className="select-none text-accent">$ </span>
+          <span className="select-none fg-faint">$ </span>
           <span className="fg">{comando.command}</span>
         </pre>
       ) : (
@@ -138,7 +138,7 @@ export function SalidaEnLaTarjeta({
         <button
           type="button"
           onClick={() => setEntera((x) => !x)}
-          className="mt-1 text-accent hover:underline ui-small"
+          className="mt-1 fg-muted underline underline-offset-2 hover:fg ui-small"
         >
           {entera
             ? t("agent.terminal.menos")

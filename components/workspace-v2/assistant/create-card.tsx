@@ -80,25 +80,25 @@ function Card({ projectId, suggested, agent }: { projectId: string; suggested: F
 
   if (mine === undefined) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border bd bg-elev p-3" data-assistant-card="">
+    <div className={mine ? "nc-item mt-2 flex-wrap" : "nc-need mt-2 flex flex-wrap items-center justify-end gap-2"} data-assistant-card="">
       {mine ? (
         <>
           <AssistantFigure look={mine.look} size={40} />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium fg">{t("ownAssistant.card.ready", { name: mine.name })}</p>
+            <p className="text-[14px] font-medium fg">{t("ownAssistant.card.ready", { name: mine.name })}</p>
             {added && !agent.noPage && (
-              <p className="text-[11.5px] leading-snug fg-faint" data-assistant-card-hint="">
+              <p className="text-[13px] leading-snug fg-muted" data-assistant-card-hint="">
                 {t("ownAssistant.place.onPageHint")}
               </p>
             )}
           </div>
-          <a data-assistant-talk="" href={`/${locale}/assistant/${mine.slug}`} className="rounded-full bg-[var(--nc-accent-text)] px-3 py-1.5 text-[12px] font-medium text-white">
+          <a data-assistant-talk="" href={`/${locale}/assistant/${mine.slug}`} className="nc-btn">
             {t("ownAssistant.card.talk", { name: mine.name })}
           </a>
         </>
       ) : (
         <>
-          {others.length === 0 && <p className="min-w-0 flex-1 text-[13px] fg">{t("ownAssistant.card.offer")}</p>}
+          {others.length === 0 && <p className="nc-need-title w-full">{t("ownAssistant.card.offer")}</p>}
           {others.map((a) => (
             <button
               key={a.id}
@@ -106,7 +106,7 @@ function Card({ projectId, suggested, agent }: { projectId: string; suggested: F
               data-assistant-use={a.id}
               disabled={using !== null}
               onClick={() => void connectHere(a)}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--nc-accent-text)] py-1 pl-1 pr-3 text-[12px] font-medium text-white disabled:opacity-50"
+              className={`nc-btn order-last !pl-1.5 ${others.length === 1 ? "nc-btn-primary" : ""}`}
             >
               <AssistantFigure look={a.look} size={22} />
               {t("ownAssistant.card.useHere", { name: a.name })}
@@ -116,16 +116,12 @@ function Card({ projectId, suggested, agent }: { projectId: string; suggested: F
             type="button"
             data-assistant-create=""
             onClick={() => setCreating(true)}
-            className={
-              others.length
-                ? "rounded-full border bd px-3 py-1.5 text-[12px] font-medium fg-muted hover:fg"
-                : "rounded-full bg-[var(--nc-accent-text)] px-3 py-1.5 text-[12px] font-medium text-white"
-            }
+            className={others.length ? "nc-btn" : "nc-btn nc-btn-primary"}
           >
             {others.length ? t("ownAssistant.card.createAnother") : t("ownAssistant.card.create")}
           </button>
           {failed && (
-            <p role="alert" className="w-full text-[12px] nc-bad">
+            <p role="alert" className="nc-state order-last w-full" data-tone="bad">
               {failed}
             </p>
           )}

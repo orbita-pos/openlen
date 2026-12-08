@@ -4,6 +4,7 @@
 // project, the same mechanism as the publish card. Nothing is installed until the person taps «Instalar»; the route
 // runs the same gates as publishing. Findings of the security review are the person's to accept («Instalar
 // igual»), as are destructive data changes; Len can accept neither.
+import "../chat/new-chat.css";
 import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -78,44 +79,56 @@ export function InstallConfirmCard({
   }
 
   const inert = state.kind === "installed" || state.kind === "cancelled";
+  const title = labels?.title ?? t("installCard.title", { title: install.title });
+  // Decided: one quiet line.
+  if (inert) {
+    return (
+      <div className="nc mt-2 text-[14px] leading-relaxed fg-muted" data-install-card={state.kind}>
+        <p className="break-words">
+          {title}
+          {state.kind === "installed" ? <span className="nc-ok"> · {labels?.installed ?? t("installCard.installed")}</span> : null}
+        </p>
+      </div>
+    );
+  }
   return (
-    <div className="mt-2 rounded-xl border bd bg-elev px-3 py-2.5" data-install-card={state.kind}>
-      <p className="text-[13px] font-semibold fg">{labels?.title ?? t("installCard.title", { title: install.title })}</p>
+    // `nc` of its own: the top bar's menu and the call mount this card outside the chat.
+    <div className="nc mt-2">
+    <div className="nc-need" data-install-card={state.kind}>
+      <p className="nc-need-title">{title}</p>
       {install.placement ? (
-        <p className="mt-0.5 text-[12px] fg-muted">{install.placement === "rail" ? t("installCard.inRail") : t("installCard.inProject")}</p>
+        <p className="nc-need-sub">{install.placement === "rail" ? t("installCard.inRail") : t("installCard.inProject")}</p>
       ) : null}
       {state.kind === "security_findings" ? (
-        <div className="mt-2 rounded-lg bg-[var(--hover)] px-2.5 py-1.5 text-[12px] fg">
-          <p className="font-medium">{t("installCard.findings")}</p>
-          <ul className="mt-1 list-disc pl-4">
+        <div className="mt-3 break-words text-[14px] fg">
+          <p className="nc-state font-medium">{t("installCard.findings")}</p>
+          <ul className="mt-1 list-disc pl-9 text-[13.5px] fg-muted">
             {state.titles.map((title) => (
               <li key={title}>{title}</li>
             ))}
           </ul>
         </div>
       ) : null}
-      {state.kind === "needs_confirmation" ? <p className="mt-2 text-[12px] text-[var(--nc-warn)]">{t("installCard.destructive")}</p> : null}
+      {state.kind === "needs_confirmation" ? <p className="nc-state mt-3">{t("installCard.destructive")}</p> : null}
       {state.kind === "error" ? (
         failure ? (
           failure({ code: state.code, status: state.status })
         ) : (
-          <p className="mt-2 text-[12px] text-[var(--nc-warn)]">{t("installCard.failed", { reason: state.code })}</p>
+          <p className="nc-state mt-3">{t("installCard.failed", { reason: state.code })}</p>
         )
       ) : null}
-      {state.kind === "installed" ? <p className="mt-2 text-[12px] text-[var(--nc-ok)]">{labels?.installed ?? t("installCard.installed")}</p> : null}
-      {notice && !inert ? <p className="mt-2 text-[12px] fg-muted">{notice}</p> : null}
-      {!inert ? (
-        <div className="mt-2.5 flex gap-2">
+      {notice ? <p className="mt-2 text-[13.5px] fg-muted">{notice}</p> : null}
+        <div className="nc-need-actions">
           {state.kind === "security_findings" ? (
-            <button type="button" onClick={() => void run({ acceptSecurityFingerprint: state.fingerprint })} className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12.5px] font-medium text-white">
+            <button type="button" onClick={() => void run({ acceptSecurityFingerprint: state.fingerprint })} className="nc-btn nc-btn-primary order-last">
               {t("installCard.installAnyway")}
             </button>
           ) : state.kind === "needs_confirmation" ? (
-            <button type="button" onClick={() => void run({ confirmFingerprint: state.fingerprint })} className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12.5px] font-medium text-white">
+            <button type="button" onClick={() => void run({ confirmFingerprint: state.fingerprint })} className="nc-btn nc-btn-primary order-last">
               {t("installCard.installAnyway")}
             </button>
           ) : (
-            <button type="button" disabled={state.kind === "installing"} onClick={() => void run()} className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12.5px] font-medium text-white disabled:opacity-60">
+            <button type="button" disabled={state.kind === "installing"} onClick={() => void run()} className="nc-btn nc-btn-primary order-last">
               {labels?.install ?? t("installCard.install")}
             </button>
           )}
@@ -126,12 +139,12 @@ export function InstallConfirmCard({
               setState({ kind: "cancelled" });
               onCancelled?.();
             }}
-            className="rounded-md px-3 py-1.5 text-[12.5px] fg-muted hover:bg-hover"
+            className="nc-btn"
           >
             {t("installCard.cancel")}
           </button>
         </div>
-      ) : null}
+    </div>
     </div>
   );
 }

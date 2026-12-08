@@ -1,7 +1,8 @@
 "use client";
 
+import "./chat/new-chat.css";
 import { useCallback, useState } from "react";
-import { ChatIcon, Loader } from "./icons";
+import { Loader } from "./icons";
 import type { RespuestaPreparada } from "@/lib/agent/resultados";
 import { enlaceDeCorreo, enlaceDeWhatsApp } from "@/lib/resultados/enlaces-de-respuesta";
 
@@ -31,9 +32,9 @@ export interface EtiquetasDeRespuesta {
 type Estado = "listo" | "enviando" | "enviado" | "copiado" | "error";
 
 const BOTON_PRINCIPAL =
-  "inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-[11.5px] font-medium bg-[var(--accent-strong)] text-white shadow-coral hover:brightness-105 transition disabled:opacity-50 disabled:cursor-not-allowed";
+  "nc-btn nc-btn-primary order-last";
 const BOTON_SECUNDARIO =
-  "inline-flex items-center h-7 px-2.5 rounded-md text-[11.5px] font-medium border bd fg hover:bg-hover transition disabled:opacity-50";
+  "nc-btn";
 
 export function AgentReplyCard({ respuesta, labels }: { respuesta: RespuestaPreparada; labels: EtiquetasDeRespuesta }) {
   const [texto, setTexto] = useState(respuesta.texto);
@@ -67,27 +68,36 @@ export function AgentReplyCard({ respuesta, labels }: { respuesta: RespuestaPrep
   const correo = respuesta.correo ? enlaceDeCorreo(respuesta.correo, labels.asunto, texto) : null;
   const whatsapp = respuesta.whatsapp ? enlaceDeWhatsApp(respuesta.whatsapp, texto) : null;
 
-  return (
-    <div className="rounded-lg border bd bg-app px-3 py-2.5">
-      <div className="flex items-center gap-2 text-[12px] font-medium fg">
-        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-          <ChatIcon size={13} />
+  const titulo = respuesta.con ? labels.titulo(respuesta.con) : labels.tituloSinNombre;
+  // Sent: one quiet line.
+  if (estado === "enviado") {
+    return (
+      <div className="nc flex min-w-0 items-center gap-2 text-[13.5px] fg-muted">
+        <span className="min-w-0 break-words">
+          {titulo} · {labels.enviado}
         </span>
-        <span>{respuesta.con ? labels.titulo(respuesta.con) : labels.tituloSinNombre}</span>
       </div>
+    );
+  }
+
+  return (
+    // `nc` of its own: the call and the old chat mount this card outside the new chat.
+    <div className="nc">
+    <div className="nc-need">
+      <h4 className="nc-need-title m-0">{titulo}</h4>
 
       <textarea
-        className="mt-2 w-full resize-y rounded-md bg-elev border bd px-2.5 py-1.5 text-[12px] fg"
+        className="nc-input mt-3 resize-y"
         rows={3}
         value={texto}
         disabled={inerte}
         onChange={(e) => setTexto(e.target.value)}
       />
-      <div className="mt-1 text-[11px] fg-faint">{labels.nota}</div>
+      <div className="mt-1.5 text-[13px] fg-muted">{labels.nota}</div>
 
-      {estado === "error" && <div className="mt-2 text-[11px] text-red-600 dark:text-red-400">{labels.error}</div>}
+      {estado === "error" && <div className="nc-state mt-3" data-tone="bad">{labels.error}</div>}
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      <div className="nc-need-actions">
         {respuesta.botones.includes("enviar") && (
           <button type="button" className={BOTON_PRINCIPAL} disabled={inerte} onClick={() => void enviar()}>
             {estado === "enviando" ? (
@@ -95,8 +105,6 @@ export function AgentReplyCard({ respuesta, labels }: { respuesta: RespuestaPrep
                 <Loader size={12} className="animate-spin" />
                 <span>{labels.enviando}</span>
               </>
-            ) : estado === "enviado" ? (
-              labels.enviado
             ) : (
               labels.enviar
             )}
@@ -118,6 +126,7 @@ export function AgentReplyCard({ respuesta, labels }: { respuesta: RespuestaPrep
           </button>
         )}
       </div>
+    </div>
     </div>
   );
 }

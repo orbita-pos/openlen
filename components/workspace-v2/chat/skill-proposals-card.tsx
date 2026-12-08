@@ -75,39 +75,36 @@ function Proposal({ proposal }: { proposal: ProposalView }) {
   const refused = state === "idle" || state === "saving" || state === "saved" ? null : why[state];
 
   return (
-    <div className="rounded-xl border bd bg-elev p-3" data-skill-proposal={proposal.name}>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-[13px] font-medium fg">
-          <span className="font-mono">{proposal.name}</span>
-          <span className="ml-2 rounded-full border bd px-2 py-0.5 text-[11px] font-normal fg-muted">
+    <div className={state === "saved" ? "py-1" : "nc-need"} data-skill-proposal={proposal.name}>
+      <div className="flex flex-wrap items-baseline gap-2">
+        <p className={state === "saved" ? "min-w-0 break-words text-[14px] fg-muted" : "nc-need-title min-w-0 flex-1"}>
+          <span>{proposal.name}</span>
+          <span className="ml-2 text-[13px] font-normal fg-muted">
             {proposal.kind === "new" ? t("skillProposal.new") : t("skillProposal.improvement", { target: proposal.target ?? proposal.name })}
           </span>
         </p>
         {state === "saved" ? (
-          <span className="text-[12px] font-medium fg" data-skill-saved="">
+          <span className="text-[13.5px] fg-muted" data-skill-saved="">
             {t("skillProposal.saved")}
           </span>
-        ) : (
-          <button
-            type="button"
-            data-skill-save=""
-            disabled={state === "saving"}
-            onClick={() => void save()}
-            className="rounded-full bg-[var(--nc-accent-text)] px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50"
-          >
-            {state === "saving" ? t("skillProposal.saving") : t("skillProposal.save")}
-          </button>
-        )}
+        ) : null}
       </div>
-      <p className="mt-1 text-[12px] leading-snug fg-muted">{proposal.description}</p>
+      {state !== "saved" && <p className="nc-need-sub">{proposal.description}</p>}
       <details className="mt-1">
-        <summary className="cursor-pointer text-[12px] fg-faint">{t("skillProposal.show")}</summary>
-        <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-app p-2 text-[11.5px] leading-snug fg">{proposal.skillMd}</pre>
+        <summary className="cursor-pointer text-[13px] fg-muted">{t("skillProposal.show")}</summary>
+        <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap nc-soft p-3 text-[12.5px] leading-snug fg">{proposal.skillMd}</pre>
       </details>
       {refused && (
-        <p role="alert" className="mt-1 text-[12px] nc-bad">
+        <p role="alert" className="nc-state mt-3" data-tone="bad">
           {refused}
         </p>
+      )}
+      {state !== "saved" && (
+        <div className="nc-need-actions">
+          <button type="button" data-skill-save="" disabled={state === "saving"} onClick={() => void save()} className="nc-btn nc-btn-primary">
+            {state === "saving" ? t("skillProposal.saving") : t("skillProposal.save")}
+          </button>
+        </div>
       )}
     </div>
   );

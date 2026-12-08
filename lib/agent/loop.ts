@@ -25,6 +25,7 @@ import { ASK_USER_QUESTION, CONNECT_EMAIL_DOMAIN, REQUEST_SECRETS, asksTheOwner,
 import { NO_SUCH_TOOL, currentToolName } from "@/lib/agent/tool-renames";
 import { TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN } from "@/lib/agent/tool-outcome-constants";
 import type { PlacesMapCardData } from "@/lib/places/types";
+import type { WebSource } from "@/lib/agent/web/sources";
 import { ENTER_PLAN_MODE, EXIT_PLAN_MODE } from "@/lib/agent/plan-mode";
 import { TODO_WRITE, nearCapNotice, todoCapFacts, todoReminder, type TodoItem } from "@/lib/agent/todo-list";
 import { summarizeBatch, type ToolOutcomeSummary } from "@/lib/agent/telemetry/step-signals";
@@ -179,6 +180,8 @@ export type AgentStreamEvent =
       delivered?: readonly DeliveredFile[];
       /** Inline map and places card produced by `search_places` (spec local 2026-12-02). */
       placesMap?: PlacesMapCardData;
+      /** The pages `web_search` or `web_fetch` looked at, for the chat only. */
+      sources?: readonly WebSource[];
       /** The run a `subagent` call started: the chat's card follows it, also after a reload. */
       subagent?: { readonly id: string; readonly preset: string };
       /** Her `ask_len`: Len's row and project, the card the phone follows (spec local 2026-11-16-movil-es-tu-asistente). */
@@ -2265,6 +2268,8 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
           ...(outcome.delivered?.length ? { delivered: outcome.delivered } : {}),
           // Inline map and places card (`search_places`, spec local 2026-12-02).
           ...(outcome.placesMap ? { placesMap: outcome.placesMap } : {}),
+          // And the pages he looked at (`web_search`, `web_fetch`).
+          ...(outcome.sources?.length ? { sources: outcome.sources } : {}),
           // And the run a `subagent` call started: the card's only way back to it.
           ...(outcome.subagent ? { subagent: outcome.subagent } : {}),
           // And the row of Len's turn her `ask_len` started: the phone's card follows it.

@@ -41,16 +41,16 @@ export function MensajeDelEquipo({
   const { quotes: leadingQuotes, rest: mainText } = splitLeadingQuotes(turn.userText);
   return (
     <div className={`nc-up flex items-start gap-2 ${propio ? "flex-row-reverse" : ""}`} data-mensaje-del-equipo={propio ? "propio" : "ajeno"}>
-      <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full text-[10.5px] font-bold text-white" style={{ background: colorDe(autorId) }}>
+      <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full text-[12px] font-semibold text-white" style={{ background: colorDe(autorId) }}>
         <AvatarContent avatar={avatar} initial={inicial} />
       </span>
       <div className={`min-w-0 max-w-[84%] ${propio ? "text-right" : ""}`}>
-        <p className="text-[11px] fg-faint">{t("deA", { autor: nombre(autorId), para })}</p>
+        <p className="text-[12.5px] fg-faint">{t("deA", { autor: nombre(autorId), para })}</p>
         {leadingQuotes.map((q, qi) => (
           <blockquote
             key={qi}
             data-user-quote=""
-            className="mt-1 border-l-2 border-[var(--accent)] pl-2.5 text-left text-[12.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
+            className="mt-1 border-l-2 border-[color:var(--border-strong)] pl-2.5 text-left text-[13.5px] leading-snug fg-muted whitespace-pre-wrap break-words"
           >
             {q}
           </blockquote>
@@ -65,7 +65,7 @@ export function MensajeDelEquipo({
             {fotos.map((f) => (
               <a key={f.url} href={workspaceSrc(projectId, f.url)} target="_blank" rel="noreferrer">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={workspaceSrc(projectId, f.url)} alt={f.alt ?? ""} className="h-16 w-16 rounded-[8px] border bd object-cover" />
+                <img src={workspaceSrc(projectId, f.url)} alt={f.alt ?? ""} className="h-16 w-16 rounded-[14px] object-cover" />
               </a>
             ))}
           </div>

@@ -350,9 +350,24 @@ export function scriptFor(id: ScenarioId, turnoId: string): ScriptStep[] {
       return [
         ...head,
         wait(700, "action", { tool: "web_search", status: "running", summary: "horario panaderías Oaxaca centro" }),
-        wait(1500, "action", { tool: "web_search", status: "done", summary: "horario panaderías Oaxaca centro" }),
-        wait(200, "action", { tool: "web_fetch", status: "running", summary: "https://ejemplo-panaderia.mx/horario" }),
-        wait(1200, "action", { tool: "web_fetch", status: "done", summary: "https://ejemplo-panaderia.mx/horario" }),
+        wait(1500, "action", {
+          tool: "web_search",
+          status: "done",
+          summary: "horario panaderías Oaxaca centro",
+          sources: [
+            { url: "https://es.wikipedia.org/wiki/Oaxaca_de_Ju%C3%A1rez", title: "Oaxaca de Juárez - Wikipedia, la enciclopedia libre" },
+            { url: "https://www.nytimes.com/es/spotlight/mexico", title: "México - The New York Times en Español" },
+            { url: "https://www.gob.mx/profeco", title: "Procuraduría Federal del Consumidor | Gobierno de México" },
+            { url: "https://elpais.com/mexico/", title: "EL PAÍS México: noticias de última hora" },
+          ],
+        }),
+        wait(200, "action", { tool: "web_fetch", status: "running", summary: "https://elpais.com/mexico/" }),
+        wait(1200, "action", {
+          tool: "web_fetch",
+          status: "done",
+          summary: "https://elpais.com/mexico/",
+          sources: [{ url: "https://elpais.com/mexico/", title: "EL PAÍS México: noticias de última hora" }],
+        }),
         wait(200, "action", { tool: "bash", status: "running", summary: "grep -rn 'Calle de la Luna' /" }),
         wait(900, "terminal", {
           command: "grep -rn 'Calle de la Luna' /",

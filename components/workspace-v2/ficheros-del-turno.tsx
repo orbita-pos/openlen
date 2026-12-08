@@ -82,28 +82,28 @@ export function FicherosDelTurno({
   const resto = cuentas.length - FILAS;
 
   return (
-    <div className="mt-1.5 max-w-full overflow-hidden rounded-lg border bd bg-app text-[11px] ui-small">
+    <div className="nc-soft mt-2 max-w-full overflow-hidden text-[12.5px]">
       <button
         type="button"
         onClick={() => onAbrir(null)}
-        className="flex w-full items-center gap-1.5 px-2 py-1 text-left hover:bg-hover"
+        className="flex w-full items-center gap-2 px-3.5 py-2 text-left hover:fg"
       >
-        <FileDiff size={11} className="shrink-0 text-[var(--accent)]" />
+        <FileDiff size={15} className="shrink-0 fg-muted" />
         <span className="min-w-0 truncate fg-muted">{t("preview.cambios.tarjeta", { count: cuentas.length })}</span>
         <span className="ml-auto pl-2">
           <MasMenos anadidas={anadidas} quitadas={quitadas} />
         </span>
       </button>
-      <ul className="border-t bd">
+      <ul className="pb-1.5">
         {visibles.map((c) => (
           <li key={c.ruta}>
             <button
               type="button"
               onClick={() => onAbrir(c.ruta)}
               title={t("preview.cambios.abrir")}
-              className="flex w-full items-center gap-1.5 px-2 py-0.5 text-left fg-faint hover:fg hover:bg-hover"
+              className="flex w-full items-center gap-2 px-3.5 py-1 text-left fg-muted hover:fg"
             >
-              <span className="min-w-0 truncate font-mono text-[10.5px]">{c.ruta.replace(/^\//, "")}</span>
+              <span className="min-w-0 truncate font-mono text-[12px]">{c.ruta.replace(/^\//, "")}</span>
               {c.nuevo && <span className="shrink-0 text-emerald-700 dark:text-emerald-400">{t("preview.cambios.nuevo")}</span>}
               {c.borrado && <span className="shrink-0 text-red-700 dark:text-red-400">{t("preview.cambios.borrado")}</span>}
               {c.grande && <span className="shrink-0">{t("preview.cambios.grandeCorto")}</span>}
@@ -120,7 +120,7 @@ export function FicherosDelTurno({
           type="button"
           onClick={() => setTodas((v) => !v)}
           aria-expanded={todas}
-          className="w-full border-t bd px-2 py-0.5 text-left text-accent hover:underline"
+          className="w-full px-3.5 pb-2 pt-0.5 text-left fg-muted hover:fg"
         >
           {todas ? t("preview.cambios.verMenos") : t("preview.cambios.verMas", { count: resto })}
         </button>

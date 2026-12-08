@@ -43,25 +43,27 @@ export function DeliveredFiles({ actions }: { actions: readonly AgentAction[] | 
   if (files.length === 0) return null;
   const download = (f: ViewerFile, className: string) => (
     <a href={f.url} target="_blank" rel="noopener noreferrer" download={f.name} title={t("turn.download")} aria-label={t("turn.download")} className={className}>
-      <Download size={14} className="shrink-0" />
+      <Download size={16} className="shrink-0" />
     </a>
   );
   return (
-    <div className="mt-2 flex flex-col gap-1.5" aria-label={t("turn.deliveredFiles")}>
-      <span className="text-[11px] font-medium fg-muted">{t("turn.deliveredFiles")}</span>
+    <div className="nc-list mt-1" aria-label={t("turn.deliveredFiles")}>
+      <span className="block text-[13px] fg-muted">{t("turn.deliveredFiles")}</span>
       {files.map((f) => (
-        <div key={f.url} className="group flex items-center gap-1 rounded-lg border bd bg-elev pr-1.5 text-[12.5px] hover:bg-hover">
-          <button type="button" data-delivered-open="" onClick={() => setOpen(f)} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left">
-            <FileText size={16} className="shrink-0 text-[var(--nc-accent-text)]" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium fg">{f.name}</span>
-              <span className="block truncate text-[11px] fg-muted">
+        <div key={f.url} className="nc-item !gap-1">
+          <button type="button" data-delivered-open="" onClick={() => setOpen(f)} className="flex min-w-0 flex-1 items-center gap-3 rounded-[11px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]">
+            <span className="nc-tile">
+              <FileText size={18} />
+            </span>
+            <span className="nc-item-body">
+              <span className="block truncate fg">{f.name}</span>
+              <span className="nc-item-sub truncate">
                 {f.description ? `${f.description} · ` : ""}
                 {size(f.size)}
               </span>
             </span>
           </button>
-          {download(f, "grid h-7 w-7 shrink-0 place-items-center rounded-md fg-muted hover:bg-side hover:fg")}
+          {download(f, "nc-icon-btn !h-[34px] !w-[34px] shrink-0")}
         </div>
       ))}
       {open &&

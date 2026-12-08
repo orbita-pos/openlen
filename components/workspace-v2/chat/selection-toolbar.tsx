@@ -148,7 +148,8 @@ export function SelectionToolbar({
         top: pos.top,
         transform: pos.placeBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
       }}
-      className="nc-pop pointer-events-auto absolute z-30 flex items-center gap-0.5 rounded-[11px] border bd-strong bg-elev p-1 shadow-[0_10px_28px_-8px_rgb(0_0_0/0.36)]"
+      // No entrance animation: it would override the transform that places the bar.
+      className="nc-pop pointer-events-auto absolute z-30 flex !animate-none items-center gap-0.5 !rounded-full !p-1"
     >
       <button
         type="button"
@@ -159,14 +160,14 @@ export function SelectionToolbar({
           clearBrowserSelection();
           onQuote(text);
         }}
-        className="inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium fg transition hover:bg-side"
+        className="inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] fg transition hover:bg-[color:var(--nc-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]"
       >
-        <Quote size={13} className="shrink-0 text-[var(--nc-accent-text)]" />
+        <Quote size={14} className="shrink-0 fg-muted" />
         <span>{quoteLabel}</span>
       </button>
       {allowSideQuestion && (
         <>
-          <span aria-hidden className="h-3.5 w-px bg-[var(--border)]" />
+          <span aria-hidden className="h-3.5 w-px bg-[color:var(--nc-line)]" />
           <button
             type="button"
             data-selection-side-question=""
@@ -176,9 +177,9 @@ export function SelectionToolbar({
               clearBrowserSelection();
               onSideQuestion(text);
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium fg transition hover:bg-side"
+            className="inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] fg transition hover:bg-[color:var(--nc-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]"
           >
-            <MessageCircleQuestion size={13} className="shrink-0 text-[var(--nc-accent-text)]" />
+            <MessageCircleQuestion size={14} className="shrink-0 fg-muted" />
             <span>{sideQuestionLabel}</span>
           </button>
         </>

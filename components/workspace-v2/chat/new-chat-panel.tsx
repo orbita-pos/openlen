@@ -674,7 +674,7 @@ function AgentChatView({
         />
       )}
       {equipo.compartido && !plegado && !assistant && (
-        <div className="flex shrink-0 justify-end border-b bd px-4 py-1.5">
+        <div className="flex shrink-0 justify-end px-4 py-1">
           <GenteDelChat
             gente={equipo.gente}
             yo={equipo.yo}
@@ -704,7 +704,7 @@ function AgentChatView({
         onScroll={(e) => {
           if (e.currentTarget.scrollTop < 200) void chat.loadOlder();
         }}
-        className={`nice-scroll min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 pt-5 ${centered ? CENTERED_PADDING : "px-4"} ${plegado ? "hidden" : "flex"}`}>
+        className={`nice-scroll min-h-0 flex-1 flex-col gap-7 overflow-y-auto pb-6 pt-5 ${centered ? CENTERED_PADDING : "px-4"} ${plegado ? "hidden" : "flex"}`}>
         {chat.turns.length === 0 && assistant ? (
           // Len's suggestions are about building; her place starts empty: her figure heads it and the box below
           // already says «write to her».
@@ -726,7 +726,7 @@ function AgentChatView({
             turn.tipo === "persona" ? (
               <MensajeDelEquipo key={turn.id} turn={turn} gente={equipo.gente} yo={equipo.yo} colorDe={colorDe} projectId={projectId} />
             ) : (
-            <div key={turn.id} className="flex flex-col gap-4">
+            <div key={turn.id} className="flex flex-col gap-5">
               <UserMessage turn={turn} initial={initial} onAbrirOrigen={(ruta) => abrirEnElCodigo.abrir(projectId, ruta)} gente={equipo.gente} colorDe={colorDe} yo={equipo.yo} projectId={projectId} />
               <LenTurn
                 turn={turn}
@@ -774,7 +774,7 @@ function AgentChatView({
           onSideQuestion={(snippet) => sideQuestion.openPanel([snippet])}
         />
       )}
-      <div className={`relative z-[2] shrink-0 ${flotante ? "px-2 pb-1 pt-0.5" : centered ? `${CENTERED_PADDING} pb-4 pt-1` : "px-3 pb-3 pt-1"}`}>
+      <div className={`nc-dock relative z-[2] shrink-0 ${flotante ? "px-2 pb-1 pt-0.5" : centered ? `${CENTERED_PADDING} pb-4 pt-1` : "px-3 pb-3 pt-1"}`}>
         {(!plegado || avisoPendiente) && (
           <LiveBar
             status={status}
@@ -809,7 +809,7 @@ function AgentChatView({
           />
         )}
         {soloLectura && !equipo.compartido ? (
-          <p className="m-3 rounded-xl border bd bg-elev px-3 py-2.5 text-[12.5px] fg-muted" data-solo-lectura="">
+          <p className="nc-soft m-3 px-4 py-3 text-[13.5px] fg-muted" data-solo-lectura="">
             {t("composer.soloLectura")}
           </p>
         ) : (
@@ -1178,18 +1178,18 @@ export function EmptyState({
   return (
     <div className="nc-up my-auto grid justify-items-center gap-2 px-1 py-3 text-center">
       <CaraDeLen estado="reposo" props="compact" className="mb-2.5 h-[84px] w-[84px]" />
-      <h2 className="m-0 font-[family-name:var(--font-instrument)] text-[31px] font-normal leading-[1.08] tracking-[-0.01em]">
+      <h2 className="m-0 font-[family-name:var(--font-instrument)] text-[33px] font-normal leading-[1.08] tracking-[-0.01em] [text-wrap:balance]">
         {title}
       </h2>
-      <p className="m-0 text-[13.5px] fg-muted">{content ? content.subtitle : t("newChat.empty.subtitle")}</p>
-      <div className="mt-[18px] flex flex-wrap justify-center gap-1.5" hidden={sinSugerencias}>
+      <p className="m-0 text-[14px] fg-muted">{content ? content.subtitle : t("newChat.empty.subtitle")}</p>
+      <div className="mt-4 flex flex-col items-center" hidden={sinSugerencias}>
         {suggestions.map(({ key, label, text }) => (
           <button
             key={key}
             type="button"
             disabled={disabled}
             onClick={() => onPick(text)}
-            className="rounded-full border bd px-3 py-[5px] text-[12.5px] fg-muted transition hover:border-[color:var(--border-strong)] hover:bg-elev hover:fg disabled:opacity-50"
+            className="rounded-full px-4 py-2 text-[14px] fg-muted transition hover:bg-[var(--nc-soft)] hover:fg disabled:opacity-50"
           >
             {label}
           </button>

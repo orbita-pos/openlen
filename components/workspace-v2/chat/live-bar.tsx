@@ -68,8 +68,8 @@ export function LiveBar({
   const [spoken, setSpoken] = useState("");
   const subagentsLine =
     subagentsRunning > 0 ? (
-      <span className="flex items-center gap-1 text-[11.5px] fg-muted" data-subagents-working="">
-        <Bot size={11} className="shrink-0 text-[var(--nc-accent-text)]" />
+      <span className="flex basis-full items-center gap-1.5 text-[13px] fg-muted" data-subagents-working="">
+        <Bot size={14} className="shrink-0" />
         {t("subagent.liveBar", { n: subagentsRunning })}
       </span>
     ) : null;
@@ -166,6 +166,10 @@ export function LiveBar({
       break;
   }
 
+  // The step he is on shines in the turn itself: here, only his face and for how long. «Done» needs no words: the answer
+  // is there (screen readers still hear it).
+  const inTurn = status.kind === "working" && Boolean(status.activity);
+
   const between = status.kind === "working" && !status.activity && spoken !== "";
   const spokenVerb = status.kind === "working" && !status.activity ? t("newChat.live.writing") : verb;
   const announced = between ? spoken : [spokenVerb, ticking ? null : meta, why].filter(Boolean).join(". ");
@@ -176,26 +180,26 @@ export function LiveBar({
       <span className="sr-only" role="status" aria-live="polite">
         {announced}
       </span>
-      <div className="nc-up flex min-h-[58px] items-center gap-3.5 py-2 pl-1.5 pr-2">
+      {(status.kind !== "done" || subagentsLine) && <div className="nc-up flex min-h-[44px] items-center gap-2.5 py-1.5 pl-1.5 pr-1">
         {speaker ? (
-          <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center" data-live-speaker="">
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center" data-live-speaker="">
             {speaker.face}
           </span>
         ) : (
           <span className="flex shrink-0" data-len-face="">
-            <CaraDeLen estado={status.face} props="compact" className="h-[38px] w-[38px] shrink-0" />
+            <CaraDeLen estado={status.face} props="compact" className="h-[30px] w-[30px] shrink-0" />
           </span>
         )}
-        <div className="flex min-w-0 flex-1 flex-col leading-[1.32]">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 leading-[1.4]">
           {/* Lo que ya dice la región de arriba, oculto para no leerlo dos
               veces; el contador no está allí, así que se deja leer. */}
-          <span aria-hidden className={`text-[13.5px] font-semibold ${running ? "nc-shimmer" : ""}`}>{verb}</span>
+          {!inTurn && <span aria-hidden className={`text-[14px] fg-muted ${running ? "nc-shimmer" : ""}`}>{verb}</span>}
           {meta && (
-            <span aria-hidden={!ticking} className="text-[11.5px] tabular-nums fg-muted">
+            <span aria-hidden={!ticking} className="text-[13px] tabular-nums fg-faint first-letter:uppercase inline-block">
               {meta}
             </span>
           )}
-          {why && <span aria-hidden className="mt-0.5 line-clamp-2 text-[11.5px] italic fg-faint">{why}</span>}
+          {why && <span aria-hidden className="line-clamp-2 basis-full text-[13px] fg-faint">{why}</span>}
           {subagentsLine}
         </div>
         {running && (
@@ -204,12 +208,12 @@ export function LiveBar({
             onClick={onStop}
             aria-label={t("composer.stop")}
             title={t("composer.stop")}
-            className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border bd-strong bg-elev fg-muted hover:border-[color:var(--accent-ring)] hover:text-[var(--nc-accent-text)]"
+            className="nc-icon-btn shrink-0"
           >
             <Square size={11} className="fill-current" />
           </button>
         )}
-      </div>
+      </div>}
     </>
   );
 }

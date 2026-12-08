@@ -333,6 +333,9 @@
       "after": "修改后",
       "drag": "拖动以对比"
     },
+    "sources": {
+      "count": "{count} 个来源"
+    },
     "close": {
       "applied": "已应用",
       "appliedEdits": "已应用 · {count, plural, other {# 处编辑}}",

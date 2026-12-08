@@ -3,9 +3,9 @@
 // domicilio · 5 clientes lo pidieron · Que Len lo haga · Ahora no». Shared by Len's chat (../chat/assistant-request-cards.tsx)
 // and her «Pedidos» (./visitor-requests.tsx). Its title was written from visitors' words: React escapes it, and it is
 // never HTML. Without `onPress` (a reader) it has no buttons.
+import "../chat/new-chat.css";
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { Inbox } from "lucide-react";
 
 import type { RequestCardView } from "@/lib/assistants/requests/view";
 
@@ -44,36 +44,49 @@ export function RequestCard({
   const waiting = card.status === "pending";
   const alert = failed ? t("ownAssistant.requests.failed") : waiting && card.failure ? failureText(card.failure, t) : null;
   return (
+    // `nc` of its own: her «Pedidos» mounts this card outside the chat. Decided, it is a quiet line with no box.
+    <div className="nc">
     <div
       ref={ref}
       data-assistant-request-card={card.id}
       data-highlight={highlight}
-      className={`rounded-xl border bg-elev px-3 py-2.5 text-[12.5px] ${highlight ? "bd-strong ring-2 ring-[var(--accent)]" : "bd"}`}
+      className={`text-[14px] ${waiting ? "nc-need" : "rounded-[10px] py-1"} ${highlight ? "outline outline-2 outline-offset-2 outline-[color:var(--fg)]" : ""}`}
     >
-      <div className="flex items-center gap-1.5 text-[11px] fg-faint">
-        <Inbox size={12} className="shrink-0 text-[var(--nc-accent-text)]" />
-        <span className="truncate">{t("ownAssistant.requests.from", { name: assistantName })}</span>
+      <div className="flex items-center gap-2 text-[13px] fg-faint">
+        <span className="min-w-0 truncate">
+          {t("ownAssistant.requests.from", { name: assistantName })}
+          {!waiting && (
+            <>
+              {" · "}
+              <b className="font-normal fg-muted">{card.title}</b> · {t("ownAssistant.requests.visitors", { count: card.visitors })}
+            </>
+          )}
+        </span>
         {!waiting && (
-          <span data-request-state={card.status} className="ml-auto shrink-0 text-[11.5px] fg-muted">
+          <span data-request-state={card.status} className="ml-auto shrink-0 fg-muted">
             {card.status === "accepted" ? t("ownAssistant.requests.done") : t("ownAssistant.requests.dismissed")}
           </span>
         )}
       </div>
-      <b className="mt-1 block text-[13px] font-semibold fg">{card.title}</b>
-      <p className="mt-0.5 leading-snug fg-muted">{t("ownAssistant.requests.visitors", { count: card.visitors })}</p>
+      {waiting && (
+        <>
+          <b className="nc-need-title block">{card.title}</b>
+          <p className="nc-need-sub">{t("ownAssistant.requests.visitors", { count: card.visitors })}</p>
+        </>
+      )}
       {alert && (
-        <p role="alert" className="mt-1.5 text-[11.5px] nc-bad">
+        <p role="alert" className="nc-state mt-2" data-tone="bad">
           {alert}
         </p>
       )}
       {onPress && waiting && (
-        <div className="mt-2 flex items-center gap-1.5">
+        <div className="nc-need-actions">
           <button
             type="button"
             data-request-do-it=""
             disabled={busy}
             onClick={() => onPress("accept")}
-            className="inline-flex h-7 items-center rounded-md bg-[var(--accent-strong)] px-3 text-[11.5px] font-medium text-white shadow-coral transition hover:brightness-105 disabled:opacity-50"
+            className="nc-btn nc-btn-primary order-last"
           >
             {t("ownAssistant.requests.doIt")}
           </button>
@@ -82,13 +95,14 @@ export function RequestCard({
             data-request-not-now=""
             disabled={busy}
             onClick={() => onPress("dismiss")}
-            className="inline-flex h-7 items-center rounded-md px-3 text-[11.5px] font-medium fg-muted transition hover:bg-side hover:fg disabled:opacity-50"
+            className="nc-btn"
           >
             {t("ownAssistant.requests.notNow")}
           </button>
         </div>
       )}
       {children}
+    </div>
     </div>
   );
 }

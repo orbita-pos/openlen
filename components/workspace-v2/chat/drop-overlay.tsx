@@ -13,8 +13,8 @@ export function DropOverlay({ label }: { label: string }) {
       aria-hidden
       className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-[inherit] bg-[color-mix(in_oklab,var(--bg-sidebar)_86%,transparent)] p-2 backdrop-blur-[2px] transition-opacity motion-reduce:transition-none"
     >
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed bd-strong text-[13.5px] font-semibold fg">
-        <Paperclip size={22} className="text-[var(--nc-accent-text)]" />
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-[18px] border-2 border-dashed bd-strong text-[15px] font-medium fg">
+        <Paperclip size={22} className="fg-muted" />
         {label}
       </div>
     </div>

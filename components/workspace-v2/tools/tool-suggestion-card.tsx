@@ -9,7 +9,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Info, Wrench, X } from "lucide-react";
+import { Info, X } from "lucide-react";
 
 import { CUSTOM_LOCATION_MAX, type ToolCardView } from "@/lib/tools/cards/types";
 
@@ -36,8 +36,8 @@ function rememberNotice(hidden: boolean): void {
   }
 }
 
-const primary = "rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12.5px] font-medium text-white disabled:opacity-60";
-const secondary = "rounded-md px-3 py-1.5 text-[12.5px] fg-muted hover:bg-hover disabled:opacity-60";
+const primary = "nc-btn nc-btn-primary order-last";
+const secondary = "nc-btn";
 
 export function ToolSuggestionCard({
   card,
@@ -73,41 +73,40 @@ export function ToolSuggestionCard({
 
   if (card.phase === "dismissed") {
     return (
-      <p className="mt-2 text-[12px] fg-faint" data-tool-card={card.phase}>
+      <p className="mt-2 text-[13.5px] fg-muted" data-tool-card={card.phase}>
         {t("toolCard.dismissed", { title: card.title })}
       </p>
     );
   }
 
   const busy = pending !== null;
+  // Only what waits for the person is a raised card; the rest is quiet text.
+  const waits = !["creating", "installing", "installed", "removed", "replaced"].includes(card.phase);
   return (
-    <div className={`mt-2 rounded-xl border bd bg-elev px-3 py-2.5 text-[12.5px] ${card.phase === "replaced" ? "opacity-50" : ""}`} data-tool-card={card.phase}>
-      <div className="flex items-center gap-1.5">
-        <Wrench size={13} className="shrink-0 text-[var(--nc-accent-text)]" />
-        <p className="min-w-0 truncate text-[13px] font-semibold fg">{card.title}</p>
-      </div>
-      <p className={`mt-1 whitespace-pre-wrap fg-muted ${briefOpen ? "" : "line-clamp-2"}`}>{card.brief}</p>
+    <div className={`mt-2 text-[14px] ${waits ? "nc-need" : ""} ${card.phase === "replaced" ? "opacity-50" : ""}`} data-tool-card={card.phase}>
+      <p className={waits ? "nc-need-title" : "break-words fg"}>{card.title}</p>
+      <p className={`mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-normal fg-muted ${briefOpen ? "" : "line-clamp-2"}`}>{card.brief}</p>
       {card.brief.length > 160 ? (
-        <button type="button" onClick={() => setBriefOpen((o) => !o)} className="text-[11.5px] text-[var(--nc-accent-text)]">
+        <button type="button" onClick={() => setBriefOpen((o) => !o)} className="nc-link mt-0.5 text-[13px] fg-muted">
           {briefOpen ? t("toolCard.less") : t("toolCard.more")}
         </button>
       ) : null}
       {card.initialContent ? (
         <details className="mt-1.5" data-tool-card-content="">
-          <summary className="cursor-pointer text-[11.5px] fg-muted">{t("toolCard.initialContent")}</summary>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-[var(--hover)] px-2 py-1.5 text-[11.5px] fg">{card.initialContent}</pre>
+          <summary className="cursor-pointer text-[13px] fg-muted">{t("toolCard.initialContent")}</summary>
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap nc-soft px-3 py-2 text-[12.5px] fg">{card.initialContent}</pre>
         </details>
       ) : null}
 
       {card.phase === "proposed" ? (
         <>
-          <label className="mt-2 flex items-center gap-2 text-[12px] fg-muted">
+          <label className="mt-3 flex flex-wrap items-center gap-2 text-[13px] fg-muted">
             {t("toolCard.place")}
             <select
               data-tool-card-place=""
               value={place}
               onChange={(e) => setPlace(e.target.value as Place)}
-              className="rounded-md border bd bg-[var(--bg)] px-2 py-1 text-[12px] fg"
+              className="nc-input !w-auto max-w-full !py-1.5"
             >
               <option value="rail">{t("toolCard.inRail")}</option>
               <option value="project">{t("toolCard.inProject")}</option>
@@ -122,11 +121,11 @@ export function ToolSuggestionCard({
               onInput={(e) => setWords((e.target as HTMLTextAreaElement).value)}
               placeholder={t("toolCard.customPlaceholder")}
               rows={2}
-              className="mt-1.5 w-full rounded-md border bd bg-[var(--bg)] px-2 py-1.5 text-[12px] fg"
+              className="nc-input mt-2"
             />
           ) : null}
           {notice ? (
-            <div className="mt-2 flex items-start gap-2 rounded-lg bg-[var(--hover)] px-2.5 py-1.5 text-[12px] fg-muted" data-tool-card-notice="">
+            <div className="mt-2 flex items-start gap-2 text-[13px] fg-muted" data-tool-card-notice="">
               <span className="min-w-0 flex-1">{t("toolCard.notice", { cap: capCredits })}</span>
               <button
                 type="button"
@@ -135,13 +134,13 @@ export function ToolSuggestionCard({
                   setNotice(false);
                   rememberNotice(true);
                 }}
-                className="shrink-0 rounded p-0.5 hover:bg-hover"
+                className="nc-icon-btn -mt-1 shrink-0 max-md:!h-[34px] max-md:!w-[34px]"
               >
-                <X size={12} />
+                <X size={14} />
               </button>
             </div>
           ) : null}
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="nc-need-actions">
             <button type="button" disabled={busy || (place === "custom" && !wordsOk)} onClick={() => void send("create", placePayload())} className={primary}>
               {t("toolCard.create")}
             </button>
@@ -156,9 +155,9 @@ export function ToolSuggestionCard({
                   setNotice(true);
                   rememberNotice(false);
                 }}
-                className="ml-auto rounded p-1 fg-muted hover:bg-hover"
+                className="nc-icon-btn order-first mr-auto max-md:!h-[34px] max-md:!w-[34px]"
               >
-                <Info size={13} />
+                <Info size={15} />
               </button>
             ) : null}
           </div>
@@ -166,7 +165,7 @@ export function ToolSuggestionCard({
       ) : null}
 
       {card.phase === "creating" ? (
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 fg-muted">{t("toolCard.creating")}</span>
           <button type="button" disabled={busy} onClick={() => void send("cancel")} className={secondary}>
             {pending === "cancel" ? t("toolCard.cancelling") : t("toolCard.cancel")}
@@ -176,8 +175,8 @@ export function ToolSuggestionCard({
       {card.phase === "installing" ? <p className="mt-2 fg-muted">{t("toolCard.installing")}</p> : null}
 
       {card.phase === "installed" ? (
-        <div className="mt-2 flex items-center gap-2">
-          <span className="min-w-0 flex-1 text-[var(--nc-ok)]">{t("toolCard.installed")}</span>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 fg-muted">{t("toolCard.installed")}</span>
           <button type="button" disabled={busy || !card.installationId} onClick={() => card.installationId && onOpen?.(card.installationId)} className={primary}>
             {t("toolCard.open")}
           </button>
@@ -188,7 +187,7 @@ export function ToolSuggestionCard({
       ) : null}
 
       {card.phase === "removed" ? (
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 fg-muted">{t("toolCard.removed")}</span>
           <button type="button" disabled={busy} onClick={() => void send("restore")} className={secondary}>
             {t("toolCard.restore")}
@@ -198,11 +197,11 @@ export function ToolSuggestionCard({
 
       {card.phase === "failed" || card.phase === "cancelled" || card.phase === "interrupted" ? (
         <div className="mt-2">
-          <p className="text-[var(--nc-warn)]">
+          <p className="nc-state">
             {card.phase === "failed" ? t("toolCard.failed") : card.phase === "cancelled" ? t("toolCard.cancelled") : t("toolCard.interrupted")}
           </p>
-          {card.phase === "failed" && card.error ? <p className="mt-1 whitespace-pre-wrap break-words font-mono text-[11.5px] fg-muted">{card.error}</p> : null}
-          <div className="mt-2 flex gap-2">
+          {card.phase === "failed" && card.error ? <p className="mt-1 whitespace-pre-wrap break-words font-mono text-[12.5px] fg-muted">{card.error}</p> : null}
+          <div className="nc-need-actions">
             <button type="button" disabled={busy} onClick={() => void send("retry")} className={primary}>
               {t("toolCard.retry")}
             </button>
@@ -212,16 +211,16 @@ export function ToolSuggestionCard({
 
       {card.phase === "needs_review" && card.review ? (
         <div className="mt-2">
-          <p className="font-medium fg">{t("toolCard.needsReview")}</p>
-          <div className="mt-1.5 rounded-lg bg-[var(--hover)] px-2.5 py-1.5 text-[12px] fg">
+          <p className="nc-state font-medium">{t("toolCard.needsReview")}</p>
+          <div className="mt-1.5 break-words pl-[19px] text-[13.5px] fg">
             <p className="font-medium">{card.review.kind === "security_findings" ? t("installCard.findings") : t("installCard.destructive")}</p>
-            <ul className="mt-1 list-disc pl-4">
+            <ul className="mt-1 list-disc pl-4 fg-muted">
               {card.review.findings.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
           </div>
-          <div className="mt-2 flex gap-2">
+          <div className="nc-need-actions">
             <button type="button" disabled={busy} onClick={() => void send("install_anyway")} className={primary}>
               {t("toolCard.installAnyway")}
             </button>
@@ -233,7 +232,7 @@ export function ToolSuggestionCard({
       ) : null}
 
       {refusal ? (
-        <p className="mt-2 text-[12px] text-[var(--nc-warn)]">
+        <p className="nc-state mt-3">
           {refusal === "plan_required" ? t("toolCard.planRequired") : refusal === "source-missing" ? t("toolCard.sourceMissing") : t("toolCard.refused", { reason: refusal })}
         </p>
       ) : null}

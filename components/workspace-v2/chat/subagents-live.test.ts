@@ -36,6 +36,12 @@ describe("the chat's view of the subagents", () => {
     expect(subagentsLive.snapshot().get("r1")!.actions).toHaveLength(2);
   });
 
+  it("a step keeps the pages it looked at, cleaned", () => {
+    const sources = [{ url: "https://es.wikipedia.org/wiki/Pan", title: "Pan" }];
+    subagentsLive.event("p1", { ...started, step: { tool: "web_search", status: "done", summary: "pan", sources: [...sources, { url: "javascript:1" }] } });
+    expect(subagentsLive.snapshot().get("r1")!.actions).toEqual([{ tool: "web_search", status: "done", summary: "pan", sources }]);
+  });
+
   it("garbage changes nothing", () => {
     const before = subagentsLive.snapshot();
     subagentsLive.event("p1", { type: "subagent", id: "r1", status: "nope" });

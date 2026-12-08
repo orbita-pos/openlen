@@ -112,9 +112,9 @@ export function AssistantRequestCards({
         />
       ))}
       {decided.length > 0 && (
-        <details data-request-earlier="" open={decided.some((c) => c.id === highlight) || undefined} className="text-[12px]">
+        <details data-request-earlier="" open={decided.some((c) => c.id === highlight) || undefined} className="text-[13px]">
           <summary className="cursor-pointer select-none px-1 fg-faint hover:fg">{`${t("ownAssistant.requests.earlier")} (${decided.length})`}</summary>
-          <div className="mt-1.5 flex flex-col gap-1.5">
+          <div className="mt-1 flex flex-col px-1">
             {decided.map((card) => (
               <RequestCard key={card.id} card={card} assistantName={card.assistantName} busy={false} failed={false} highlight={highlight === card.id}>
                 {card.status === "accepted" && card.acceptedRowId ? (
@@ -122,7 +122,7 @@ export function AssistantRequestCards({
                     type="button"
                     data-request-open-row=""
                     onClick={() => openRow(card.acceptedRowId!)}
-                    className="mt-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--nc-accent-text)] hover:bg-side"
+                    className="nc-link text-[13px] fg-muted max-md:min-h-[34px]"
                   >
                     {t("ownAssistant.requests.openChat")}
                   </button>

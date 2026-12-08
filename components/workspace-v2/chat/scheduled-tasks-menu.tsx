@@ -108,7 +108,7 @@ function Rule({ task }: { task: ClockTask }) {
           : task.kind === "cron"
             ? `cron ${task.expression ?? ""}`
             : t("scheduled.freqOnce");
-  return <small className="block text-[11.5px] leading-snug fg-muted">{`${rule} · ${zone}`}</small>;
+  return <small className="block text-[13px] leading-snug fg-muted">{`${rule} · ${zone}`}</small>;
 }
 
 function Editor({ task, onDone, update }: { task: ClockTask; onDone: () => void; update: ScheduledTasks["update"] }) {
@@ -126,9 +126,9 @@ function Editor({ task, onDone, update }: { task: ClockTask; onDone: () => void;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const timing = timingBody({ title, prompt, freq, time, days, hours, expression, date, zone });
-  const field = "w-full rounded-[9px] border bd bg-elev px-2 py-1.5 text-[12.5px] fg";
+  const field = "nc-input !px-3 !py-2";
   return (
-    <div className="space-y-2 p-2 text-[12px]">
+    <div className="space-y-2.5 p-2.5 text-[13px]">
       <label className="block fg-muted">
         {t("scheduled.fieldName")}
         <input data-field="title" className={field} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -139,20 +139,20 @@ function Editor({ task, onDone, update }: { task: ClockTask; onDone: () => void;
       </label>
       <div className="flex flex-wrap items-center gap-1.5 fg-muted">
         {t("scheduled.fieldWhen")}
-        <select className={`${field} w-auto`} value={freq} onChange={(e) => setFreq(e.target.value as Freq)}>
+        <select className={`${field} !w-auto max-w-full`} value={freq} onChange={(e) => setFreq(e.target.value as Freq)}>
           {(["once", "daily", "weekly", "hours", "cron"] as const).map((f) => (
             <option key={f} value={f}>
               {t(`scheduled.freq${f[0]!.toUpperCase()}${f.slice(1)}`)}
             </option>
           ))}
         </select>
-        {freq === "once" && <input type="date" className={`${field} w-auto`} value={date} onChange={(e) => setDate(e.target.value)} />}
+        {freq === "once" && <input type="date" className={`${field} !w-auto max-w-full`} value={date} onChange={(e) => setDate(e.target.value)} />}
         {freq === "hours" ? (
-          <input data-field="hours" type="number" min={1} className={`${field} w-16`} value={hours} onChange={(e) => setHours(e.target.value)} />
+          <input data-field="hours" type="number" min={1} className={`${field} !w-20`} value={hours} onChange={(e) => setHours(e.target.value)} />
         ) : freq === "cron" ? (
-          <input data-field="expression" className={`${field} w-36 font-mono`} value={expression} onChange={(e) => setExpression(e.target.value)} />
+          <input data-field="expression" className={`${field} !w-36 font-mono`} value={expression} onChange={(e) => setExpression(e.target.value)} />
         ) : (
-          <input data-field="time" type="time" className={`${field} w-auto`} value={time} onChange={(e) => setTime(e.target.value)} />
+          <input data-field="time" type="time" className={`${field} !w-auto max-w-full`} value={time} onChange={(e) => setTime(e.target.value)} />
         )}
       </div>
       {freq === "weekly" && (
@@ -162,7 +162,7 @@ function Editor({ task, onDone, update }: { task: ClockTask; onDone: () => void;
               key={d}
               type="button"
               onClick={() => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))}
-              className={`rounded-md border bd px-1.5 py-0.5 text-[11.5px] ${days.includes(d) ? "bg-accent-soft fg" : "fg-muted"}`}
+              className={`nc-btn nc-btn-sm max-md:!min-h-[34px] ${days.includes(d) ? "nc-btn-primary" : ""}`}
             >
               {weekdayName(d)}
             </button>
@@ -175,9 +175,9 @@ function Editor({ task, onDone, update }: { task: ClockTask; onDone: () => void;
           <input data-field="zone" className={field} value={zone} onChange={(e) => setZone(e.target.value)} />
         </label>
       )}
-      {error && <p className="text-[11.5px] nc-bad">{error}</p>}
+      {error && <p className="nc-state !text-[13px]" data-tone="bad">{error}</p>}
       <div className="flex justify-end gap-1.5">
-        <button type="button" onClick={onDone} className="rounded-lg px-2.5 py-1 fg-muted hover:bg-side">
+        <button type="button" onClick={onDone} className="nc-btn">
           {t("scheduled.cancel")}
         </button>
         <button
@@ -191,7 +191,7 @@ function Editor({ task, onDone, update }: { task: ClockTask; onDone: () => void;
             if (r.ok) onDone();
             else setError(r.message ?? r.code ?? "error");
           }}
-          className="rounded-lg bg-[var(--nc-accent)] px-2.5 py-1 font-medium text-white disabled:opacity-60"
+          className="nc-btn nc-btn-primary"
         >
           {t("scheduled.save")}
         </button>
@@ -206,9 +206,9 @@ function EventEditor({ task, onDone, update }: { task: ClockEventTask; onDone: (
   const [prompt, setPrompt] = useState(task.prompt);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const field = "w-full rounded-[9px] border bd bg-elev px-2 py-1.5 text-[12.5px] fg";
+  const field = "nc-input !px-3 !py-2";
   return (
-    <div className="space-y-2 p-2 text-[12px]">
+    <div className="space-y-2.5 p-2.5 text-[13px]">
       <label className="block fg-muted">
         {t("scheduled.fieldName")}
         <input data-field="title" className={field} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -218,9 +218,9 @@ function EventEditor({ task, onDone, update }: { task: ClockEventTask; onDone: (
         <textarea data-field="prompt" className={`${field} min-h-[56px]`} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       </label>
       <SourceLine task={task} />
-      {error && <p className="text-[11.5px] nc-bad">{error}</p>}
+      {error && <p className="nc-state !text-[13px]" data-tone="bad">{error}</p>}
       <div className="flex justify-end gap-1.5">
-        <button type="button" onClick={onDone} className="rounded-lg px-2.5 py-1 fg-muted hover:bg-side">
+        <button type="button" onClick={onDone} className="nc-btn">
           {t("scheduled.cancel")}
         </button>
         <button
@@ -234,7 +234,7 @@ function EventEditor({ task, onDone, update }: { task: ClockEventTask; onDone: (
             if (r.ok) onDone();
             else setError(r.message ?? r.code ?? "error");
           }}
-          className="rounded-lg bg-[var(--nc-accent)] px-2.5 py-1 font-medium text-white disabled:opacity-60"
+          className="nc-btn nc-btn-primary"
         >
           {t("scheduled.save")}
         </button>
@@ -250,7 +250,7 @@ function SourceLine({ task }: { task: ClockEventTask }) {
   const what = t(`eventTasks.${label.key}`, label.values);
   const conditions = (task.params.conditions ?? []).map((c) => [c.field, c.op, c.value].filter((x) => x !== undefined).join(" ")).join(" · ");
   return (
-    <small className="block text-[11.5px] leading-snug fg-muted">
+    <small className="block text-[13px] leading-snug fg-muted">
       {what}
       {conditions && ` · ${t("eventTasks.conditions")}: ${conditions}`}
     </small>
@@ -307,7 +307,7 @@ export function ScheduledTasksMenu({
   const both = scheduled.tasks.length > 0 && events.length > 0;
   const shownTasks = filter === "events" ? [] : scheduled.tasks;
   const shownEvents = filter === "time" ? [] : events;
-  const iconButton = "grid h-6 w-6 place-items-center rounded-md fg-muted hover:bg-elev hover:fg";
+  const iconButton = "nc-icon-btn max-md:!h-[34px] max-md:!w-[34px]";
   return (
     <div className="relative" ref={menu.refContenedor} onKeyDown={menu.alPulsarTecla}>
       <button
@@ -317,16 +317,16 @@ export function ScheduledTasksMenu({
         title={t("scheduled.title")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="relative grid h-7 w-7 place-items-center rounded-lg fg-muted hover:bg-elev hover:fg aria-expanded:bg-elev aria-expanded:fg"
+        className="nc-icon-btn relative max-md:!h-[34px] max-md:!w-[34px]"
       >
-        <AlarmClock size={15} />
-        <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--nc-accent)]" />
+        <AlarmClock size={17} />
+        <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--fg)]" />
       </button>
       {open && (
-        <div className="nc-card-in absolute right-0 top-[calc(100%+6px)] z-30 w-[330px] rounded-[14px] border bd-strong bg-elev p-1.5 shadow-[0_18px_40px_-12px_rgb(20_10_5/0.35)]">
-          <div className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] fg-faint">{t("scheduled.title")}</div>
+        <div className="nc-pop absolute right-0 top-[calc(100%+6px)] z-30 w-[min(340px,calc(100vw-32px))]">
+          <div className="px-2.5 pb-1 pt-1.5 text-[13px] fg-faint">{t("scheduled.title")}</div>
           {both && (
-            <div className="flex gap-1 px-2 pb-1.5">
+            <div className="flex flex-wrap gap-1 px-2 pb-1.5">
               {(["all", "time", "events"] as const).map((f) => (
                 <button
                   key={f}
@@ -334,7 +334,7 @@ export function ScheduledTasksMenu({
                   data-scheduled-filter={f}
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className={`rounded-md border bd px-2 py-0.5 text-[11.5px] ${filter === f ? "bg-accent-soft fg" : "fg-muted hover:bg-side"}`}
+                  className={`nc-btn nc-btn-sm max-md:!min-h-[34px] ${filter === f ? "nc-btn-primary" : ""}`}
                 >
                   {t(f === "all" ? "eventTasks.filterAll" : f === "time" ? "eventTasks.filterTime" : "eventTasks.filterEvents")}
                 </button>
@@ -348,14 +348,14 @@ export function ScheduledTasksMenu({
                   <Editor task={task} update={scheduled.update} onDone={() => setEditing(null)} />
                 </li>
               ) : (
-                <li key={task.id} className="flex gap-2.5 rounded-[10px] p-2 hover:bg-side">
-                  <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-[var(--nc-accent-text)]">
-                    <AlarmClock size={14} />
+                <li key={task.id} className="flex gap-2.5 rounded-[12px] p-2.5 hover:bg-[color:var(--nc-soft)]">
+                  <span className="mt-0.5 shrink-0 fg-faint">
+                    <AlarmClock size={16} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <b className="block truncate text-[13px] font-semibold">{task.title}</b>
+                    <b className="block truncate text-[14px] font-medium fg">{task.title}</b>
                     <Rule task={task} />
-                    <small className="block text-[11.5px] leading-snug fg-muted">
+                    <small className="block text-[13px] leading-snug fg-muted">
                       {task.paused ? <span data-scheduled-paused="" className="font-medium fg">{t("scheduled.paused")}</span> : t("scheduled.next", { when: when(task.scheduledAt) })}
                       {task.lastRun &&
                         ` · ${
@@ -371,7 +371,7 @@ export function ScheduledTasksMenu({
                             data-scheduled-runs=""
                             aria-expanded={runsOf === task.id}
                             onClick={() => setRunsOf((cur) => (cur === task.id ? null : task.id))}
-                            className="font-medium text-[var(--nc-accent-text)] hover:underline"
+                            className="nc-link"
                           >
                             {t("scheduled.runs")}
                           </button>
@@ -379,7 +379,7 @@ export function ScheduledTasksMenu({
                       )}
                     </small>
                     {runsOf === task.id && task.runs && (
-                      <ul className="mt-1 list-none space-y-0.5 border-l bd p-0 pl-2 text-[11.5px] fg-muted">
+                      <ul className="mt-1 list-none space-y-0.5 p-0 text-[13px] fg-muted">
                         {task.runs.map((r) => {
                           const what = !r.finished
                             ? t("scheduled.runRunning")
@@ -398,7 +398,7 @@ export function ScheduledTasksMenu({
                                     onOpenChat(chat);
                                     setOpen(false);
                                   }}
-                                  className="w-full truncate rounded px-1 text-left hover:bg-side hover:fg"
+                                  className="w-full truncate rounded-[8px] px-1 text-left hover:bg-[color:var(--nc-soft)] hover:fg max-md:min-h-[34px]"
                                 >
                                   <span className="fg-faint">{when(r.at)}</span> · {what}
                                 </button>
@@ -413,12 +413,12 @@ export function ScheduledTasksMenu({
                       </ul>
                     )}
                     {failed === task.id && (
-                      <p role="alert" className="text-[11.5px] nc-bad">
+                      <p role="alert" className="nc-state mt-1 !text-[13px]" data-tone="bad">
                         {t("scheduled.actionFailed")}
                       </p>
                     )}
                     {deleting === task.id && (
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px]">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px]">
                         <span className="fg">{t("scheduled.confirmDelete")}</span>
                         <button
                           type="button"
@@ -426,11 +426,11 @@ export function ScheduledTasksMenu({
                           onClick={async () => {
                             if (await act(task.id, () => scheduled.remove(task.id))) setDeleting(null);
                           }}
-                          className="rounded-md px-1.5 py-0.5 font-medium nc-bad hover:bg-side"
+                          className="nc-btn nc-btn-sm !text-[color:var(--nc-bad)] max-md:!min-h-[34px]"
                         >
                           {t("scheduled.delete")}
                         </button>
-                        <button type="button" onClick={() => setDeleting(null)} className="rounded-md px-1.5 py-0.5 fg-muted hover:bg-side">
+                        <button type="button" onClick={() => setDeleting(null)} className="nc-btn nc-btn-sm max-md:!min-h-[34px]">
                           {t("scheduled.cancel")}
                         </button>
                       </div>
@@ -439,19 +439,19 @@ export function ScheduledTasksMenu({
                   <div className="flex shrink-0 items-start gap-0.5">
                     {task.kind !== "at" && task.kind !== "after" &&
                       (task.paused ? (
-                        <button type="button" data-scheduled-resume="" aria-label={t("scheduled.resume")} title={t("scheduled.resume")} onClick={() => void act(task.id, () => scheduled.setPaused(task.id, false))} className="grid h-6 w-6 place-items-center rounded-md fg-muted hover:bg-elev hover:fg">
-                          <Play size={12} />
+                        <button type="button" data-scheduled-resume="" aria-label={t("scheduled.resume")} title={t("scheduled.resume")} onClick={() => void act(task.id, () => scheduled.setPaused(task.id, false))} className={iconButton}>
+                          <Play size={14} />
                         </button>
                       ) : (
-                        <button type="button" data-scheduled-pause="" aria-label={t("scheduled.pause")} title={t("scheduled.pause")} onClick={() => void act(task.id, () => scheduled.setPaused(task.id, true))} className="grid h-6 w-6 place-items-center rounded-md fg-muted hover:bg-elev hover:fg">
-                          <Pause size={12} />
+                        <button type="button" data-scheduled-pause="" aria-label={t("scheduled.pause")} title={t("scheduled.pause")} onClick={() => void act(task.id, () => scheduled.setPaused(task.id, true))} className={iconButton}>
+                          <Pause size={14} />
                         </button>
                       ))}
-                    <button type="button" data-scheduled-edit="" aria-label={t("scheduled.edit")} title={t("scheduled.edit")} onClick={() => setEditing(task.id)} className="grid h-6 w-6 place-items-center rounded-md fg-muted hover:bg-elev hover:fg">
-                      <Pencil size={12} />
+                    <button type="button" data-scheduled-edit="" aria-label={t("scheduled.edit")} title={t("scheduled.edit")} onClick={() => setEditing(task.id)} className={iconButton}>
+                      <Pencil size={14} />
                     </button>
-                    <button type="button" data-scheduled-delete="" aria-label={t("scheduled.delete")} title={t("scheduled.delete")} onClick={() => setDeleting(task.id)} className="grid h-6 w-6 place-items-center rounded-md fg-muted hover:bg-elev hover:fg">
-                      <Trash2 size={12} />
+                    <button type="button" data-scheduled-delete="" aria-label={t("scheduled.delete")} title={t("scheduled.delete")} onClick={() => setDeleting(task.id)} className={iconButton}>
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </li>
@@ -463,14 +463,14 @@ export function ScheduledTasksMenu({
                   <EventEditor task={task} update={scheduled.update} onDone={() => setEditing(null)} />
                 </li>
               ) : (
-                <li key={task.id} data-event-task={task.id} className="flex gap-2.5 rounded-[10px] p-2 hover:bg-side">
-                  <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-[var(--nc-accent-text)]">
-                    <Bell size={14} />
+                <li key={task.id} data-event-task={task.id} className="flex gap-2.5 rounded-[12px] p-2.5 hover:bg-[color:var(--nc-soft)]">
+                  <span className="mt-0.5 shrink-0 fg-faint">
+                    <Bell size={16} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <b className="block truncate text-[13px] font-semibold">{task.title}</b>
+                    <b className="block truncate text-[14px] font-medium fg">{task.title}</b>
                     <SourceLine task={task} />
-                    <small className="block text-[11.5px] leading-snug fg-muted">
+                    <small className="block text-[13px] leading-snug fg-muted">
                       {task.paused ? (
                         <span data-scheduled-paused="" className="font-medium fg">
                           {t("scheduled.paused")}
@@ -484,13 +484,13 @@ export function ScheduledTasksMenu({
                         data-event-records=""
                         aria-expanded={records === task.id}
                         onClick={() => setRecords((cur) => (cur === task.id ? null : task.id))}
-                        className="font-medium text-[var(--nc-accent-text)] hover:underline"
+                        className="nc-link"
                       >
                         {t("eventTasks.records")}
                       </button>
                     </small>
                     {records === task.id && (
-                      <ul className="mt-1 list-none space-y-0.5 border-l bd p-0 pl-2 text-[11.5px] fg-muted">
+                      <ul className="mt-1 list-none space-y-0.5 p-0 text-[13px] fg-muted">
                         {task.records.length === 0 ? (
                           <li>{t("eventTasks.noRecords")}</li>
                         ) : (
@@ -503,12 +503,12 @@ export function ScheduledTasksMenu({
                       </ul>
                     )}
                     {failed === task.id && (
-                      <p role="alert" className="text-[11.5px] nc-bad">
+                      <p role="alert" className="nc-state mt-1 !text-[13px]" data-tone="bad">
                         {t("scheduled.actionFailed")}
                       </p>
                     )}
                     {deleting === task.id && (
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px]">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px]">
                         <span className="fg">{t("scheduled.confirmDelete")}</span>
                         <button
                           type="button"
@@ -516,11 +516,11 @@ export function ScheduledTasksMenu({
                           onClick={async () => {
                             if (await act(task.id, () => scheduled.remove(task.id))) setDeleting(null);
                           }}
-                          className="rounded-md px-1.5 py-0.5 font-medium nc-bad hover:bg-side"
+                          className="nc-btn nc-btn-sm !text-[color:var(--nc-bad)] max-md:!min-h-[34px]"
                         >
                           {t("scheduled.delete")}
                         </button>
-                        <button type="button" onClick={() => setDeleting(null)} className="rounded-md px-1.5 py-0.5 fg-muted hover:bg-side">
+                        <button type="button" onClick={() => setDeleting(null)} className="nc-btn nc-btn-sm max-md:!min-h-[34px]">
                           {t("scheduled.cancel")}
                         </button>
                       </div>
@@ -529,31 +529,31 @@ export function ScheduledTasksMenu({
                   <div className="flex shrink-0 items-start gap-0.5">
                     {task.paused ? (
                       <button type="button" data-scheduled-resume="" aria-label={t("scheduled.resume")} title={t("scheduled.resume")} onClick={() => void act(task.id, () => scheduled.setPaused(task.id, false))} className={iconButton}>
-                        <Play size={12} />
+                        <Play size={14} />
                       </button>
                     ) : (
                       <button type="button" data-scheduled-pause="" aria-label={t("scheduled.pause")} title={t("scheduled.pause")} onClick={() => void act(task.id, () => scheduled.setPaused(task.id, true))} className={iconButton}>
-                        <Pause size={12} />
+                        <Pause size={14} />
                       </button>
                     )}
                     <button type="button" data-scheduled-edit="" aria-label={t("scheduled.edit")} title={t("scheduled.edit")} onClick={() => setEditing(task.id)} className={iconButton}>
-                      <Pencil size={12} />
+                      <Pencil size={14} />
                     </button>
                     <button type="button" data-scheduled-delete="" aria-label={t("scheduled.delete")} title={t("scheduled.delete")} onClick={() => setDeleting(task.id)} className={iconButton}>
-                      <Trash2 size={12} />
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </li>
               ),
             )}
           </ul>
-          <div className="mt-1 flex items-center gap-2 border-t bd px-2 pb-1 pt-2 text-[12px] fg-muted">
+          <div className="mt-1 flex items-center gap-2 px-2.5 pb-1 pt-2 text-[13px] fg-muted">
             {agentName ? (
               t("scheduled.hintAgent", { name: agentName })
             ) : (
               <>
                 {t("scheduled.hint")}
-                <span className="ml-auto rounded-md border bd bg-side px-1.5 py-0.5 font-mono text-[11.5px] fg">/schedule</span>
+                <span className="ml-auto font-mono text-[13px] fg">/schedule</span>
               </>
             )}
           </div>

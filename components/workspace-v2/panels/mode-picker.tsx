@@ -71,10 +71,10 @@ export function ModePicker({
         onClick={() => onAbrir(!abierto)}
         className={
           variant === "pill"
-            ? `inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11.5px] font-medium transition ${
+            ? `inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[13px] transition ${
                 mode === "dynamis"
-                  ? "border-transparent bg-[var(--accent-strong)] text-white shadow-coral"
-                  : "bd bg-side fg-muted hover:fg hover:border-[color:var(--border-strong)]"
+                  ? "fg font-medium hover:bg-hover"
+                  : "fg-muted hover:fg hover:bg-hover"
               }`
             : `inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[11px] font-medium transition ${
                 abierto || mode === "dynamis"

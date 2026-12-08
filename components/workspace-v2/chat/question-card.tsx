@@ -12,7 +12,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, HelpCircle, ListChecks, X } from "lucide-react";
+import { Check, PenLine, X } from "lucide-react";
 
 import { RECOMMENDED_SUFFIX, type QuestionAnswer, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { APPROVE_LABEL, planTitle } from "@/lib/agent/plan-mode";
@@ -82,11 +82,13 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
         <div
-          className="nc-up flex min-w-0 items-center gap-2 rounded-[10px] border bd bg-elev px-2.5 py-1.5 text-[12px] fg-muted"
+          className="nc-up flex min-w-0 items-baseline gap-2 text-[14px] fg-muted"
           title={question}
         >
-          {cancelled ? <X size={13} className="shrink-0 fg-faint" /> : <Check size={13} className="nc-ok shrink-0" />}
-          <span className="min-w-0 truncate">
+          {cancelled ? <X size={14} className="shrink-0 self-center fg-faint" /> : <Check size={14} className="shrink-0 self-center fg-faint" />}
+          {/* Folded into one line: what he asked and what you said. */}
+          {!intent && question && <span className="min-w-0 max-w-[55%] shrink truncate">{firstLine(question)}</span>}
+          <span className={`min-w-0 truncate ${cancelled ? "" : "font-medium fg"}`}>
             {cancelled
               ? t("newChat.question.cancelled")
               : t("newChat.question.answered", { answer: firstLine(shownAnswer(answer ?? "", Boolean(intent), t)) })}
@@ -98,7 +100,7 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
               type="button"
               onClick={() => setPlanAbierto((x) => !x)}
               aria-expanded={planAbierto}
-              className="ml-auto shrink-0 rounded-md px-1 text-[11.5px] font-medium text-[var(--nc-accent-text)] hover:underline focus-visible:outline focus-visible:outline-2"
+              className="nc-link ml-auto shrink-0 text-[13px]"
             >
               {t(planAbierto ? "newChat.plan.hidePlan" : "newChat.plan.showPlan")}
             </button>
@@ -167,9 +169,8 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
   const conBoton = contestable && (!unToque || hayCampo);
 
   return (
-    <div className="nc-ask px-3.5 py-3">
-      <div className="mb-1 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--nc-accent-text)]">
-        {intent ? <ListChecks size={13} /> : <HelpCircle size={13} />}
+    <div className="nc-need nc-card-in">
+      <div className="sr-only">
         {t(intent ? "newChat.plan.consentLabel" : "newChat.question.label")}
       </div>
       <div className="flex flex-col gap-3">
@@ -178,14 +179,14 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
           const conOpciones = (q.options?.length ?? 0) > 0;
           return (
             <div key={q.id} className="flex min-w-0 flex-col gap-1.5">
-              {q.header && !intent ? <span className="text-[11px] font-medium fg-muted">{q.header}</span> : null}
-              <p className="m-0 whitespace-pre-wrap break-words text-[13.5px] font-semibold leading-snug fg">
+              {q.header && !intent ? <span className="text-[13px] fg-muted">{q.header}</span> : null}
+              <p className="nc-need-title m-0 whitespace-pre-wrap">
                 {intent ? t("newChat.plan.consentQuestion") : q.question}
               </p>
-              {q.multiSelect && contestable ? <span className="text-[11px] fg-muted">{t("newChat.question.pickMany")}</span> : null}
+              {q.multiSelect && contestable ? <span className="text-[13px] fg-muted">{t("newChat.question.pickMany")}</span> : null}
               {conOpciones && (
-                <div role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question} className="flex flex-col gap-1">
-                  {q.options!.map((o) => {
+                <div role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question} className="-mx-1.5 flex flex-col">
+                  {q.options!.map((o, n) => {
                     const recomendada = !intent && RECOMMENDED_SUFFIX.test(o.label);
                     const descripcion = frase(o);
                     const marcada = elegidasDeEsta.includes(o.label);
@@ -200,14 +201,14 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
                         className="nc-opt"
                       >
                         <span className="nc-opt-mark" data-multi={q.multiSelect ? "true" : "false"} aria-hidden="true">
-                          {marcada && q.multiSelect ? <Check size={10} strokeWidth={3} /> : null}
+                          {marcada ? <Check size={13} strokeWidth={2.6} /> : n + 1}
                         </span>
                         <span className="flex min-w-0 flex-col gap-0.5 text-left">
-                          <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium fg">
+                          <span className="flex flex-wrap items-center gap-2 text-[14px] fg">
                             {etiqueta(o.label)}
                             {recomendada ? <span className="nc-opt-rec">{t("newChat.question.recommended")}</span> : null}
                           </span>
-                          {descripcion ? <span className="text-[11.5px] leading-snug fg-muted">{descripcion}</span> : null}
+                          {descripcion ? <span className="text-[13px] leading-snug fg-muted">{descripcion}</span> : null}
                         </span>
                       </button>
                     );
@@ -216,8 +217,11 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
                     <button
                       type="button"
                       onClick={() => setOtraAbierta((prev) => ({ ...prev, [q.id]: true }))}
-                      className="self-start rounded-md px-1 py-0.5 text-[12px] font-medium text-[var(--nc-accent-text)] hover:underline focus-visible:outline focus-visible:outline-2"
+                      className="nc-opt fg-muted"
                     >
+                      <span className="nc-opt-mark" aria-hidden="true">
+                        <PenLine size={12} />
+                      </span>
                       {t("newChat.question.other")}
                     </button>
                   ) : null}
@@ -235,7 +239,7 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
                   }}
                   placeholder={t("newChat.question.otherPlaceholder")}
                   aria-label={q.question}
-                  className="nc-opt-input"
+                  className="nc-input resize-y"
                 />
               ) : null}
             </div>
@@ -243,18 +247,18 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
         })}
       </div>
       {conBoton ? (
-        <div className="mt-2.5 flex justify-end">
+        <div className="nc-need-actions">
           <button
             type="button"
             disabled={!completa}
             onClick={() => mandar(respuestas())}
-            className="rounded-full bg-[var(--accent-strong)] px-3.5 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="nc-btn nc-btn-primary"
           >
             {t("newChat.question.send")}
           </button>
         </div>
       ) : null}
-      {!onAnswer ? <p className="mt-1.5 text-[11.5px] fg-muted">{t("newChat.question.hint")}</p> : null}
+      {!onAnswer ? <p className="mt-2 text-[13px] fg-muted">{t("newChat.question.hint")}</p> : null}
     </div>
   );
 }
@@ -281,21 +285,20 @@ function PlanReview({
   t: Translate;
 }) {
   return (
-    <div className="nc-ask px-3.5 py-3">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--nc-accent-text)]">
-        <ListChecks size={13} />
+    <div className="nc-need nc-card-in">
+      <div className="mb-1 text-[13px] fg-muted">
         {t("newChat.plan.reviewLabel")}
       </div>
       <PlanBody plan={plan} />
       {contestable ? (
-        <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2">
-          <span className="w-full text-[12px] fg-muted">{t("newChat.plan.reviewQuestion")}</span>
+        <div className="nc-need-actions">
+          <span className="mr-auto text-[13px] fg-muted">{t("newChat.plan.reviewQuestion")}</span>
           {onDismiss ? (
             <button
               type="button"
               onClick={onDismiss}
               title={t("newChat.plan.keepHint")}
-              className="rounded-full border bd-strong px-3.5 py-1.5 text-[12.5px] font-semibold fg hover:bg-side focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="nc-btn"
             >
               {t("newChat.plan.keep")}
             </button>
@@ -304,7 +307,7 @@ function PlanReview({
             type="button"
             onClick={() => onSend([{ id, selected: [APPROVE_LABEL] }])}
             title={t("newChat.plan.approveHint")}
-            className="rounded-full bg-[var(--accent-strong)] px-3.5 py-1.5 text-[12.5px] font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="nc-btn nc-btn-primary"
           >
             {t("newChat.plan.approve")}
           </button>
@@ -322,8 +325,8 @@ function PlanBody({ plan }: { plan: string }) {
   // El primer encabezado ya es el título.
   const primero = lineas.findIndex((l) => /^#{1,6}\s+/.test(l));
   return (
-    <div className="nice-scroll max-h-[320px] overflow-y-auto rounded-[10px] border bd bg-elev px-3 py-2.5 text-[13px] leading-[1.55] fg">
-      {titulo ? <p className="m-0 mb-1.5 text-[14px] font-semibold">{titulo}</p> : null}
+    <div className="nice-scroll max-h-[320px] overflow-y-auto text-[14px] leading-[1.55] fg">
+      {titulo ? <p className="nc-need-title m-0 mb-1.5">{titulo}</p> : null}
       {lineas.map((linea, i) => {
         if (i === primero) return null;
         // Cada línea con su **negrita** y su `código` pintados, como el texto

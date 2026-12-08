@@ -1,8 +1,9 @@
 "use client";
 
+import "./chat/new-chat.css";
 import { useCallback, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, Check, ExternalLink, Globe, Info, Loader } from "./icons";
+import { Check, ExternalLink, Loader, X } from "./icons";
 import { useDesktopInstalledForPublish } from "./desktop-apps/use-desktop-app";
 import { PUBLISH_LOCALES } from "@/lib/publish/publish-locales";
 import { PUBLISHED_BASE_HOST } from "@/lib/publish/base-host";
@@ -276,16 +277,19 @@ export function AgentConfirmCard({
 
   if (state.kind === "published") {
     return (
-      <div className="rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/10 px-3 py-2.5 text-[11.5px]">
-        <div className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-300">
-          <Check size={14} className="shrink-0" />
+      <div className="nc text-[14px] leading-relaxed fg-muted">
+        <p className="flex flex-wrap items-baseline gap-x-2">
           {/* La frase empieza por «✓» porque también es el texto del turno
               «Publicada…» de la charla; aquí ya lo dice el icono. */}
-          <span>{t("agent.confirm.published", { url: hostOf(state.url) }).replace(/^✓\s*/, "")}</span>
-        </div>
+          <Check size={14} className="shrink-0 self-center" />
+          <span className="min-w-0 break-words">{t("agent.confirm.published", { url: hostOf(state.url) }).replace(/^✓\s*/, "")}</span>
+          <a href={state.url} target="_blank" rel="noreferrer" className="nc-link inline-flex min-w-0 items-center gap-1 break-all fg">
+            {state.url}
+            <ExternalLink size={12} className="shrink-0" />
+          </a>
+        </p>
         {state.langsFallidos.length > 0 && (
-          <div className="mt-1.5 flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-300">
-            <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+          <div className="nc-state mt-1.5">
             <span>
               {t("agent.confirm.langsFailed", {
                 langs: state.langsFallidos
@@ -295,43 +299,39 @@ export function AgentConfirmCard({
             </span>
           </div>
         )}
-        <a
-          href={state.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1 inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline break-all"
-        >
-          {state.url}
-          <ExternalLink size={10} className="shrink-0" />
-        </a>
+      </div>
+    );
+  }
+
+  // Cancelled: one quiet line.
+  if (state.kind === "cancelled") {
+    return (
+      <div className="nc flex min-w-0 items-center gap-2 text-[13.5px] fg-muted">
+        <X size={14} className="shrink-0 fg-faint" />
+        <span className="min-w-0 break-words">
+          {t("agent.confirm.publishTitle")} · {confirm.subdominio}.{BASE_HOST}
+        </span>
       </div>
     );
   }
 
   return (
-    <div
-      className={`rounded-lg border bd bg-app px-3 py-2.5 ${
-        state.kind === "cancelled" ? "opacity-50" : ""
-      }`}
-    >
-      <div className="flex items-center gap-2 text-[12px] font-medium fg">
-        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-          <Globe size={13} />
-        </span>
-        <span>{t("agent.confirm.publishTitle")}</span>
-      </div>
+    // `nc` of its own: the call and the old chat mount this card outside the new chat.
+    <div className="nc">
+    <div className="nc-need">
+      <h4 className="nc-need-title m-0">{t("agent.confirm.publishTitle")}</h4>
 
-      <div className="mt-2 rounded-md bg-elev border bd px-2.5 py-1.5 text-[12px] font-mono fg break-all">
+      <div className="mt-1 break-all text-[17px] font-semibold tracking-[-0.01em] fg">
         <span className="fg">{confirm.subdominio}</span>
-        <span className="fg-faint">.{BASE_HOST}</span>
+        <span className="font-normal fg-faint">.{BASE_HOST}</span>
       </div>
 
       {confirm.idiomas.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">
           {confirm.idiomas.map((code) => (
             <span
               key={code}
-              className="inline-flex items-center h-5 px-1.5 rounded-full text-[10px] font-medium bg-accent-soft text-accent uppercase"
+              className="text-[13px] uppercase fg-muted"
             >
               {code}
             </span>
@@ -351,8 +351,7 @@ export function AgentConfirmCard({
       )}
 
       {escritorioInstalado && (
-        <div data-desktop-notice className="mt-2 flex items-start gap-1.5 text-[11px] fg-muted">
-          <Info size={12} className="mt-0.5 shrink-0" />
+        <div data-desktop-notice className="nc-need-sub">
           <span>{tSecretos("desktopInstall.publishNotice")}</span>
         </div>
       )}
@@ -435,7 +434,7 @@ export function AgentConfirmCard({
       )}
 
       {confirm.stripe && (stripeKindsToCopy(confirm.stripe).length > 0 || confirm.stripe.chargesEnabled === false) && (
-        <div className="mt-2 flex flex-col gap-1 text-[11px] fg-muted">
+        <div className="mt-2 flex flex-col gap-1.5 text-[13.5px] fg-muted">
           {stripeKindsToCopy(confirm.stripe).length > 0 && (
             <span>
               {tStripe("willCreate", {
@@ -446,29 +445,31 @@ export function AgentConfirmCard({
             </span>
           )}
           {confirm.stripe.chargesEnabled === false && (
-            <span className="text-amber-700 dark:text-amber-300">
+            <span className="nc-state">
+              <span>
               {tStripe("cannotChargeYet")}{" "}
-              <a href="https://dashboard.stripe.com/account/onboarding" target="_blank" rel="noreferrer noopener" className="underline">
+              <a href="https://dashboard.stripe.com/account/onboarding" target="_blank" rel="noreferrer noopener" className="nc-link">
                 {tStripe("finishInStripe")}
               </a>
+              </span>
             </span>
           )}
         </div>
       )}
 
       {state.kind === "error" && (
-        <div className="mt-2 whitespace-pre-line text-[11px] text-red-600 dark:text-red-400">
-          {state.text}
+        <div className="nc-state mt-3" data-tone="bad">
+          <span className="min-w-0 whitespace-pre-line break-words">{state.text}</span>
         </div>
       )}
 
-      {state.kind !== "cancelled" && state.kind !== "confirm_destructive" && state.kind !== "secrets_required" && state.kind !== "security_findings" && (
-        <div className="mt-2.5 flex items-center gap-2">
+      {state.kind !== "confirm_destructive" && state.kind !== "secrets_required" && state.kind !== "security_findings" && (
+        <div className="nc-need-actions">
           <button
             type="button"
             onClick={() => void handlePublish()}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-[11.5px] font-medium bg-[var(--accent-strong)] text-white shadow-coral hover:brightness-105 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="nc-btn nc-btn-primary order-last"
           >
             {busy ? (
               <>
@@ -487,12 +488,13 @@ export function AgentConfirmCard({
             type="button"
             onClick={handleCancel}
             disabled={busy}
-            className="h-7 px-2.5 rounded-md text-[11.5px] font-medium fg-faint hover:fg hover:bg-hover transition disabled:opacity-50"
+            className="nc-btn"
           >
             {t("agent.confirm.cancel")}
           </button>
         </div>
       )}
+    </div>
     </div>
   );
 }

@@ -62,6 +62,7 @@ import type { DeliveredFile } from "@/lib/agent/skills/present";
 import { webDelServidor, type WebDeps } from "@/lib/agent/web/buscar";
 import { NOMBRE_WEB_FETCH, NOMBRE_WEB_SEARCH, toolWebFetch, toolWebSearch } from "@/lib/agent/web/herramientas";
 import { IMAGE_SEARCH, commonsDelServidor, toolImageSearch, type CommonsDeps } from "@/lib/agent/web/image-search";
+import type { WebSource } from "@/lib/agent/web/sources";
 import { SEARCH_PLACES, serverPlacesDeps, toolSearchPlaces, type PlacesDeps } from "@/lib/agent/places-tool";
 import type { PlacesMapCardData, UserLocation } from "@/lib/places/types";
 import { activeHtml } from "@/lib/page-engine/persist";
@@ -1564,6 +1565,8 @@ export interface ToolOutcome {
   delivered?: readonly DeliveredFile[];
   /** Inline interactive map card produced by `search_places` (spec local 2026-12-02). */
   placesMap?: PlacesMapCardData;
+  /** The pages `web_search` or `web_fetch` looked at, for the chat only: the model reads them in `response`. */
+  sources?: readonly WebSource[];
   /** The run a `subagent` call started (spec local 2026-11-01-subagentes-de-len): its card finds it again after a reload. */
   subagent?: { readonly id: string; readonly preset: string };
   /** What her `ask_len` passed (spec local 2026-11-16-movil-es-tu-asistente, §5.4): Len's row and project, for her card. */

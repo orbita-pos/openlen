@@ -115,8 +115,8 @@ export function MandoEsfuerzo({
         }}
         className={
           variant === "pill"
-            ? `inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border bd bg-side px-2.5 text-[11.5px] transition ${
-                locked ? "fg-faint opacity-60 cursor-default" : "fg-muted hover:fg hover:border-[color:var(--border-strong)]"
+            ? `inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[13px] transition ${
+                locked ? "fg-faint opacity-60 cursor-default" : "fg-muted hover:fg hover:bg-hover"
               }`
             : `inline-flex h-7 w-7 items-center justify-center rounded-md transition ${
                 locked
@@ -129,7 +129,6 @@ export function MandoEsfuerzo({
       >
         {variant === "pill" ? (
           <>
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
             {locked ? t("composer.max") : esfuerzo === "auto" ? t("composer.effortAuto") : t(`composer.${esfuerzo}`)}
           </>
         ) : (

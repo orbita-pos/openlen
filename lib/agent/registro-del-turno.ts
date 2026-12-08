@@ -147,6 +147,8 @@ export function crearRegistroDelTurno(): RegistroDelTurno {
           ...(ev.delivered?.length ? { delivered: ev.delivered.map((f) => ({ ...f })) } : {}),
           // Inline map and places card (`search_places`, spec local 2026-12-02).
           ...(ev.placesMap ? { placesMap: { ...ev.placesMap, places: ev.placesMap.places.map((p) => ({ ...p })) } } : {}),
+          // And the pages he looked at, so the chat still shows them after a reload.
+          ...(ev.sources?.length ? { sources: ev.sources.map((s) => ({ ...s })) } : {}),
           // Y EL SUBAGENTE que lanzó (spec local 2026-11-01-subagentes-de-len): su tarjeta lo vuelve a encontrar al recargar.
           ...(ev.subagent ? { subagent: { id: ev.subagent.id, preset: ev.subagent.preset } } : {}),
           // And her `ask_len`'s request to Len (spec local 2026-11-16-movil-es-tu-asistente): the phone's card finds it after a reload.
