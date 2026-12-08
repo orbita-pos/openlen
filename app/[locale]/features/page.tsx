@@ -12,8 +12,8 @@ import { LenCompanion } from "@/components/marketing/len-companion";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://openlen.com";
 
-// The wall reads template thumbnails from the DB: the same 60 s the home had when it lived there.
-export const revalidate = 60;
+// The wall reads template thumbnails from the database, and GitHub builds without one (app-build.yml).
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;

@@ -7,6 +7,9 @@ import { FinalCta } from "@/components/marketing/final-cta";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://openlen.com";
 
+// It counts the templates and asks whether Dynamis is on: the box knows, the build doesn't (GitHub has no database).
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "marketing" });
