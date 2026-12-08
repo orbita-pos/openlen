@@ -39,6 +39,8 @@ jobs:
         with:
           node-version: "24"
 
+      # The laptop's npm: npm 11 refuses the lockfile over the crates' per-platform packages, which aren't published.
+      - run: npm install -g npm@10.8.2
       - run: npm ci --no-audit --no-fund
 
       # node_modules/@openlen/* are links into crates/: the verified Linux binaries land there.
