@@ -382,7 +382,7 @@ export function scriptFor(id: ScenarioId, turnoId: string): ScriptStep[] {
           exitCode: 1,
         }),
         wait(50, "action", { tool: "bash", status: "error", summary: "echo nota >> /AGENTS.md", motivo: "AGENTS.md es de sólo lectura." }),
-        wait(300, "text", { text: "Miré en internet: las panaderías del centro abren de 7:00 a 20:00, igual que la tuya. Tu dirección sale en `index.html`; no la toqué." }),
+        wait(300, "text", { text: "Miré en internet: las panaderías del centro abren de 7:00 a 20:00 ([El País](https://elpais.com/mexico/)), igual que la tuya. Tu dirección sale en `index.html`; no la toqué." }),
         wait(100, "done", DONE({ centicredits: 230, durationMs: 9_800 })),
       ];
     case "publish":

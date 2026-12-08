@@ -396,7 +396,7 @@ export function ChatComposer({
                 : scopedSelection
                 ? t("composer.placeholderScoped", { target: scopedSelection.hint.split(" ")[0] ?? "" })
                 : (placeholder ?? t(esJuego ? "composer.placeholderGame" : esApp ? "composer.placeholderApp" : "composer.placeholder")),
-            style: { minHeight: compacta ? 36 : 44 },
+            style: { minHeight: compacta ? 36 : 46 },
           };
           // UNA sola caja, con o sin gente: si la gente llega mientras se
           // escribe, se encienden los colores sin desmontarla ni quitarle el foco.
@@ -417,7 +417,7 @@ export function ChatComposer({
             </div>
           );
         })()}
-        <div className={compacta ? "contents" : "mt-1 flex items-center gap-1"}>
+        <div className={compacta ? "contents" : "nc-tools relative mt-1 flex items-center gap-1"}>
           <div className="relative order-1" ref={plus.refContenedor} onKeyDown={plus.alPulsarTecla}>
             <button
               type="button"
@@ -522,7 +522,7 @@ export function ChatComposer({
               <Crosshair size={16} />
               {/* Its name on it, not only in the tooltip (spec local 2026-10-27); the
                   floating one-row box keeps the icon alone, it has no room. */}
-              {!compacta && <span>{t("composer.pointLabel")}</span>}
+              {!compacta && <span className="nc-tools-label">{t("composer.pointLabel")}</span>}
             </button>
           )}
           <div className="order-3 ml-auto flex min-w-0 items-center gap-0.5">

@@ -186,7 +186,6 @@ export function TurnClose({
             {copied ? <Check size={15} /> : <Copy size={15} />}
           </button>
         )}
-        <FeedbackButtons vote={vote} onUp={up} onDown={down} />
         {turn.status === "applied" && !turn.noDocChange && onUndo && !enUnWorktree && ofreceDeshacer(plan) && (
           <button
             type="button"
@@ -209,7 +208,9 @@ export function TurnClose({
                   : t("newChat.close.applied")}
           </span>
         )}
-        {stats.length > 0 && <span className="nc-fb px-0.5 tabular-nums">{stats.join(" · ")}</span>}
+        {/* What only shows on hover goes last: hidden, it leaves no hole in the line. */}
+        <FeedbackButtons vote={vote} onUp={up} onDown={down} />
+        {stats.length > 0 && <span className="nc-fb px-1.5 tabular-nums">{stats.join(" · ")}</span>}
         {typeof turn.compactedTokens === "number" && (
           // A11 · como el «Compacted» de Claude Code: aquí se resumió la
           // conversación. Es para quien lee el chat; el modelo nunca lo ve.

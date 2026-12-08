@@ -115,6 +115,10 @@
 .nc .nc-composer-box { box-shadow: 0 0 0 1px var(--nc-line), var(--nc-shadow); }
 .nc .nc-composer-box:focus-within { box-shadow: 0 0 0 1px color-mix(in oklab, var(--fg) 24%, transparent), var(--nc-shadow); }
 
+/* With no room for every name in its row, the pointer keeps only its icon. */
+.nc .nc-tools { container-type: inline-size; }
+@container (max-width: 330px) { .nc .nc-tools-label { display: none; } }
+
 /* El 👍/👎 es discreto: aparece al pasar por el turno y siempre en el último. */
 .nc .nc-fb { opacity: 0; transition: opacity 0.2s; }
 .nc .nc-turn:hover .nc-fb,
@@ -230,6 +234,12 @@
 .nc .nc-pop { background: var(--bg-elev); border-radius: 18px; padding: 6px; box-shadow: 0 0 0 1px var(--nc-line), var(--nc-shadow); }
 .nc .nc-pop-row { display: flex; width: 100%; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 12px; font-size: 13.5px; text-align: left; color: var(--fg); }
 .nc .nc-pop-row:hover:not(:disabled) { background: var(--nc-soft); }
+
+/* The composer's two choices (which Len, how hard he thinks): rows with their reason; the chosen one fills. */
+.nc .nc-choices > * { gap: 2px; padding: 8px 10px; border: 0; border-radius: 12px; color: var(--fg); }
+.nc .nc-choices > [aria-checked="true"], .nc .nc-choices > :hover { background: var(--nc-soft); }
+.nc .nc-choices > * > span:first-child { font-size: 14px; color: inherit; }
+.nc .nc-choices > * > span:last-child { font-size: 12.5px; line-height: 1.35; color: var(--fg-muted); }
 
 /* The one quiet line of a turn's work, and its rows. */
 .nc .nc-work { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 28px; border-radius: 10px; font-size: 14px; color: var(--fg-muted); text-align: left; }

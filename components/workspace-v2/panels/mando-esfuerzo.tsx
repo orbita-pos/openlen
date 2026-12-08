@@ -94,7 +94,7 @@ export function MandoEsfuerzo({
   });
 
   return (
-    <div className="relative" ref={refContenedor} onKeyDown={alPulsarTecla}>
+    <div className={variant === "pill" ? "" : "relative"} ref={refContenedor} onKeyDown={alPulsarTecla}>
       <button
         type="button"
         ref={refDisparador}
@@ -139,7 +139,7 @@ export function MandoEsfuerzo({
         <div
           role="menu"
           aria-label={label ?? t("composer.effort")}
-          className={`absolute bottom-full ${variant === "pill" ? "right-0" : "left-0"} z-20 mb-1.5 w-60 overflow-hidden rounded-md bg-card ring-1 ring-[color:var(--border)] shadow-lg fade-in`}
+          className={`absolute bottom-full z-20 mb-1.5 ${variant === "pill" ? "nc-pop nc-choices nc-card-in right-0 w-[270px]" : "left-0 w-60 overflow-hidden rounded-md bg-card ring-1 ring-[color:var(--border)] shadow-lg fade-in"}`}
         >
           {niveles.map((n) => (
             <button

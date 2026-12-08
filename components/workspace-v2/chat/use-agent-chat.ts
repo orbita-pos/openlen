@@ -154,6 +154,9 @@ export interface AttachedImage {
 
 export type TurnStatus = "streaming" | "applied" | "error" | "reverted";
 
+/** How long the chat keeps its end in view after something new. */
+const FOLLOW_END_MS = 3000;
+
 export interface DesignTurn {
   id: string;
   userText: string;
@@ -811,8 +814,21 @@ export function useAgentChat({
   useEffect(() => {
     const el = taRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    const fit = () => {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    };
+    fit();
+    // Its width also changes how many lines it takes (the chats column, the floating chat).
+    if (typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const seen = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
   }, [draft]);
 
   const lastSig = useMemo(
@@ -820,7 +836,7 @@ export function useAgentChat({
       turns
         .map(
           (t) =>
-            `${t.id}:${t.assistantReasoning.length}:${t.status}:${t.actions?.length ?? 0}`,
+            `${t.id}:${t.assistantReasoning.length}:${t.status}:${t.actions?.length ?? 0}:${t.pendingQuestions?.length ?? 0}:${t.avisoTurno ? 1 : 0}`,
         )
         .join("|"),
     [turns],
@@ -839,6 +855,27 @@ export function useAgentChat({
       return;
     }
     el.scrollTop = el.scrollHeight;
+  }, [lastSig, sending]);
+  // What comes after that jump —a fold opening, a card's data, the bar above the composer— would hide the end again:
+  // whoever is at the end stays there. Only for a moment: what the reader opens later doesn't move under the click.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const until = Date.now() + FOLLOW_END_MS;
+    let end = el.scrollHeight;
+    let height = el.clientHeight;
+    const seen = new ResizeObserver(() => {
+      // Smaller, the box cuts what was at the end; bigger, the browser keeps it.
+      const wasAtEnd = el.scrollTop + Math.max(height, el.clientHeight) >= end - 24;
+      // From nothing: the floating chat unfolds, and folded it forgot where it was.
+      const resized = el.clientHeight < height || height === 0;
+      end = el.scrollHeight;
+      height = el.clientHeight;
+      if (wasAtEnd && (resized || Date.now() < until)) el.scrollTop = end;
+    });
+    seen.observe(el);
+    if (el.lastElementChild) seen.observe(el.lastElementChild);
+    return () => seen.disconnect();
   }, [lastSig, sending]);
 
   /** A11 · LO DE ANTES. El proyecto trae las 50 más recientes; al llegar

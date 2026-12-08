@@ -199,7 +199,7 @@ export function LiveBar({
               {meta}
             </span>
           )}
-          {why && <span aria-hidden className="line-clamp-2 basis-full text-[13px] fg-faint">{why}</span>}
+          {why && <span aria-hidden className="line-clamp-1 basis-full text-[13px] fg-faint">{why}</span>}
           {subagentsLine}
         </div>
         {running && (
