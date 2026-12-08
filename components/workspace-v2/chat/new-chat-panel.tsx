@@ -40,6 +40,7 @@ import type { FoundSecret } from "@/lib/apps/env/secret-patterns";
 import { ChatHeader } from "./chat-header";
 import { CHATS_SIDEBAR_WIDTH, ChatSessionsList } from "./chat-sessions-list";
 import { useChatSessions, type ChatSessions } from "./use-chat-sessions";
+import { useSubagentWake } from "./use-subagent-wake";
 import { ScheduledTasksMenu } from "./scheduled-tasks-menu";
 import { inicialDe, LenTurn, UserMessage } from "./chat-turn";
 import { LiveBar } from "./live-bar";
@@ -177,6 +178,7 @@ function ChatsAndView(props: NewChatPanelProps & { projectId: string; onLocalUpd
     onChatChange?.();
     void refresh();
   }, [onChatChange, refresh]);
+  useSubagentWake(props.projectId, whenChanged);
   // The parent's history only until the open chat brought its own (final review I4): once it has, a parent reload of
   // another chat (the fallback moved) never shows here.
   const history = chats.open.history ?? (chats.open.slot > 0 ? [] : props.flatProjectChat);

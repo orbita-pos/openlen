@@ -7,8 +7,8 @@
 // el después llega por el stream—, la misma condición que Deshacer: un turno
 // recargado no trae el antes, y para eso está Versiones.
 //
-// Los dos documentos se pintan en iframes SIN permisos (`sandbox=""`): son HTML
-// del modelo y aquí sólo se miran, no se ejecutan.
+// Both run in an opaque origin (`sandbox="allow-scripts"`, like Versions): the
+// page needs its scripts to look like itself (Tailwind), never our origin.
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -44,13 +44,13 @@ export function CompareDialog({
         <iframe
           title={t("newChat.compare.before")}
           srcDoc={before}
-          sandbox=""
+          sandbox="allow-scripts"
           className="pointer-events-none absolute inset-0 h-full w-full border-0 bg-white"
         />
         <iframe
           title={t("newChat.compare.after")}
           srcDoc={after}
-          sandbox=""
+          sandbox="allow-scripts"
           className="pointer-events-none absolute inset-0 h-full w-full border-0 bg-white"
           style={{ clipPath: `inset(0 0 0 ${split}%)` }}
         />

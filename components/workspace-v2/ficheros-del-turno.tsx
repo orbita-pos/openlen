@@ -58,7 +58,7 @@ export function cuentasDe(ficheros: readonly FicheroCambiado[]): CuentaDeFichero
 export function MasMenos({ anadidas, quitadas }: { anadidas: number | null; quitadas: number | null }) {
   if (anadidas === null || quitadas === null) return null;
   return (
-    <span className="shrink-0 tabular-nums">
+    <span className="shrink-0 whitespace-nowrap tabular-nums">
       <span className="text-emerald-700 dark:text-emerald-400">+{anadidas}</span>{" "}
       <span className="text-red-700 dark:text-red-400">−{quitadas}</span>
     </span>
@@ -107,7 +107,7 @@ export function FicherosDelTurno({
               {c.nuevo && <span className="shrink-0 text-emerald-700 dark:text-emerald-400">{t("preview.cambios.nuevo")}</span>}
               {c.borrado && <span className="shrink-0 text-red-700 dark:text-red-400">{t("preview.cambios.borrado")}</span>}
               {c.grande && <span className="shrink-0">{t("preview.cambios.grandeCorto")}</span>}
-              {c.binario && <span className="shrink-0 tabular-nums">{c.binario}</span>}
+              {c.binario && <span className="shrink-0 whitespace-nowrap tabular-nums">{c.binario}</span>}
               <span className="ml-auto pl-2">
                 <MasMenos anadidas={c.anadidas} quitadas={c.quitadas} />
               </span>
