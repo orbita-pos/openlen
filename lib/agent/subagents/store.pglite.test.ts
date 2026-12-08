@@ -41,6 +41,24 @@ beforeEach(async () => {
 });
 
 describe("subagentRuns", () => {
+  it("a run saved before its steps carried their pages shows them, never the ones a fork inherited", async () => {
+    const page = (url: string) => ({ role: "user", content: "", functionResponses: [{ name: "web_fetch", response: { ok: true, tool_result: `Fetched ${url}` } }] });
+    const step = (tool: string) => ({ tool, status: "done", summary: "" });
+    await store.createRun({ id: "r1", ...RUN, forked: true });
+    await store.settleRun("r1", {
+      ...SETTLED, status: "completed",
+      transcript: [page("https://inherited.com/"), page("https://a.com/"), page("https://b.com/")],
+      actions: [step("web_fetch"), step("Read"), step("web_fetch")],
+    });
+    const want = ["https://a.com/", undefined, "https://b.com/"];
+    for (const [r] of [await store.runsOfRow("p1", "row1"), await store.runsByIds("p1", ["r1"])]) {
+      expect((r!.actions as { sources?: { url: string }[] }[]).map((a) => a.sources?.[0]?.url)).toEqual(want);
+    }
+    // A summary dropped the first result: the last step keeps its own.
+    await store.settleRun("r1", { ...SETTLED, status: "completed", transcript: [page("https://b.com/")], actions: [step("web_fetch"), step("web_fetch")] });
+    const [cut] = await store.runsOfRow("p1", "row1");
+    expect((cut!.actions as { sources?: { url: string }[] }[]).map((a) => a.sources?.[0]?.url)).toEqual([undefined, "https://b.com/"]);
+  });
   it("unfinished copies include archived rows independently of notices", async () => {
     await store.createRun({ id: "archived", ...RUN, chatRowId: "row-old" });
     await store.setWorktree("archived", { copyId: "copy", branch: "b", base: "base" });

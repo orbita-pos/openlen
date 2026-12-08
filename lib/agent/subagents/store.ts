@@ -4,7 +4,9 @@
 // reopened (`send_message` wakes it from its transcript): the same row runs again.
 import "server-only";
 import { and, asc, eq, getTableColumns, inArray, isNull, isNotNull, ne, or, sql } from "drizzle-orm";
+import { lacksSources, withSourcesFromResults, type WebResult } from "@/lib/agent/web/sources-in-results";
 import { db, schema } from "@/lib/db";
+import type { StoredChatTurn } from "@/lib/projects/types";
 
 import type { SubagentStatus, SubagentStopReason, WorktreeOutcome } from "./notice";
 
@@ -104,14 +106,46 @@ export async function markNoticeDelivered(id: string): Promise<boolean> {
   return marked.length > 0;
 }
 
+type Step = NonNullable<StoredChatTurn["actions"]>[number];
+
+/** The settled runs saved before their steps carried the pages they looked at, with those pages read from their
+ *  transcripts. If it fails, they go without logos, as before. */
+async function withOldSources(runs: CardRun[]): Promise<CardRun[]> {
+  // The steps' shape is the one `run.ts` saves.
+  const stepsOf = (r: CardRun) => r.actions as Step[];
+  const old = runs.filter((r) => r.status !== "running" && stepsOf(r).some(lacksSources)).map((r) => r.id);
+  if (old.length === 0) return runs;
+  try {
+    const rows = await db
+      .select({
+        id: t.id,
+        results: sql<WebResult[] | null>`(
+          select jsonb_agg(jsonb_build_object('name', x.r->>'name', 'text', left(x.r->'response'->>'tool_result', 12000)) order by x.n desc)
+          from jsonb_path_query(${t.transcript}, '$[*].functionResponses[*] ? (@.name == "web_search" || @.name == "web_fetch")') with ordinality as x(r, n)
+          where x.r->'response'->>'tool_result' is not null)`,
+      })
+      .from(t)
+      .where(inArray(t.id, old));
+    const results = new Map(rows.map((r) => [r.id, r.results]));
+    return runs.map((r) => {
+      const found = results.get(r.id);
+      // Paired from the last one back: a fork's transcript opens with Len's own searches, and a summary drops the first.
+      return found ? { ...r, actions: withSourcesFromResults([...stepsOf(r)].reverse(), found).reverse() } : r;
+    });
+  } catch (err) {
+    console.warn("[subagents] could not read the pages of older runs", err);
+    return runs;
+  }
+}
+
 export async function runsOfRow(projectId: string, chatRowId: string): Promise<CardRun[]> {
-  return (await db.select(CARD_COLUMNS).from(t).where(and(eq(t.projectId, projectId), eq(t.chatRowId, chatRowId))).orderBy(asc(t.createdAt), asc(t.id))) as CardRun[];
+  return withOldSources((await db.select(CARD_COLUMNS).from(t).where(and(eq(t.projectId, projectId), eq(t.chatRowId, chatRowId))).orderBy(asc(t.createdAt), asc(t.id))) as CardRun[]);
 }
 
 /** The runs a later turn woke (`send_message`): they hang from the row that launched them. Oldest first. */
 export async function runsByIds(projectId: string, ids: readonly string[]): Promise<CardRun[]> {
   if (ids.length === 0) return [];
-  return (await db.select(CARD_COLUMNS).from(t).where(and(eq(t.projectId, projectId), inArray(t.id, [...ids]))).orderBy(asc(t.createdAt), asc(t.id))) as CardRun[];
+  return withOldSources((await db.select(CARD_COLUMNS).from(t).where(and(eq(t.projectId, projectId), inArray(t.id, [...ids]))).orderBy(asc(t.createdAt), asc(t.id))) as CardRun[]);
 }
 
 export async function runById(id: string): Promise<SubagentRunRow | null> {

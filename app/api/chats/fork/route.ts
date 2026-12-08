@@ -8,11 +8,10 @@
  */
 import { z } from "zod";
 
+import { auth } from "@/auth";
 import { chatOwnerForRequest } from "@/lib/agent-chats/access";
 import { forkChatFromBtw } from "@/lib/agent-chats/fork";
 import { MAX_SIDE_HISTORY, MAX_SIDE_QUESTION_CHARS } from "@/lib/agent/side-question";
-import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
-import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { accesoAlProyecto } from "@/lib/projects/acceso";
 
 export const runtime = "nodejs";
@@ -45,8 +44,9 @@ const ForkBody = z
     message: "projectId or assistantId is required",
   });
 
-export const POST = paraLaApp(async (req: Request): Promise<Response> => {
-  const personId = await usuarioDeLaPeticion(req);
+// Only the workspace's browser session: the phone has no side questions.
+export async function POST(req: Request): Promise<Response> {
+  const personId = (await auth())?.user?.id;
   if (!personId) return json({ error: "unauthorized" }, 401);
 
   const parsed = ForkBody.safeParse(await req.json().catch(() => null));
@@ -76,6 +76,4 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   });
 
   return json({ id: chat.id, title: chat.customTitle || chat.title }, 201);
-});
-
-export const OPTIONS = respuestaPrevia;
+}

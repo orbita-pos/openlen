@@ -126,6 +126,17 @@ describe("las rutas de la app", () => {
     }
   });
 
+  // `/btw` and branching a chat from it: only the web's chat has them.
+  it("🔴 side questions are web-session only: no phone key, no app CORS", () => {
+    for (const f of ["app/api/agent/side-question/route.ts", "app/api/chats/fork/route.ts"]) {
+      const src = leer(f);
+      expect(src, f).not.toMatch(TAKES_THE_KEY);
+      expect(src, f).not.toContain("paraLaApp");
+      expect(src, f).not.toMatch(/export const OPTIONS/);
+      expect(src, f).toContain("await auth()");
+    }
+  });
+
   it("🔴 the visuals frame url route is on the list", () => {
     const listed = new Map(RUTAS_DE_LA_APP.map((r) => [r.fichero, r.metodos]));
     expect(listed.get("app/api/visual-frame-url/route.ts")).toEqual(["GET"]);

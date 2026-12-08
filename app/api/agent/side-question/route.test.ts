@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  usuarioDeLaPeticion: vi.fn(),
+  auth: vi.fn(),
   accesoAlProyecto: vi.fn(),
   puede: vi.fn(),
   resolveChat: vi.fn(),
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   streamWithRetry: vi.fn(),
 }));
 
-vi.mock("@/lib/movil/quien", () => ({ usuarioDeLaPeticion: mocks.usuarioDeLaPeticion }));
+vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/projects/acceso", () => ({
   accesoAlProyecto: mocks.accesoAlProyecto,
   puede: mocks.puede,
@@ -68,7 +68,7 @@ describe("POST /api/agent/side-question", () => {
     closeOutCalls.length = 0;
     resetSideQuestionCacheForTests();
 
-    mocks.usuarioDeLaPeticion.mockResolvedValue("user-1");
+    mocks.auth.mockResolvedValue({ user: { id: "user-1" } });
     mocks.accesoAlProyecto.mockResolvedValue({
       projectId: "proj-1",
       duenoId: "user-1",

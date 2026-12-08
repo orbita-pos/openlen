@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 
+import { auth } from "@/auth";
 import type { Message } from "@/lib/ai-gateway";
 import { createAgentBrain } from "@/lib/agent/brain";
 import { buildFunctionDeclarations, stripArtifactEyes } from "@/lib/agent/catalog";
@@ -76,8 +77,6 @@ import { gamesEnabled } from "@/lib/games/enabled";
 import { gitEnabled } from "@/lib/git/enabled";
 import { ARTIFACT_DATA, PUBLISH_ARTIFACT } from "@/lib/len-artifacts/tools";
 import { getUserPlan } from "@/lib/limits";
-import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
-import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { accesoAlProyecto, puede } from "@/lib/projects/acceso";
 import {
   filasParaElHistorialConEquipo,
@@ -338,11 +337,12 @@ async function buildFallbackPrefix(opts: {
   };
 }
 
-export const POST = paraLaApp(async (req: Request): Promise<Response> => {
+// Only the workspace's browser session: the phone has no side questions.
+export async function POST(req: Request): Promise<Response> {
   if (process.env.OPENLEN_AGENT === "0") {
     return jsonError(503, "agent disabled", "disabled");
   }
-  const speakerId = await usuarioDeLaPeticion(req);
+  const speakerId = (await auth())?.user?.id;
   if (!speakerId) return jsonError(401, "unauthorized", "unauthorized");
 
   const parsed = BodySchema.safeParse(await req.json().catch(() => null));
@@ -607,6 +607,4 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
     release();
     throw err;
   }
-});
-
-export const OPTIONS = respuestaPrevia;
+}
