@@ -25,6 +25,7 @@ import type { AgentToCreate } from "../asistente/welcome-creator";
 import { tamanoArchivo } from "./archivos";
 import { useSeguirChat } from "./use-seguir-chat";
 import { DeliveredCards } from "./delivered-cards";
+import { SourcesCard } from "./sources-card";
 import { useSubagentes } from "./use-subagentes";
 import { SubagentesLineas } from "./subagentes-lineas";
 import { LenRequestCard } from "../asistente/len-request-card";
@@ -588,6 +589,8 @@ function Burbuja({ e, chat, cliente, projectId, idioma, onVerPagina, onCrearAgen
       );
     case "entregado":
       return <DeliveredCards cliente={cliente} archivos={e.archivos} />;
+    case "fuentes":
+      return <SourcesCard cliente={cliente} sources={e.fuentes} />;
     case "visual":
       return <VisualDelChat widgetId={e.widgetId} widget={e.widget} final={e.final} cliente={cliente} onPrompt={onPromptVisual} onState={chat.reportVisualState} />;
     default:

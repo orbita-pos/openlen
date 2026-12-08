@@ -182,6 +182,14 @@ describe("POST /api/projects/[id]/chat — lo que la tarjeta conserva al guardar
     expect(guardada().sources).toEqual(sources);
   });
 
+  it("the places map reaches the row, and a malformed place drops without a 400", async () => {
+    const place = { id: "1", name: "Panadería", lat: 1.5, lng: 2, mapsUrl: "https://maps.google.com/?cid=1" };
+    const raw = { query: "pan", places: [{ ...place, website: "javascript:1" }, { ...place, mapsUrl: "javascript:1" }, 3] };
+    const res = await guardar(turno([{ tool: "search_places", status: "done", summary: "pan", placesMap: raw }]));
+    expect(res.status).toBe(200);
+    expect(guardada().placesMap).toEqual({ query: "pan", places: [place] });
+  });
+
   it("a subagent's launch: its run reaches the row, and a malformed one drops without a 400", async () => {
     const res = await guardar(turno([
       { tool: "subagent", status: "done", summary: "Find", subagent: { id: "r1", preset: "Explore" } },

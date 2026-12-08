@@ -50,6 +50,8 @@ beforeAll(async () => {
   // The test's trust: this certificate only, on the agent sendPinned's requests use.
   (https.globalAgent.options as { ca?: string }).ca = cert;
   server = https.createServer({ key: readFileSync(join(dir, "k.pem")), cert }, async (req, res) => {
+    const forced = /^\/status\/(\d+)$/.exec(req.url ?? "");
+    if (forced) return void res.writeHead(Number(forced[1])).end();
     const web = await toWebRequest(req);
     seen.push({ host: req.headers.host, servername: (req.socket as import("node:tls").TLSSocket).servername, body: await web.clone().text() });
     const mcp = new McpServer({ name: "tls-fake", version: "1.0.0" });
@@ -89,6 +91,12 @@ describe.skipIf(!OPENSSL)("sendPinned over real TLS", () => {
     await expect(
       sendPinned({ url: new URL(`https://other.test:${port}/mcp`), address: "127.0.0.1", init: { method: "GET", redirect: "manual" } }),
     ).rejects.toThrow(/altnames|hostname|certificate/i);
+  });
+
+  it("🔴 a status `Response` refuses fails the request instead of the process; 205 has no body", async () => {
+    const ask = (status: number) => sendPinned({ url: new URL(`https://mcp.test:${port}/status/${status}`), address: "127.0.0.1", init: { method: "GET", redirect: "manual" } });
+    await expect(ask(700)).rejects.toThrow(/invalid HTTP answer \(700\)/);
+    expect((await ask(205)).status).toBe(205);
   });
 
   it("the official SDK runs end to end through the guarded fetch", async () => {

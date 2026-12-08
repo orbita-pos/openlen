@@ -45,7 +45,7 @@ async function mensajesDe(idioma: Idioma): Promise<Record<string, unknown>> {
     visualLinkOpen: panelsChat.default.visualLinkOpen,
     visualLinkCancel: panelsChat.default.visualLinkCancel,
   };
-  return { movil: { ...movil.default, interfaz: textosInterfaz[idioma], chat: { ...(movil.default.chat as Record<string, unknown>), irAlUltimo: textosInterfaz[idioma].irAlUltimo }, gestion, avisos: textosAvisos[idioma], personalizacion: textosPersonalizacion[idioma], entrega: textosEntrega[idioma], equipo: textosEquipo[idioma], adjuntos: textosAdjuntos[idioma], lenWatch: textosLenWatch[idioma], entregado: deliveredTexts[idioma], resumen: overviewTexts[idioma], herramientas, asistente, lenArtifacts: textosLenArtifacts[idioma], visual, temas: sub(wsChrome.default, "themes"), inicio: textosInicio[idioma] }, llamada: llamada.default };
+  return { movil: { ...movil.default, interfaz: textosInterfaz[idioma], chat: { ...(movil.default.chat as Record<string, unknown>), irAlUltimo: textosInterfaz[idioma].irAlUltimo }, gestion, avisos: textosAvisos[idioma], personalizacion: textosPersonalizacion[idioma], entrega: textosEntrega[idioma], equipo: textosEquipo[idioma], adjuntos: textosAdjuntos[idioma], lenWatch: textosLenWatch[idioma], entregado: deliveredTexts[idioma], resumen: overviewTexts[idioma], herramientas, asistente, lenArtifacts: textosLenArtifacts[idioma], visual, sources: sub(sub(panelsChat.default, "newChat"), "sources"), temas: sub(wsChrome.default, "themes"), inicio: textosInicio[idioma] }, llamada: llamada.default };
 }
 
 export function Textos({ idioma, children }: { idioma: Idioma; children: ReactNode }) {

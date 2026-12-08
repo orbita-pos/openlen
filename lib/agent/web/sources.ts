@@ -48,3 +48,17 @@ export function sourcesFrom(value: unknown): readonly WebSource[] | undefined {
   }
   return out.length ? out : undefined;
 }
+
+const NONE: readonly WebSource[] = [];
+
+/** One address however it was written: no `#fragment`, no trailing slash. */
+export function sameAddress(url: string): string {
+  return url.replace(/#.*$/, "").replace(/\/$/, "");
+}
+
+/** Every page the turn looked at, once each, in order. */
+export function sourcesOfActions(actions: readonly { readonly sources?: readonly WebSource[] }[] | undefined): readonly WebSource[] {
+  const seen = new Map<string, WebSource>();
+  for (const a of actions ?? []) for (const s of a.sources ?? []) if (!seen.has(sameAddress(s.url))) seen.set(sameAddress(s.url), s);
+  return seen.size > 0 ? [...seen.values()] : NONE;
+}

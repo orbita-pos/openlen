@@ -19,6 +19,7 @@ import { widgetIdOf } from "@/lib/visuals/widget-id";
 import { createWidgetOffsets } from "@/lib/visuals/widget-offsets";
 import { suggestedAgentOf, suggestedLookOf } from "@/lib/assistants/suggested-look";
 import type { FigureLook } from "@/lib/figure/look";
+import { sourcesFrom, sourcesOfActions, type WebSource } from "@/lib/agent/web/sources";
 
 export type EstadoLocal = "ok" | "enviando" | "noSeEnvio" | "noSeSubio" | "transcribiendo" | "noSeEntendio";
 
@@ -51,6 +52,8 @@ export type ElementoDelHilo =
   | { clave: string; t: number; tipo: "dia"; dia: string }
   // Lo que Len entregó con `present` (spec local 2026-10-31-len-movil, §5.1): se abre en el visor.
   | { clave: string; t: number; tipo: "entregado"; archivos: readonly DeliveredFile[] }
+  // The pages Len looked at in the turn, with their logos.
+  | { clave: string; t: number; tipo: "fuentes"; fuentes: readonly WebSource[] }
   // Inline visuals (spec local 2026-11-22-visuales-de-verdad, §1): `clave = "visual:" + widgetId`, same live and stored.
   | { clave: string; t: number; tipo: "visual"; widgetId: string; widget: ReplyWidget; final: boolean };
 
@@ -184,6 +187,8 @@ export function hiloDesdeElHistorial(turnos: StoredChatTurn[], ahora: number): E
     if (turno.enCurso) continue;
     if (turno.origen && isSubagentOrigin(turno.origen)) salida.push({ clave: `${turno.id}:origen`, t, tipo: "origen", origen: "subagentes" });
     salida.push(...elementosDeRespuesta(turno.id, turno.assistantReasoning, turno.actions, undefined, t, `${turno.id}:len`));
+    const fuentes = sourcesOfActions(turno.actions);
+    if (fuentes.length) salida.push({ clave: `${turno.id}:fuentes`, t, tipo: "fuentes", fuentes });
     const refs = subagentRefsOf(turno.actions);
     if (refs.length) salida.push({ clave: `${turno.id}:subagentes`, t, tipo: "subagentes", fila: turno.id, refs });
     const pedidos = lenRequestRefsOf(turno.actions);
@@ -249,6 +254,7 @@ export function conEvento(v: TurnoEnVivo, e: EventoSse): TurnoEnVivo {
       const status = d.status === "running" || d.status === "error" || d.status === "warning" ? d.status : "done";
       const entregado = d.tool === "present" ? deliveredFrom(d.delivered) : null;
       const ref = subagentRefFrom(d.subagent);
+      const sources = sourcesFrom(d.sources);
       const pedido = d.tool === "ask_len" ? lenRequestRefFrom(d.lenRequest) : null;
       const isFinalWidget = d.tool === SHOW_WIDGET && status !== "running";
       const widget = isFinalWidget ? widgetFrom(d.widget) : null;
@@ -258,6 +264,7 @@ export function conEvento(v: TurnoEnVivo, e: EventoSse): TurnoEnVivo {
         tool: d.tool, status, summary: typeof d.summary === "string" ? d.summary : "",
         ...(entregado ? { delivered: entregado } : {}),
         ...(ref ? { subagent: ref } : {}),
+        ...(sources ? { sources } : {}),
         ...(pedido ? { lenRequest: pedido } : {}),
         ...(widget ? { widget } : {}),
         ...(textOffset !== null ? { textOffset } : {}),
@@ -295,6 +302,9 @@ export function conEvento(v: TurnoEnVivo, e: EventoSse): TurnoEnVivo {
 /** Lo que el turno en vivo pone en el hilo. `t`: ahora — el turno que corre es siempre lo último. */
 export function elementosDelTurno(v: TurnoEnVivo, t: number): ElementoDelHilo[] {
   const s: ElementoDelHilo[] = elementosDeRespuesta(v.fila ?? "vivo", v.texto, v.acciones, v.liveWidget, t, "vivo:len");
+  // At the end only: while he works the list still grows.
+  const fuentes = v.terminado ? sourcesOfActions(v.acciones) : [];
+  if (fuentes.length) s.push({ clave: "vivo:fuentes", t, tipo: "fuentes", fuentes });
   const refs = subagentRefsOf(v.acciones);
   if (refs.length && v.fila) s.push({ clave: "vivo:subagentes", t, tipo: "subagentes", fila: v.fila, refs });
   const pedidos = lenRequestRefsOf(v.acciones);

@@ -1,0 +1,12 @@
+/* The pages Len looked at (sources-card.tsx). */
+.ch-sources{margin:2px 0 8px;max-width:100%;min-width:0}
+.ch-sources-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--c-line);border-radius:22px;background:var(--c-field);color:var(--c-ink);font:500 13px Inter,sans-serif}
+.ch-sources-btn:active,.ch-sources-btn:focus-visible{background:var(--c-qr-bg);outline:2px solid var(--c-line)}
+.ch-logos{display:inline-flex}.ch-logos .ch-logo+.ch-logo{margin-left:-6px}
+.ch-logo{position:relative;flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;overflow:hidden;color:#fff;font:600 10px Inter,sans-serif}
+.ch-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.ch-sources-list{margin-top:6px;border:1px solid var(--c-line);border-radius:16px;background:var(--c-field);padding:4px}
+.ch-sources-list a{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;color:var(--c-ink);text-decoration:none}
+.ch-sources-list span:last-child{min-width:0;display:grid}
+.ch-sources-list b,.ch-sources-list small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-sources-list b{font-size:14px;font-weight:500}.ch-sources-list small{font-size:11px;color:var(--c-dim)}

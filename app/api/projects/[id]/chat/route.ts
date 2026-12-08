@@ -13,6 +13,7 @@ import { deliveredFrom } from "@/lib/agent/skills/present";
 import { subagentRefFrom } from "@/lib/agent/subagents/card";
 import { screenshotsFrom } from "@/lib/agent/step-screenshots";
 import { sourcesFrom } from "@/lib/agent/web/sources";
+import { placesMapFrom } from "@/lib/places/card";
 import { widgetFrom } from "@/lib/agent/visuals/widget";
 import {
   appendChatMessage,
@@ -182,6 +183,11 @@ const ActionSchema = z.object({
     .optional(),
   /** The pages `web_search` or `web_fetch` looked at: cleaned, like the others. */
   sources: z.unknown().transform(sourcesFrom).optional(),
+  /** The places a `places_search` found: cleaned, like the others. */
+  placesMap: z
+    .unknown()
+    .transform((v) => placesMapFrom(v) ?? undefined)
+    .optional(),
   /**
    * QUÉ cambió, resuelto por el servidor mientras los `data-op-id` valían.
    *

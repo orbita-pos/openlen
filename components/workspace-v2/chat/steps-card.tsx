@@ -35,7 +35,8 @@ import {
 } from "lucide-react";
 
 import { KNOWN_TOOLS, coberturaTitle, reasonLine, summaryLabel, type AgentAction } from "../agent-action-card";
-import { LogoStack, SourceRows, sourcesOfActions } from "./sources";
+import { sourcesOfActions } from "@/lib/agent/web/sources";
+import { LogoStack, SourceRows } from "./sources";
 import { SalidaEnLaTarjeta } from "../salida-en-la-tarjeta";
 import { avisoDelTurno } from "../panels/turno-cerrado";
 import { rutaDeLaTarjeta } from "@/lib/workspace-v2/abrir-fichero";

@@ -1,6 +1,7 @@
 // GET /api/site-logo?host=<hostname> — the logo of a site Len looked at, for the chat's sources. Our server asks the site
 // for it (lib/site-logo/): neither the site nor a favicon service ever sees the person's browser.
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { consumeToken, RATE_LIMITS, rateLimitedResponse } from "@/lib/rate-limit";
 import { publicHost } from "@/lib/site-logo/host";
 import { siteLogos } from "@/lib/site-logo/logos";
@@ -11,9 +12,8 @@ export const dynamic = "force-dynamic";
 const none = (status: number, cache = "no-store") =>
   new Response(null, { status, headers: { "cache-control": cache, "x-content-type-options": "nosniff" } });
 
-export async function GET(req: Request): Promise<Response> {
-  const session = await auth();
-  const userId = session?.user?.id;
+export const GET = paraLaApp(async (req: Request): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return none(401);
 
   const host = publicHost(new URL(req.url).searchParams.get("host"));
@@ -37,4 +37,6 @@ export async function GET(req: Request): Promise<Response> {
       "cross-origin-resource-policy": "same-origin",
     },
   });
-}
+});
+
+export const OPTIONS = respuestaPrevia;

@@ -77,6 +77,23 @@ describe("parrafos", () => {
   });
 });
 
+describe("the pages Len looked at", () => {
+  const sources = [{ url: "https://a.com/p", title: "A" }];
+  const action = { tool: "web_search", status: "done" as const, summary: "a", sources };
+
+  it("a stored turn shows them under Len's text, once each", () => {
+    const h = hiloDesdeElHistorial([turno({ id: "a", userText: "Busca", assistantReasoning: "Esto vi.", noDocChange: true, appliedAt: 1, actions: [action, action] })], 9);
+    expect(tipos(h)).toEqual(["tu", "len", "fuentes"]);
+    expect(h[2]).toMatchObject({ fuentes: sources });
+  });
+
+  it("a live turn shows them when it ends, cleaned", () => {
+    const v = conEvento(turnoNuevo("f"), ev("action", { ...action, sources: [...sources, { url: "javascript:1" }] }));
+    expect(elementosDelTurno(v, 5)).toEqual([]);
+    expect(elementosDelTurno(conEvento(v, ev("done", {})), 5)).toEqual([{ clave: "vivo:fuentes", t: 5, tipo: "fuentes", fuentes: sources }]);
+  });
+});
+
 // What Len delivered with `present`, seen in the phone's chat (spec local 2026-10-31-len-movil, §5.1).
 describe("delivered files in the thread", () => {
   const deck = { name: "deck.pptx", url: "/api/projects/p1/deliveries/t1/ab12cd34-deck.pptx", size: 900, preview: "/api/projects/p1/deliveries/t1/ef56ab78-deck.pptx.preview.pdf" };

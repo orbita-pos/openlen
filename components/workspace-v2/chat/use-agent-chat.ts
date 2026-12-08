@@ -27,55 +27,8 @@ import {
 
 import { noCreditsText, notifyCreditBalanceChanged } from "@/lib/credits-client";
 import { getSessionUserLocation } from "@/lib/places/session-location";
-import type { PlaceItem, PlacesMapCardData } from "@/lib/places/types";
+import { placesMapFrom } from "@/lib/places/card";
 import type { AgentAction } from "../agent-action-card";
-
-function placesMapFrom(raw: unknown): PlacesMapCardData | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.query !== "string" || !r.query.trim()) return null;
-  const rawPlaces = Array.isArray(r.places) ? r.places : [];
-  const places: PlaceItem[] = [];
-  for (const item of rawPlaces) {
-    if (!item || typeof item !== "object") continue;
-    const p = item as Record<string, unknown>;
-    if (
-      typeof p.id !== "string" ||
-      typeof p.name !== "string" ||
-      typeof p.lat !== "number" ||
-      typeof p.lng !== "number" ||
-      !Number.isFinite(p.lat) ||
-      !Number.isFinite(p.lng) ||
-      typeof p.mapsUrl !== "string"
-    ) {
-      continue;
-    }
-    places.push({
-      id: p.id,
-      name: p.name,
-      lat: p.lat,
-      lng: p.lng,
-      mapsUrl: p.mapsUrl,
-      ...(typeof p.rating === "number" && Number.isFinite(p.rating) ? { rating: p.rating } : {}),
-      ...(typeof p.ratingCount === "number" && Number.isFinite(p.ratingCount) ? { ratingCount: p.ratingCount } : {}),
-      ...(typeof p.category === "string" ? { category: p.category } : {}),
-      ...(typeof p.address === "string" ? { address: p.address } : {}),
-      ...(typeof p.phone === "string" ? { phone: p.phone } : {}),
-      ...(typeof p.website === "string" ? { website: p.website } : {}),
-      ...(p.openState === "open" || p.openState === "closed" || p.openState === "unknown" ? { openState: p.openState } : {}),
-      ...(typeof p.openText === "string" ? { openText: p.openText } : {}),
-      ...(typeof p.thumbnailUrl === "string" ? { thumbnailUrl: p.thumbnailUrl } : {}),
-    });
-  }
-  const needsLocation = r.needsLocation === true;
-  if (!needsLocation && places.length === 0) return null;
-  return {
-    query: r.query,
-    ...(typeof r.locationLabel === "string" ? { locationLabel: r.locationLabel } : {}),
-    places,
-    ...(needsLocation ? { needsLocation: true } : {}),
-  };
-}
 import { upsertActionInto } from "./action-cards";
 import { answerSummary, asksTheOwner, questionsFrom, type QuestionAnswer, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { composeAnswerMessage, emailDomainAnswerMessage, fallbackDelivery, liveQuestionTurno, outcomeOfResponder, secretsAnswerMessage } from "./question-answer";

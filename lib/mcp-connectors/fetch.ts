@@ -31,6 +31,9 @@ export interface PinnedRequest {
 
 type Lookup = (host: string) => Promise<readonly { address: string; family: number }[]>;
 
+/** The statuses that never carry a body: `Response` refuses one. */
+const NO_BODY = new Set([204, 205, 304]);
+
 /** The real network: node's https to the pinned address, the host name kept for SNI, Host and the certificate check.
  *  Exported for its test against a real TLS server (fetch.tls.test.ts). */
 export async function sendPinned(r: PinnedRequest): Promise<Response> {
@@ -55,11 +58,21 @@ export async function sendPinned(r: PinnedRequest): Promise<Response> {
         signal: r.init.signal ?? undefined,
       },
       (res: http.IncomingMessage) => {
-        const out = new Headers();
-        for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) out.set(k, Array.isArray(v) ? v.join(", ") : v);
-        const status = res.statusCode ?? 0;
-        const stream = status === 204 || status === 304 ? null : (Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>);
-        resolve(new Response(stream, { status, statusText: res.statusMessage ?? "", headers: out }));
+        // Thrown here nobody would catch it: `Response` refuses a status outside 200–599 and a malformed header or
+        // reason phrase, and the server on the other side chooses all three.
+        try {
+          const out = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) out.set(k, Array.isArray(v) ? v.join(", ") : v);
+          const status = res.statusCode ?? 0;
+          const init = { status, statusText: res.statusMessage ?? "", headers: out };
+          new Response(null, init);
+          const stream = NO_BODY.has(status) ? null : (Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>);
+          if (!stream) res.resume();
+          resolve(new Response(stream, init));
+        } catch {
+          reject(new Error(`${r.url.hostname} gave an invalid HTTP answer (${res.statusCode ?? "no status"})`));
+          res.destroy();
+        }
       },
     );
     req.on("error", reject);

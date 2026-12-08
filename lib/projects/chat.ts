@@ -25,6 +25,7 @@ import type { AgentErrorCode } from "@/lib/agent/loop";
 import { connectorCallsIn } from "@/lib/mcp-connectors/connector-results";
 import { SHOW_WIDGET } from "@/lib/agent/visuals/widget";
 import { widgetIdOf } from "@/lib/visuals/widget-id";
+import { lacksSources, withSourcesFromResults, type WebResult } from "@/lib/agent/web/sources-in-results";
 
 /** Las columnas de la fila SIN la transcripción (H4): el panel del chat no la
  *  usa, y son los resultados enteros de cada turno. Se calculan al usarse, no
@@ -83,7 +84,7 @@ export async function getChatMessages(
   ]);
   // Lo que se deshace es lo que cambió un turno de Len; un agente no cambia nada (y no tiene filas que deshacer).
   const conAutor = await conAutores(projectId, rows);
-  const turns = await conDeshacibles(projectId, conAutor);
+  const turns = await withOldSources(projectId, await conDeshacibles(projectId, conAutor));
   // Piezas 7 y 8: la foto va en el último turno cerrado, que es donde la busca
   // el chat (`lastPlanMode`, el encargo).
   if (estado.planMode || estado.goal) {
@@ -106,6 +107,34 @@ async function conDeshacibles(projectId: string, turns: StoredChatTurn[]): Promi
   const aplicados = turns.filter((t) => t.status === "applied" && !t.enCurso && !t.tipo).map((t) => t.id);
   const ids = await turnosDeshacibles(projectId, aplicados).catch(() => new Set<string>());
   return ids.size === 0 ? turns : turns.map((t) => (ids.has(t.id) ? { ...t, deshacible: true as const } : t));
+}
+
+/** The turns saved before their cards carried the pages Len looked at, with those pages read from their transcripts:
+ *  only those rows, and of each only the start of its web results. If it fails, they go without logos, as before. */
+export async function withOldSources(projectId: string, turns: StoredChatTurn[]): Promise<StoredChatTurn[]> {
+  const old = turns.filter((t) => !t.enCurso && t.actions?.some(lacksSources)).map((t) => t.id);
+  if (old.length === 0) return turns;
+  const t = schema.projectChatMessages;
+  try {
+    const rows = await db
+      .select({
+        id: t.id,
+        results: sql<WebResult[] | null>`(
+          select jsonb_agg(jsonb_build_object('name', x.r->>'name', 'text', left(x.r->'response'->>'tool_result', 12000)) order by x.n)
+          from jsonb_path_query(${t.transcript}, '$.mensajes[*].functionResponses[*] ? (@.name == "web_search" || @.name == "web_fetch")') with ordinality as x(r, n)
+          where x.r->'response'->>'tool_result' is not null)`,
+      })
+      .from(t)
+      .where(and(eq(t.projectId, projectId), inArray(t.id, old)));
+    const results = new Map(rows.map((r) => [r.id, r.results]));
+    return turns.map((turn) => {
+      const found = results.get(turn.id);
+      return found && turn.actions ? { ...turn, actions: withSourcesFromResults(turn.actions, found) } : turn;
+    });
+  } catch (err) {
+    console.warn("[chat] could not read the pages of older turns", err);
+    return turns;
+  }
 }
 
 /** Las filas, con quién pidió cada turno (compartir el proyecto): `autorId`

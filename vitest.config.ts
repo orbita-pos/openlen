@@ -357,6 +357,7 @@ export default defineConfig({
       "lib/projects/deshacer-turno.pg.test.ts",
       // Len's subagents: a child's changes join the launching turn's undo (PGlite). LISTA BLANCA.
       "lib/projects/add-turn-changes.pglite.test.ts",
+      "lib/projects/chat-old-sources.pglite.test.ts",
       // Compartir el proyecto: quién entra a qué, y las invitaciones.
       "lib/projects/miembros.pg.test.ts",
       "lib/projects/hilos.pg.test.ts",
