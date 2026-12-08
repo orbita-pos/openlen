@@ -593,7 +593,7 @@ function Chip({
     <span
       title={title}
       className={cn(
-        "nc-pop inline-flex max-w-full items-center gap-1.5 rounded-lg border py-[3px] pl-[7px] pr-1 text-[11.5px]",
+        "nc-pop-in inline-flex max-w-full items-center gap-1.5 rounded-lg border py-[3px] pl-[7px] pr-1 text-[11.5px]",
         s.chip,
       )}
     >

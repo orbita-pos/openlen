@@ -125,6 +125,8 @@
 .nc .nc-turn[data-last="true"] .nc-fb,
 .nc .nc-fb[data-voted="true"],
 .nc .nc-fb:focus-within { opacity: 1; }
+/* A touch screen has no hover: the date, the credits and the thumbs stay. */
+@media (hover: none) { .nc .nc-fb { opacity: 1; } }
 
 /* El borde del panel se estira: invisible hasta que pasas por encima. */
 .nc-split::before {
