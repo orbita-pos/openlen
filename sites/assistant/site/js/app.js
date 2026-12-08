@@ -56,6 +56,8 @@
         s1Desc: "Cero agobio entre dos chats: la interfaz se tiñe de su color, hablas solo con tu asistente y los turnos de Len aparecen integrados con enlaces directos para comparar «Antes / Ahora» y publicar. Todavía no se puede descargar: la estamos probando.",
         beforeLabel: "ANTES",
         nowLabel: "AHORA",
+        satOld: "Sáb · 11:00 – 18:00",
+        satNew: "Sáb · 09:00 – 19:00",
         s1PhoneSub: "Café Sol · En línea",
         s1U1: "Mateo, abre el horario del sábado desde las 9:00 hasta las 19:00.",
         s1H1: "Listo, se lo encargué a Len:",
@@ -121,6 +123,8 @@
         s1Desc: "Zero juggling between two chats: the app takes on your assistant's color, you talk only to them, and Len's turns appear inline with links to compare Before / Now and publish. Not downloadable yet: we're still testing it.",
         beforeLabel: "BEFORE",
         nowLabel: "NOW",
+        satOld: "Sat · 11:00 – 18:00",
+        satNew: "Sat · 09:00 – 19:00",
         s1PhoneSub: "Café Sol · Online",
         s1U1: "Mateo, open Saturday hours from 9:00 to 19:00.",
         s1H1: "On it — handed off to Len:",
@@ -504,9 +508,28 @@
 
   function initLanguage() {
     document.querySelectorAll("[data-lang]").forEach((b) => {
-      b.addEventListener("click", () => setLanguage(b.dataset.lang));
+      b.addEventListener("click", () => {
+        setLanguage(b.dataset.lang);
+        try { localStorage.setItem("lang", lang); } catch {}
+        // A click wins over the link's ?lang=, also on reload and in what Share copies.
+        const url = new URL(location.href);
+        if (url.searchParams.has("lang")) {
+          url.searchParams.set("lang", lang);
+          history.replaceState(null, "", url);
+        }
+      });
     });
-    setLanguage("es");
+    setLanguage(firstLanguage());
+  }
+
+  // The link's ?lang=, then what this visitor chose before, then their browser (as len.openlen.com does).
+  function firstLanguage() {
+    const asked = new URLSearchParams(location.search).get("lang");
+    if (asked === "es" || asked === "en") return asked;
+    let saved = null;
+    try { saved = localStorage.getItem("lang"); } catch {}
+    if (saved === "es" || saved === "en") return saved;
+    return /^es\b/i.test(navigator.language || "") ? "es" : "en";
   }
 
   /* ── Top bar: glass once the page scrolls ───────────────────────────── */
