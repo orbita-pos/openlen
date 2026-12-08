@@ -41,6 +41,9 @@ vi.mock("@/lib/db", async () => {
   return { db: { select }, schema };
 });
 
+const undoable = vi.hoisted(() => ({ of: vi.fn(async (_project: string, _turns: readonly string[]) => new Set<string>()) }));
+vi.mock("@/lib/projects/deshacer-turno", () => ({ turnosDeshacibles: undoable.of }));
+
 import { _resetGoalActivation, armGoal } from "@/lib/agent/goal-activation";
 import type { GoalSnapshot } from "@/lib/agent/goal";
 import { CHAT_LIMIT, getChatMessages, leerTurnoDelUsuario } from "./chat";
@@ -138,6 +141,24 @@ describe("leerTurnoDelUsuario (el sondeo del chat)", () => {
     respuestas.fila = [{ ...fila("t1", "applied"), goal: encargo }];
     const turno = await leerTurnoDelUsuario("t1", "u1");
     expect(turno?.goal).toEqual({ ...encargo, activation: "disarmed" });
+  });
+
+  // Reloading while Len works follows the turn by its row (seen in production, 08/12): its Undo and the person's photo
+  // didn't come back until the next reload.
+  it("🔴 a closed turn says it can be undone and who asked", async () => {
+    undoable.of.mockResolvedValueOnce(new Set(["t1"]));
+    respuestas.fila = [{ ...fila("t1", "applied"), goal: null }];
+    respuestas.gente = [{ id: "u1", name: "Ana", email: "ana@x", duenoId: "u1" }];
+    expect(await leerTurnoDelUsuario("t1", "u1")).toMatchObject({ deshacible: true, autor: "Ana", autorId: "u1" });
+    expect(undoable.of).toHaveBeenLastCalledWith("p1", ["t1"]);
+  });
+
+  it("while it runs, the poll asks for neither", async () => {
+    undoable.of.mockClear();
+    respuestas.fila = [{ ...fila("t1", "en_curso"), goal: null }];
+    expect((await leerTurnoDelUsuario("t1", "u1"))?.enCurso).toBe(true);
+    expect(consultas.some((c) => "duenoId" in c.columnas)).toBe(false);
+    expect(undoable.of).not.toHaveBeenCalled();
   });
 
   it("sin encargo en la fila, nada", async () => {

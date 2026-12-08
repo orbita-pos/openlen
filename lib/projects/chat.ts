@@ -841,7 +841,10 @@ export async function leerTurnoDelUsuario(
   const row = rows[0];
   if (!row) return null;
   const { goal: crudo, ...fila } = row;
-  const turn = storedTurnFromRow(fila);
+  // Once it closes, the chat keeps this copy of the turn: it says who asked and whether it can be undone, as the loaded
+  // conversation does. Not while it runs: this is polled every few seconds.
+  const [turn] = fila.status === ESTADO_EN_CURSO ? [storedTurnFromRow(fila)] : await conDeshacibles(fila.projectId, await conAutores(fila.projectId, [fila]));
+  if (!turn) return null;
   const goal = parseGoalSnapshot(crudo);
   return goal ? { ...turn, goal: conActivacion(fila.projectId, goal) } : turn;
 }

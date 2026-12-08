@@ -1140,6 +1140,25 @@ describe("POST /api/agent — la postura guardada llega al cerebro", () => {
       expect(nombres.indexOf("deshacible")).toBeLessThan(nombres.indexOf("done"));
     });
 
+    it("🔴 what undoes the turn is saved BEFORE its row closes: whoever follows it by the row sees the Undo", async () => {
+      const order: string[] = [];
+      mocks.guardarCambiosDelTurno.mockImplementationOnce(async () => {
+        order.push("changes");
+        return true;
+      });
+      mocks.registrarTurnoDelServidor.mockImplementationOnce(async () => {
+        order.push("row");
+      });
+      mocks.runAgentLoop.mockImplementationOnce(async (args: AgentLoopArgs) => {
+        args.emit({ type: "text", text: "Hecho." });
+        await args.runTool("Edit", {});
+        return { turns: 1, toolCalls: 1, usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, terminalError: false };
+      });
+      mocks.cargarFicherosDeLaTerminal.mockResolvedValueOnce({ "/index.html": "a" }).mockResolvedValueOnce({ "/index.html": "b" });
+      await turno();
+      expect(order).toEqual(["changes", "row"]);
+    });
+
     it("F2: si guardar para deshacer falla, el turno acaba igual y sin `deshacible`", async () => {
       mocks.guardarCambiosDelTurno.mockRejectedValueOnce(new Error("sin tabla"));
       mocks.cargarFicherosDeLaTerminal.mockResolvedValueOnce({ "/index.html": "a" }).mockResolvedValueOnce({ "/index.html": "b" });

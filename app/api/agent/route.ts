@@ -3367,6 +3367,11 @@ async function correrTurno(
             }
           }
         }
+        // Lo que cambió, antes del `done`: el cliente lo engancha a este turno.
+        // Sin llamadas a herramientas no pudo cambiar nada y no se mira.
+        // And before the row closes: a chat that follows the turn by its row (reloaded halfway) reads it once closed, and
+        // by then it must say it can be undone. Nor does the goal's next round get into this turn's changes.
+        if (result.toolCalls > 0) await emitirCambios();
         await cerrarFila();
         // THE IDLE SUMMARY (spec local 2026-11-13-conversar-todo-el-mes, piece B): the turn ended well and its row
         // is written. If the conversation is long, its summary is armed to be written a little before the
@@ -3457,9 +3462,6 @@ async function correrTurno(
             disarmGoal(projectId);
           }
         }
-        // Lo que cambió, antes del `done`: el cliente lo engancha a este turno.
-        // Sin llamadas a herramientas no pudo cambiar nada y no se mira.
-        if (result.toolCalls > 0) await emitirCambios();
         emit("done", {
           turns: result.turns,
           toolCalls: result.toolCalls,
@@ -3485,14 +3487,14 @@ async function correrTurno(
         corte = corteDelTurno({ terminalError: true, topeAlcanzado: null, errorCode: code, mutoDurable: mutoDurable || estadoCambiado() });
         finDelTurno = code;
         motivoDelFin = code;
-        // La fila, cerrada antes de avisar, como en el final bueno.
+        // La fila, cerrada antes de avisar, como en el final bueno; y lo que cambió, antes que ella.
+        if (mutoDurable) await emitirCambios();
         await cerrarFila();
         emit("error", { message: err instanceof Error ? err.message : "Unknown error", code });
         // Y aquí también: el bucle reventó, pero si ya había escrito, el cambio
         // es igual de durable. El `done` cierra el turno con el aviso en vez de
         // dejar un rojo sobre una página que sí cambió.
         if (mutoDurable) {
-          await emitirCambios();
           emit("done", { turns: 0, toolCalls: 0, mutoDurable: true });
         }
         close();
