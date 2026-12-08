@@ -29,22 +29,8 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)] max-md:min-h-[34px]">
           <Bot size={16} className="shrink-0" />
           <span className="min-w-0 truncate fg">{t("subagent.title", { description: run.description })}</span>
-          {(forked || run.forked) && (
-            <span className="max-w-[30%] shrink-0 truncate text-[12.5px] fg-faint" data-subagent-forked="">
-              {t("subagent.forked")}
-            </span>
-          )}
-          {run.preset !== "general-purpose" && (
-            <span className="max-w-[30%] shrink-0 truncate text-[12.5px] fg-faint" data-subagent-preset="">
-              {run.preset}
-            </span>
-          )}
           <ChevronRight size={14} className={`shrink-0 fg-faint transition-transform ${open ? "rotate-90" : ""}`} />
         </button>
-        {run.toolUses > 0 && <span className="shrink-0 text-[12.5px] tabular-nums fg-faint">{t("subagent.steps", { n: run.toolUses })}</span>}
-        <span className={`shrink-0 text-[12.5px] ${running ? "nc-shimmer fg-muted" : "fg-faint"}`} data-subagent-status={run.status}>
-          {t(`subagent.status.${run.status}`)}
-        </span>
         {running && (
           <button
             type="button"
@@ -55,6 +41,19 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
           >
             <Square size={10} className="fill-current" />
           </button>
+        )}
+      </div>
+      {/* Under the title: beside it, a narrow chat left no room for what the child does. */}
+      <div className="flex flex-wrap items-center gap-x-2 pb-1.5 pl-[26px] text-[12.5px] fg-faint">
+        <span className={running ? "nc-shimmer fg-muted" : ""} data-subagent-status={run.status}>
+          {t(`subagent.status.${run.status}`)}
+        </span>
+        {run.toolUses > 0 && <span className="tabular-nums">{t("subagent.steps", { n: run.toolUses })}</span>}
+        {(forked || run.forked) && <span data-subagent-forked="">{t("subagent.forked")}</span>}
+        {run.preset !== "general-purpose" && (
+          <span className="min-w-0 truncate" data-subagent-preset="">
+            {run.preset}
+          </span>
         )}
       </div>
       {run.worktree && run.worktree.state !== "nothing" && (

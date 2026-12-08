@@ -6,6 +6,10 @@ import { useEffect, useRef } from "react";
 
 import type { PlaceItem } from "@/lib/places/types";
 
+// MapLibre finds its worker next to its own file, which a webpack bundle hides: without this the map stays blank.
+// The folder is the installed version (places-map-worker.test.ts).
+if (typeof window !== "undefined") maplibregl.setWorkerUrl(new URL("/maplibre-gl/6.20.0/maplibre-gl-worker.mjs", window.location.origin).href);
+
 const DARK_STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const LIGHT_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 

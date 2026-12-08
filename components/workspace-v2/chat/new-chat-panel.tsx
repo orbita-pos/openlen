@@ -687,6 +687,8 @@ function AgentChatView({
           />
         </div>
       )}
+      {/* The notices scroll on their own: several at once must never push the composer off the screen. */}
+      <div data-chat-notices="" className="nice-scroll min-h-0 max-h-[40vh] overflow-y-auto bd [&:not(:empty)]:border-b [&:not(:empty)]:pb-3">
       {/* Len Watch (spec local 2026-10-30-len-watch): the published site isn't loading. */}
       {!plegado && !assistant && <LenWatchBanner projectId={projectId} soloLectura={soloLectura} onOpenPublish={onOpenPublish} />}
       {/* «Len que avisa» (spec local 2026-11-03-len-que-avisa): what a task's judge decided the owner should hear.
@@ -696,6 +698,7 @@ function AgentChatView({
       {!plegado && !assistant && <AssistantRequestCards projectId={projectId} soloLectura={soloLectura} busy={chat.busy} onFollowTurn={seguirTurnoDelHilo} />}
       {/* Edge A/B Testing (Plan 3): drafts to compare/launch and ready verdicts directly in Len's chat. */}
       {!plegado && !assistant && <AbDecisionCards projectId={projectId} soloLectura={soloLectura} busy={chat.busy} />}
+      </div>
       {/* Plegado se oculta, no se desmonta: así conserva el scroll y sus
           tarjetas (el Deshacer y el «comparar» viven en memoria). */}
       <div

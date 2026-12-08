@@ -232,7 +232,7 @@ function bloque(n: RootContent, p: Pintar, cola?: ReactNode): ReactNode {
     }
     case "code":
       return (
-        <pre className={`m-0 ${BLOQUE} overflow-x-auto rounded-[14px] bg-[color-mix(in_oklab,var(--fg)_5.5%,transparent)] px-3.5 py-3 font-mono text-[12.5px] leading-[1.55]`}>
+        <pre className={`m-0 ${BLOQUE} nice-scroll overflow-x-auto rounded-[14px] bg-[color-mix(in_oklab,var(--fg)_5.5%,transparent)] px-3.5 py-3 font-mono text-[12.5px] leading-[1.55]`}>
           <code>{n.value}</code>
         </pre>
       );
