@@ -1,0 +1,87 @@
+name: app-build
+
+# Builds the app for production, so the laptop doesn't have to: `deploy.ps1 -FromCI` downloads this run's package.
+#
+# No secrets. The repository is public, so anyone signed in to GitHub can download what a run uploads: the package is
+# encrypted for infra/ci/app-build.crt, whose private key lives only on the laptop that deploys (a Next build
+# carries keys it makes for itself: preview mode, server actions).
+#
+# By hand only (`npm run ci:build`), which takes write access to the repository.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: app-build-${{ github.sha }}
+
+jobs:
+  build:
+    # The production box's Ubuntu (glibc 2.39), like rust-prebuild.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      NEXT_TELEMETRY_DISABLED: "1"
+      PUPPETEER_SKIP_DOWNLOAD: "1"
+      # Public values, baked into the browser's bundle.
+      NEXT_PUBLIC_SITE_URL: https://openlen.com
+      NEXT_PUBLIC_PUBLISH_BASE_HOST: openlen.app
+      PUBLISH_BASE_HOST: openlen.app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      - run: npm ci --no-audit --no-fund
+
+      # node_modules/@openlen/* are links into crates/: the verified Linux binaries land there.
+      - name: Native crates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/fetch-native-prebuilds.mjs --standalone-dir .
+
+      # Git ignores it and only `next build` writes it, after the typecheck needs it.
+      - run: printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
+
+      - name: Check, build and package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./infra/scripts/deploy.ps1 -PackageOnly
+
+      - name: Encrypt for the laptop that deploys
+        run: |
+          openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER \
+            -in openlen-deploy.tar.gz -out openlen-deploy.tar.gz.cms \
+            -recip infra/ci/app-build.crt -keyopt rsa_padding_mode:oaep
+          ls -lh openlen-deploy.tar.gz.cms
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-build
+          path: openlen-deploy.tar.gz.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  # Apart from the build, so nothing npm installs ever runs where a package can be signed.
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app-build
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: openlen-deploy.tar.gz.cms

@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 import { listTemplates } from "@/lib/templates/store";
 import { routing } from "@/i18n/routing";
 
+// Built on request: it lists the templates, and the build has no database.
+export const dynamic = "force-dynamic";
+
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://openlen.com";
 
 // hreflang alternates for a locale-agnostic path ("" = homepage, "/templates",

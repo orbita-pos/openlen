@@ -32,9 +32,18 @@
 #                                          # MODULE_NOT_FOUND at runtime.
 #                                          # Only set when you're sure (rare).
 
-param([switch]$PreserveCaddy)
+#   -PackageOnly  checks, builds and packages, and stops before touching the box (GitHub runs it: app-build.yml)
+#   -FromCI       deploys the package GitHub built for this commit, instead of building here (npm run deploy:ci)
+param([switch]$PreserveCaddy, [switch]$PackageOnly, [switch]$FromCI)
 
 $ErrorActionPreference = "Stop"
+
+# GitHub's Linux runner (-PackageOnly). Windows PowerShell 5.1 has no $IsLinux: there it's empty, so false.
+if ($IsLinux) {
+  Set-Alias npm.cmd npm
+  Set-Alias powershell pwsh
+  $env:TEMP = [System.IO.Path]::GetTempPath()
+}
 
 $host_ = if ($env:OPENLEN_HOST) { $env:OPENLEN_HOST } else { "openlen" }
 $remoteDir = if ($env:OPENLEN_REMOTE_PATH) { $env:OPENLEN_REMOTE_PATH } else { "/opt/openlen-app" }
@@ -112,6 +121,7 @@ function Sh($cmd) { $cmd -replace "`r`n", "`n" }
 #   < 9 GB  avisa  — cabe, pero sin holgura si `.next` vuelve a crecer a 4 GB
 # Abortar por encima de eso sería bloquear deploys que sí caben, y un guard que
 # estorba se acaba desactivando — que es peor que no tenerlo.
+if (-not $IsLinux) {
 # Windows PowerShell can leave Free/Used unset even though DriveInfo can read
 # the volume. An unavailable metric must not become a false zero-space result.
 $bytesLibres = (Get-PSDrive C).Free
@@ -119,8 +129,9 @@ if ($null -eq $bytesLibres) {
   $bytesLibres = [System.IO.DriveInfo]::new("C:\").AvailableFreeSpace
 }
 $libreGB = [math]::Round($bytesLibres / 1GB, 1)
-$minimoGB = 5
-$comodoGB = 9
+# With GitHub's package nothing is built here: only the package has to fit.
+$minimoGB = if ($FromCI) { 2 } else { 5 }
+$comodoGB = if ($FromCI) { 3 } else { 9 }
 if ($libreGB -lt $minimoGB) {
   Write-Host ""
   Write-Host "  ESPACIO INSUFICIENTE: $libreGB GB libres en C:, hacen falta $minimoGB." -ForegroundColor Red
@@ -138,23 +149,30 @@ if ($libreGB -lt $comodoGB) {
 } else {
   Write-Host "  espacio en C:: $libreGB GB libres" -ForegroundColor DarkGray
 }
+}
 
 # Hybrid-only creation is a release invariant, including when a prebuilt
 # standalone bundle is reused. Keep these checks outside the skip-build branch.
+#
+# With -FromCI these and the typecheck already ran on GitHub, on this very commit. The gates that need what only this
+# machine has (production's scenes, a model's key, caddy) run here and not there.
+if (-not $FromCI) {
 npm.cmd run generation:fable-parity:gate
 if ($LASTEXITCODE -ne 0) { throw "Deterministic Fable parity gate failed" }
 npm.cmd run generation:visual-engine-assets:gate
 if ($LASTEXITCODE -ne 0) { throw "Visual Engine assets gate failed" }
 npm.cmd run generation:page-engine:gate
 if ($LASTEXITCODE -ne 0) { throw "Page engine gate failed" }
+npm.cmd run typecheck
+if ($LASTEXITCODE -ne 0) { throw "Typecheck failed" }
+}
+if (-not $PackageOnly) {
 # LA PUERTA DE LEN 3.1 (capa 1, spec local 2026-10-24-len-3-1-layers-0-1): lo que
 # vio el modelo tiene que volver byte a byte en el turno siguiente, las escenas
 # reales de produccion (se bajan por ssh, solo lectura) se repiten y se pintan, y
 # los fallos del proveedor se comportan como se fijo. Sin modelo y sin base: $0.
 npm.cmd run len-replay:gate
 if ($LASTEXITCODE -ne 0) { throw "len-replay:gate failed - the reason is right above" }
-npm.cmd run typecheck
-if ($LASTEXITCODE -ne 0) { throw "Typecheck failed" }
 
 # El dominio que PINTA la interfaz se hornea en el bundle, y el bundle se
 # compila aqui. Sin esta variable el build sale diciendo openlen.com aunque el
@@ -229,6 +247,14 @@ if ($LASTEXITCODE -ne 0) { throw "El repo nombra algo que no existe - el detalle
 # mientras nace la pagina. `tsc` no ve una clave de traduccion que falta.
 npm.cmd run i18n:gate
 if ($LASTEXITCODE -ne 0) { throw "Los mensajes de algun idioma no cuadran - el detalle esta justo arriba" }
+}
+
+if ($FromCI) {
+  if ($tocaFable) { throw "-FromCI can't change Fable's switches: that release builds here" }
+  Step 1 "Fetching & verifying GitHub's build of this commit..."
+  node scripts/fetch-app-build.mjs
+  if ($LASTEXITCODE -ne 0) { throw "fetch-app-build failed (exit $LASTEXITCODE)" }
+} else {
 
 # --- 1. Build ----------------------------------------------------------
 #
@@ -243,14 +269,14 @@ if ($LASTEXITCODE -ne 0) { throw "Los mensajes de algun idioma no cuadran - el d
 # matar todo node a ciegas se llevaria por delante las herramientas de quien
 # despliega — incluida la sesion que lanzo el script.
 if ($env:OPENLEN_SKIP_BUILD -ne "1") {
-  $devVivo = @(Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue)
-  if ($devVivo.Count -gt 0) {
+  $devVivo = if ($IsLinux) { @() } else { @(Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue) }
+  if (@($devVivo).Count -gt 0) {
     throw ("Hay algo escuchando en :3000 — el dev server. Sostiene locks sobre .next y el build " +
            "puede salir MEZCLADO (asi se tumbo prod el 2026-08-01). Parálo y vuelve a lanzar.")
   }
   Step 1 "Building Next.js standalone..."
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  npm run build | Out-Null
+  if ($PackageOnly) { npm run build } else { npm run build | Out-Null }
   if ($LASTEXITCODE -ne 0) { throw "Build failed (exit $LASTEXITCODE)" }
   $sw.Stop()
   Write-Host ("    done in {0}s" -f [math]::Round($sw.Elapsed.TotalSeconds, 1))
@@ -324,6 +350,9 @@ $nativeCrates = @("html-engine", "images", "rate-limit", "bundler")
 foreach ($crate in $nativeCrates) {
   $sourceDir = "crates/$crate"
   $targetDir = ".next/standalone/node_modules/@openlen/$crate"
+  # On Linux, Next's tracer leaves a link here: a real folder takes its place.
+  $traced = Get-Item -Force $targetDir -ErrorAction SilentlyContinue
+  if ($IsLinux -and $traced -and $traced.LinkType) { $traced.Delete() }
   New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
   Copy-Item -Force "$sourceDir/index.js", "$sourceDir/index.d.ts", "$sourceDir/package.json" $targetDir
   if (-not (Test-Path "$targetDir/index.js")) { throw "Missing native crate wrapper: $crate" }
@@ -407,13 +436,57 @@ $sw = [System.Diagnostics.Stopwatch]::StartNew()
 # la entiende el tar de GNU. Lanzar este script desde un shell con MSYS en el
 # PATH (Git Bash) hacia que ganara /usr/bin/tar y el empaquetado muriera con
 # "unrecognized option '--options'".
+if ($IsLinux) {
+  tar -czf $tarballName -C .next/standalone .
+} else {
 $bsdTar = Join-Path $env:SystemRoot (Join-Path "System32" "tar.exe")
 if (-not (Test-Path $bsdTar)) { throw "bsdtar no encontrado en $bsdTar" }
 & $bsdTar --options "gzip:compression-level=1" -czf $tarballName -C .next/standalone .
+}
 if ($LASTEXITCODE -ne 0) { throw "tar failed (exit $LASTEXITCODE)" }
 $tarSize = (Get-Item $tarballName).Length
 $sw.Stop()
 Write-Host ("    {0} MB, {1}s" -f [math]::Round($tarSize/1MB, 1), [math]::Round($sw.Elapsed.TotalSeconds, 1))
+
+}
+if ($PackageOnly) {
+  Write-Host "Packaged in $tarballName. Nothing was deployed." -ForegroundColor Green
+  exit 0
+}
+
+# --- 4b. What git doesn't have ------------------------------------------
+#
+# Part of public/ and some of the templates' sources live only on this machine (git ignores them), so GitHub's package
+# comes without them. They travel apart, and the box puts them in the new release. public/uploads and uploads/ don't
+# even travel: the running release already has them, and they pass to the new one.
+$extrasCmd = ""
+if ($FromCI) {
+  Step "4b" "Packing what only this machine has..."
+  $extrasDir = Join-Path ([System.IO.Path]::GetTempPath()) "openlen-extras-$PID"
+  New-Item -ItemType Directory -Force -Path $extrasDir | Out-Null
+  $extras = @(& git -c core.quotepath=off ls-files --others -- public "templates/starter/*.html" |
+    Where-Object { $_ -notlike "public/uploads/*" -and $_ -notlike "*.preview.html" })
+  foreach ($rel in $extras) {
+    $destino = Join-Path $extrasDir ($rel -replace '^templates/starter/', 'templates-starter/')
+    New-Item -ItemType Directory -Force -Path (Split-Path $destino) | Out-Null
+    Copy-Item -LiteralPath $rel -Destination $destino -Force
+  }
+  $bsdTar = Join-Path $env:SystemRoot (Join-Path "System32" "tar.exe")
+  & $bsdTar -czf openlen-extras.tar.gz -C $extrasDir .
+  if ($LASTEXITCODE -ne 0) { throw "extras tar failed (exit $LASTEXITCODE)" }
+  Remove-Item -Recurse -Force $extrasDir
+  & scp -q openlen-extras.tar.gz "${host_}:/root/"
+  if ($LASTEXITCODE -ne 0) { throw "extras scp failed (exit $LASTEXITCODE)" }
+  Remove-Item -Force openlen-extras.tar.gz
+  Write-Host ("    {0} files" -f $extras.Count)
+  $extrasCmd = @"
+tar -xzf /root/openlen-extras.tar.gz -C $stagingDir
+rm /root/openlen-extras.tar.gz
+for d in public/uploads uploads; do
+  if [ -d $remoteDir/`$d ]; then mkdir -p $stagingDir/`$d; cp -an $remoteDir/`$d/. $stagingDir/`$d/; fi
+done
+"@
+}
 
 # --- 5. SCP to box -----------------------------------------------------
 Step 5 "Uploading to ${host_}:/root/..."
@@ -438,6 +511,7 @@ rm -rf $stagingDir
 mkdir -p $stagingDir
 tar -xzf /root/$tarballName -C $stagingDir
 rm /root/$tarballName
+$extrasCmd
 cd $stagingDir
 PUPPETEER_SKIP_DOWNLOAD=1 npm install --no-save --include=optional --os=linux --cpu=x64 "@img/sharp-linux-x64" "@img/sharp-libvips-linux-x64" --silent 2>&1 | tail -3
 chown -R openlen-deploy:www-data $stagingDir

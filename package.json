@@ -172,6 +172,8 @@
     "logo:bootstrap": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/templates/bootstrap-logo-column.ts",
     "domain-connect:keygen": "tsx --tsconfig tsconfig.eval.json scripts/domain-connect/generate-key.ts",
     "deploy:prod": "powershell -ExecutionPolicy Bypass -File infra/scripts/deploy.ps1",
+    "deploy:ci": "powershell -ExecutionPolicy Bypass -File infra/scripts/deploy.ps1 -FromCI",
+    "ci:build": "gh workflow run app-build.yml --ref master",
     "deploy:edge": "bash infra/scripts/deploy-edge.sh",
     "users:set-plan": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/users/set-plan.ts",
     "users:grant-credits": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/users/grant-credits.ts",

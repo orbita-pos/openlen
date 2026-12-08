@@ -14,9 +14,9 @@ interface PageProps {
   params: Promise<{ slug: string; locale: string }>;
 }
 
-// generateStaticParams() pre-renders the known slugs at build time, but
-// dynamicParams=true lets templates added to the DB AFTER a deploy render
-// on-demand (so a new template's detail page exists without a redeploy).
+// Every detail page renders on its first visit and is cached from then on (the
+// `revalidate` below). None is pre-rendered: all the templates in ten locales
+// were 2.6 GB of every build, and reading them made the build need a database.
 // A slug with no published template still 404s via notFound() below.
 export const dynamicParams = true;
 
@@ -27,9 +27,8 @@ export const dynamicParams = true;
 // regeneration that picks up the new DB row.
 export const revalidate = 60;
 
-export async function generateStaticParams() {
-  const all = await listTemplates();
-  return all.map((t) => ({ slug: t.id }));
+export function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({
