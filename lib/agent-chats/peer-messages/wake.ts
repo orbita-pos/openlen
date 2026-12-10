@@ -23,6 +23,7 @@ export type PeerDeliveryOutcome = "steered" | "waking";
 export interface PeerWakeContext {
   readonly fromTitle: string;
   readonly fromProjectTitle: string;
+  readonly toTitle?: string;
   readonly toAssistantId: string | null;
   readonly locale?: string | null;
 }
@@ -112,7 +113,8 @@ function wakeChatTurn(
             if (rows.length === 0) return null;
             taken.push(...rows.map((r) => r.id));
             const bySender = groupBy(rows, (r) => r.fromChatId);
-            const meta = await d.store.chatMetaOf([...bySender.keys()]).catch(() => new Map());
+            const meta = await d.store.chatMetaOf([...bySender.keys(), m.toChatId]).catch(() => new Map());
+            const toTitle = ctx.toTitle || meta.get(m.toChatId)?.title;
             const groups: PeerMessageFraming[] = [...bySender].map(([fromChatId, theirs]) => {
               const info = meta.get(fromChatId);
               const fromTitle = fromChatId === m.fromChatId ? ctx.fromTitle : info?.title || fromChatId;
@@ -123,6 +125,8 @@ function wakeChatTurn(
                 fromChatId,
                 fromTitle,
                 ...(isCross ? { fromProjectTitle: fromProjTitle } : {}),
+                toChatId: m.toChatId,
+                ...(toTitle ? { toTitle } : {}),
                 hopChain: theirs[theirs.length - 1]?.hopChain ?? [fromChatId],
                 messages: theirs.map((r) => ({ text: r.text, ownerWords: r.ownerWords })),
               };
@@ -169,6 +173,8 @@ export async function deliverPeerMessage(
       fromChatId: m.fromChatId,
       fromTitle: ctx.fromTitle,
       ...(crossProject ? { fromProjectTitle: ctx.fromProjectTitle } : {}),
+      toChatId: m.toChatId,
+      ...(ctx.toTitle ? { toTitle: ctx.toTitle } : {}),
       hopChain: m.hopChain,
       messages: [{ text: m.text, ownerWords: m.ownerWords }],
       midTurn: true,
@@ -228,6 +234,7 @@ export function resumeChatPeerMessages(deps?: PeerWakeDeps): Promise<number> {
         {
           fromTitle: fromInfo?.title || first.fromChatId,
           fromProjectTitle: fromInfo?.projectTitle || first.fromProjectId,
+          toTitle: targetInfo.title,
           toAssistantId: targetInfo.assistantId,
         },
         d,

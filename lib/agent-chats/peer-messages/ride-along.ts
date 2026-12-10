@@ -40,7 +40,8 @@ export async function claimPeerRideAlong(
     if (mine) mine.push(r);
     else bySender.set(r.fromChatId, [r]);
   }
-  const meta = await d.chatMetaOf([...bySender.keys()]).catch(() => new Map());
+  const meta = await d.chatMetaOf([...bySender.keys(), chatId]).catch(() => new Map());
+  const selfTitle = meta.get(chatId)?.title;
   const groups: PeerMessageFraming[] = [...bySender].map(([fromChatId, theirs]) => {
     const info = meta.get(fromChatId);
     const crossProject = info && info.projectId !== targetProjectId;
@@ -49,6 +50,8 @@ export async function claimPeerRideAlong(
       fromChatId,
       fromTitle: info?.title || fromChatId,
       ...(crossProject ? { fromProjectTitle: info.projectTitle } : {}),
+      toChatId: chatId,
+      ...(selfTitle ? { toTitle: selfTitle } : {}),
       hopChain: latestHop,
       messages: theirs.map((r) => ({ text: r.text, ownerWords: r.ownerWords })),
     };

@@ -110,14 +110,18 @@ function fail(error: string, message: string): ToolOutcome {
   return { response: { ok: false, error, message, [CLAVE_TOOL_RESULT]: message } };
 }
 
-export function formatChatList(items: readonly ReachableChat[]): string {
-  if (items.length === 0) return "(no other reachable chats)";
-  return items
+export function formatChatList(items: readonly ReachableChat[], self?: { readonly id: string; readonly title?: string }): string {
+  const header = self
+    ? `Current chat (you, not listed below): ${self.id}${self.title ? ` — ${self.title}` : ""}\n`
+    : "";
+  if (items.length === 0) return `${header}(no other reachable chats)`;
+  const rows = items
     .map((c) => {
       const where = c.sameProject ? "this project" : `project: ${c.projectTitle} (${c.projectId})`;
       return `${c.id} [${c.status}] — ${c.title} (${where})`;
     })
     .join("\n");
+  return `${header}${rows}`;
 }
 
 export async function runListChats(
@@ -130,15 +134,18 @@ export async function runListChats(
   const d = deps ?? (await liveDeps());
   const query = typeof args.query === "string" ? args.query.trim() : undefined;
   const projectFilter = typeof args.project === "string" ? args.project.trim() : undefined;
-  const items = await d.listReachable({
-    userId: ctx.userId,
-    currentChatId: ctx.chatId,
-    currentProjectId: session.projectId,
-    currentAssistantId: session.assistant?.id ?? null,
-    ...(query ? { query } : {}),
-    ...(projectFilter ? { projectFilter } : {}),
-  });
-  const text = formatChatList(items);
+  const [items, selfInfo] = await Promise.all([
+    d.listReachable({
+      userId: ctx.userId,
+      currentChatId: ctx.chatId,
+      currentProjectId: session.projectId,
+      currentAssistantId: session.assistant?.id ?? null,
+      ...(query ? { query } : {}),
+      ...(projectFilter ? { projectFilter } : {}),
+    }),
+    d.senderInfo(ctx.chatId).catch(() => ({ title: "", projectTitle: "" })),
+  ]);
+  const text = formatChatList(items, { id: ctx.chatId, title: selfInfo.title });
   return {
     response: { ok: true, count: items.length, [CLAVE_TOOL_RESULT]: text },
     action: { tool: LIST_CHATS, ok: true, summary: `${items.length}` },
@@ -249,6 +256,7 @@ export async function runMessageChat(
     outcome = await d.deliver(stored, {
       fromTitle: from.title,
       fromProjectTitle: from.projectTitle,
+      toTitle: target.title,
       toAssistantId: target.assistantId,
       locale: ctx.locale,
     });
