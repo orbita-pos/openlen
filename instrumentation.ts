@@ -61,6 +61,10 @@ export async function register() {
       void import("@/lib/assistants/messages/wake")
         .then((m) => m.resumeAgentLenMessages())
         .catch((err) => console.error("[agent-messages] no se pudieron retomar los mensajes entre Len y los agentes", err));
+      // Paso 2b: cross-session chat messages left in flight across a restart.
+      void import("@/lib/agent-chats/peer-messages/wake")
+        .then((m) => m.resumeChatPeerMessages())
+        .catch((err) => console.error("[chat-peer] no se pudieron retomar los mensajes entre chats", err));
       // Len's scheduled tasks (spec local 2026-10-29-tareas-programadas): what a restart left, then a
       // pass every 30 s. OPENLEN_SCHEDULE=0 leaves it off.
       void import("@/lib/scheduled-tasks/scheduler")

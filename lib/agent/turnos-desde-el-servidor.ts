@@ -26,7 +26,7 @@ import "server-only";
 
 import { hayTurnoVivoEnElProyecto, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
 import { chatForServerTurn, type ServerTurnChat } from "@/lib/agent-chats/server-turn";
-import type { AssistantRequestOrigin, EventTaskOrigin, LenMessageOrigin, LenWatchOrigin, ScheduledOrigin, StoredChatTurn, SubagentOrigin, ToolCreationOrigin } from "@/lib/projects/types";
+import type { AssistantRequestOrigin, ChatPeerOrigin, EventTaskOrigin, LenMessageOrigin, LenWatchOrigin, ScheduledOrigin, StoredChatTurn, SubagentOrigin, ToolCreationOrigin } from "@/lib/projects/types";
 
 /** The cards a turn left (`registro.tarjetas`): what a scheduled task's email reads its files and waits from. */
 export type Tarjetas = NonNullable<StoredChatTurn["actions"]>;
@@ -58,7 +58,7 @@ export interface EmailRequest {
 }
 
 /** Where a framed server turn came from: every origin the server starts a turn for. */
-type FramedOrigin = ScheduledOrigin | LenWatchOrigin | SubagentOrigin | EventTaskOrigin | ToolCreationOrigin | AssistantRequestOrigin | LenMessageOrigin;
+type FramedOrigin = ScheduledOrigin | LenWatchOrigin | SubagentOrigin | EventTaskOrigin | ToolCreationOrigin | AssistantRequestOrigin | LenMessageOrigin | ChatPeerOrigin;
 
 /** A SCHEDULED TASK's run (spec local 2026-10-29-tareas-programadas, §7.5): the model reads DeepSeek's
  *  `[SCHEDULE REMINDER]` framing instead of the prompt; the row keeps the prompt with its origin. */
@@ -468,6 +468,15 @@ interface FramedTurn<O extends FramedOrigin> {
   readonly chat?: ServerTurnChat;
   /** Told the chat's id as soon as it is chosen, before the turn waits its turn (a scheduled run records it). */
   readonly onChat?: (conversationId: string) => Promise<void>;
+}
+
+/** A cross-session peer message waking another chat (Paso 2b, spec local 2026-12-09-paso-2b-chats-entre-sesiones):
+ *  runs in that exact chat (`chat: { kind: "exact" }`), queued behind any live turn of that chat only. */
+export function launchChatPeerTurn(
+  p: Omit<FramedTurn<ChatPeerOrigin>, "chatProjectId" | "ceilingCentis" | "sentText">,
+  o: { readonly quietWhenNoReply?: boolean } = {},
+): void {
+  launchFramedTurn(p, "chat-peer", o);
 }
 
 function launchFramedTurn<O extends FramedOrigin>(

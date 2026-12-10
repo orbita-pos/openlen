@@ -35,6 +35,23 @@ const MAX_ABIERTOS = 200;
  *  SIEMPRE en el `finally`, así que esto sólo barre lo que deje un fallo raro. */
 const CADUCA_MS = 2 * 60 * 60 * 1000;
 
+/** A cross-session peer message injected mid-turn into a busy chat (spec local 2026-12-09-paso-2b-chats-entre-sesiones).
+ *  Kept separate from human `pendientes` so peer text is never treated as user authority or user steering. */
+export interface PeerDeliveryItem {
+  readonly id: string;
+  readonly fromChatId: string;
+  readonly fromTitle: string;
+  readonly fromProjectTitle?: string | null;
+  readonly text: string;
+  readonly summary?: string | null;
+  readonly framing: string;
+  readonly hopChain: readonly string[];
+  /** Called once the loop actually consumes this message into the model's context. */
+  readonly onRead?: () => void;
+  /** Called if the turn closes before consuming this message, so the caller can wake a new turn. */
+  readonly onCloseUnread?: () => void;
+}
+
 interface TurnoAbierto {
   readonly userId: string;
   readonly abiertoEn: number;
@@ -42,6 +59,8 @@ interface TurnoAbierto {
    *  leen las dos, en orden. Perder la primera sería peor que juntarlas.
    *  `append` (the visual-states reminder) is model-only and never leaks into the user's text. */
   readonly pendientes: { readonly texto: string; readonly append?: string }[];
+  /** Cross-session messages from sibling chats waiting for this turn's next step (never mixed with human `pendientes`). */
+  readonly pendientesDePar: PeerDeliveryItem[];
   /** The fallbacks of corrections that must not be lost (her `ask_len`, spec local 2026-11-16-movil-es-tu-asistente,
    *  §5.4.8): if the turn closes with them unread, each runs with its text. Read with the rest, they are dropped. */
   readonly respaldos?: { readonly texto: string; readonly alCerrarSinLeer: (texto: string) => void }[];
@@ -118,6 +137,7 @@ export function abrirTurno(
     userId,
     abiertoEn: ahora,
     pendientes: [],
+    pendientesDePar: [],
     pregunta: { respondida: false },
     drawnWidgets: new Map(),
     ...(extra.conversation !== undefined ? { conversation: extra.conversation } : {}),
@@ -196,6 +216,49 @@ export function otherLiveChatOfProject(projectId: string, conversationId: string
 export function hayTurnoVivoEnElChat(conversationId: string): boolean {
   for (const t of abiertos.values()) if (t.conversation === conversationId) return true;
   return false;
+}
+
+/** All conversation IDs currently running a live turn (optionally narrowed to `projectIds`). Used by `list_chats` to
+ *  report live `busy` vs `idle` status. */
+export function liveConversations(projectIds?: ReadonlySet<string>, ahora = Date.now()): Set<string> {
+  barrer(ahora);
+  const out = new Set<string>();
+  for (const t of abiertos.values()) {
+    if (!t.conversation) continue;
+    if (projectIds && (!t.projectId || !projectIds.has(t.projectId))) continue;
+    out.add(t.conversation);
+  }
+  return out;
+}
+
+/** Queues a cross-session peer message for the live turn of `conversationId`, if one is running right now.
+ *  Never crosses into human `pendientes`. Returns `{ delivered: false }` if the chat is currently idle. */
+export function inyectarMensajeDeChat(
+  conversationId: string,
+  item: PeerDeliveryItem,
+): { readonly delivered: true; readonly turnoId: string; readonly rowId: string | null } | { readonly delivered: false } {
+  for (const [turnoId, turno] of abiertos) {
+    if (turno.conversation === conversationId) {
+      turno.pendientesDePar.push(item);
+      return { delivered: true, turnoId, rowId: turno.filaId ?? null };
+    }
+  }
+  return { delivered: false };
+}
+
+/** Consumes any peer chat messages waiting for `turnoId` (invoking `onRead` on each) before the next model step. */
+export function leerMensajesDeChat(turnoId: string): PeerDeliveryItem[] {
+  const turno = abiertos.get(turnoId);
+  if (!turno || turno.pendientesDePar.length === 0) return [];
+  const items = turno.pendientesDePar.splice(0);
+  for (const item of items) {
+    try {
+      item.onRead?.();
+    } catch (err) {
+      console.warn("[direcciones] a peer message's onRead callback failed", err);
+    }
+  }
+  return items;
 }
 
 export type ResultadoDirigir = "ok" | "no_existe" | "ajeno" | "vacio";
@@ -455,6 +518,14 @@ export function cerrarTurno(turnoId: string): void {
       r.alCerrarSinLeer(r.texto);
     } catch (err) {
       console.warn("[direcciones] an unread correction's fallback failed", err);
+    }
+  }
+  // A cross-session peer message accepted right before the turn closed: its fallback wakes a new turn so nothing is lost.
+  for (const pm of turno?.pendientesDePar ?? []) {
+    try {
+      pm.onCloseUnread?.();
+    } catch (err) {
+      console.warn("[direcciones] an unread peer message's fallback failed", err);
     }
   }
 }

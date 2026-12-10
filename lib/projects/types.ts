@@ -402,8 +402,31 @@ export interface LenMessageOrigin {
   projectTitle: string;
 }
 
+/** A message from another chat session (spec local 2026-12-09-paso-2b-chats-entre-sesiones, Paso 2b): the turn it woke
+ *  in the receiving chat. `fromChatId` and `fromTitle` name the sender chat; `fromProjectTitle` is set when cross-project. */
+export interface ChatPeerOrigin {
+  kind: "chat-peer";
+  fromChatId: string;
+  fromTitle: string;
+  fromProjectId: string;
+  fromProjectTitle?: string;
+  /** True when at least one claimed message carried the user's own words from the sender chat. */
+  withOwnerWords?: true;
+  /** The hop chain carried by the waking message(s), propagated if this turn replies or forwards. */
+  hopChain?: readonly string[];
+}
+
 /** Where a turn the person did not type in the chat came from. A thread's has no `kind`: rows before tasks. */
-export type TurnOrigin = ThreadOrigin | ScheduledOrigin | LenWatchOrigin | SubagentOrigin | EventTaskOrigin | ToolCreationOrigin | AssistantRequestOrigin | LenMessageOrigin;
+export type TurnOrigin =
+  | ThreadOrigin
+  | ScheduledOrigin
+  | LenWatchOrigin
+  | SubagentOrigin
+  | EventTaskOrigin
+  | ToolCreationOrigin
+  | AssistantRequestOrigin
+  | LenMessageOrigin
+  | ChatPeerOrigin;
 
 export function isAssistantRequestOrigin(o: TurnOrigin): o is AssistantRequestOrigin {
   return (o as { kind?: string }).kind === "assistant";
@@ -411,6 +434,10 @@ export function isAssistantRequestOrigin(o: TurnOrigin): o is AssistantRequestOr
 
 export function isLenMessageOrigin(o: TurnOrigin): o is LenMessageOrigin {
   return (o as { kind?: string }).kind === "len-message";
+}
+
+export function isChatPeerOrigin(o: TurnOrigin): o is ChatPeerOrigin {
+  return (o as { kind?: string }).kind === "chat-peer";
 }
 
 export function isToolCreationOrigin(o: TurnOrigin): o is ToolCreationOrigin {

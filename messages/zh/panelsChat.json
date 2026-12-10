@@ -27,7 +27,9 @@
     "fromSubagents": "子代理的结果",
     "toolCreation": "创建工具",
     "fromAssistant": "来自 {name}",
-    "fromLen": "来自 Len · {project}"
+    "fromLen": "来自 Len · {project}",
+    "fromChat": "来自对话 · {chat}",
+    "fromChatProject": "来自对话 · {chat}（{project}）"
   },
   "proceso": {
     "completadoEn": "用时 <d>{duracion}</d> 完成",

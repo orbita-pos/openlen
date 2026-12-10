@@ -111,6 +111,16 @@ export type AgentStreamEvent =
   // sin esto, la corrección desaparecería y el usuario vería al Agente cambiar
   // de rumbo sin saber por qué.
   | { type: "direccion"; texto: string }
+  // PASO 2B (spec local 2026-12-09-paso-2b-chats-entre-sesiones): a message from another chat session that arrived
+  // mid-turn while this chat was working (distinct from human `direccion`).
+  | {
+      type: "peer_message";
+      fromChatId: string;
+      fromTitle: string;
+      fromProjectTitle?: string | null;
+      summary?: string | null;
+      text: string;
+    }
   // EL ID DEL TURNO, primero de todo. Es la direccion a la que el taller manda
   // las correcciones mientras el turno corre (POST /api/agent/dirigir). Lo
   // genera el SERVIDOR: si lo eligiera el cliente, dos pestañas podrian chocar
@@ -364,6 +374,17 @@ export interface AgentLoopArgs {
    *  children this turn launched, taken (and so consumed) before each model call and once more before
    *  the turn closes. Each one enters as its own user message, as DeepSeek's harness sends it. */
   takeAgentNotices?(): readonly string[];
+  /** CROSS-SESSION CHAT MESSAGES (spec local 2026-12-09-paso-2b-chats-entre-sesiones): peer messages delivered mid-turn
+   *  while this chat is busy, consumed before each model call and once more before closing. Distinct from human
+   *  `leerDireccion`: never grants user authority or extra turn budget. */
+  leerMensajesDeChat?(): readonly {
+    readonly fromChatId: string;
+    readonly fromTitle: string;
+    readonly fromProjectTitle?: string | null;
+    readonly summary?: string | null;
+    readonly text: string;
+    readonly framing: string;
+  }[];
   /** THE SYSTEM PROMPT, WHEN IT CHANGES MID-CONVERSATION (plan mode, lib/agent/plan-mode.ts): asked before
    *  every model call with the conversation as it stands; what it returns — a `system` message with the whole
    *  new prompt — is appended to the loop's own messages, so it stays where it was sent for the rest of the
@@ -748,6 +769,7 @@ export function sobreQue(argsDeLaLlamada: Record<string, unknown>): string {
     : null;
   return (
     texto("resumen") ??
+    texto("summary")?.slice(0, 60) ??
     rel(texto("file_path")) ??
     texto("pattern") ??
     rel(texto("path")) ??
@@ -880,6 +902,8 @@ const READ_ONLY_TOOLS = new Set([
   // Phase 2: a fork is a launch too, and listing the children reads.
   "subagent_fork",
   "list_agents",
+  // Paso 2b: listing reachable sibling chats only reads.
+  "list_chats",
   "Grep",
   "Glob",
   // ⚰️ `trabajar_en_pagina` estaba aquí porque mudarse de página no cambiaba
@@ -1537,6 +1561,17 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       maxTurns += VUELTAS_POR_DIRECCION;
     }
     for (const notice of args.takeAgentNotices?.() ?? []) messages.push({ role: "user", content: notice });
+    for (const pm of args.leerMensajesDeChat?.() ?? []) {
+      messages.push({ role: "user", content: pm.framing });
+      args.emit({
+        type: "peer_message",
+        fromChatId: pm.fromChatId,
+        fromTitle: pm.fromTitle,
+        ...(pm.fromProjectTitle ? { fromProjectTitle: pm.fromProjectTitle } : {}),
+        ...(pm.summary ? { summary: pm.summary } : {}),
+        text: pm.text,
+      });
+    }
     // The prompt of the mode the turn is in NOW, if the conversation does not say it yet: before the caps, so
     // a closing call reads it too.
     const systemUpdate = args.systemUpdate?.(messages) ?? null;
@@ -1905,6 +1940,23 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       if (notices.length > 0) {
         if (turnText.trim()) messages.push(delAsistente(turnText));
         for (const notice of notices) messages.push({ role: "user", content: notice });
+        continue;
+      }
+      // A cross-session peer message that arrived while Len wrote this closing message: read it before closing.
+      const peerLate = args.leerMensajesDeChat?.() ?? [];
+      if (peerLate.length > 0) {
+        if (turnText.trim()) messages.push(delAsistente(turnText));
+        for (const pm of peerLate) {
+          messages.push({ role: "user", content: pm.framing });
+          args.emit({
+            type: "peer_message",
+            fromChatId: pm.fromChatId,
+            fromTitle: pm.fromTitle,
+            ...(pm.fromProjectTitle ? { fromProjectTitle: pm.fromProjectTitle } : {}),
+            ...(pm.summary ? { summary: pm.summary } : {}),
+            text: pm.text,
+          });
+        }
         continue;
       }
 

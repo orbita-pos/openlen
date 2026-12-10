@@ -62,6 +62,8 @@ const CLASSIFIERS: Readonly<Record<string, Classifier>> = {
   read_widget_context: always,
   // DeepSeek's `subagent` (`isConcurrencySafe: () => true`): it only starts a child and returns its id.
   subagent: always,
+  // Paso 2b (`list_chats`): read-only listing of sibling chats and their live busy/idle state.
+  list_chats: always,
   // DeepSeek's `subagent_fork`, `send_message`, `interrupt_agent` and `list_agents` declare no `isConcurrencySafe`:
   // they run one at a time, so they stay out of this table.
 };

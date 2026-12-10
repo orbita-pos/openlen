@@ -1709,6 +1709,42 @@ export const agentLenMessages = pgTable(
   (t) => [index("agentLenMessages_pair_idx").on(t.assistantId, t.projectId, t.createdAt), index("agentLenMessages_status_idx").on(t.status)],
 );
 
+/** THE CROSS-SESSION CHAT MAILBOX (spec local 2026-12-09-paso-2b-chats-entre-sesiones, Paso 2b): messages between two
+ *  independent `agentChats` of the same user (within one project or across projects they can edit). Written durably
+ *  before any mid-turn steer or server wake; delivered only when read by the recipient chat's turn. */
+export const chatPeerMessages = pgTable(
+  "chatPeerMessages",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    fromProjectId: text("fromProjectId").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    toProjectId: text("toProjectId").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    fromChatId: text("fromChatId").notNull().references(() => agentChats.id, { onDelete: "cascade" }),
+    toChatId: text("toChatId").notNull().references(() => agentChats.id, { onDelete: "cascade" }),
+    /** The user who owns/initiated the sender turn: receiver co-membership is checked against this user. */
+    senderUserId: text("senderUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    /** Optional short sender-side label for transcript cards (not shown as body). */
+    summary: text("summary"),
+    /** Verbatim words from the human in the sender chat when explicitly instructed; null otherwise. */
+    ownerWords: text("ownerWords"),
+    priority: text("priority").$type<import("@/lib/agent-chats/peer-messages/policy").PeerDeliveryPriority>().notNull().default("now"),
+    /** Ordered list of chat IDs in this automated relay chain (loop/cycle guard). */
+    hopChain: jsonb("hopChain").$type<string[]>().notNull().default([]),
+    status: text("status").$type<import("@/lib/agent-chats/peer-messages/policy").PeerMessageStatus>().notNull().default("pending"),
+    heldReason: text("heldReason").$type<import("@/lib/agent-chats/peer-messages/policy").PeerHeldReason>(),
+    createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+    deliveringAt: timestamp("deliveringAt", { mode: "date", withTimezone: true }),
+    deliveredAt: timestamp("deliveredAt", { mode: "date", withTimezone: true }),
+    readByRow: text("readByRow"),
+  },
+  (t) => [
+    index("chatPeerMessages_to_status_idx").on(t.toChatId, t.status, t.createdAt),
+    index("chatPeerMessages_pair_idx").on(t.fromChatId, t.toChatId, t.createdAt),
+    index("chatPeerMessages_status_idx").on(t.status),
+  ],
+);
+export type ChatPeerMessageRow = typeof chatPeerMessages.$inferSelect;
+
 /** LEN'S ARTIFACTS (spec local 2026-11-22-artifacts-de-len, §2): a private page with a small database of its own that Len
  *  — or one of the person's agents — made in a PROJECT, from a folder under `/.artifacts/`, published as a VERSION
  *  (`releaseSha`, a `toolReleases` row by convention — no foreign key: that table belongs to `tools:migrate`) and served on

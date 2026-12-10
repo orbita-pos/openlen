@@ -27,6 +27,8 @@ import { ASK_LEN_DECLARATION } from "@/lib/assistants/ask-len";
 import { resolveChat, touchChat } from "@/lib/agent-chats/store";
 import { otherChatWorkingLine } from "@/lib/agent-chats/concurrency";
 import { maybeTitleChat } from "@/lib/agent-chats/title";
+import { LIST_CHATS_DECLARATION, MESSAGE_CHAT_DECLARATION } from "@/lib/agent-chats/peer-messages/tool";
+import { claimPeerRideAlong, giveBackPeerRideAlong, type HeldPeerMessages } from "@/lib/agent-chats/peer-messages/ride-along";
 import { CREATE_ASSISTANT } from "@/lib/assistants/create-tool";
 import { assistantsEnabled } from "@/lib/assistants/enabled";
 import { projectsOfAssistant, startedProjectsOf, startedTitleOf, titlesOf, type ServedProject, type StartedProject } from "@/lib/assistants/projects";
@@ -155,13 +157,13 @@ import { getVersionHtml, listVersions } from "@/lib/projects/versions";
 import { loQueCambioElDueno } from "@/lib/agent/cambios-del-dueno";
 import { cambiosParaElAgente } from "@/lib/projects/cambios-para-el-agente";
 import { runAgentLoop, TOOL_OUTCOME_UNKNOWN, type AgentErrorCode, type AgentLoopResult } from "@/lib/agent/loop";
-import { isAssistantRequestOrigin, isLenMessageOrigin, isToolCreationOrigin, type ToolCreationOrigin } from "@/lib/projects/types";
+import { isAssistantRequestOrigin, isChatPeerOrigin, isLenMessageOrigin, isToolCreationOrigin, type ToolCreationOrigin } from "@/lib/projects/types";
 import { randomUUID } from "node:crypto";
 import { artifactsEnabled, getArtifactRuntime } from "@/lib/artifacts/runtime";
 import { availableArtifactKinds } from "@/lib/artifacts/capabilities";
 import { createArtifactAgent } from "@/lib/artifacts/tools";
 
-import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf, otherLiveChatOfProject, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
+import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, leerMensajesDeChat, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf, otherLiveChatOfProject, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
 import { ASK_USER_TIMEOUT_MS, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { materializeSystemUpdates, planInHistoryEnabled, planModeFromRows, resolveTurnPlanMode, systemUpdateFor, withPlanSection } from "@/lib/agent/plan-mode";
 import {
@@ -593,7 +595,10 @@ async function correrTurno(
   /** A message of Len's woke this turn: it runs as the agent it was for, never as Len. Its origin names the project. */
   const lenMessage = opts.scheduled && isLenMessageOrigin(opts.scheduled.origin) ? opts.scheduled.origin : null;
   const wokenByLen = lenMessage !== null;
-  const agentsTask = !opts.scheduled || opts.scheduled.origin.kind === "scheduled" || wokenByLen;
+  /** Paso 2b: a message from another chat session woke this turn. */
+  const chatPeerOrigin = opts.scheduled && isChatPeerOrigin(opts.scheduled.origin) ? opts.scheduled.origin : null;
+  const wokenByPeer = chatPeerOrigin !== null && chatPeerOrigin.withOwnerWords !== true;
+  const agentsTask = !opts.scheduled || opts.scheduled.origin.kind === "scheduled" || wokenByLen || chatPeerOrigin !== null;
   if (typeof body?.assistantId === "string" && body.assistantId && !opts.round && !opts.hilo && !opts.email && agentsTask) {
     if (!assistantsEnabled()) return errorJson(404, "assistants are off", "assistants_off");
     const encontrado = await assistantById(body.assistantId.slice(0, 100)).catch(() => null);
@@ -607,7 +612,9 @@ async function correrTurno(
   /** A message woke this turn — Len's to the agent, or an agent's to Len (`message: true`): no person spoke in it, and
    *  what it read lives only in its transcript, so its row stays even when it says nothing (ruling R4-1). */
   const wokenByMessage =
-    wokenByLen || (opts.scheduled !== undefined && isAssistantRequestOrigin(opts.scheduled.origin) && opts.scheduled.origin.message === true);
+    wokenByLen ||
+    chatPeerOrigin !== null ||
+    (opts.scheduled !== undefined && isAssistantRequestOrigin(opts.scheduled.origin) && opts.scheduled.origin.message === true);
   /** LEN's turn an agent's message woke with none of the owner's words in what it claimed (wake.ts leaves
    *  `withOwnerWords` off the origin): it runs as the owner with no owner in it, so what needs their words is refused
    *  when it runs (lib/assistants/messages/woken.ts; final review I2). */
@@ -1016,12 +1023,14 @@ async function correrTurno(
     // what a woken turn may not do is refused when it runs (lib/assistants/messages/woken.ts). Its artifacts' tools are
     // Len's, inherited with the rest (spec local 2026-11-22-artifacts-de-len, §1): nothing is appended for agents only.
     if (asistente) {
-      return [...assistantTools(todas), { ...ASK_LEN_DECLARATION }, { ...MESSAGE_LEN_DECLARATION }];
+      return [...assistantTools(todas), { ...ASK_LEN_DECLARATION }, { ...MESSAGE_LEN_DECLARATION }, { ...LIST_CHATS_DECLARATION }, { ...MESSAGE_CHAT_DECLARATION }];
     }
+    // Cross-session sibling chat tools (Paso 2b): fixed declarations at the tail so cached prefixes stay stable.
+    const conPeer = [...todas, { ...LIST_CHATS_DECLARATION }, { ...MESSAGE_CHAT_DECLARATION }];
     // And Len's `message_agent`, LAST — after the operations and the connectors — and only in a project with agents
     // related to it (never in a member's turn: none are read for one): in one with none, his declarations are byte for
     // byte as before.
-    return relatedAgents.length > 0 ? [...todas, { ...MESSAGE_AGENT_DECLARATION }] : todas;
+    return relatedAgents.length > 0 ? [...conPeer, { ...MESSAGE_AGENT_DECLARATION }] : conPeer;
   };
   // The custom agent types are never in the declarations (as in Claude Code): creating or
   // deleting one mid-turn reaches Len as an appended message (`agentListing` of the loop), and the tools stay byte for
@@ -1924,6 +1933,20 @@ async function correrTurno(
     ...(relatedAgents.length > 0 ? { relatedAgents: relatedAgents.map(({ id, name, homeProjectId }) => ({ id, name, homeProjectId })) } : {}),
     // And an agent's message woke him with none of his owner's words: what needs them is refused (lib/agent/tools.ts).
     ...(wokenByAgent ? { wokenByAgent: true as const } : {}),
+    // Paso 2b: a peer chat message woke this turn without the user's words: refuse publish/schedule/MCP.
+    ...(wokenByPeer ? { wokenByPeer: true as const } : {}),
+    // Paso 2b: cross-session chat context scoped strictly to the acting speaker (`quien`).
+    ...(!(opts.scheduled && isToolCreationOrigin(opts.scheduled.origin))
+      ? {
+          peerChats: {
+            userId: quien,
+            chatId: charlaDelTurno,
+            ownerWords: !opts.scheduled && !opts.round && !opts.hilo && !opts.email ? prompt : null,
+            incomingHopChain: chatPeerOrigin?.hopChain ? [...chatPeerOrigin.hopChain] : [],
+            locale: typeof body?.idioma === "string" ? body.idioma.slice(0, 10) : null,
+          },
+        }
+      : {}),
   };
   // LEN'S SUBAGENTS (spec local 2026-11-01-subagentes-de-len): on unless OPENLEN_SUBAGENTS=0, and not in a Len Watch
   // worktree (its row lives in another project's chat, where no notice turn could follow it).
@@ -2106,6 +2129,9 @@ async function correrTurno(
        *  it. What it never got, or what a turn that left no row claimed, goes back to waiting (`closeRowOnce`). */
       let rideAlong: HeldMessages | null = null;
       let rideAlongHanded = false;
+      /** Paso 2b: held cross-session peer messages waiting for this chat, claimed on a person's turn. */
+      let peerRideAlong: HeldPeerMessages | null = null;
+      let peerRideAlongHanded = false;
       /** Mid-turn person writes on the agent's tools bus (spec local 2026-11-22-artifacts-de-len, §4). */
       let toolWatch: ReturnType<typeof watchLenArtifactChanges> | null = null;
       /** The turn's row was written at its close (`closeRowOnce`). */
@@ -2340,6 +2366,9 @@ async function correrTurno(
         if (rideAlong && (!rowWritten || !rideAlongHanded)) {
           await giveBackRideAlong(rideAlong.ids).catch((err: unknown) => console.warn("[agent-messages] what waited couldn't be given back", err));
         }
+        if (peerRideAlong && (!rowWritten || !peerRideAlongHanded)) {
+          await giveBackPeerRideAlong(peerRideAlong.ids).catch((err: unknown) => console.warn("[chat-peer] what waited couldn't be given back", err));
+        }
       };
       let closingRow: Promise<void> | null = null;
       const cerrarFila = (): Promise<void> => (closingRow ??= closeRowOnce());
@@ -2355,7 +2384,15 @@ async function correrTurno(
         // the row never opened), give it back now so it doesn't stay marked read on a row whose transcript lacks it.
         const unclaimed = !closingRow && rideAlong && (!filaAbierta || !rideAlongHanded) ? rideAlong.ids : null;
         if (unclaimed) rideAlong = null;
-        await Promise.all([closingRow ?? avance.flush(), stepRecorder?.flush(), closingTerminal, unclaimed ? giveBackRideAlong(unclaimed).catch(() => undefined) : undefined]);
+        const unclaimedPeer = !closingRow && peerRideAlong && (!filaAbierta || !peerRideAlongHanded) ? peerRideAlong.ids : null;
+        if (unclaimedPeer) peerRideAlong = null;
+        await Promise.all([
+          closingRow ?? avance.flush(),
+          stepRecorder?.flush(),
+          closingTerminal,
+          unclaimed ? giveBackRideAlong(unclaimed).catch(() => undefined) : undefined,
+          unclaimedPeer ? giveBackPeerRideAlong(unclaimedPeer).catch(() => undefined) : undefined,
+        ]);
       });
       // EL GRABADOR DE TURNOS. Apagado salvo que `OPENLEN_AGENT_RECORD_DIR`
       // diga dónde escribir — OPT-IN de verdad, porque el fixture lleva dentro
@@ -2792,6 +2829,13 @@ async function correrTurno(
             return null;
           });
         }
+        // Paso 2b: held cross-session peer messages waiting for this chat ride along on the next person turn.
+        if (!programadaDelTurno && !opts.round && !compactCommand && !creacionDelTurno) {
+          peerRideAlong = await claimPeerRideAlong(charlaDelTurno, projectId, filaId, new Date()).catch((err: unknown) => {
+            console.warn("[chat-peer] what waited for this chat couldn't be claimed", err);
+            return null;
+          });
+        }
         // THE IDLE SUMMARY: what this turn is given, before the loop adds to it. With the turn's own transcript
         // behind, it is the request the provider will have cached when the turn ends (pinned in loop.test.ts).
         const messagesBeforeLoop = [...messages];
@@ -2841,12 +2885,14 @@ async function correrTurno(
                   // And what waited from Len (claimed above), once: its own user message, framed per project.
                   const fromLen = rideAlong && !rideAlongHanded ? [rideAlong.framing] : [];
                   if (fromLen.length > 0) rideAlongHanded = true;
+                  const fromPeers = peerRideAlong && !peerRideAlongHanded ? [peerRideAlong.framing] : [];
+                  if (fromPeers.length > 0) peerRideAlongHanded = true;
                   const fromTools = toolWatch?.take() ?? [];
-                  return [...handed.map(noticeText), ...fromLen, ...fromTools];
+                  return [...handed.map(noticeText), ...fromLen, ...fromPeers, ...fromTools];
                 },
               }
             : {}),
-          ...(subagentsOn || (!asistente && (rideAlong || toolWatch))
+          ...(subagentsOn || (!asistente && (rideAlong || peerRideAlong || toolWatch))
             ? {
                 // LEN'S SUBAGENTS: their notices, before each call and before closing; a settlement is marked
                 // delivered once, a child's message never (a restart must still tell how its run ended).
@@ -2862,8 +2908,10 @@ async function correrTurno(
                     : [];
                   const fromAgents = rideAlong && !rideAlongHanded ? [rideAlong.framing] : [];
                   if (fromAgents.length > 0) rideAlongHanded = true;
+                  const fromPeers = peerRideAlong && !peerRideAlongHanded ? [peerRideAlong.framing] : [];
+                  if (fromPeers.length > 0) peerRideAlongHanded = true;
                   const fromArtifacts = toolWatch?.take() ?? [];
-                  return [...fromChildren, ...fromAgents, ...fromArtifacts];
+                  return [...fromChildren, ...fromAgents, ...fromPeers, ...fromArtifacts];
                 },
                 // A turn nobody watches waits for its children before closing (DeepSeek's headless hosts). Waiting
                 // is work: the silence watchdog is kept from firing meanwhile. Not the notices' own turn: it has
@@ -3004,6 +3052,20 @@ async function correrTurno(
               agentSession.mensajeDelUsuario = corregido;
             }
             return direccion;
+          },
+          // Paso 2b: cross-session messages from sibling chats arriving mid-turn while this chat is busy.
+          leerMensajesDeChat: () => {
+            const incoming = leerMensajesDeChat(turnoId);
+            if (incoming.length > 0) {
+              avance.tocar();
+              if (agentSession.peerChats) {
+                const latestHop = incoming[incoming.length - 1]!.hopChain;
+                if (latestHop.length > (agentSession.peerChats.incomingHopChain?.length ?? 0)) {
+                  agentSession.peerChats.incomingHopChain = [...latestHop];
+                }
+              }
+            }
+            return incoming;
           },
           // `streamWithRetry` es de la época de Gemini: reabre el stream sólo si
           // `brain.openStream` LANZA antes del primer evento. El cliente de

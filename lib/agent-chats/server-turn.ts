@@ -16,6 +16,9 @@ export type ServerTurnChat =
   | { readonly kind: "new"; readonly owner: ChatOwner; readonly title: string; readonly scheduledTaskId?: string }
   /** An email, a visitor's request: the chat a person wrote in last (or a new one). */
   | { readonly kind: "fallback"; readonly owner: ChatOwner }
+  /** A peer chat message (Paso 2b, spec local 2026-12-09-paso-2b-chats-entre-sesiones): must land in that exact chat
+   *  and never silently redirect to another chat if it was deleted. */
+  | { readonly kind: "exact"; readonly owner: ChatOwner; readonly conversationId: string }
   /** A message between Len and an agent: the chat that last SENT the other way — `sentDirection` is the direction of
    *  the messages whose sender's chat is the answer's (Len's answer: the `to_agent` ones Len sent; the agent's: the
    *  `to_len` ones it sent). None → the chat a person wrote in last, as Claude Code delivers a peer session's message
@@ -41,6 +44,11 @@ export async function chatForServerTurn(pick: ServerTurnChat, createdBy: string 
       return (await createChat(pick.owner, { createdBy, title: pick.title, byPerson: false, ...(pick.scheduledTaskId ? { scheduledTaskId: pick.scheduledTaskId } : {}) })).id;
     case "fallback":
       return (await fallbackChat(pick.owner, createdBy)).id;
+    case "exact": {
+      const exact = await getChat(pick.conversationId);
+      if (!exact || !sameOwner(exact, pick.owner)) throw new Error(`chat ${pick.conversationId} is no longer available`);
+      return exact.id;
+    }
     case "lastWrote": {
       const m = schema.agentLenMessages;
       const sent = await db

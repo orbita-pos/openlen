@@ -274,6 +274,9 @@ export const KNOWN_TOOLS = new Set([
   // Len and the agent talk (spec local 2026-11-21-len-y-el-agente-conversan): the agent's message to Len, and Len's to it.
   "message_len",
   "message_agent",
+  // Paso 2b (spec local 2026-12-09-paso-2b-chats-entre-sesiones): cross-session sibling chat listing and messaging.
+  "list_chats",
+  "message_chat",
   // Len's artifacts (spec local 2026-11-22-artifacts-de-len): publishes a folder of the project as a private tab, and reads
   // and writes the small database it keeps.
   "publish_artifact",

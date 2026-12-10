@@ -10,12 +10,14 @@ import { sql } from "drizzle-orm";
 
 import { db } from "../lib/db";
 import { backfillAgentChats } from "../lib/agent-chats/backfill";
-import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS } from "./agent-chats-migrate-sql";
+import { CONVERSATION_COLUMNS, CREATE_AGENT_CHATS, CREATE_CHAT_PEER_MESSAGES } from "./agent-chats-migrate-sql";
 
 async function main() {
-  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS]) await db.execute(sql.raw(statement));
+  for (const statement of [...CREATE_AGENT_CHATS, ...CONVERSATION_COLUMNS, ...CREATE_CHAT_PEER_MESSAGES]) {
+    await db.execute(sql.raw(statement));
+  }
   const r = await backfillAgentChats();
-  console.log(`[agent-chats:migrate] agentChats ready; ${r.created} chats created, ${r.rowsMoved} rows moved.`);
+  console.log(`[agent-chats:migrate] agentChats & chatPeerMessages ready; ${r.created} chats created, ${r.rowsMoved} rows moved.`);
   process.exit(0);
 }
 

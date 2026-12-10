@@ -27,7 +27,9 @@
     "fromSubagents": "サブエージェントの結果",
     "toolCreation": "ツールを作成",
     "fromAssistant": "{name} から",
-    "fromLen": "Len から · {project}"
+    "fromLen": "Len から · {project}",
+    "fromChat": "別のチャットから · {chat}",
+    "fromChatProject": "別のチャットから · {chat}（{project}）"
   },
   "proceso": {
     "completadoEn": "<d>{duracion}</d>で完了",

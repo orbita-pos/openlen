@@ -85,7 +85,9 @@
       "interrupt_agent": "Subagent stoppen",
       "list_agents": "Subagents weergeven",
       "run_code": "Toolscript uitvoeren",
-      "search_places": "Plekken zoeken op de kaart"
+      "search_places": "Plekken zoeken op de kaart",
+      "list_chats": "Andere chats bekijken",
+      "message_chat": "Bericht sturen naar andere chat"
     },
     "toolApp": {
       "Read": "De code lezen",

@@ -27,7 +27,9 @@
     "fromSubagents": "Ergebnisse der Subagenten",
     "toolCreation": "Tool erstellen",
     "fromAssistant": "Von {name}",
-    "fromLen": "Von Len · {project}"
+    "fromLen": "Von Len · {project}",
+    "fromChat": "Aus Chat · {chat}",
+    "fromChatProject": "Aus Chat · {chat} ({project})"
   },
   "proceso": {
     "completadoEn": "Abgeschlossen in <d>{duracion}</d>",

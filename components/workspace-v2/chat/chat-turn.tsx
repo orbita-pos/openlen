@@ -13,7 +13,7 @@ import { PlacesMapCards } from "./places-map-card";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlarmClock, AtSign, Bell, Bot, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
-import { isAssistantRequestOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin } from "@/lib/projects/types";
+import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin } from "@/lib/projects/types";
 import { isVideoFile } from "@/lib/projects/chat-files";
 
 import { AvatarContent } from "../avatar-content";
@@ -225,6 +225,16 @@ export function UserMessage({
             <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-len-message-turn="">
               <MessageSquareText size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.fromLen", { project: turn.origen.projectTitle })}</span>
+            </div>
+          ) : turn.origen && isChatPeerOrigin(turn.origen) ? (
+            // PASO 2B (spec local 2026-12-09-paso-2b-chats-entre-sesiones): a message from another chat session.
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-chat-peer-turn="">
+              <MessageSquareText size={12} className="shrink-0" />
+              <span className="min-w-0 truncate">
+                {turn.origen.fromProjectTitle
+                  ? t("turn.fromChatProject", { chat: turn.origen.fromTitle, project: turn.origen.fromProjectTitle })
+                  : t("turn.fromChat", { chat: turn.origen.fromTitle })}
+              </span>
             </div>
           ) : turn.origen && "ruta" in turn.origen && typeof turn.origen.ruta === "string" ? (
             <button

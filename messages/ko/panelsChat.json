@@ -27,7 +27,9 @@
     "fromSubagents": "서브에이전트 결과",
     "toolCreation": "도구 만들기",
     "fromAssistant": "{name}에게서",
-    "fromLen": "Len에게서 · {project}"
+    "fromLen": "Len에게서 · {project}",
+    "fromChat": "다른 채팅에서 · {chat}",
+    "fromChatProject": "다른 채팅에서 · {chat} ({project})"
   },
   "proceso": {
     "completadoEn": "<d>{duracion}</d> 만에 완료",

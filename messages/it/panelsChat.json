@@ -27,7 +27,9 @@
     "fromSubagents": "Risultati dei subagenti",
     "toolCreation": "Crea strumento",
     "fromAssistant": "Da {name}",
-    "fromLen": "Da Len · {project}"
+    "fromLen": "Da Len · {project}",
+    "fromChat": "Dalla chat · {chat}",
+    "fromChatProject": "Dalla chat · {chat} ({project})"
   },
   "proceso": {
     "completadoEn": "Completato in <d>{duracion}</d>",

@@ -85,7 +85,9 @@
       "interrupt_agent": "Stopping a subagent",
       "list_agents": "Listing the subagents",
       "run_code": "Running tool script",
-      "search_places": "Searching places on the map"
+      "search_places": "Searching places on the map",
+      "list_chats": "Checking other chats",
+      "message_chat": "Messaging another chat"
     },
     "toolApp": {
       "Read": "Reading the code",

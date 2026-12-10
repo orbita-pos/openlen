@@ -85,7 +85,9 @@
       "interrupt_agent": "Arrêt d'un sous-agent",
       "list_agents": "Liste des sous-agents",
       "run_code": "Exécution d'un script d'outils",
-      "search_places": "Recherche de lieux sur la carte"
+      "search_places": "Recherche de lieux sur la carte",
+      "list_chats": "Consultation des autres chats",
+      "message_chat": "Message à un autre chat"
     },
     "toolApp": {
       "Read": "Lecture du code",

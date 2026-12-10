@@ -160,6 +160,8 @@ import { ASK_LEN, runAskLen } from "@/lib/assistants/ask-len";
 import { CREATE_ASSISTANT, runCreateAssistant } from "@/lib/assistants/create-tool";
 import { publishTheme, runSetTheme, SET_THEME } from "@/lib/agent/theme-tools";
 import { MESSAGE_AGENT, MESSAGE_LEN, runSendMessage } from "@/lib/assistants/messages/tool";
+import { LIST_CHATS, MESSAGE_CHAT, runListChats, runMessageChat } from "@/lib/agent-chats/peer-messages/tool";
+import { PEER_WOKEN_REFUSAL } from "@/lib/agent-chats/peer-messages/policy";
 import { ARTIFACT_DATA, PUBLISH_ARTIFACT, artifactEyesScope, runArtifactData, runPublishArtifact } from "@/lib/len-artifacts/tools";
 import { lenArtifactsEnabled } from "@/lib/len-artifacts/enabled";
 import { lenNeedsOwnersWords, lenWokenRefusal, needsOwnersWords, wokenRefusal } from "@/lib/assistants/messages/woken";
@@ -1494,6 +1496,17 @@ export interface AgentSession {
    *  scheduling and anything connected are refused (lib/assistants/messages/woken.ts). The page stays his to edit: the
    *  framing guards it. Set by the route; absent in every other turn. */
   wokenByAgent?: true;
+  /** Paso 2b (spec local 2026-12-09-paso-2b-chats-entre-sesiones): a turn woken by a peer chat message with no owner
+   *  words — refuses publish, scheduling, and connected MCP tools (`PEER_WOKEN_REFUSAL`). */
+  wokenByPeer?: true;
+  /** Paso 2b: cross-session chat context for `list_chats` and `message_chat` (scoped strictly to `userId`). */
+  peerChats?: {
+    readonly userId: string;
+    readonly chatId: string;
+    readonly ownerWords?: string | null;
+    incomingHopChain?: readonly string[];
+    readonly locale?: string | null;
+  };
   /** LEN'S side of the messages (`message_agent`; spec local 2026-11-21-len-y-el-agente-conversan, §1): the agents of
    *  the person (the project's owner, whoever speaks) related to THIS project — the one that asked for the turn, one
    *  that serves it, one that started it — with the home each one's turn runs in. Absent for an agent, and when none
@@ -3603,6 +3616,10 @@ async function ejecutarHerramienta(
   if (session.assistant?.woken && needsOwnersWords(name)) return wokenRefusal();
   // And Len's turn an agent's message woke, with none of its owner's words in what it claimed (final review, I2).
   if (session.wokenByAgent && lenNeedsOwnersWords(name)) return lenWokenRefusal();
+  // Paso 2b: a turn woken by another chat session without owner words refuses publish, ask_len, scheduling, and connected MCP tools.
+  if (session.wokenByPeer && (name === "publish" || needsOwnersWords(name))) {
+    return { response: { ok: false, error: "needs_owner", tool_result: PEER_WOKEN_REFUSAL } };
+  }
   if (ARTIFACT_TOOLS.some(tool=>tool===name)) {
     return deps.artifactAgent ? deps.artifactAgent.execute(name, args, { alive: deps.stillWorking, signal: deps.turnSignal }) : { response: { ok: false, error: "feature_disabled" } };
   }
@@ -3678,6 +3695,11 @@ async function ejecutarHerramienta(
       case MESSAGE_LEN:
       case MESSAGE_AGENT:
         return await runSendMessage(session, args);
+      // Cross-session sibling chat messaging (Paso 2b, spec local 2026-12-09-paso-2b-chats-entre-sesiones).
+      case LIST_CHATS:
+        return await runListChats(session, args);
+      case MESSAGE_CHAT:
+        return await runMessageChat(session, args);
       // Len's artifacts (lib/len-artifacts/tools.ts): he publishes a folder of the project as a tab of the canvas, and reads
       // and writes the small database it keeps; his agents inherit both. What a turn can't do is refused when they run.
       case PUBLISH_ARTIFACT:

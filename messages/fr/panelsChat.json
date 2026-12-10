@@ -27,7 +27,9 @@
     "fromSubagents": "Résultats des sous-agents",
     "toolCreation": "Créer un outil",
     "fromAssistant": "De la part de {name}",
-    "fromLen": "De la part de Len · {project}"
+    "fromLen": "De la part de Len · {project}",
+    "fromChat": "Du chat · {chat}",
+    "fromChatProject": "Du chat · {chat} ({project})"
   },
   "proceso": {
     "completadoEn": "Terminé en <d>{duracion}</d>",

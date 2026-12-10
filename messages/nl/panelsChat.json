@@ -27,7 +27,9 @@
     "fromSubagents": "Resultaten van de subagents",
     "toolCreation": "Tool maken",
     "fromAssistant": "Van {name}",
-    "fromLen": "Van Len · {project}"
+    "fromLen": "Van Len · {project}",
+    "fromChat": "Uit chat · {chat}",
+    "fromChatProject": "Uit chat · {chat} ({project})"
   },
   "proceso": {
     "completadoEn": "Voltooid in <d>{duracion}</d>",
