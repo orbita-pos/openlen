@@ -117,6 +117,7 @@ export type AgentStreamEvent =
       type: "peer_message";
       fromChatId: string;
       fromTitle: string;
+      fromProjectId?: string;
       fromProjectTitle?: string | null;
       summary?: string | null;
       text: string;
@@ -380,6 +381,7 @@ export interface AgentLoopArgs {
   leerMensajesDeChat?(): readonly {
     readonly fromChatId: string;
     readonly fromTitle: string;
+    readonly fromProjectId?: string;
     readonly fromProjectTitle?: string | null;
     readonly summary?: string | null;
     readonly text: string;
@@ -1567,6 +1569,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
         type: "peer_message",
         fromChatId: pm.fromChatId,
         fromTitle: pm.fromTitle,
+        ...(pm.fromProjectId ? { fromProjectId: pm.fromProjectId } : {}),
         ...(pm.fromProjectTitle ? { fromProjectTitle: pm.fromProjectTitle } : {}),
         ...(pm.summary ? { summary: pm.summary } : {}),
         text: pm.text,

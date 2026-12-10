@@ -110,11 +110,23 @@ export type TurnStatus = "streaming" | "applied" | "error" | "reverted";
 /** How long the chat keeps its end in view after something new. */
 const FOLLOW_END_MS = 3000;
 
+/** A cross-session message from another chat that arrived mid-turn via SSE `peer_message` (Paso 2b). */
+export interface LivePeerMessage {
+  readonly fromChatId: string;
+  readonly fromTitle: string;
+  readonly fromProjectId?: string;
+  readonly fromProjectTitle?: string;
+  readonly summary?: string;
+  readonly text: string;
+}
+
 export interface DesignTurn {
   id: string;
   userText: string;
   /** Pedido con `@Len` desde un hilo del código: la etiqueta «desde el hilo». */
   origen?: TurnOrigin;
+  /** Paso 2b: peer messages from sibling chats that arrived mid-turn while this turn was running. */
+  peerMessages?: readonly LivePeerMessage[];
   /** Quién lo pidió, si viene del servidor (`StoredChatTurn.autor`). Sin él,
    *  es de quien mira: lo acaba de mandar desde aquí. */
   autor?: string;
@@ -1729,6 +1741,30 @@ export function useAgentChat({
                   setTurns((prev) =>
                     prev.map((t) =>
                       t.id === turnId ? { ...t, userText: `${t.userText}\n↳ ${texto}` } : t,
+                    ),
+                  );
+                }
+              } else if (evName === "peer_message") {
+                // PASO 2B: a message from another chat session arrived mid-turn while this chat was working.
+                // Kept separate from human `correcciones` / `userText` so it renders in its own peer bubble.
+                const fromChatId = strField(payload, "fromChatId");
+                const fromTitle = strField(payload, "fromTitle");
+                const fromProjectId = strField(payload, "fromProjectId");
+                const fromProjectTitle = strField(payload, "fromProjectTitle");
+                const summary = strField(payload, "summary");
+                const text = strField(payload, "text");
+                if (fromChatId && text) {
+                  const item: LivePeerMessage = {
+                    fromChatId,
+                    fromTitle: fromTitle || fromChatId,
+                    ...(fromProjectId ? { fromProjectId } : {}),
+                    ...(fromProjectTitle ? { fromProjectTitle } : {}),
+                    ...(summary ? { summary } : {}),
+                    text,
+                  };
+                  setTurns((prev) =>
+                    prev.map((t) =>
+                      t.id === turnId ? { ...t, peerMessages: [...(t.peerMessages ?? []), item] } : t,
                     ),
                   );
                 }

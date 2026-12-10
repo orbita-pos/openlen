@@ -20,12 +20,12 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function paint(turn: ReturnType<typeof restoreTurn>) {
+function paint(turn: ReturnType<typeof restoreTurn>, onAbrirChat?: (chatId: string, fromProjectId?: string) => void) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<UserMessage turn={turn} initial="A" onAbrirOrigen={() => {}} />));
+  act(() => root.render(<UserMessage turn={turn} initial="A" onAbrirOrigen={() => {}} onAbrirChat={onAbrirChat} />));
   return host;
 }
 
@@ -125,5 +125,76 @@ describe("a message from Len, in the agent's own chat", () => {
     expect(en.turn.fromLen).toBe("From Len · {project}");
     expect(es.turn.fromAssistant).toBe("De {name}");
     expect(en.turn.fromAssistant).toBe("From {name}");
+    expect(es.turn.fromChat).toBe("De otro chat · {chat}");
+    expect(en.turn.fromChat).toBe("From chat · {chat}");
+    expect(es.turn.fromChatProject).toBe("De otro chat · {chat} ({project})");
+    expect(en.turn.fromChatProject).toBe("From chat · {chat} ({project})");
+  });
+});
+
+describe("cross-session peer chat messages (Paso 2b)", () => {
+  it("renders a clickable origin button that jumps to the sender chat (same or cross project)", () => {
+    const onOpen = vi.fn();
+    const turn = restoreTurn({
+      id: "peer-1",
+      userText: "Revisa el header de la portada",
+      assistantReasoning: "",
+      status: "applied",
+      appliedAt: 0,
+      origen: {
+        kind: "chat-peer",
+        fromChatId: "chat-src",
+        fromTitle: "Diseño del hero",
+        fromProjectId: "proj-other",
+        fromProjectTitle: "Tienda",
+      },
+    });
+    const host = paint(turn, onOpen);
+    const btn = host.querySelector<HTMLButtonElement>("button[data-chat-peer-turn]")!;
+    expect(btn).not.toBeNull();
+    expect(btn.textContent).toContain("turn.fromChatProject");
+    expect(btn.textContent).toContain('"chat":"Diseño del hero"');
+    expect(btn.textContent).toContain('"project":"Tienda"');
+    act(() => btn.click());
+    expect(onOpen).toHaveBeenCalledWith("chat-src", "proj-other");
+  });
+
+  it("renders an expandable live mid-turn peer message bubble with first-line preview and jump link", () => {
+    const onOpen = vi.fn();
+    const turn = {
+      ...restoreTurn({
+        id: "peer-2",
+        userText: "Haz el footer",
+        assistantReasoning: "",
+        status: "applied",
+        appliedAt: 0,
+      }),
+      status: "streaming" as const,
+      peerMessages: [
+        {
+          fromChatId: "chat-coord",
+          fromTitle: "Coordinador",
+          fromProjectId: "proj-1",
+          text: "Usa el nuevo azul primario\nTambién alinea los enlaces del pie a la izquierda.",
+        },
+      ],
+    };
+    const host = paint(turn, onOpen);
+    const bubble = host.querySelector<HTMLElement>("[data-peer-message-bubble]")!;
+    expect(bubble).not.toBeNull();
+    // Collapsed: shows first line preview, hides second line.
+    expect(bubble.textContent).toContain("Usa el nuevo azul primario");
+    expect(bubble.textContent).not.toContain("También alinea los enlaces del pie");
+
+    // Expand toggle reveals full body.
+    const expandBtn = bubble.querySelector<HTMLButtonElement>("button[aria-expanded='false']")!;
+    expect(expandBtn).not.toBeNull();
+    act(() => expandBtn.click());
+    expect(bubble.textContent).toContain("También alinea los enlaces del pie a la izquierda.");
+
+    // Sender link jumps to the sender chat.
+    const jumpBtn = bubble.querySelector<HTMLButtonElement>("button:not([aria-expanded])")!;
+    act(() => jumpBtn.click());
+    expect(onOpen).toHaveBeenCalledWith("chat-coord", "proj-1");
   });
 });

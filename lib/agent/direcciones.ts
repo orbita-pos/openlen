@@ -41,6 +41,7 @@ export interface PeerDeliveryItem {
   readonly id: string;
   readonly fromChatId: string;
   readonly fromTitle: string;
+  readonly fromProjectId?: string;
   readonly fromProjectTitle?: string | null;
   readonly text: string;
   readonly summary?: string | null;

@@ -340,6 +340,27 @@ function AgentChatView({
     onAdoptConversation: chats.adopt,
     onOpenForkedChat: chats.openChat,
   });
+  const openPeerChat = useCallback(
+    (targetChatId: string, fromProjectId?: string) => {
+      if (!targetChatId) return;
+      if (!fromProjectId || fromProjectId === projectId) {
+        void chats.openChat(targetChatId);
+        return;
+      }
+      window.location.assign(`/new?project=${encodeURIComponent(fromProjectId)}&chatId=${encodeURIComponent(targetChatId)}`);
+    },
+    [chats, projectId],
+  );
+  // Paso 2b: when arriving via a cross-project peer link (`/new?project=<id>&chatId=<chat>`), open that exact chat.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const requested = new URLSearchParams(window.location.search).get("chatId");
+    if (requested && requested !== chats.open.id) {
+      void chats.openChat(requested);
+    }
+    // Only on initial project load; subsequent chat switches are user-driven.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
   const { seguirTurnoDelHilo } = chat;
   // DROP, PASTE OR PICK (spec local 2026-10-27-chat-drop-and-images): every way in uploads the same way.
   const attachMessages = useMemo<ChatAttachmentMessages>(
@@ -732,7 +753,16 @@ function AgentChatView({
               <MensajeDelEquipo key={turn.id} turn={turn} gente={equipo.gente} yo={equipo.yo} colorDe={colorDe} projectId={projectId} />
             ) : (
             <div key={turn.id} className="flex flex-col gap-5">
-              <UserMessage turn={turn} initial={initial} onAbrirOrigen={(ruta) => abrirEnElCodigo.abrir(projectId, ruta)} gente={equipo.gente} colorDe={colorDe} yo={equipo.yo} projectId={projectId} />
+              <UserMessage
+                turn={turn}
+                initial={initial}
+                onAbrirOrigen={(ruta) => abrirEnElCodigo.abrir(projectId, ruta)}
+                onAbrirChat={openPeerChat}
+                gente={equipo.gente}
+                colorDe={colorDe}
+                yo={equipo.yo}
+                projectId={projectId}
+              />
               <LenTurn
                 turn={turn}
                 next={siguienteDeLen(i)}

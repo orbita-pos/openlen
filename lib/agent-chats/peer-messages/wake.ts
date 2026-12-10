@@ -178,6 +178,7 @@ export async function deliverPeerMessage(
       id: m.id,
       fromChatId: m.fromChatId,
       fromTitle: ctx.fromTitle,
+      fromProjectId: m.fromProjectId,
       ...(crossProject ? { fromProjectTitle: ctx.fromProjectTitle } : {}),
       text: m.text,
       summary: m.summary,

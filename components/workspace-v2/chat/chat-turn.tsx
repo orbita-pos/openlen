@@ -10,9 +10,9 @@
 
 import { DeliveredFiles } from "./delivered-files";
 import { PlacesMapCards } from "./places-map-card";
-import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlarmClock, AtSign, Bell, Bot, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
+import { AlarmClock, ArrowUpRight, AtSign, Bell, Bot, ChevronDown, ChevronUp, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
 import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin } from "@/lib/projects/types";
 import { isVideoFile } from "@/lib/projects/chat-files";
 
@@ -88,6 +88,7 @@ export function UserMessage({
   turn,
   initial,
   onAbrirOrigen,
+  onAbrirChat,
   gente = SIN_GENTE,
   colorDe = SIN_COLOR,
   yo = null,
@@ -97,6 +98,8 @@ export function UserMessage({
   initial: string;
   /** Pedido desde un hilo del código: abrir ese fichero en «Código». */
   onAbrirOrigen?: (ruta: string) => void;
+  /** Paso 2b: abrir el chat origen cuando un mensaje vino de otra sesión. */
+  onAbrirChat?: (chatId: string, fromProjectId?: string) => void;
   /** El chat del equipo: la gente del proyecto, para pintar sus menciones en
    *  su color. Sin ella, sólo `@Len` (en naranja). */
   gente?: readonly PersonaMencionable[];
@@ -227,15 +230,33 @@ export function UserMessage({
               <span className="min-w-0 truncate">{t("turn.fromLen", { project: turn.origen.projectTitle })}</span>
             </div>
           ) : turn.origen && isChatPeerOrigin(turn.origen) ? (
-            // PASO 2B (spec local 2026-12-09-paso-2b-chats-entre-sesiones): a message from another chat session.
-            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-chat-peer-turn="">
-              <MessageSquareText size={12} className="shrink-0" />
-              <span className="min-w-0 truncate">
-                {turn.origen.fromProjectTitle
-                  ? t("turn.fromChatProject", { chat: turn.origen.fromTitle, project: turn.origen.fromProjectTitle })
-                  : t("turn.fromChat", { chat: turn.origen.fromTitle })}
-              </span>
-            </div>
+            // PASO 2B (spec local 2026-12-09-paso-2b-chats-entre-sesiones): a message from another chat session,
+            // clickable to jump directly to the sender chat (same project in place, or cross-project via URL).
+            onAbrirChat ? (
+              <button
+                type="button"
+                onClick={() => onAbrirChat(turn.origen && isChatPeerOrigin(turn.origen) ? turn.origen.fromChatId : "", turn.origen && isChatPeerOrigin(turn.origen) ? turn.origen.fromProjectId : undefined)}
+                className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-left text-[12.5px] fg-muted hover:fg"
+                data-chat-peer-turn=""
+              >
+                <MessageSquareText size={12} className="shrink-0" />
+                <span className="min-w-0 truncate">
+                  {turn.origen.fromProjectTitle
+                    ? t("turn.fromChatProject", { chat: turn.origen.fromTitle, project: turn.origen.fromProjectTitle })
+                    : t("turn.fromChat", { chat: turn.origen.fromTitle })}
+                </span>
+                <ArrowUpRight size={11} className="shrink-0 opacity-70" />
+              </button>
+            ) : (
+              <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-chat-peer-turn="">
+                <MessageSquareText size={12} className="shrink-0" />
+                <span className="min-w-0 truncate">
+                  {turn.origen.fromProjectTitle
+                    ? t("turn.fromChatProject", { chat: turn.origen.fromTitle, project: turn.origen.fromProjectTitle })
+                    : t("turn.fromChat", { chat: turn.origen.fromTitle })}
+                </span>
+              </div>
+            )
           ) : turn.origen && "ruta" in turn.origen && typeof turn.origen.ruta === "string" ? (
             <button
               type="button"
@@ -298,6 +319,79 @@ export function UserMessage({
       {corrections.map((c, i) => (
         <CorrectionBubble key={i} text={c} />
       ))}
+      {(turn.peerMessages ?? []).map((pm, i) => (
+        <PeerMessageBubble
+          key={`${pm.fromChatId}-${i}`}
+          message={pm}
+          label={
+            pm.fromProjectTitle
+              ? t("turn.fromChatProject", { chat: pm.fromTitle, project: pm.fromProjectTitle })
+              : t("turn.fromChat", { chat: pm.fromTitle })
+          }
+          onOpenChat={onAbrirChat ? () => onAbrirChat(pm.fromChatId, pm.fromProjectId) : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+function firstLinePreview(text: string): string {
+  const first = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  if (!first) return text.trim();
+  return first.length > 140 ? `${first.slice(0, 139).trimEnd()}…` : first;
+}
+
+function PeerMessageBubble({
+  message,
+  label,
+  onOpenChat,
+}: {
+  message: { readonly fromChatId: string; readonly fromTitle: string; readonly fromProjectTitle?: string; readonly summary?: string; readonly text: string };
+  label: string;
+  onOpenChat?: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const preview = message.summary?.trim() || firstLinePreview(message.text);
+  const hasMore = message.text.trim() !== preview;
+  return (
+    <div
+      data-peer-message-bubble=""
+      className="nc-up flex max-w-[86%] flex-col gap-1 rounded-[18px] border bd bg-[var(--nc-soft)]/70 px-3.5 py-2 text-[13px] fg"
+    >
+      <div className="flex items-center justify-between gap-2 text-[11.5px] fg-muted">
+        {onOpenChat ? (
+          <button
+            type="button"
+            onClick={onOpenChat}
+            className="flex min-w-0 items-center gap-1.5 text-left hover:fg"
+          >
+            <MessageSquareText size={11.5} className="shrink-0" />
+            <span className="min-w-0 truncate">{label}</span>
+            <ArrowUpRight size={10.5} className="shrink-0 opacity-70" />
+          </button>
+        ) : (
+          <div className="flex min-w-0 items-center gap-1.5">
+            <MessageSquareText size={11.5} className="shrink-0" />
+            <span className="min-w-0 truncate">{label}</span>
+          </div>
+        )}
+        {hasMore && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="grid h-5 w-5 shrink-0 place-items-center rounded fg-muted hover:fg"
+          >
+            {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+        )}
+      </div>
+      <span className="whitespace-pre-wrap break-words leading-snug">
+        {expanded ? message.text : preview}
+      </span>
     </div>
   );
 }
