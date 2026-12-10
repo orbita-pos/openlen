@@ -7,7 +7,7 @@
 
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import type { StoredChatTurn, TurnOrigin } from "@/lib/projects/types";
+import { isChatPeerOrigin, type StoredChatTurn, type StoredPeerMessage, type TurnOrigin } from "@/lib/projects/types";
 import type { FilaDelHistorial, TranscripcionGuardada } from "@/lib/agent/transcripcion";
 import type { ChatRowForSearch } from "@/lib/agent/session-query";
 import { parseGoalSnapshot, type GoalSnapshot } from "@/lib/agent/goal";
@@ -84,7 +84,7 @@ export async function getChatMessages(
   ]);
   // Lo que se deshace es lo que cambió un turno de Len; un agente no cambia nada (y no tiene filas que deshacer).
   const conAutor = await conAutores(projectId, rows);
-  const turns = await withOldSources(projectId, await conDeshacibles(projectId, conAutor));
+  const turns = await withPeerMessages(projectId, await withOldSources(projectId, await conDeshacibles(projectId, conAutor)));
   // Piezas 7 y 8: la foto va en el último turno cerrado, que es donde la busca
   // el chat (`lastPlanMode`, el encargo).
   if (estado.planMode || estado.goal) {
@@ -107,6 +107,39 @@ async function conDeshacibles(projectId: string, turns: StoredChatTurn[]): Promi
   const aplicados = turns.filter((t) => t.status === "applied" && !t.enCurso && !t.tipo).map((t) => t.id);
   const ids = await turnosDeshacibles(projectId, aplicados).catch(() => new Set<string>());
   return ids.size === 0 ? turns : turns.map((t) => (ids.has(t.id) ? { ...t, deshacible: true as const } : t));
+}
+
+/** Paso 2b: rehydrates mid-turn / ride-along peer messages delivered during each turn (by `readByRow`).
+ *  On turns woken by a peer message (`origen.kind === "chat-peer"`), skips the primary waking message that already
+ *  appears as `turn.userText`, keeping only any additional or later mid-turn peer messages. Fail-soft. */
+async function withPeerMessages(projectId: string, turns: StoredChatTurn[]): Promise<StoredChatTurn[]> {
+  const ids = turns.filter((t) => !t.tipo).map((t) => t.id);
+  if (ids.length === 0) return turns;
+  let byRow: Map<string, StoredPeerMessage[]>;
+  try {
+    const { deliveredPeerMessagesByRow } = await import("@/lib/agent-chats/peer-messages/store");
+    byRow = await deliveredPeerMessagesByRow(ids, projectId);
+  } catch {
+    return turns;
+  }
+  if (byRow.size === 0) return turns;
+  return turns.map((turn) => {
+    const raw = byRow.get(turn.id);
+    if (!raw || raw.length === 0) return turn;
+    let items = raw;
+    if (turn.origen && isChatPeerOrigin(turn.origen)) {
+      const originChatId = turn.origen.fromChatId;
+      let skippedPrimary = false;
+      items = raw.filter((pm) => {
+        if (!skippedPrimary && pm.fromChatId === originChatId && pm.text === turn.userText) {
+          skippedPrimary = true;
+          return false;
+        }
+        return true;
+      });
+    }
+    return items.length > 0 ? { ...turn, peerMessages: items } : turn;
+  });
 }
 
 /** The turns saved before their cards carried the pages Len looked at, with those pages read from their transcripts:
@@ -843,7 +876,8 @@ export async function leerTurnoDelUsuario(
   const { goal: crudo, ...fila } = row;
   // Once it closes, the chat keeps this copy of the turn: it says who asked and whether it can be undone, as the loaded
   // conversation does. Not while it runs: this is polled every few seconds.
-  const [turn] = fila.status === ESTADO_EN_CURSO ? [storedTurnFromRow(fila)] : await conDeshacibles(fila.projectId, await conAutores(fila.projectId, [fila]));
+  const baseTurns = fila.status === ESTADO_EN_CURSO ? [storedTurnFromRow(fila)] : await conDeshacibles(fila.projectId, await conAutores(fila.projectId, [fila]));
+  const [turn] = await withPeerMessages(fila.projectId, baseTurns);
   if (!turn) return null;
   const goal = parseGoalSnapshot(crudo);
   return goal ? { ...turn, goal: conActivacion(fila.projectId, goal) } : turn;

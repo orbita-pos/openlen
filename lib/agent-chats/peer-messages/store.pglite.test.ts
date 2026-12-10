@@ -140,4 +140,55 @@ describe("chatPeerMessages store (PGlite)", () => {
     const resumed = await store.toResume(now);
     expect(resumed.map((r) => r.id)).toEqual([fresh.id]);
   });
+
+  it("loads delivered mid-turn peer messages by readByRow with cross-project titles for reload hydration", async () => {
+    const midSame = await store.addPeerMessage({
+      fromProjectId: "p1",
+      toProjectId: "p1",
+      fromChatId: "c1",
+      toChatId: "c2",
+      senderUserId: "u1",
+      text: "Usa el nuevo espaciado",
+      summary: "Nuevo espaciado",
+      ownerWords: null,
+      priority: "now",
+      hopChain: ["c1"],
+    });
+    const midCross = await store.addPeerMessage({
+      fromProjectId: "p2",
+      toProjectId: "p1",
+      fromChatId: "c3",
+      toChatId: "c2",
+      senderUserId: "u1",
+      text: "El checkout ya usa USD",
+      summary: "Checkout en USD",
+      ownerWords: null,
+      priority: "now",
+      hopChain: ["c3"],
+    });
+    const t1 = new Date("2026-12-09T13:00:00Z");
+    const t2 = new Date("2026-12-09T13:01:00Z");
+    await store.markDeliveredMidTurn(midSame.id, "row-live-1", t1);
+    await store.markDeliveredMidTurn(midCross.id, "row-live-1", t2);
+
+    const byRow = await store.deliveredPeerMessagesByRow(["row-live-1", "row-empty"], "p1");
+    expect(byRow.has("row-empty")).toBe(false);
+    expect(byRow.get("row-live-1")).toEqual([
+      {
+        fromChatId: "c1",
+        fromTitle: "Header",
+        fromProjectId: "p1",
+        summary: "Nuevo espaciado",
+        text: "Usa el nuevo espaciado",
+      },
+      {
+        fromChatId: "c3",
+        fromTitle: "Cart",
+        fromProjectId: "p2",
+        fromProjectTitle: "Shop",
+        summary: "Checkout en USD",
+        text: "El checkout ya usa USD",
+      },
+    ]);
+  });
 });

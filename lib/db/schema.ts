@@ -1741,6 +1741,7 @@ export const chatPeerMessages = pgTable(
     index("chatPeerMessages_to_status_idx").on(t.toChatId, t.status, t.createdAt),
     index("chatPeerMessages_pair_idx").on(t.fromChatId, t.toChatId, t.createdAt),
     index("chatPeerMessages_status_idx").on(t.status),
+    index("chatPeerMessages_readByRow_idx").on(t.readByRow),
   ],
 );
 export type ChatPeerMessageRow = typeof chatPeerMessages.$inferSelect;

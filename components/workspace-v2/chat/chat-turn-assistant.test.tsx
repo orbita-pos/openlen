@@ -197,4 +197,33 @@ describe("cross-session peer chat messages (Paso 2b)", () => {
     act(() => jumpBtn.click());
     expect(onOpen).toHaveBeenCalledWith("chat-coord", "proj-1");
   });
+
+  it("rehydrates persisted mid-turn peerMessages through restoreTurn after reload", () => {
+    const onOpen = vi.fn();
+    const restored = restoreTurn({
+      id: "peer-reloaded",
+      userText: "Actualiza el pie de página",
+      assistantReasoning: "Listo, agregué el correo.",
+      status: "applied",
+      appliedAt: 1000,
+      peerMessages: [
+        {
+          fromChatId: "chat-shop",
+          fromTitle: "Tienda",
+          fromProjectId: "proj-2",
+          fromProjectTitle: "Shop",
+          summary: "Correo de soporte",
+          text: "Agrega soporte@shop.mx en el footer",
+        },
+      ],
+    });
+    const host = paint(restored, onOpen);
+    const bubble = host.querySelector<HTMLElement>("[data-peer-message-bubble]")!;
+    expect(bubble).not.toBeNull();
+    expect(bubble.textContent).toContain("Correo de soporte");
+    expect(bubble.textContent).toContain('"project":"Shop"');
+    const jumpBtn = bubble.querySelector<HTMLButtonElement>("button:not([aria-expanded])")!;
+    act(() => jumpBtn.click());
+    expect(onOpen).toHaveBeenCalledWith("chat-shop", "proj-2");
+  });
 });

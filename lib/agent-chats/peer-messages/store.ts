@@ -6,6 +6,7 @@ import "server-only";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import type { StoredPeerMessage } from "@/lib/projects/types";
 import { chatForRequest } from "@/lib/agent-chats/access";
 import { displayTitle, getChat } from "@/lib/agent-chats/store";
 import { liveConversations } from "@/lib/agent/direcciones";
@@ -406,4 +407,44 @@ export async function senderChatInfo(chatId: string): Promise<{ readonly title: 
   if (info) return { title: info.title, projectTitle: info.projectTitle };
   const row = await getChat(chatId).catch(() => null);
   return { title: (row ? displayTitle(row, null) : "") || chatId, projectTitle: row?.projectId ?? "" };
+}
+
+/** Loads delivered peer messages attached to a set of chat row IDs (for hydrating mid-turn bubbles on reload).
+ *  Ordered oldest-delivered first within each row. */
+export async function deliveredPeerMessagesByRow(
+  rowIds: readonly string[],
+  targetProjectId: string,
+): Promise<Map<string, StoredPeerMessage[]>> {
+  const unique = [...new Set(rowIds.filter(Boolean))];
+  if (unique.length === 0) return new Map();
+  const rows = await db
+    .select()
+    .from(m)
+    .where(and(inArray(m.readByRow, unique), eq(m.status, "delivered")));
+  if (rows.length === 0) return new Map();
+  rows.sort(
+    (a, b) =>
+      (a.deliveredAt?.getTime() ?? a.createdAt.getTime()) - (b.deliveredAt?.getTime() ?? b.createdAt.getTime()) ||
+      a.createdAt.getTime() - b.createdAt.getTime() ||
+      a.id.localeCompare(b.id),
+  );
+  const meta = await chatMetaOf(rows.map((r) => r.fromChatId)).catch(() => new Map());
+  const out = new Map<string, StoredPeerMessage[]>();
+  for (const r of rows) {
+    if (!r.readByRow) continue;
+    const info = meta.get(r.fromChatId);
+    const crossProject = r.fromProjectId !== targetProjectId;
+    const item: StoredPeerMessage = {
+      fromChatId: r.fromChatId,
+      fromTitle: info?.title || r.fromChatId,
+      fromProjectId: r.fromProjectId,
+      ...(crossProject ? { fromProjectTitle: info?.projectTitle || r.fromProjectId } : {}),
+      ...(r.summary ? { summary: r.summary } : {}),
+      text: r.text,
+    };
+    const list = out.get(r.readByRow);
+    if (list) list.push(item);
+    else out.set(r.readByRow, [item]);
+  }
+  return out;
 }

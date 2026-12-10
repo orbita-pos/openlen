@@ -440,6 +440,17 @@ export function isChatPeerOrigin(o: TurnOrigin): o is ChatPeerOrigin {
   return (o as { kind?: string }).kind === "chat-peer";
 }
 
+/** A cross-session peer message delivered into an existing turn (mid-turn steer or ride-along), rehydrated on reload
+ *  from `chatPeerMessages` by `readByRow` (Paso 2b). */
+export interface StoredPeerMessage {
+  readonly fromChatId: string;
+  readonly fromTitle: string;
+  readonly fromProjectId?: string;
+  readonly fromProjectTitle?: string;
+  readonly summary?: string;
+  readonly text: string;
+}
+
 export function isToolCreationOrigin(o: TurnOrigin): o is ToolCreationOrigin {
   return "kind" in o && o.kind === "tool_creation";
 }
@@ -467,6 +478,8 @@ export interface StoredChatTurn {
    *  chat lo marca «desde el hilo · fichero:línea» y lo abre al pulsarlo. O una
    *  tarea programada: «⏰ Tarea programada · …». */
   origen?: TurnOrigin;
+  /** Paso 2b: cross-session peer messages delivered mid-turn or as ride-along during this turn (rehydrated on reload). */
+  peerMessages?: readonly StoredPeerMessage[];
   /** Quién lo pidió (su nombre, o su correo): el dueño o un miembro del
    *  proyecto. El chat pinta su inicial en la burbuja, no la de quien mira. */
   autor?: string;

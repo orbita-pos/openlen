@@ -51,4 +51,5 @@ export const CREATE_CHAT_PEER_MESSAGES: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS "chatPeerMessages_to_status_idx" ON "chatPeerMessages" ("toChatId", "status", "createdAt");`,
   `CREATE INDEX IF NOT EXISTS "chatPeerMessages_pair_idx" ON "chatPeerMessages" ("fromChatId", "toChatId", "createdAt");`,
   `CREATE INDEX IF NOT EXISTS "chatPeerMessages_status_idx" ON "chatPeerMessages" ("status");`,
+  `CREATE INDEX IF NOT EXISTS "chatPeerMessages_readByRow_idx" ON "chatPeerMessages" ("readByRow");`,
 ];

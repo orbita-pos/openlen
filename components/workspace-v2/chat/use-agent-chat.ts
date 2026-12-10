@@ -3015,6 +3015,8 @@ export function restoreTurn(s: StoredChatTurn): DesignTurn {
     ...(s.endReason ? { endReason: s.endReason } : {}),
     // Deshacer tras recargar: el servidor aún tiene lo que cambió el turno.
     ...(s.deshacible ? { deshacerEnServidor: s.id } : {}),
+    // Paso 2b: rehydrate mid-turn / ride-along peer messages persisted in `chatPeerMessages` by `readByRow`.
+    ...(s.peerMessages?.length ? { peerMessages: s.peerMessages } : {}),
     // Lo que cobró y tardó, si el servidor lo apuntó (plans/new-chat/).
     ...(typeof s.centicredits === "number" ? { centicredits: s.centicredits } : {}),
     ...(typeof s.durationMs === "number" ? { durationMs: s.durationMs } : {}),
