@@ -71,9 +71,9 @@ import { toolCardsLive } from "../tools/use-tool-cards";
 import { themesChangedBy } from "../theme/themes-changed";
 import { reloadWorkspaceThemes } from "../theme/use-workspace-theme";
 import { leerCambiosDelComando } from "@/lib/agent/terminal/cambios-del-comando";
+import { useToast } from "../toast";
 import {
   MAX_PROMPT,
-  MAX_TEXTO_ESCRITO,
   comentariosDelChat,
   textoConComentarios,
   type ComentarioDeLinea,
@@ -383,6 +383,7 @@ export function useAgentChat({
   const onConversationRef = useRef(onConversation);
   onConversationRef.current = onConversation;
   const t = useTranslations("panelsChat");
+  const toast = useToast();
   // Agent-mode messages live under the wsPage namespace (shared with the
   // AgentActionCard); pulled separately from the panelsChat translator.
   const tAgent = useTranslations("wsPage.agent");
@@ -1360,13 +1361,15 @@ export function useAgentChat({
       const escrito = rawPrompt.trim();
       // What the visuals of this conversation shared, as they are now (spec local 2026-11-22-visuales-de-verdad).
       const estadosVisuales = visualStatesForBody();
-      // Lo que escribes tiene su tope; con los comentarios, el del mensaje entero.
-      if (escrito.length > (opciones?.comentarios ? MAX_TEXTO_ESCRITO : MAX_PROMPT)) return;
       const comentarios = opciones?.comentarios ?? [];
       const prompt = textoConComentarios(escrito, comentarios, {
         titulo: t("comentarios.titulo"),
         deAntes: t("comentarios.deAntes"),
       });
+      if (prompt.length > MAX_PROMPT) {
+        toast.error(t("errors.promptLength"));
+        return;
+      }
       // PIEZA 8 · la orden del dueño al encargo que viaja con ESTE turno: crear
       // (la ficha puesta: lo escrito es el objetivo) o reanudar. Con ella, el
       // turno es una ronda y su texto es el mensaje de esa ronda.
@@ -2744,7 +2747,7 @@ export function useAgentChat({
       if (onAccepted) {
         const escrito = nextPrompt.trim();
         const canSend =
-          escrito.length <= MAX_TEXTO_ESCRITO &&
+          escrito.length <= MAX_PROMPT &&
           (escrito.length > 0 || comentarios.length > 0);
         if (canSend) onAccepted();
       }

@@ -64,7 +64,7 @@
     "pageChanged": "La page a changé entre-temps. Rechargez l’éditeur et réessayez.",
     "serverError": "Le serveur a échoué ({status}). Réessayez dans un instant.",
     "scopeTooLarge": "La section choisie est trop grande. Choisissez-en une plus petite ou retirez la sélection.",
-    "promptLength": "Un message doit faire entre 1 et 10 000 caractères. Raccourcissez-le et renvoyez-le."
+    "promptLength": "Un message doit faire entre 1 et 120 000 caractères. Raccourcissez-le et renvoyez-le."
   },
   "chars": {
     "count": "{count} caractères",

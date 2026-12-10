@@ -64,7 +64,7 @@
     "pageChanged": "页面在此期间发生了变化。请重新加载编辑器后重试。",
     "serverError": "服务器出错（{status}）。请稍后重试。",
     "scopeTooLarge": "你选择的区块太大了。请选择更小的部分，或取消选择。",
-    "promptLength": "消息长度需在 1 到 10,000 个字符之间。请缩短后重新发送。"
+    "promptLength": "消息长度需在 1 到 120,000 个字符之间。请缩短后重新发送。"
   },
   "chars": {
     "count": "{count} 个字符",

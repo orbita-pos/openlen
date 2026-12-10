@@ -24,6 +24,7 @@ import "@/app/[locale]/new/tokens.css";
 import { Link } from "@/i18n/navigation";
 import { useDarkMode } from "@/lib/use-dark-mode";
 import { AccountMenu } from "@/components/workspace-v2/account-menu";
+import { ToastProvider } from "@/components/workspace-v2/toast";
 import { StartRail, StartTopRow, type StartItem } from "@/components/workspace-v2/start-rail";
 import { ThemeBackdrop } from "@/components/workspace-v2/theme/theme-backdrop";
 import { releaseThemePrepaint } from "@/components/workspace-v2/theme/prepaint-release";
@@ -48,6 +49,7 @@ export function HomeShell({
 }) {
   const t = useTranslations("marketing");
   const tw = useTranslations("wsChrome");
+  const tc = useTranslations("common");
   const { status } = useSession();
   const [dark, toggleDark] = useDarkMode();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,10 +100,11 @@ export function HomeShell({
     );
 
   return (
-    // `!bg-transparent`: `.workspace-v2` paints the workspace's background, which covered the home's light (it sits at
-    // z-index -1, under every in-flow background of the home). The whole frame takes dropped files, as /new's start
-    // screen does (`HomeDropZone`), for the box below.
-    // `text-zinc-900 dark:text-zinc-50`: the home is dark, but a theme with a light window turns it light (below).
+    <ToastProvider dismissLabel={tc("close")}>
+    {/* `!bg-transparent`: `.workspace-v2` paints the workspace's background, which covered the home's light (it sits at
+        z-index -1, under every in-flow background of the home). The whole frame takes dropped files, as /new's start
+        screen does (`HomeDropZone`), for the box below.
+        `text-zinc-900 dark:text-zinc-50`: the home is dark, but a theme with a light window turns it light (below). */}
     <HomeDropZone className="workspace-v2 flex min-h-[100svh] flex-1 !bg-transparent text-zinc-900 dark:text-zinc-50">
       {/* THE PERSON'S THEME HERE TOO (Jesús, 28/11: «lo agarra todo menos» the home): like Claude Code, a theme is the
           whole app's, and the home is where a signed-in person lands. The same layer as /new, as the FIRST child of the
@@ -130,5 +133,6 @@ export function HomeShell({
         <HomeFooter />
       </div>
     </HomeDropZone>
+    </ToastProvider>
   );
 }

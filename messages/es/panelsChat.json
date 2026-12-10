@@ -64,7 +64,7 @@
     "pageChanged": "La página cambió mientras tanto. Recarga el taller e inténtalo otra vez.",
     "serverError": "El servidor falló ({status}). Inténtalo otra vez en un momento.",
     "scopeTooLarge": "La sección que elegiste es demasiado grande. Elige una más pequeña o quita el acotado.",
-    "promptLength": "El mensaje tiene que tener entre 1 y 10.000 caracteres. Acórtalo y vuelve a mandarlo."
+    "promptLength": "El mensaje tiene que tener entre 1 y 120.000 caracteres. Acórtalo y vuelve a mandarlo."
   },
   "chars": {
     "count": "{count} caracteres",

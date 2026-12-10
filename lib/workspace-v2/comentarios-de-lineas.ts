@@ -17,15 +17,15 @@
  * Puro (salvo la cola): lo prueba vitest.
  */
 
-/** Lo que escribes en la caja sigue con su tope de siempre. */
-export const MAX_TEXTO_ESCRITO = 2000;
+/** Generous cap for pasted logs, specs, and code in the chat box (well within the 1M-token model window). */
+export const MAX_TEXTO_ESCRITO = 100_000;
 /** Cuántos comentarios van en un mensaje, como mucho. */
 export const MAX_COMENTARIOS = 10;
 /** Lo que se cita de la línea, y lo que se acepta de cada comentario. */
 export const MAX_CODIGO_CITADO = 160;
 export const MAX_COMENTARIO = 500;
 /** El mensaje entero, con los comentarios: lo que aceptan /api/agent y ai-design. */
-export const MAX_PROMPT = 10_000;
+export const MAX_PROMPT = 120_000;
 
 export interface ComentarioDeLinea {
   readonly id: number;

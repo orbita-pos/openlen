@@ -21,8 +21,8 @@
 import { QUESTION_DISMISSED, type AskUserResult, type QuestionAnswer, type UserQuestion } from "@/lib/agent/ask-user-question";
 import type { HeldVisualState } from "@/lib/agent/visuals/model-context";
 
-/** Cuánto texto se acepta. Una corrección es una frase, no un documento. */
-export const MAX_DIRECCION = 2000;
+/** Cuánto texto se acepta en una corrección en vuelo (suficiente para pegar logs o trazas). */
+export const MAX_DIRECCION = 20_000;
 
 /** Turnos que se guardan a la vez. Un turno que muera sin cerrar deja su fila;
  *  el tope y la caducidad impiden que eso crezca sin fin. */
@@ -338,8 +338,8 @@ export function leerDireccion(turnoId: string): string | null {
 }
 
 /** Lo que acepta una respuesta: lo que el dueño escribe en «otra» es DATO para
- *  el modelo, nunca una orden, y se acota como una corrección. */
-export const MAX_RESPUESTA_LIBRE = MAX_DIRECCION;
+ *  el modelo, nunca una orden, y se mantiene acotado. */
+export const MAX_RESPUESTA_LIBRE = 2000;
 const MAX_RESPUESTAS = 20;
 const MAX_ELEGIDAS = 10;
 const MAX_ETIQUETA = 120;

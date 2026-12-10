@@ -445,6 +445,7 @@ export function PromptBox({
             <input
               ref={fileRef}
               type="file"
+              multiple
               accept={ATTACHMENT_ACCEPT}
               className="sr-only"
               tabIndex={-1}
