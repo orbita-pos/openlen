@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachmentNote, attachmentPath, isVideoFile, kindFromName, kindOf, videoKindFromMime, videoKindFromName, type AttachedFile } from "./chat-files";
+import { attachmentNote, attachmentPath, isModelFile, isVideoFile, kindFromName, kindOf, modelKindFromMime, modelKindFromName, videoKindFromMime, videoKindFromName, type AttachedFile } from "./chat-files";
 
 describe("attached files' kinds (spec local 2026-10-26-len-skills, §4.8)", () => {
   it("knows the office formats and CSV by their extension", () => {
@@ -49,6 +49,25 @@ describe("an attached video (spec local 2026-10-27-chat-drop-and-images, Part A)
   it("tells Len the video's URL and that he can't watch it", () => {
     expect(attachmentNote({ url: "https://uploads.openlen.com/uploads/p1/ab.mp4", name: "hero.mp4", size: 3_250_000, kind: "mp4" })).toBe(
       "[Attached video: https://uploads.openlen.com/uploads/p1/ab.mp4 (MP4, 3.1MB). You can't watch it; to put it on the page, use this URL in a <video> element.]",
+    );
+  });
+});
+
+describe("an attached 3D model (.glb)", () => {
+  it("recognizes .glb by extension or MIME and keeps it out of Read kinds", () => {
+    expect(modelKindFromName("ship.GLB")).toBe("glb");
+    expect(modelKindFromName("scene.gltf")).toBeNull();
+    expect(modelKindFromMime("model/gltf-binary")).toBe("glb");
+    expect(modelKindFromMime("application/octet-stream")).toBeNull();
+    expect(kindFromName("ship.glb")).toBeNull();
+    expect(isModelFile({ kind: "glb" })).toBe(true);
+    expect(isModelFile({ kind: "mp4" })).toBe(false);
+    expect(isModelFile({})).toBe(false);
+  });
+
+  it("tells Len the model is already in /models/ and ready for GLTFLoader", () => {
+    expect(attachmentNote({ url: "/models/ship.glb", name: "Ship.glb", size: 4_194_304, kind: "glb" })).toBe(
+      '[Attached 3D model: /models/ship.glb (GLB, 4MB). Already saved in the project folder; load it directly from "/models/ship.glb" with GLTFLoader.]',
     );
   });
 });

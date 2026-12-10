@@ -8,15 +8,20 @@
  */
 import {
   ATTACHMENT_KINDS,
+  MAX_MODEL_BYTES,
   MAX_OFFICE_BYTES,
   MAX_PDF_BYTES,
   MAX_VIDEO_BYTES,
+  MODEL_KINDS,
   VIDEO_KINDS,
   kindFromName,
+  modelKindFromMime,
+  modelKindFromName,
   videoKindFromMime,
   videoKindFromName,
   type AttachedFile,
 } from "@/lib/projects/chat-files";
+import { uploadEndpointFor } from "@/lib/files/image-paths";
 import { reducirImagen } from "@/components/marketing/reducir-imagen";
 import { MAX_GIF_BYTES } from "./classify-dropped-files";
 import { uploadPhotos } from "./upload-photos";
@@ -28,10 +33,33 @@ export const ATTACHMENT_ACCEPT = [
   "application/pdf",
   ...Object.keys(ATTACHMENT_KINDS).map((k) => `.${k}`),
   ...Object.entries(VIDEO_KINDS).flatMap(([k, v]) => [v.mime, `.${k}`]),
+  ...Object.entries(MODEL_KINDS).flatMap(([k, v]) => [v.mime, `.${k}`]),
 ].join(",");
 
 export async function uploadAttachment(file: File, projectId: string, fetchImpl: typeof fetch = fetch): Promise<UploadedAttachment> {
   const video = videoKindFromMime(file.type) ?? videoKindFromName(file.name);
+  const model = video ? null : (modelKindFromMime(file.type) ?? modelKindFromName(file.name));
+  if (model) {
+    if (file.size > MAX_MODEL_BYTES) return { ok: false, reason: "too_big" };
+    const name = file.name || `model.${model}`;
+    try {
+      const form = new FormData();
+      form.append("dir", "models");
+      form.append("file", new File([file], name, { type: MODEL_KINDS[model].mime }));
+      const res = await fetchImpl(uploadEndpointFor(projectId), { method: "POST", body: form });
+      const data = (await res.json().catch(() => null)) as { url?: unknown; guardados?: unknown } | null;
+      const ruta =
+        typeof data?.url === "string" && data.url
+          ? data.url
+          : Array.isArray(data?.guardados) && typeof data.guardados[0] === "string" && data.guardados[0]
+            ? data.guardados[0]
+            : "";
+      if (!res.ok || !ruta) return { ok: false, reason: "failed" };
+      return { ok: true, file: { url: ruta, name, size: file.size, kind: model } };
+    } catch {
+      return { ok: false, reason: "failed" };
+    }
+  }
   const kind = video ?? (file.type === "application/pdf" ? "pdf" : kindFromName(file.name));
   if (!kind) return { ok: false, reason: "not_supported" };
   if (file.size > (video ? MAX_VIDEO_BYTES : kind === "pdf" ? MAX_PDF_BYTES : MAX_OFFICE_BYTES)) return { ok: false, reason: "too_big" };

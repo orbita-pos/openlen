@@ -129,7 +129,7 @@ import { todosForTurn } from "@/lib/agent/todo-list";
 import { plegarEquipo } from "@/lib/agent/plegar-equipo";
 import { neutralizarMarcas, quienPide } from "@/lib/agent/equipo";
 import { MAX_PHOTOS_PER_MESSAGE, photosForRow, photosOf, type ChatPhoto } from "@/lib/projects/chat-photos";
-import { attachmentPath, filesOf, isVideoFile, kindFromName, kindOf, MAX_FILES_PER_MESSAGE, MAX_PDF_BYTES, MAX_VIDEO_BYTES, videoKindFromName, type AttachedFile, type AttachedKind } from "@/lib/projects/chat-files";
+import { attachmentPath, filesOf, isModelFile, isVideoFile, kindFromName, kindOf, MAX_FILES_PER_MESSAGE, MAX_MODEL_BYTES, MAX_PDF_BYTES, MAX_VIDEO_BYTES, modelKindFromName, videoKindFromName, type AttachedFile, type AttachedKind } from "@/lib/projects/chat-files";
 import { readAttachmentBytes } from "@/lib/agent/attachment-bytes";
 import { renderPdfPages } from "@/lib/agent/pdf-pages";
 import type { Message } from "@/lib/ai-gateway";
@@ -823,9 +823,9 @@ async function correrTurno(
     // su propio preludio.
     usarPagina,
     // Un PDF adjunto (26/10): sus bytes, y sus páginas dibujadas en los ojos.
-    // A video is never read (it isn't in `attachments`); the guard keeps it that way.
+    // A video or 3D model is never read via `Read` (neither is in `attachments`); the guard keeps it that way.
     readAttachment: (file: AttachedFile) =>
-      isVideoFile(file) ? Promise.resolve(null) : readAttachmentBytes(file.url, { origen: req.url, kind: kindOf(file) as AttachedKind }),
+      isVideoFile(file) || isModelFile(file) ? Promise.resolve(null) : readAttachmentBytes(file.url, { origen: req.url, kind: kindOf(file) as AttachedKind }),
     pdfPages: renderPdfPages,
   };
   // Stripe (spec local 2026-10-21-stripe-integration): live mode is the owner's payments and
@@ -1195,6 +1195,13 @@ async function correrTurno(
     const name = typeof r.name === "string" ? r.name.trim().slice(0, 120) : "";
     const size = typeof r.size === "number" && Number.isFinite(r.size) && r.size >= 0 ? Math.round(r.size) : null;
     if (!url || url.length > ATTACHED_URL_MAX || !name || size === null) return null;
+    // A 3D model (.glb) already uploaded into `/models/` keeps its project-relative path so Three.js loads it directly.
+    const modelKind = modelKindFromName(url);
+    if (modelKind) {
+      if (!url.startsWith("/models/") || url.includes("..") || url.includes("\\") || /[?#]/.test(url)) return null;
+      if (size > MAX_MODEL_BYTES) return null;
+      return { url, name, size, kind: modelKind };
+    }
     try {
       const parsed = new URL(url, req.url);
       // A PDF, an office file or a CSV (spec local 2026-10-26-len-skills, §4.8), or a video, by its address.
@@ -1855,9 +1862,9 @@ async function correrTurno(
     ...(body?.userLocation !== undefined ? { userLocation: (await import("@/lib/agent/places-tool")).parseUserLocation(body.userLocation) } : {}),
     // Los PDF de la conversación (26/10), por la ruta con la que Read los abre:
     // los de este mensaje y los de los turnos que Len ve.
-    // A video only travels by its URL: never to Read nor to the box.
+    // A video only travels by its URL; a 3D model lives directly in `/models/`: neither goes to Read or `/.openlen/attachments`.
     attachments: new Map(
-      [...attachedFiles, ...filasDelHistorial.flatMap((f) => filesOf(f.attachedFiles))].filter((f) => !isVideoFile(f)).map((f) => [attachmentPath(f), f] as const),
+      [...attachedFiles, ...filasDelHistorial.flatMap((f) => filesOf(f.attachedFiles))].filter((f) => !isVideoFile(f) && !isModelFile(f)).map((f) => [attachmentPath(f), f] as const),
     ),
     // H3 — la memoria que va en el contexto cuenta como LEÍDA, como el CLAUDE.md
     // que Claude Code siembra al empezar: se le añade una línea sin un Read.

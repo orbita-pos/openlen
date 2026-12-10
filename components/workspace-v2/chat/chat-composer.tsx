@@ -13,7 +13,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { useSkillSlash, type MenuSkill } from "./skill-menu";
-import { ArrowUp, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, ListChecks, Loader, MessageSquare, Plus, Quote, Square, X } from "lucide-react";
+import { ArrowUp, Box, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, ListChecks, Loader, MessageSquare, Plus, Quote, Square, X } from "lucide-react";
 
 import { MandoEsfuerzo } from "../panels/mando-esfuerzo";
 import { ModePicker } from "../panels/mode-picker";
@@ -24,7 +24,7 @@ import { findSecretsInText, type FoundSecret } from "@/lib/apps/env/secret-patte
 import type { EsfuerzoAgente, NivelEsfuerzo } from "@/lib/agent/esfuerzo";
 import type { ComentarioDeLinea } from "@/lib/workspace-v2/comentarios-de-lineas";
 import type { AttachedImage, ScopedSelection } from "./use-agent-chat";
-import { isVideoFile, kindOf, type AttachedFile } from "@/lib/projects/chat-files";
+import { isModelFile, isVideoFile, kindOf, type AttachedFile } from "@/lib/projects/chat-files";
 import type { PendingUpload } from "./use-chat-attachments";
 import { pastedFiles } from "@/lib/workspace-v2/classify-dropped-files";
 import { CajaConMenciones, useArroba } from "../hilos-del-codigo";
@@ -340,6 +340,8 @@ export function ChatComposer({
               <Chip key={f.url} title={f.name} {...(onRemoveFile ? { onRemove: () => onRemoveFile(f.url) } : {})} removeLabel={t("composer.removeFile")}>
                 {isVideoFile(f) ? (
                   <Film size={12} className="shrink-0 fg-muted" />
+                ) : isModelFile(f) ? (
+                  <Box size={12} className="shrink-0 fg-muted" />
                 ) : (
                   <FileText size={12} className="shrink-0 fg-muted" />
                 )}

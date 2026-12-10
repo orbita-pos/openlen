@@ -63,4 +63,13 @@ describe("classifyDroppedFiles", () => {
     expect(names(r.files)).toEqual(["v.mov"]);
     expect(r.rejected).toEqual([{ name: "w.pdf", reason: "limit" }]);
   });
+
+  it("accepts .glb 3D models up to 50 MB (even without browser MIME) and rejects larger ones", () => {
+    const r = classifyDroppedFiles(
+      [file("ship.glb", "", 8 * MB), file("huge.glb", "model/gltf-binary", 51 * MB)],
+      { photos: 4, files: 4 },
+    );
+    expect(names(r.files)).toEqual(["ship.glb"]);
+    expect(r.rejected).toEqual([{ name: "huge.glb", reason: "too_big" }]);
+  });
 });

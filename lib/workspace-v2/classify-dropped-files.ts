@@ -4,7 +4,16 @@
  * the page — and what the chat doesn't take, or doesn't fit in the message, is named with its
  * reason. Pure: the chat and the start screen use it, and it is tested without React.
  */
-import { MAX_PDF_BYTES, MAX_VIDEO_BYTES, kindFromName, videoKindFromMime, videoKindFromName } from "@/lib/projects/chat-files";
+import {
+  MAX_MODEL_BYTES,
+  MAX_PDF_BYTES,
+  MAX_VIDEO_BYTES,
+  kindFromName,
+  modelKindFromMime,
+  modelKindFromName,
+  videoKindFromMime,
+  videoKindFromName,
+} from "@/lib/projects/chat-files";
 
 export type DropRejectReason = "not_supported" | "too_big" | "limit";
 
@@ -32,9 +41,10 @@ export function classifyDroppedFiles(dropped: readonly File[], room: { readonly 
       continue;
     }
     const video = videoKindFromMime(f.type) ?? videoKindFromName(f.name);
+    const model = video ? null : (modelKindFromMime(f.type) ?? modelKindFromName(f.name));
     const document = f.type === "application/pdf" || kindFromName(f.name) !== null;
-    if (!video && !document) reject("not_supported");
-    else if (f.size > (video ? MAX_VIDEO_BYTES : MAX_PDF_BYTES)) reject("too_big");
+    if (!video && !model && !document) reject("not_supported");
+    else if (f.size > (video ? MAX_VIDEO_BYTES : model ? MAX_MODEL_BYTES : MAX_PDF_BYTES)) reject("too_big");
     else if (out.files.length >= room.files) reject("limit");
     else out.files.push(f);
   }

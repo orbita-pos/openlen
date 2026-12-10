@@ -8,6 +8,7 @@ export function folderFor(mime: string): string {
   if (mime.startsWith("video/")) return "/video";
   if (mime.startsWith("audio/")) return "/audio";
   if (mime.startsWith("font/")) return "/fonts";
+  if (mime.startsWith("model/")) return "/models";
   return "/files";
 }
 

@@ -2894,6 +2894,37 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
     expect([...session.attachments.keys()]).toEqual(["/.openlen/attachments/abc123/menu.pdf"]);
   });
 
+  it("a 3D model (.glb) attached: keeps its /models/ project path, rejects traversal/oversize, never enters Read attachments", async () => {
+    mocks.runAgentTool.mockResolvedValueOnce({ response: { ok: true } } as never);
+    await readEvents(
+      await POST(
+        new Request("http://localhost/api/agent", {
+          method: "POST",
+          body: JSON.stringify({
+            projectId: "p1",
+            prompt: "carga la nave",
+            attachedFiles: [
+              { url: "/models/ship.glb", name: "Ship.glb", size: 4 * 1024 * 1024, kind: "glb" },
+              { url: "/models/../etc/secret.glb", name: "secret.glb", size: 100, kind: "glb" },
+              { url: "/other/ship.glb", name: "other.glb", size: 100, kind: "glb" },
+              { url: "/models/huge.glb", name: "huge.glb", size: 51 * 1024 * 1024, kind: "glb" },
+            ],
+          }),
+        }),
+      ),
+    );
+    const fila = (mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown as [string, { attachedFiles: unknown }])[1];
+    expect(fila.attachedFiles).toEqual([
+      { url: "/models/ship.glb", name: "Ship.glb", size: 4 * 1024 * 1024, kind: "glb" },
+    ]);
+    const enviado = (mocks.buildAgentMessages.mock.calls.at(-1) as unknown as [{ attachedFiles: unknown }])[0];
+    expect(enviado.attachedFiles).toEqual(fila.attachedFiles);
+    const args = (mocks.runAgentLoop.mock.calls.at(-1) as unknown as [{ runTool(n: string, a: unknown): Promise<unknown> }])[0];
+    await args.runTool("Read", { file_path: "/models/ship.glb" });
+    const [session] = mocks.runAgentTool.mock.calls.at(-1) as unknown as [{ attachments: Map<string, unknown> }];
+    expect([...session.attachments.keys()]).toEqual([]);
+  });
+
   // The URL chip is gone (26/10): a URL is text in the message and Len looks at
   // it with `view_page url`. A tab still open from before the deploy may send
   // the old `styleDirection`; it reaches nothing the model reads.

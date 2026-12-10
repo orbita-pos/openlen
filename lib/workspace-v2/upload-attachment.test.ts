@@ -36,7 +36,8 @@ describe("uploadAttachment", () => {
   });
 
   it("the file pickers accept every kind the chat takes", () => {
-    for (const ext of [".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".csv", ".mp4", ".webm", ".mov"]) expect(ATTACHMENT_ACCEPT).toContain(ext);
+    for (const ext of [".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".csv", ".mp4", ".webm", ".mov", ".glb"]) expect(ATTACHMENT_ACCEPT).toContain(ext);
+    expect(ATTACHMENT_ACCEPT).toContain("model/gltf-binary");
   });
 
   it("a video uploads with its own type and comes back with its kind", async () => {
@@ -50,6 +51,23 @@ describe("uploadAttachment", () => {
   it("a video over 50 MB is refused before sending", async () => {
     const fetchImpl = vi.fn(async () => new Response("{}"));
     expect(await uploadAttachment(file(50 * 1024 * 1024 + 1, "big.mp4", "video/mp4"), "p1", fetchImpl as never)).toEqual({ ok: false, reason: "too_big" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("a .glb model uploads straight into /models/ in the project folder and returns its project path", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ guardados: ["/models/my-ship.glb"], rechazados: [], url: "/models/my-ship.glb" })));
+    const r = await uploadAttachment(file(8192, "My Ship.glb", ""), "p1", fetchImpl as never);
+    expect(r).toEqual({ ok: true, file: { url: "/models/my-ship.glb", name: "My Ship.glb", size: 8192, kind: "glb" } });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/projects/p1/ficheros/upload?optimize=image");
+    const form = init.body as FormData;
+    expect(form.get("dir")).toBe("models");
+    expect((form.get("file") as File).type).toBe("model/gltf-binary");
+  });
+
+  it("a .glb over 50 MB is refused before sending", async () => {
+    const fetchImpl = vi.fn(async () => new Response("{}"));
+    expect(await uploadAttachment(file(50 * 1024 * 1024 + 1, "huge.glb", ""), "p1", fetchImpl as never)).toEqual({ ok: false, reason: "too_big" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

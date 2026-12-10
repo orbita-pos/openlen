@@ -27,7 +27,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowUp, FileText, Film, ImageIcon, Loader2, Mic, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Box, FileText, Film, ImageIcon, Loader2, Mic, Plus, Square, X } from "lucide-react";
 import "@/components/workspace-v2/chat/new-chat.css";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { useToast } from "@/components/workspace-v2/toast";
@@ -36,7 +36,7 @@ import { reducirImagen } from "@/components/marketing/reducir-imagen";
 import { HeroKindPicker } from "@/components/marketing/hero-kind-picker";
 import { isGenerationBriefLengthValid } from "@/lib/generation/brief-contract";
 import { MAX_REFERENCIAS } from "@/lib/ai/referencia-adjunta";
-import { MAX_FILES_PER_MESSAGE, videoKindFromMime, videoKindFromName } from "@/lib/projects/chat-files";
+import { MAX_FILES_PER_MESSAGE, modelKindFromMime, modelKindFromName, videoKindFromMime, videoKindFromName } from "@/lib/projects/chat-files";
 import { ATTACHMENT_ACCEPT } from "@/lib/workspace-v2/upload-attachment";
 import { classifyDroppedFiles, pastedFiles } from "@/lib/workspace-v2/classify-dropped-files";
 import type { NaceComo } from "@/components/workspace-v2/tarjetas-nace-como";
@@ -352,6 +352,8 @@ export function PromptBox({
               >
                 {videoKindFromMime(file.type) ?? videoKindFromName(file.name) ? (
                   <Film size={14} className={cn("shrink-0", s.accent)} />
+                ) : modelKindFromMime(file.type) ?? modelKindFromName(file.name) ? (
+                  <Box size={14} className={cn("shrink-0", s.accent)} />
                 ) : (
                   <FileText size={14} className={cn("shrink-0", s.accent)} />
                 )}

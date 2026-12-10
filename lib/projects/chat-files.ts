@@ -42,13 +42,22 @@ export type VideoKind = keyof typeof VIDEO_KINDS;
 /** The largest video the chat takes: `/api/upload`'s cap. */
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
+/** A 3D model attached to a message: saved directly under `/models/` in the project folder so
+ *  Three.js (`GLTFLoader`) loads it from its project path without extra copying or `Read`. */
+export const MODEL_KINDS = {
+  glb: { mime: "model/gltf-binary" },
+} as const;
+export type ModelKind = keyof typeof MODEL_KINDS;
+/** The largest 3D model the chat takes: matches the project folder's 50 MB file cap. */
+export const MAX_MODEL_BYTES = 50 * 1024 * 1024;
+
 /** A file attached to a message, as the chat row keeps it. */
 export interface AttachedFile {
   readonly url: string;
   readonly name: string;
   readonly size: number;
   /** Absent in the rows from before office files: those are PDFs. */
-  readonly kind?: AttachedKind | VideoKind;
+  readonly kind?: AttachedKind | VideoKind | ModelKind;
 }
 
 /** The kind of a file by its name's extension, or null if the chat doesn't take it. */
@@ -57,7 +66,7 @@ export function kindFromName(name: string): AttachedKind | null {
   return Object.hasOwn(ATTACHMENT_KINDS, ext) ? (ext as AttachedKind) : null;
 }
 
-export function kindOf(file: Pick<AttachedFile, "kind">): AttachedKind | VideoKind {
+export function kindOf(file: Pick<AttachedFile, "kind">): AttachedKind | VideoKind | ModelKind {
   return file.kind ?? "pdf";
 }
 
@@ -74,6 +83,21 @@ export function videoKindFromMime(mime: string): VideoKind | null {
 
 export function isVideoFile(file: Pick<AttachedFile, "kind">): boolean {
   return Object.hasOwn(VIDEO_KINDS, file.kind ?? "");
+}
+
+/** The 3D model kind of a file by its name's extension, or null. */
+export function modelKindFromName(name: string): ModelKind | null {
+  const ext = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase() ?? "";
+  return Object.hasOwn(MODEL_KINDS, ext) ? (ext as ModelKind) : null;
+}
+
+/** The 3D model kind of a MIME type, or null. */
+export function modelKindFromMime(mime: string): ModelKind | null {
+  return (Object.keys(MODEL_KINDS) as ModelKind[]).find((k) => MODEL_KINDS[k].mime === mime) ?? null;
+}
+
+export function isModelFile(file: Pick<AttachedFile, "kind">): boolean {
+  return Object.hasOwn(MODEL_KINDS, file.kind ?? "");
 }
 
 /** What the header says: a PDF starts with `%PDF-`, an office file is a ZIP, a CSV is UTF-8 text
@@ -112,6 +136,9 @@ function size(bytes: number): string {
 export function attachmentNote(file: AttachedFile): string {
   if (isVideoFile(file)) {
     return `[Attached video: ${file.url} (${kindOf(file).toUpperCase()}, ${size(file.size)}). You can't watch it; to put it on the page, use this URL in a <video> element.]`;
+  }
+  if (isModelFile(file)) {
+    return `[Attached 3D model: ${file.url} (${kindOf(file).toUpperCase()}, ${size(file.size)}). Already saved in the project folder; load it directly from "${file.url}" with GLTFLoader.]`;
   }
   return `[Attached file: ${attachmentPath(file)} (${kindOf(file).toUpperCase()}, ${size(file.size)})]`;
 }

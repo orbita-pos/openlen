@@ -12,9 +12,9 @@ import { DeliveredFiles } from "./delivered-files";
 import { PlacesMapCards } from "./places-map-card";
 import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlarmClock, ArrowUpRight, AtSign, Bell, Bot, ChevronDown, ChevronUp, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
+import { AlarmClock, ArrowUpRight, AtSign, Bell, Bot, Box, ChevronDown, ChevronUp, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
 import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin } from "@/lib/projects/types";
-import { isVideoFile } from "@/lib/projects/chat-files";
+import { isModelFile, isVideoFile } from "@/lib/projects/chat-files";
 
 import { AvatarContent } from "../avatar-content";
 import { LenReply } from "./len-reply";
@@ -167,13 +167,15 @@ export function UserMessage({
           {turn.attachedFiles?.map((f) => (
             <a
               key={f.url}
-              href={f.url}
+              href={workspaceSrc(projectId, f.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted hover:fg"
             >
               {isVideoFile(f) ? (
                 <Film size={13} className="shrink-0" />
+              ) : isModelFile(f) ? (
+                <Box size={13} className="shrink-0" />
               ) : (
                 <FileText size={13} className="shrink-0" />
               )}

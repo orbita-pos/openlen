@@ -17,12 +17,12 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function pintar(turn: Partial<DesignTurn>) {
+function pintar(turn: Partial<DesignTurn>, projectId?: string) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<UserMessage turn={{ id: "t", userText: "pon mi menú", assistantReasoning: "", status: "applied", ...turn } as DesignTurn} initial="J" />));
+  act(() => root.render(<UserMessage turn={{ id: "t", userText: "pon mi menú", assistantReasoning: "", status: "applied", ...turn } as DesignTurn} initial="J" {...(projectId ? { projectId } : {})} />));
   return host;
 }
 
@@ -46,5 +46,15 @@ describe("a video in the user's bubble (spec local 2026-10-27-chat-drop-and-imag
     const a = host.querySelector<HTMLAnchorElement>('a[href="/uploads/uploads/p1/vid.mp4"]');
     expect(a?.textContent).toContain("hero.mp4");
     expect(a?.querySelector("svg")?.getAttribute("class")).toContain("lucide-film");
+  });
+});
+
+describe("a 3D model (.glb) in the user's bubble", () => {
+  it("resolves /models/... via the project raw endpoint and shows a 3D box icon", () => {
+    const host = pintar({ attachedFiles: [{ url: "/models/ship.glb", name: "Ship.glb", size: 4_000_000, kind: "glb" }] }, "p1");
+    const a = host.querySelector<HTMLAnchorElement>("a");
+    expect(a?.getAttribute("href")).toBe("/api/projects/p1/ficheros/raw?ruta=%2Fmodels%2Fship.glb");
+    expect(a?.textContent).toContain("Ship.glb");
+    expect(a?.querySelector("svg")?.getAttribute("class")).toContain("lucide-box");
   });
 });
