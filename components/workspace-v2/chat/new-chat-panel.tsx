@@ -351,13 +351,18 @@ function AgentChatView({
     },
     [chats, projectId],
   );
-  // Paso 2b: when arriving via a cross-project peer link (`/new?project=<id>&chatId=<chat>`), open that exact chat.
+  // Paso 2b: when arriving via a cross-project peer link (`/new?project=<id>&chatId=<chat>`), open that exact chat
+  // and clear `chatId` from the address bar so a later reload stays on whichever chat the user switched to.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const requested = new URLSearchParams(window.location.search).get("chatId");
-    if (requested && requested !== chats.open.id) {
+    const url = new URL(window.location.href);
+    const requested = url.searchParams.get("chatId");
+    if (!requested) return;
+    if (requested !== chats.open.id) {
       void chats.openChat(requested);
     }
+    url.searchParams.delete("chatId");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     // Only on initial project load; subsequent chat switches are user-driven.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);

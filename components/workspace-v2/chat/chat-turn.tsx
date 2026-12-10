@@ -135,6 +135,18 @@ export function UserMessage({
         {corrections.map((c, i) => (
           <CorrectionBubble key={i} text={c} />
         ))}
+        {(turn.peerMessages ?? []).map((pm, i) => (
+          <PeerMessageBubble
+            key={`${pm.fromChatId}-${i}`}
+            message={pm}
+            label={
+              pm.fromProjectTitle
+                ? t("turn.fromChatProject", { chat: pm.fromTitle, project: pm.fromProjectTitle })
+                : t("turn.fromChat", { chat: pm.fromTitle })
+            }
+            onOpenChat={onAbrirChat ? () => onAbrirChat(pm.fromChatId, pm.fromProjectId) : undefined}
+          />
+        ))}
       </div>
     );
   }
