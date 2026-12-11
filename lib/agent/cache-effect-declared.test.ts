@@ -17,6 +17,7 @@ const ALSO = [
   "lib/agent/catalog.ts",
   "lib/agent/brain.ts",
   "lib/agent/modo-app.ts",
+  "lib/agent/unified-project.ts",
   "lib/agent/repeat-reminder.ts",
   "lib/agent/screenshots-in-context.ts",
   "lib/ai/fireworks-stream-client.ts",

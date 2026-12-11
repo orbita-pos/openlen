@@ -12,7 +12,9 @@
 import { isCompileInputPath } from "@/lib/agent/ficheros/folder";
 import type { AgentDeps, AgentSession } from "@/lib/agent/tools";
 import { formatStylish, formatTsc } from "@/lib/apps/checker/format.mjs";
-import { catalogo } from "@/lib/apps/dependencias";
+import { CATALOGO_ACTUAL, catalogo } from "@/lib/apps/dependencias";
+import { ENTRADA } from "@/lib/apps/esqueleto";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { listPackages, pendingInstall, type InstallOutcome, type InstallRequest } from "@/lib/apps/npm/install";
 import { readEsmLock, sourceOf } from "@/lib/apps/npm/lock";
 import { nodeModulesOf } from "@/lib/apps/npm/node-modules";
@@ -81,7 +83,7 @@ export function appToolsFor(
   session: Pick<AgentSession, "app" | "projectId" | "autor" | "nodeModulesView" | "readOnly">,
   deps: Pick<AgentDeps, "checkApp" | "buildApp" | "testApp" | "entornoDeLaApp" | "projectFiles" | "installPackages" | "saveProjectFile">,
 ): AppTools | undefined {
-  const app = session.app;
+  const app = session.app ?? (unifiedProjectEnabled() ? { catalogo: CATALOGO_ACTUAL, entrada: ENTRADA } : null);
   const check = deps.checkApp;
   if (!app || !check) return undefined;
   return {

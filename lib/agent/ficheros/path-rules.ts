@@ -15,6 +15,7 @@
  * triggered them and never mutate message 0 or the tool catalog.
  */
 import { pasaLosGlobs } from "./patron-glob";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 
 export interface PathRule {
   readonly id: string;
@@ -60,12 +61,33 @@ export const BUILTIN_PATH_RULES: readonly PathRule[] = [
   },
 ];
 
+/**
+ * Unified project just-in-time React rule (Bloque 1, spec local 2026-12-11-proyecto-unificado-design, §6.2):
+ * injected ONCE per turn on the first Read/Edit/Write under `/src`
+ * when `OPENLEN_UNIFIED_PROJECT=1`, with zero token cost on HTML sites and zero impact on the cached prefix.
+ */
+export const BUILTIN_REACT_SRC_RULE: PathRule = {
+  id: "builtin:react-src",
+  globs: ["src/**/*.{tsx,ts,jsx,js}"],
+  body:
+    "OpenLen React/TS app rules (/src):\n" +
+    "- Screens use <HashRouter> (`#/sales`, `<Link to=\"/sales\">`); never use BrowserRouter or create `/<slug>/index.html` static pages in an app.\n" +
+    "- Write complete Tailwind CSS 3 class names (never assemble classes like ``bg-${color}-500``: publishing compiles only literal classes).\n" +
+    "- Create the Supabase client once in `/src/lib/supabase.ts` using `import.meta.env.VITE_SUPABASE_URL` and `import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY`, and import it from `@/lib/supabase`.\n" +
+    "- `npm install <pkg>`, `npx tsc --noEmit`, `npm run lint`, `npm run build` and `npm test` run for real in bash; load the `react-app` skill for the full catalog and shell details.",
+};
+
 /** Returns newly-matched path rules formatted in `<path-rules>` (mutating `seen` so each rule fires at most once per turn), or null. */
-export function collectPathRules(absolutePath: string, seen: Set<string>): string | null {
+export function collectPathRules(
+  absolutePath: string,
+  seen: Set<string>,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | null {
   const rel = absolutePath.replace(/^\/+/, "");
   if (!rel) return null;
+  const rules = unifiedProjectEnabled(env) ? [...BUILTIN_PATH_RULES, BUILTIN_REACT_SRC_RULE] : BUILTIN_PATH_RULES;
   const matched: PathRule[] = [];
-  for (const rule of BUILTIN_PATH_RULES) {
+  for (const rule of rules) {
     if (seen.has(rule.id)) continue;
     if (pasaLosGlobs(rel, rule.globs)) {
       seen.add(rule.id);

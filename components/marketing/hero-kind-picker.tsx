@@ -71,6 +71,7 @@ export function HeroKindPicker({
   conJuego = false,
   conHerramienta = false,
   conAgente = false,
+  unified = false,
   herramientaBloqueada,
   disabled = false,
 }: {
@@ -83,6 +84,8 @@ export function HeroKindPicker({
   conHerramienta?: boolean;
   /** Agents are on (spec local 2026-11-19-agentes-para-todos, §6.3): Agente is offered after everything else. */
   conAgente?: boolean;
+  /** Unified Web project (Bloque 1, spec local 2026-12-11): merges Página + App into one default "Web" option. */
+  unified?: boolean;
   /** Why Herramienta can't be chosen (the Free plan): its line says so and it can't be picked. */
   herramientaBloqueada?: string;
   /** While the first message is being sent: the pill doesn't open. */
@@ -110,8 +113,12 @@ export function HeroKindPicker({
     setTope((menu.scrollHeight || menu.offsetHeight) > sitio ? Math.max(sitio, 0) : null);
   }, [open, s.lado]);
   const opciones: ReadonlyArray<{ id: NaceComo; titulo: string; linea: string; dibujo: ReactNode; bloqueada?: boolean }> = [
-    { id: "pagina", titulo: t("start.kind.page"), linea: t("start.kind.pageHint"), dibujo: <DibujoPagina /> },
-    { id: "app", titulo: t("start.kind.app"), linea: t("start.kind.appHint"), dibujo: <DibujoApp /> },
+    ...(unified
+      ? [{ id: "pagina" as const, titulo: t("start.kind.web"), linea: t("start.kind.webHint"), dibujo: <DibujoPagina /> }]
+      : [
+          { id: "pagina" as const, titulo: t("start.kind.page"), linea: t("start.kind.pageHint"), dibujo: <DibujoPagina /> },
+          { id: "app" as const, titulo: t("start.kind.app"), linea: t("start.kind.appHint"), dibujo: <DibujoApp /> },
+        ]),
     ...(conJuego ? [{ id: "game" as const, titulo: t("start.kind.game"), linea: t("start.kind.gameHint"), dibujo: <DibujoJuego /> }] : []),
     ...(conHerramienta
       ? [{ id: "tool" as const, titulo: t("start.kind.tool"), linea: herramientaBloqueada ?? t("start.kind.toolHint"), dibujo: <DibujoHerramienta />, bloqueada: Boolean(herramientaBloqueada) }]
@@ -121,7 +128,7 @@ export function HeroKindPicker({
   // WORKSPACE THEMES (spec local 2026-11-27-temas-del-workspace, §4.1): Tema is ACCEPTED on arrival — the link of
   // Herramientas → Temas → «Nuevo tema» — and never OFFERED: it has no option above, so the pill only says it.
   const Icono =
-    value === "app"
+    value === "app" && !unified
       ? LayoutDashboard
       : value === "game"
         ? Gamepad2
@@ -133,7 +140,7 @@ export function HeroKindPicker({
               ? Palette
               : PanelsTopLeft;
   const nombre =
-    value === "app"
+    value === "app" && !unified
       ? t("start.kind.app")
       : value === "game"
         ? t("start.kind.game")
@@ -143,7 +150,9 @@ export function HeroKindPicker({
             ? t("start.kind.agent")
             : value === "theme"
               ? t("start.kind.theme")
-              : t("start.kind.page");
+              : unified
+                ? t("start.kind.web")
+                : t("start.kind.page");
 
   const elegir = (id: NaceComo) => {
     setOpen(false);

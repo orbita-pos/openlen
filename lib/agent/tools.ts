@@ -78,6 +78,7 @@ import {
   type SettingsPatchOutcome,
 } from "@/lib/projects/settings-patch";
 import type { AppDeProyecto, ProjectData } from "@/lib/projects/types";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { CONVERTIR_EN_APP, toolConvertirEnApp } from "@/lib/agent/convertir-en-app";
 import type { ResultadoDeDeshacer } from "@/lib/projects/deshacer-turno";
 import { erroresDeLaApp, problemasDelCascaron } from "@/lib/agent/compila-la-app";
@@ -1880,16 +1881,26 @@ export function summarizeProjectState(
     // En una APP, también su carpeta: ahí vive el código (F3 de la spec local
     // 2026-10-07-apps). Sin la memoria (LEN.md y sus notas, plans/len-md) ni
     // /ajustes, que no son de la app y la memoria ya va en el contexto.
-    ficheros: app
-      ? [
-          ...new Set([
-            ...ficherosDelSitio(row.data),
-            ...(row.ficherosDeLaCarpeta ?? []).filter(
-              (r) => memoryLayerOf(r) === null && !isLegacyMemoryPath(r) && !r.startsWith("/ajustes/"),
-            ),
-          ]),
-        ].sort()
-      : ficherosDelSitio(row.data),
+    ficheros:
+      app || (unifiedProjectEnabled() && (row.ficherosDeLaCarpeta?.length ?? 0) > 0)
+        ? [
+            ...new Set([
+              ...ficherosDelSitio(row.data),
+              ...(row.ficherosDeLaCarpeta ?? []).filter(
+                (r) => memoryLayerOf(r) === null && !isLegacyMemoryPath(r) && !r.startsWith("/ajustes/"),
+              ),
+            ]),
+          ].sort()
+        : ficherosDelSitio(row.data),
+    ...(unifiedProjectEnabled()
+      ? {
+          project_mode: app
+            ? "react"
+            : (row.data.html ?? "").trim() === "" && Object.keys(row.data.pages ?? {}).length === 0
+              ? "blank"
+              : "html",
+        }
+      : {}),
     // La que el dueño tiene abierta en el editor, como el «fichero abierto en
     // el IDE» de Claude Code: puede que la petición sea sobre ésa, o no. En
     // una app el lienzo enseña la app entera: no hay página abierta que decir.
@@ -3430,6 +3441,10 @@ async function revertirTurnoDeLaApp(session: AgentSession, deps: AgentDeps): Pro
   // Lo de Len de antes ya no vale: los ficheros cambiaron por debajo.
   for (const ruta of [...r.ficheros, ...r.paginas.map((p) => rutaDePagina(p.page))]) session.leidos?.delete(ruta);
   const shell = r.paginas.find((p) => p.page === null);
+  // Refresh `session.app` in case undoing a turn restored or reverted a shape transition (HTML ↔ /src).
+  const refreshed = await deps.loadProject(session.projectId, session.userId).catch(() => null);
+  const shapeReverted = refreshed !== null && JSON.stringify(refreshed.data.app ?? null) !== JSON.stringify(session.app ?? null);
+  if (refreshed) session.app = refreshed.data.app ?? null;
   return {
     response: {
       ok: true,
@@ -3439,7 +3454,7 @@ async function revertirTurnoDeLaApp(session: AgentSession, deps: AgentDeps): Pro
     action: { tool: "undo_last_change", ok: true, summary: "Undid the previous turn", cambio: "cambio" },
     mutoDurable: true,
     ...(shell ? { updatedHtml: shell.html, page: null } : {}),
-    ...(r.ficheros.length > 0 ? { appCambiada: true as const } : {}),
+    ...(r.ficheros.length > 0 || shapeReverted ? { appCambiada: true as const } : {}),
   };
 }
 
@@ -3449,6 +3464,13 @@ async function toolRevertirUltimoCambio(
   args: Record<string, unknown>,
 ): Promise<ToolOutcome> {
   if (session.app) return await revertirTurnoDeLaApp(session, deps);
+  if (unifiedProjectEnabled() && deps.deshacerTurnoAnterior) {
+    const turnResult = await revertirTurnoDeLaApp(session, deps);
+    // If a legacy HTML page has no recorded turnChanges yet, fall back to page-version undo.
+    if (turnResult.response.ok !== false || !String(turnResult.response.error ?? "").includes("no previous turn")) {
+      return turnResult;
+    }
+  }
   const inicial = await deps.loadProject(session.projectId, session.userId);
   if (!inicial) return { response: { ok: false, error: "project not found" } };
   const pedida = paginaPedida(session, inicial.data, args.file_path, { preferirLoEscrito: true });

@@ -324,6 +324,8 @@
     "noResults": "Geen resultaten voor “{query}”",
     "kind": {
       "label": "Wat wil je maken?",
+      "web": "Web",
+      "webHint": "Websites en interactieve apps: landings, menu's, kassa, dashboards",
       "page": "Pagina",
       "pageHint": "Een website voor je bedrijf: landingspagina, menukaart, portfolio",
       "app": "App",

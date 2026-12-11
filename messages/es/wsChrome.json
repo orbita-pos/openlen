@@ -316,6 +316,8 @@
     "noResults": "Sin resultados para «{query}»",
     "kind": {
       "label": "¿Qué quieres hacer?",
+      "web": "Web",
+      "webHint": "Sitios web y apps interactivas: landings, menús, punto de venta, paneles",
       "page": "Página",
       "pageHint": "Una web para tu negocio: landing, menú, portafolio",
       "app": "App",

@@ -679,6 +679,7 @@ export default defineConfig({
       "lib/agent/manual-de-la-plataforma.test.ts",
       // F3 de las apps web: lo que lee Len cuando el proyecto es una app.
       "lib/agent/modo-app.test.ts",
+      "lib/agent/unified-project.test.ts",
       // Len's tool posture and install (spec local 2026-11-04-herramientas-hechas-por-len). LISTA BLANCA.
       "lib/agent/tool-mode.test.ts",
       "lib/agent/game-mode.test.ts",

@@ -15,8 +15,11 @@
  */
 import { artifactManuals } from "@/lib/agent/artifact-manuals";
 import { RUTA_GUIA, RUTA_LIBRERIAS } from "@/lib/agent/ficheros/manual";
-import { guiaParaConvertir, partirElManual } from "@/lib/agent/manual-de-la-plataforma";
+import { conEdgeFunctions, guiaParaConvertir, manualSinPartir, partirElManual } from "@/lib/agent/manual-de-la-plataforma";
 import { GUIA_DE_LA_APP } from "@/lib/agent/modo-app";
+import { reactAppSkillFiles } from "@/lib/agent/unified-project";
+import { functionsEnabledIn } from "@/lib/functions/enabled";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { availableArtifactKinds } from "@/lib/artifacts/capabilities";
 import type { ArtifactKind } from "@/lib/artifacts/types";
 import type { AppDeProyecto } from "@/lib/projects/types";
@@ -79,6 +82,13 @@ const frontendDesign: GeneratedSkill = {
   files: (ctx): Record<string, string> => {
     // A game's menus and HUD: Claude's method, without the app guide (a point of sale is not a game).
     if (ctx.app && ctx.game) return { "SKILL.md": FROM_CLAUDE_FRONTEND_DESIGN };
+    if (unifiedProjectEnabled(ctx.env) && !ctx.tool && !ctx.theme) {
+      const docs = partirElManual().docs;
+      return {
+        "SKILL.md": `${docs[RUTA_GUIA]}\n\n${GUIA_DE_LA_APP}\n\n${FROM_CLAUDE_FRONTEND_DESIGN}\n\n${LIBRARIES_POINTER}`,
+        "references/libraries.md": docs[RUTA_LIBRERIAS]!,
+      };
+    }
     if (ctx.app) return { "SKILL.md": `${GUIA_DE_LA_APP}\n\n${FROM_CLAUDE_FRONTEND_DESIGN}` };
     const docs = partirElManual().docs;
     return {
@@ -88,13 +98,12 @@ const frontendDesign: GeneratedSkill = {
   },
 };
 
-/** How a page becomes an app: the procedure in SKILL.md and, because it is long (19.6 KB), the rules
- *  of an app once converted in references/ — DeepSeek's rule of a short SKILL.md. */
+/** How a page becomes an app: retired when OPENLEN_UNIFIED_PROJECT=1 (replaced by `react-app`). */
 const convertToApp: GeneratedSkill = {
   name: "convert-to-app",
   description:
     "How a web app is built here (React in /src, its packages, its screens, its data). Load it before converting a page into an app with convert_to_app, and only after the user said yes.",
-  when: (ctx) => ctx.app === null,
+  when: (ctx) => !unifiedProjectEnabled(ctx.env) && ctx.app === null,
   files: (ctx) => {
     const whole = guiaParaConvertir(ctx.env);
     const cut = whole.indexOf("\n\n");
@@ -105,4 +114,16 @@ const convertToApp: GeneratedSkill = {
   },
 };
 
-export const GENERATED_SKILLS: readonly GeneratedSkill[] = [frontendDesign, convertToApp, ...artifactSkills];
+/** UNIFIED PROJECT (Bloque 1, spec 2026-12-11): on-demand React + TypeScript app skill (progressive disclosure). */
+const reactApp: GeneratedSkill = {
+  name: "react-app",
+  description:
+    "How to build a React + TypeScript web app in /src on OpenLen (minimal shell, HashRouter, preinstalled packages, open npm, Tailwind 3, Vite imports, Vitest and canvas Design panel). Load it before building a React app from scratch or evolving an HTML site to /src.",
+  when: (ctx) => unifiedProjectEnabled(ctx.env) && !ctx.game && !ctx.tool && !ctx.theme,
+  files: (ctx) => {
+    const manual = functionsEnabledIn(ctx.env) ? conEdgeFunctions(manualSinPartir(), ctx.env) : manualSinPartir();
+    return reactAppSkillFiles(manual, ctx.env);
+  },
+};
+
+export const GENERATED_SKILLS: readonly GeneratedSkill[] = [frontendDesign, convertToApp, reactApp, ...artifactSkills];

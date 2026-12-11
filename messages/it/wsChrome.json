@@ -316,6 +316,8 @@
     "noResults": "Nessun risultato per «{query}»",
     "kind": {
       "label": "Cosa vuoi creare?",
+      "web": "Web",
+      "webHint": "Siti web e app interattive: landing, menu, cassa, dashboard",
       "page": "Pagina",
       "pageHint": "Un sito per la tua attività: landing, menù, portfolio",
       "app": "App",

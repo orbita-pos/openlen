@@ -38,7 +38,7 @@ import { PromptBox, type PromptBoxPhoto } from "@/components/prompt-box";
 // with the ticket (`lib/marketing/files-in-transit.ts`), and «Pegar HTML» for a page, which opens /new's paste flow.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function HeroPromptInput({ tools = false, agents = false }: { tools?: boolean; agents?: boolean } = {}) {
+export function HeroPromptInput({ tools = false, agents = false, unified = false }: { tools?: boolean; agents?: boolean; unified?: boolean } = {}) {
   const t = useTranslations("marketing");
   const tw = useTranslations("wsChrome");
   const router = useRouter();
@@ -83,12 +83,14 @@ export function HeroPromptInput({ tools = false, agents = false }: { tools?: boo
     if (!arrived) return;
     if (arrived.brief) setValue(prepareGenerationBriefInput(arrived.brief).value);
     // An agent from a link only where agents are on here (`agentsEnabled()`, read by the server).
-    if (arrived.kind !== "tool" && (arrived.kind !== "agent" || agents)) setKind(arrived.kind);
+    // With unified projects on, legacy `?kind=app` normalizes to the unified default ("pagina" → Web).
+    const arrivedKind = unified && arrived.kind === "app" ? "pagina" : arrived.kind;
+    if (arrivedKind !== "tool" && (arrivedKind !== "agent" || agents)) setKind(arrivedKind);
     const url = new URL(window.location.href);
     url.searchParams.delete("brief");
     url.searchParams.delete(KIND_PARAM);
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  }, [agents]);
+  }, [agents, unified]);
 
   const signedIn = status === "authenticated";
   const seen = useRef(false);
@@ -203,6 +205,7 @@ export function HeroPromptInput({ tools = false, agents = false }: { tools?: boo
           conJuego: juegos,
           conHerramienta: tools,
           conAgente: agents,
+          ...(unified ? { unified: true } : {}),
           ...(tools && !paid ? { herramientaBloqueada: tw("tools.planRequired") } : {}),
         }}
         placeholder={

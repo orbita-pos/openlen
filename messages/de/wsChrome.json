@@ -316,6 +316,8 @@
     "noResults": "Keine Ergebnisse für „{query}“",
     "kind": {
       "label": "Was möchtest du erstellen?",
+      "web": "Web",
+      "webHint": "Websites und interaktive Apps: Landings, Menüs, Kasse, Dashboards",
       "page": "Seite",
       "pageHint": "Eine Website für dein Business: Landingpage, Speisekarte, Portfolio",
       "app": "App",

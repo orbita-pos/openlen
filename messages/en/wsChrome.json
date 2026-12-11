@@ -316,6 +316,8 @@
     "noResults": "No results for “{query}”",
     "kind": {
       "label": "What do you want to make?",
+      "web": "Web",
+      "webHint": "Websites and interactive apps: landings, menus, POS, dashboards",
       "page": "Page",
       "pageHint": "A website for your business: landing, menu, portfolio",
       "app": "App",

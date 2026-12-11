@@ -57,6 +57,8 @@ export interface KindChoice {
   conHerramienta?: boolean;
   /** Agente in the pill (spec local 2026-11-19-agentes-para-todos, §6.3). */
   conAgente?: boolean;
+  /** Unified Web project (Bloque 1, spec local 2026-12-11): merges Página + App into one default "Web" option. */
+  unified?: boolean;
   herramientaBloqueada?: string;
 }
 
@@ -556,6 +558,7 @@ export function PromptBox({
               conJuego={kind.conJuego}
               conHerramienta={kind.conHerramienta ?? false}
               conAgente={kind.conAgente ?? false}
+              unified={kind.unified ?? false}
               {...(kind.herramientaBloqueada ? { herramientaBloqueada: kind.herramientaBloqueada } : {})}
             />
           )}

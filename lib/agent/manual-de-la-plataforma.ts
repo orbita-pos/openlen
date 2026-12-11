@@ -28,6 +28,8 @@ import { bloqueDeLibrerias } from "@/lib/librerias";
 import { realTerminalFor } from "@/lib/agent/sandbox/config";
 import type { AgentMode } from "@/lib/agent/dynamis";
 import { GUIA_DE_LA_APP, manualDeLaApp } from "@/lib/agent/modo-app";
+import { manualUnificado } from "@/lib/agent/unified-project";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { manualOfGame } from "./game-mode";
 import { manualOfTool } from "./tool-mode";
 import type { AppDeProyecto } from "@/lib/projects/types";
@@ -330,8 +332,10 @@ const SHOPIFY_IN_THE_APP =
   " Shopify's Storefront Web Components work too, with their web-components.js loaded once in /index.html: in JSX each `<template>` takes its HTML as a string through `dangerouslySetInnerHTML` (React leaves JSX children outside `template.content`, and the components then show nothing), and the cart is opened from that HTML's own `onclick` or from a ref (`cartRef.current.addLine(e.nativeEvent).showModal()`).";
 
 /** The manual with the Shopify lines, after Realtime's (where the functions' lines also go), or at the end. */
-function conShopify(manual: string, app: AppDeProyecto | null): string {
-  const line = `${SHOPIFY_LINE}\n${app ? SHOPIFY_IN_THE_APP : SHOPIFY_IN_THE_PAGE}`;
+function conShopify(manual: string, app: AppDeProyecto | null, unified = false): string {
+  const line = unified
+    ? `${SHOPIFY_LINE}\n${SHOPIFY_IN_THE_PAGE}\n${SHOPIFY_IN_THE_APP}`
+    : `${SHOPIFY_LINE}\n${app ? SHOPIFY_IN_THE_APP : SHOPIFY_IN_THE_PAGE}`;
   const i = manual.indexOf(LINEA_DE_REALTIME);
   const fin = i === -1 ? -1 : manual.indexOf("\n", i + 1);
   return fin === -1 ? `${manual}\n${line}` : `${manual.slice(0, fin)}\n${line}${manual.slice(fin)}`;
@@ -385,10 +389,19 @@ export function buildManualDeLaPlataforma(
 ): string {
   const conSkills = skillsEnabled(env);
   const page = partirElManual(manualSinPartir(), conSkills).agents;
-  const forTheApp = app ? manualDeLaApp(manualSinPartir(), app, conSkills, env) : null;
-  const base = forTheApp ? (game && !tool ? manualOfGame(forTheApp) : forTheApp) : realTerminal ? page.replace(TESTS_NOT_RUN, TESTS_RUN) : page;
+  const isSpecializedApp = (game && Boolean(app) && !tool) || (tool && Boolean(app));
+  const useUnified = unifiedProjectEnabled(env) && !isSpecializedApp;
+  const forTheApp = !useUnified && app ? manualDeLaApp(manualSinPartir(), app, conSkills, env) : null;
+  const pageWithTests = realTerminal ? page.replace(TESTS_NOT_RUN, TESTS_RUN) : page;
+  const base = useUnified
+    ? manualUnificado(pageWithTests, env)
+    : forTheApp
+      ? game && !tool
+        ? manualOfGame(forTheApp)
+        : forTheApp
+      : pageWithTests;
   const withFunctions = functionsEnabledIn(env) ? conEdgeFunctions(base, env) : base;
-  const agents = shopifyEnabledIn(env) ? conShopify(withFunctions, app) : withFunctions;
+  const agents = shopifyEnabledIn(env) ? conShopify(withFunctions, app, useUnified) : withFunctions;
   const withArtifacts = env.OPENLEN_ARTIFACTS === "1" ? `${agents}\n\n${skillsEnabled(env) ? ARTIFACT_MANUAL_INDEX_SKILLS : ARTIFACT_MANUAL_INDEX}` : agents;
   const withTool = tool && app ? manualOfTool(withArtifacts) : withArtifacts;
   const withMcp = connectorsEnabled(env) ? `${withTool}\n\n${mcpConnectorsManual(env)}` : withTool;

@@ -200,6 +200,7 @@ import { cambiosEntreFotos } from "@/lib/agent/cambios-del-turno";
 import { cambiosDelTurnoParaDeshacer, conForma } from "@/lib/projects/deshacer-turno-plan";
 import { addChangesToTurn, guardarCambiosDelTurno } from "@/lib/projects/deshacer-turno";
 import { nacerComoApp } from "@/lib/projects/nacer-como-app";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { bornAsGame } from "@/lib/projects/born-as-game";
 import { bornAsTool } from "@/lib/projects/born-as-tool";
 import { bornAsTheme } from "@/lib/projects/born-as-theme";
@@ -841,7 +842,7 @@ async function correrTurno(
   // no lo está, no pasa nada y el turno sigue con lo que hay. Va antes de la
   // puerta de créditos a propósito: el dueño eligió app, y sin créditos se
   // queda con el esqueleto, que arranca, en vez de con una página en blanco.
-  if (body?.naceComo === "app" && !opts.round) {
+  if (body?.naceComo === "app" && !opts.round && !unifiedProjectEnabled()) {
     await nacerComoApp({
       projectId,
       userId,
@@ -1391,10 +1392,10 @@ async function correrTurno(
       // En una app, las rutas de su carpeta (su código) y los nombres de las
       // variables del dueño. Si no se pueden leer, el turno sigue sin ellos
       // (Len saca la carpeta con la terminal; las variables, del manual).
-      ...(appDelTurno
+      ...(appDelTurno || unifiedProjectEnabled()
         ? {
             ficherosDeLaCarpeta: Object.keys((await deps.projectFiles?.(projectId).catch(() => null)) ?? {}),
-            envVars: await (deps.envVarNames?.(projectId) ?? Promise.resolve(null)).catch(() => null),
+            ...(appDelTurno ? { envVars: await (deps.envVarNames?.(projectId) ?? Promise.resolve(null)).catch(() => null) } : {}),
           }
         : {}),
     },

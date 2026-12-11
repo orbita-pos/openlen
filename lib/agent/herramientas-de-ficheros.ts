@@ -24,7 +24,11 @@ import { persistPage } from "@/lib/page-engine/persist";
 import { preparePage } from "@/lib/page-engine/prepare";
 import { MAX_SITE_PAGES, validatePageSlug, withoutPage } from "@/lib/projects/site-pages";
 import type { ProjectData } from "@/lib/projects/types";
-import { diagnosticosDeLaApp, shellEntry } from "@/lib/agent/compila-la-app";
+import { diagnosticosDeLaApp, erroresDeLaApp, problemasDelCascaron, shellEntry } from "@/lib/agent/compila-la-app";
+import { decideAppShapeTransition } from "@/lib/agent/sync-app-shape";
+import { CATALOGO_ACTUAL } from "@/lib/apps/dependencias";
+import { textoDeDiagnostico } from "@/lib/apps/compilador";
+import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { isFunctionsInputPath } from "@/lib/functions/project-files";
 import { typesAndLintAfterWrite } from "@/lib/agent/types-and-lint";
 import type { Diagnostico } from "@/lib/agent/diagnosticos";
@@ -495,10 +499,11 @@ export async function toolRead(session: AgentSession, deps: AgentDeps, args: Rec
   if (binario) return await leerBinarioDeLaCarpeta(session, deps, resolverRuta(file_path), binario, args, sitio, region);
   // NPM ABIERTO: en una app, /node_modules se abre por su ruta, como en Claude
   // Code (lo mismo que `cat` en la terminal, `lib/apps/npm/node-modules.ts`).
-  const enNodeModules = session.app && deps.projectFiles && resolverRuta(file_path).startsWith(`${NODE_MODULES}/`) ? resolverRuta(file_path) : null;
+  const nodeModulesCatalog = session.app?.catalogo ?? (unifiedProjectEnabled() ? CATALOGO_ACTUAL : null);
+  const enNodeModules = nodeModulesCatalog && deps.projectFiles && resolverRuta(file_path).startsWith(`${NODE_MODULES}/`) ? resolverRuta(file_path) : null;
   const deNodeModules = enNodeModules
     ? await deps.projectFiles!(session.projectId)
-        .then((files) => nodeModulesOf(files, session.app!.catalogo).read(enNodeModules))
+        .then((files) => nodeModulesOf(files, nodeModulesCatalog!).read(enNodeModules))
         .catch(() => null)
     : null;
   const r = ejecutarRead(
@@ -790,26 +795,108 @@ async function aplicarPlan(
       ),
     };
   }
+  // UNIFIED PROJECT AUTO-SYNC (Bloque 1, spec local 2026-12-11-proyecto-unificado-design, §6.1):
+  // when OPENLEN_UNIFIED_PROJECT=1 and `/index.html` is saved, `data.app` follows the files:
+  //   - blank project + `/src/...` shell → activates `data.app` immediately;
+  //   - existing HTML project + `/src/...` shell → compiler gate first (installs packages, checks `/src` + shell;
+  //     rejects without touching the existing HTML if `/src` doesn't compile; snapshots old pages and drops `data.pages`);
+  //   - existing React app + plain HTML with no `/src` sources left → returns cleanly to HTML mode.
+  const unified = unifiedProjectEnabled();
+  const shapeTransition =
+    unified && plan.ruta === "/index.html"
+      ? decideAppShapeTransition({ data, newHtml: plan.contenido, folder: v.folder })
+      : null;
+  let npmNotesOnActivate: Diagnostico[] = [];
+  if (shapeTransition?.kind === "activate-from-html") {
+    const prevApp = session.app;
+    session.app = shapeTransition.nextApp;
+    session.carpetaAlEmpezar ??= withEsmLock(v.folder, v.esmLock);
+    const npm = await installPackagesAfterSave(session, deps, (d) => etiquetaDeVersion(session, "npm", d));
+    npmNotesOnActivate = npm.notes;
+    const filesForCheck = deps.projectFiles
+      ? await deps.projectFiles(session.projectId).catch(() => Object.fromEntries(withEsmLock(v.folder, v.esmLock)))
+      : Object.fromEntries(withEsmLock(v.folder, v.esmLock));
+    const problemas = [
+      ...erroresDeLaApp(shapeTransition.nextApp, filesForCheck).map(textoDeDiagnostico),
+      ...problemasDelCascaron(shapeTransition.nextApp, plan.contenido, filesForCheck).map((d) => `${d.ruta} — ${d.mensaje}`),
+    ];
+    if (problemas.length > 0) {
+      session.app = prevApp;
+      return {
+        response: respuesta(
+          fallo(
+            `Cannot switch /index.html to the /src app yet: the app in /src doesn't compile with this shell, and overwriting now would leave the user with a blank app instead of their existing page. Fix /src first and then write /index.html:\n${problemas.join("\n")}`,
+          ),
+        ),
+      };
+    }
+    const snapLabel = `${herramienta} ${detalle}: before switching to /src app`;
+    for (const slug of shapeTransition.previousPages) {
+      const pageHtml = data.pages?.[slug]?.html;
+      if (typeof pageHtml === "string") {
+        await deps.snapshotVersion({ projectId: session.projectId, html: pageHtml, label: snapLabel, source: "chat", page: slug }).catch(() => null);
+      }
+    }
+  }
+
   const etiqueta = `${herramienta} ${detalle}`;
   // El sitio de ANTES de la primera escritura del turno: lo que ya decía en
   // cualquier página es de su usuario, y los avisos de procedencia lo cuentan.
   session.sitioAlEmpezar ??= textoDelSitio(data, v);
   const guardado = await guardarFichero(session, deps, data, plan.ruta, plan.contenido, { crea: plan.crea, etiqueta });
   if (!guardado.ok) {
+    if (shapeTransition?.kind === "activate-from-html") session.app = null;
     return { response: respuesta(fallo(guardado.error)), ...(guardado.ownerReason ? { ownerReason: guardado.ownerReason } : {}) };
   }
 
-  // EN UNA APP, LA ENTRADA LA DICE EL CASCARÓN, como en Vite (Jesús, 10/10):
-  // renombrar main.jsx a main.tsx y cambiar su src dejaba la entrada guardada
-  // en main.jsx y la app sin arrancar. Si el cascarón carga otro módulo de
-  // /src, ésa es la entrada desde ahora: en la base —el lienzo la relee al
-  // subir el documento nuevo— y en el resto del turno. Si el fichero aún no
-  // existe, el diagnóstico del cascarón lo dice, como el error de Vite.
-  const entradaDelCascaron = session.app && plan.ruta === "/index.html" ? shellEntry(guardado.html) : null;
-  if (session.app && entradaDelCascaron && entradaDelCascaron !== session.app.entrada) {
-    const entrada = entradaDelCascaron;
-    await deps.saveProjectData(session.projectId, session.userId, (actual) => (actual.app ? { ...actual, app: { ...actual.app, entrada } } : actual));
-    session.app = { ...session.app, entrada };
+  let appShapeChanged = false;
+  if (shapeTransition && shapeTransition.kind !== "keep") {
+    if (shapeTransition.kind === "activate-blank") {
+      const nextApp = shapeTransition.nextApp;
+      await deps.saveProjectData(session.projectId, session.userId, (actual) => ({ ...actual, app: nextApp }));
+      session.app = nextApp;
+      session.page = null;
+      session.carpetaAlEmpezar ??= withEsmLock(v.folder, v.esmLock);
+      const npm = await installPackagesAfterSave(session, deps, (d) => etiquetaDeVersion(session, "npm", d));
+      npmNotesOnActivate = npm.notes;
+      appShapeChanged = true;
+    } else if (shapeTransition.kind === "activate-from-html") {
+      const nextApp = shapeTransition.nextApp;
+      await deps.saveProjectData(session.projectId, session.userId, (actual) => {
+        const { pages: _removed, ...rest } = actual;
+        void _removed;
+        return { ...rest, app: nextApp };
+      });
+      session.app = nextApp;
+      session.page = null;
+      appShapeChanged = true;
+    } else if (shapeTransition.kind === "update-entry") {
+      const nextApp = shapeTransition.nextApp;
+      await deps.saveProjectData(session.projectId, session.userId, (actual) => (actual.app ? { ...actual, app: nextApp } : actual));
+      session.app = nextApp;
+      appShapeChanged = true;
+    } else if (shapeTransition.kind === "deactivate-to-html") {
+      await deps.saveProjectData(session.projectId, session.userId, (actual) => {
+        const { app: _removed, ...rest } = actual;
+        void _removed;
+        return rest;
+      });
+      session.app = null;
+      appShapeChanged = true;
+    }
+  } else {
+    // EN UNA APP, LA ENTRADA LA DICE EL CASCARÓN, como en Vite (Jesús, 10/10):
+    // renombrar main.jsx a main.tsx y cambiar su src dejaba la entrada guardada
+    // en main.jsx y la app sin arrancar. Si el cascarón carga otro módulo de
+    // /src, ésa es la entrada desde ahora: en la base —el lienzo la relee al
+    // subir el documento nuevo— y en el resto del turno. Si el fichero aún no
+    // existe, el diagnóstico del cascarón lo dice, como el error de Vite.
+    const entradaDelCascaron = session.app && plan.ruta === "/index.html" ? shellEntry(guardado.html) : null;
+    if (session.app && entradaDelCascaron && entradaDelCascaron !== session.app.entrada) {
+      const entrada = entradaDelCascaron;
+      await deps.saveProjectData(session.projectId, session.userId, (actual) => (actual.app ? { ...actual, app: { ...actual.app, entrada } } : actual));
+      session.app = { ...session.app, entrada };
+    }
   }
 
   // Lo que Len recuerda como leído es lo que SE GUARDÓ, como Claude Code tras su
@@ -829,11 +916,13 @@ async function aplicarPlan(
     action: { tool: herramienta, ok: true, summary: detalle, cambio: guardado.cambio },
     updatedHtml: guardado.html,
     page: guardado.page,
+    ...(appShapeChanged ? { appCambiada: true as const } : {}),
     // Cómo estaba antes: la línea base de lo que el navegador mida (T9).
     htmlPrevio: guardado.previo === null ? null : sinOpIds(guardado.previo),
     // Lo que esta escritura dejó mal, anclado a línea: vuelve al modelo en el
     // `<new-diagnostics>` hermano, como en Claude Code (T9).
     ...conDiagnosticos([
+      ...npmNotesOnActivate,
       ...diagnosticosDeLaEscritura({
         ruta: plan.ruta,
         antes: guardado.previo === null ? null : sinOpIds(guardado.previo),
@@ -1281,7 +1370,13 @@ export async function guardarLoDeLaTerminal(
   // the removal is kept back too, or the skill would just be gone (final review I3).
   const writesPersonalSkill =
     !mayWritePersonalSkills(session) && cambios.some((c) => c.tipo !== "borrado" && skillPathOf(c.ruta)?.scope === "personal");
-  for (const c of cambios) {
+  // In unified mode, process `/index.html` AFTER `/src/*` additions/removals so a single bash command
+  // that writes `/src/main.tsx` + `/index.html` (or removes `/src/*` + rewrites `/index.html`) sees
+  // the final `/src` state when `decideAppShapeTransition` runs.
+  const orderedCambios = unifiedProjectEnabled()
+    ? [...cambios.filter((c) => c.ruta !== "/index.html"), ...cambios.filter((c) => c.ruta === "/index.html")]
+    : cambios;
+  for (const c of orderedCambios) {
     if (c.ruta.startsWith(ARTIFACT_WORKSPACE)) {
       if (!deps.artifacts) { deshacer(c.ruta, "Deliverable sources are unavailable in this session."); continue; }
       try {
