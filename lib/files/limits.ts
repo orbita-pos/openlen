@@ -27,4 +27,7 @@ export const REGENERABLE_DEFAULTS: readonly string[] = [
   ".vite/",
   ".parcel-cache/",
   ".turbo/",
+  ".pytest_cache/",
+  ".mypy_cache/",
+  ".ruff_cache/",
 ];

@@ -52,7 +52,12 @@ export const ARTIFACTS_ROOT = ".artifacts";
  *  en su misma ruta (`lib/apps/compilador.ts`). */
 export const WEB_EXTENSIONS = [".js", ".mjs", ".jsx", ".tsx", ".ts", ".css", ".json", ".webmanifest", ".txt", ".svg", ".md"] as const;
 // `.tsx` y `.jsx`: las pruebas de vitest de una app (plan 04) también pueden vivir aquí.
-const TEST_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".json", ".md", ".txt"] as const;
+// Multi-language tests (Python, Rust, Go + fixture/config files) also live under /tests and are never published.
+const TEST_EXTENSIONS = [
+  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+  ".py", ".rs", ".go",
+  ".json", ".toml", ".ini", ".yaml", ".yml", ".csv", ".sql", ".md", ".txt",
+] as const;
 
 export const MAX_TEST_FILE_BYTES = 256 * 1024;
 

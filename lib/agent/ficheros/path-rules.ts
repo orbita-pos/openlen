@@ -115,6 +115,7 @@ export const BUILTIN_PYTHON_PROJECT_RULE: PathRule = {
   body:
     "OpenLen Python rules:\n" +
     "- Scripts, CLIs, and backend APIs can be run and tested with `python3` / `pytest` in the E2B sandbox and exported via GitHub/download; `*.openlen.app` hosts static web apps, not always-on Python servers.\n" +
+    "- Because the project root is `/`, always pass explicit test paths to `pytest` (e.g. `pytest tests/` or `pytest test_app.py`) or set `testpaths` / `norecursedirs` in `pytest.ini` — never run unscoped `pytest` at `/`.\n" +
     "- For a Python web app published live on `*.openlen.app`, run Python in the browser with Pyodide (`cdn.jsdelivr.net/pyodide/`) or pair a static frontend with Supabase + Edge Functions.",
 };
 

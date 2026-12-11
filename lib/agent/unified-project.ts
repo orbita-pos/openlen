@@ -268,7 +268,8 @@ Use this skill for Python scripts, data processing, tests, exportable APIs, or b
 
 ## Practical sandbox tips
 
-- \`.venv/\`, \`venv/\`, and \`__pycache__/\` stay inside the E2B box and never sync to OpenLen storage; list them in \`/.gitignore\` as well.
+- Because the project root is \`/\`, always scope \`pytest\` to your test paths (e.g. \`pytest tests/\` or \`pytest test_app.py\`) or configure \`testpaths\` / \`norecursedirs = bin boot dev etc home lib opt proc root run sbin srv sys tmp usr var node_modules\` in \`pytest.ini\` or \`pyproject.toml\` — never run bare \`pytest\` at \`/\` without scoping or it will scan system directories.
+- \`.venv/\`, \`venv/\`, \`__pycache__/\`, and \`.pytest_cache/\` stay inside the E2B box and never sync to OpenLen storage; list them in \`/.gitignore\` as well.
 - If \`real_terminal\` is \`false\` in PROJECT STATE, never pretend to have run \`python3\` or \`pytest\` — say honestly that this session has no live Python runtime, and offer either writing the code for download/GitHub or building a Pyodide/JS web app.`;
 
 export function customWebBuildSkillFiles(): Readonly<Record<string, string>> {

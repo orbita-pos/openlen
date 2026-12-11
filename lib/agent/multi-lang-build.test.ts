@@ -19,6 +19,7 @@ import { cambiosDelTurnoParaDeshacer, conForma, formaDelProyecto, planearDeshace
 import { buildAgentSystemPrompt, buildFunctionDeclarations } from "@/lib/agent/catalog";
 import { buildManualDeLaPlataforma } from "@/lib/agent/manual-de-la-plataforma";
 import { bundledSkills } from "@/lib/agent/skills/bundled";
+import { pythonDevSkillFiles } from "@/lib/agent/unified-project";
 import { collectPathRules } from "@/lib/agent/ficheros/path-rules";
 import { summarizeProjectState } from "@/lib/agent/tools";
 import { carpetaServida } from "@/lib/lienzo/documento";
@@ -562,5 +563,50 @@ describe("8. build freshness detection (stale/missing/fresh for Code lens banner
     expect(isBuildSourcePath("/dist/assets/app.js", "/dist")).toBe(false);
     expect(isBuildSourcePath("/README.md", "/dist")).toBe(false);
     expect(isBuildSourcePath("/tests/e2e.spec.ts", "/dist")).toBe(false);
+  });
+});
+
+describe("9. multi-language test files, pure Python scripts & tool caches", () => {
+  it("allows Python, Rust, Go and fixture test files under /tests/ without publishing them", () => {
+    for (const p of [
+      "/tests/conftest.py",
+      "/tests/test_ventas.py",
+      "/tests/fixtures/ventas.csv",
+      "/tests/integration.rs",
+      "/tests/main_test.go",
+    ]) {
+      expect(classifyFolderPath(p), p).toEqual({ ok: true, kind: "tests" });
+    }
+  });
+
+  it("detects standalone root Python scripts (even without pyproject.toml) as code-only Python build", () => {
+    const detected = detectCustomBuild(
+      {
+        "/ventas.py": "print('ok')",
+        "/tests/test_ventas.py": "def test_ok(): assert True",
+      },
+      "",
+    );
+    expect(detected?.build).toEqual({ outDir: "", command: "pytest", stack: "python" });
+    expect(detected?.explicitExternalWeb).toBe(false);
+
+    // If a web HTML page exists (e.g. Pyodide HTML app), keep it as HTML, not code-only.
+    expect(
+      detectCustomBuild(
+        { "/helper.py": "x = 1" },
+        "<!doctype html><html><body><h1>Pyodide</h1></body></html>",
+      ),
+    ).toBeNull();
+  });
+
+  it("excludes pytest/mypy/ruff caches from E2B sync and documents scoped pytest in python-dev", () => {
+    expect(isSyncedPath("/.pytest_cache/v/cache/nodeids")).toBe(false);
+    expect(isSyncedPath("/.mypy_cache/3.12/app.meta.json")).toBe(false);
+    expect(isSyncedPath("/.ruff_cache/CACHEDIR.TAG")).toBe(false);
+    expect(isSyncedPath("/tests/test_ventas.py")).toBe(true);
+
+    expect(pythonDevSkillFiles()["SKILL.md"]).toMatch(/norecursedirs/);
+    const rule = collectPathRules("/ventas.py", new Set(), ENV_MULTI);
+    expect(rule).toMatch(/pytest\.ini|testpaths|explicit test paths/i);
   });
 });

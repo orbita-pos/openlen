@@ -35,8 +35,16 @@ export const BUILD_CACHE_DIRS: readonly string[] = [
   ".turbo",
 ];
 
+/** Tool-generated test/linter caches never synced back to Postgres/R2.
+ *  Kept separate from `BUILD_CACHE_DIRS` so existing E2B template fingerprints stay valid. */
+export const EXTRA_SYNC_EXCLUDES: readonly string[] = [
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+];
+
 const SYSTEM = new Set(SYSTEM_TOP_LEVEL);
-const ANYWHERE = new Set([...NEVER_SYNCED_ANYWHERE, ...BUILD_CACHE_DIRS]);
+const ANYWHERE = new Set([...NEVER_SYNCED_ANYWHERE, ...BUILD_CACHE_DIRS, ...EXTRA_SYNC_EXCLUDES]);
 const PERSONAL_MEMORY = `${HOME_DIR}/.len/`;
 
 function topLevel(path: string): string {

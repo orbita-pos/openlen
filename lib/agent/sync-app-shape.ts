@@ -176,7 +176,12 @@ export function detectCustomBuild(
     if (folderHas(folder, "/go.mod")) {
       return { build: { outDir: "", command: "go test ./...", stack: "go" }, explicitExternalWeb: false };
     }
-    if (folderHas(folder, "/pyproject.toml") || folderHas(folder, "/requirements.txt")) {
+    if (
+      folderHas(folder, "/pyproject.toml") ||
+      folderHas(folder, "/requirements.txt") ||
+      folderHas(folder, "/pytest.ini") ||
+      keys.some((k) => /^\/[^/]+\.py$/.test(k))
+    ) {
       return { build: { outDir: "", command: "pytest", stack: "python" }, explicitExternalWeb: false };
     }
   }
