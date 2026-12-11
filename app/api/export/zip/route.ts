@@ -27,6 +27,8 @@ export const dynamic = "force-dynamic";
 
 interface ExportBody {
   html?: string;
+  /** Optional filename hint when exporting a code-only project without an HTML <title>. */
+  title?: string;
   /** LA CARPETA (pieza 9 de Len 2.5): el proyecto cuyos ficheros entran. */
   projectId?: string;
   pages?: Record<string, { html?: string; membersOnly?: boolean }>;
@@ -54,9 +56,13 @@ export async function POST(req: Request): Promise<Response> {
     typeof (body as ExportBody).html === "string"
       ? (body as { html: string }).html
       : "";
-  if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) {
-    return json({ error: "Body must include a full HTML document" }, 400);
-  }
+  const titleHint =
+    body &&
+    typeof body === "object" &&
+    typeof (body as ExportBody).title === "string"
+      ? (body as ExportBody).title!.trim()
+      : "";
+  const hasFullHtml = /<html[\s>]/i.test(html) && /<\/html>/i.test(html);
 
   // LA CARPETA: sólo de un proyecto del que pide, y sólo lo que la carpeta
   // reconoce (web, `tests/`, `supabase/`) — nada de la plataforma.
@@ -71,9 +77,13 @@ export async function POST(req: Request): Promise<Response> {
     }
   }
 
+  if (!hasFullHtml && carpeta.length === 0) {
+    return json({ error: "Body must include a full HTML document" }, 400);
+  }
+
   try {
     const zip = new JSZip();
-    zip.file("index.html", html);
+    if (hasFullHtml) zip.file("index.html", html);
     const pages = (body as ExportBody).pages;
     let excludedGated = 0;
     if (pages && typeof pages === "object") {
@@ -95,17 +105,19 @@ export async function POST(req: Request): Promise<Response> {
     // Un binario (spec local 2026-10-28): sus bytes, nunca el texto de su puntero.
     const { getBlob, isBlobPointer } = await import("@/lib/files/blob");
     for (const [ruta, contenido] of carpeta) zip.file(ruta.slice(1), isBlobPointer(contenido) ? await getBlob(contenido) : contenido);
-    // El README del dueño, si lo tiene, es suyo: el nuestro va aparte.
+    // El README del dueño, si lo tiene, es suyo: el nuestro va aparte (sólo en sitios HTML).
     const conCarpeta = { supabase: carpeta.some(([r]) => r.startsWith("/supabase/")), tests: carpeta.some(([r]) => r.startsWith("/tests/")) };
-    zip.file(
-      carpeta.some(([r]) => r === "/README.md") ? "OPENLEN.md" : "README.md",
-      buildReadme(html, excludedGated, conCarpeta),
-    );
+    if (hasFullHtml) {
+      zip.file(
+        carpeta.some(([r]) => r === "/README.md") ? "OPENLEN.md" : "README.md",
+        buildReadme(html, excludedGated, conCarpeta),
+      );
+    }
     const bytes = await zip.generateAsync({
       type: "uint8array",
       compression: "DEFLATE",
     });
-    const filename = `${slugify(extractTitle(html) ?? "landing-page")}.zip`;
+    const filename = `${slugify((hasFullHtml ? extractTitle(html) : null) ?? (titleHint || "project"))}.zip`;
     return new Response(
       new Blob([new Uint8Array(bytes)], { type: "application/zip" }),
       {

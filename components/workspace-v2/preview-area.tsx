@@ -63,6 +63,7 @@ import { ScanOverlay } from "./scan-overlay";
 import { canvasFitScale } from "./canvas-fit";
 import { resaltarController } from "@/lib/workspace-v2/resaltar-controller";
 import { onFolderChanged } from "@/lib/lienzo/carpeta-cambiada";
+import type { BuildOfProject } from "@/lib/projects/types";
 
 // ---------------------------------------------------------------------------
 
@@ -258,6 +259,10 @@ interface PreviewAreaProps {
   /** La página del sitio que enseña el lienzo (null = Home). Viaja al POST de
    *  /api/lienzo, que la valida contra el proyecto. */
   pagina?: string | null;
+  /** Carril 3 (`data.build`, spec local 2026-12-11): passed to CodeView for stale-build banner. */
+  build?: BuildOfProject | null;
+  /** Triggers Len to rebuild `build.outDir` when source files changed manually. */
+  onRebuild?: () => void;
 }
 
 // The page scrolls INSIDE the iframe "screen", so it gets its own scrollbar —
@@ -323,6 +328,8 @@ export function PreviewArea({
   onToggleDesign,
   reservaDerecha = 0,
   onEnvVars,
+  build = null,
+  onRebuild,
   usesTestData = false,
   onToggleInspect,
   insertRequest = null,
@@ -1390,6 +1397,8 @@ export function PreviewArea({
             soloLectura={soloLectura}
             onClose={() => setLente("pagina")}
             onEnvVars={previewUrl ? undefined : onEnvVars}
+            build={previewUrl ? null : build}
+            onRebuild={previewUrl ? undefined : onRebuild}
             labels={codeViewLabels}
           />
         )}

@@ -152,7 +152,11 @@
       "marcaNuevo": "本次会话新建",
       "marcaCambiado": "本次会话已更改",
       "titleApp": "你的应用的代码",
-      "envVars": "环境变量"
+      "envVars": "环境变量",
+      "buildStale": "自上次构建以来源文件已更改 — 重新构建以更新预览。",
+      "buildMissing": "{outDir} 中尚无构建输出 — 构建项目以查看预览。",
+      "rebuild": "重新构建",
+      "buildNow": "构建"
     },
     "terminal": {
       "title": "Len 的终端",

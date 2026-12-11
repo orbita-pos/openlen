@@ -22,6 +22,15 @@ export async function listProjectFiles(projectId: string, prefix = "/"): Promise
   return Object.fromEntries(rows.map((r) => [r.path, r.content]));
 }
 
+/** Last-modified ms epoch per project file path (for Carril 3 stale-build detection). */
+export async function listProjectFileTimestamps(projectId: string): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ path: schema.projectFiles.path, updatedAt: schema.projectFiles.updatedAt })
+    .from(schema.projectFiles)
+    .where(eq(schema.projectFiles.projectId, projectId));
+  return Object.fromEntries(rows.map((r) => [r.path, r.updatedAt.getTime()]));
+}
+
 async function refreshFilesHash(projectId: string): Promise<void> {
   const files = await listProjectFiles(projectId);
   await db.update(schema.projects).set({ filesHash: folderFingerprint(files) }).where(eq(schema.projects.id, projectId));

@@ -163,6 +163,16 @@
       "accountMismatch": "公開ページ用の Stripe キーが、テスト用とは別のアカウントのものです。同じアカウントのキーを使ってください。",
       "syncFailed": "商品を本番の Stripe にコピーできませんでした（{message}）。何も公開されていません。もう一度お試しください。",
       "willCreate": "本番の Stripe にコピーします：{list}。"
+    },
+    "codeOnly": {
+      "title": "コードプロジェクトをエクスポート",
+      "subtitle": "*.{host} は静的 Web アプリを公開します。",
+      "body": "このプロジェクトには *.{host} に公開できる静的 Web 出力がありません。GitHub にプッシュするか、ZIP でダウンロードしてください。",
+      "githubTitle": "GitHub にプッシュ",
+      "githubSubtitle": "リポジトリを連携してコードを同期",
+      "downloadTitle": "ZIP をダウンロード",
+      "downloadSubtitle": "すべてのソースファイルをアーカイブで取得",
+      "downloading": "ZIP を準備中…"
     }
   },
   "inspector": {

@@ -152,7 +152,11 @@
       "marcaNuevo": "このセッションで新規",
       "marcaCambiado": "このセッションで変更",
       "titleApp": "アプリのコード",
-      "envVars": "環境変数"
+      "envVars": "環境変数",
+      "buildStale": "前回のビルド以降にソースファイルが変更されました — 再ビルドしてプレビューを更新してください。",
+      "buildMissing": "{outDir} にまだビルドがありません — プロジェクトをビルドしてプレビューを表示してください。",
+      "rebuild": "再ビルド",
+      "buildNow": "ビルド"
     },
     "terminal": {
       "title": "Len のターミナル",

@@ -163,6 +163,16 @@
       "accountMismatch": "La clave de Stripe de la página publicada es de otra cuenta que la de prueba. Usa claves de la misma cuenta.",
       "syncFailed": "No se pudieron copiar tus productos a Stripe real ({message}). No se publicó nada; inténtalo otra vez.",
       "willCreate": "Se copiará a tu Stripe real: {list}."
+    },
+    "codeOnly": {
+      "title": "Exportar tu proyecto de código",
+      "subtitle": "*.{host} publica aplicaciones web estáticas.",
+      "body": "Este proyecto no tiene salida web estática para publicar en *.{host}. Súbelo a GitHub o descarga un ZIP con todos sus archivos.",
+      "githubTitle": "Subir a GitHub",
+      "githubSubtitle": "Conecta un repositorio y sincroniza tu código",
+      "downloadTitle": "Descargar ZIP",
+      "downloadSubtitle": "Descarga todos los archivos del proyecto",
+      "downloading": "Preparando ZIP…"
     }
   },
   "inspector": {

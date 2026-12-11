@@ -152,7 +152,11 @@
       "marcaNuevo": "Nuovo in questa sessione",
       "marcaCambiado": "Modificato in questa sessione",
       "titleApp": "Il codice della tua app",
-      "envVars": "Variabili d’ambiente"
+      "envVars": "Variabili d’ambiente",
+      "buildStale": "I file sorgente sono cambiati dall’ultima build — ricompila per aggiornare l’anteprima.",
+      "buildMissing": "Nessuna build in {outDir} — compila il progetto per vedere l’anteprima.",
+      "rebuild": "Ricompila",
+      "buildNow": "Compila"
     },
     "terminal": {
       "title": "Il terminale di Len",

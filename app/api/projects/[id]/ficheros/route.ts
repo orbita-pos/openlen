@@ -27,6 +27,8 @@ import { parsePointer } from "@/lib/files/blob-pointer";
 import { guardarAMano } from "@/lib/agent/terminal/editar-a-mano";
 import { operarAMano, type ResultadoAMano } from "@/lib/agent/terminal/operar-a-mano";
 import { conAutorDeLaPeticion, quienDeLaSesion } from "@/lib/projects/autor-del-cambio";
+import { computeBuildFreshness, type BuildFreshness } from "@/lib/projects/build-freshness";
+import { listProjectFileTimestamps } from "@/lib/backend/files";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,7 +72,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
 
-  const [todos, soloLectura] = await Promise.all([cargarFicherosDeLaTerminal(sesion, deps), soloLecturaDeLaTerminal(sesion, deps)]);
+  const [todos, soloLectura, proyecto] = await Promise.all([
+    cargarFicherosDeLaTerminal(sesion, deps),
+    soloLecturaDeLaTerminal(sesion, deps),
+    deps.loadProject(id, acceso.duenoId).catch(() => null),
+  ]);
   const ficheros = Object.entries(todos)
     .filter(([r]) => !esDeLaPlataforma(r))
     .map(([r, contenido]) => {
@@ -79,7 +85,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       const blob = parsePointer(contenido);
       return blob ? { ruta: r, binario: { size: blob.size, tipo: contentTypeFor(r) } } : { ruta: r, contenido };
     });
-  return json({ ficheros, perezosos: soloLectura.rutas.filter((r) => !esDeLaPlataforma(r)) });
+  let buildFreshness: BuildFreshness | undefined;
+  if (proyecto?.data?.build?.outDir) {
+    const timestamps = await listProjectFileTimestamps(id).catch(() => ({}));
+    buildFreshness = computeBuildFreshness(proyecto.data.build.outDir, timestamps);
+  }
+  return json({
+    ficheros,
+    perezosos: soloLectura.rutas.filter((r) => !esDeLaPlataforma(r)),
+    ...(buildFreshness ? { buildFreshness } : {}),
+  });
 }
 
 /** Un fichero más grande que esto no se edita a mano en el navegador. */

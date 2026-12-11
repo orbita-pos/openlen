@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildOutputFiles, resolveBuildOutputPath, validateOutDir } from "@/lib/projects/build-output";
+import { computeBuildFreshness, isBuildSourcePath } from "@/lib/projects/build-freshness";
 import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 import { classifyFolderPath, isFolderPath } from "@/lib/agent/ficheros/folder";
 import { paginaDeRuta } from "@/lib/agent/ficheros/sitio";
@@ -505,5 +506,61 @@ describe("7. KV cache stability, on-demand skills, path-rules & PROJECT STATE", 
       if (prevM === undefined) delete process.env.OPENLEN_MULTI_LANG;
       else process.env.OPENLEN_MULTI_LANG = prevM;
     }
+  });
+});
+
+describe("8. build freshness detection (stale/missing/fresh for Code lens banner)", () => {
+  it("reports missing when outDir/index.html does not exist yet", () => {
+    expect(
+      computeBuildFreshness("/dist", {
+        "/src/App.svelte": 10_000,
+        "/vite.config.ts": 10_000,
+      }),
+    ).toEqual({ state: "missing" });
+  });
+
+  it("reports fresh for code-only projects (outDir '') and when dist is newer than sources (with tolerance)", () => {
+    expect(computeBuildFreshness("", { "/Cargo.toml": 50_000 })).toEqual({ state: "fresh" });
+    expect(
+      computeBuildFreshness("/dist", {
+        "/src/App.svelte": 10_000,
+        "/dist/index.html": 11_000,
+        "/dist/assets/index.js": 11_500,
+      }),
+    ).toEqual({ state: "fresh" });
+    // Within 1500ms tolerance (same turn save) stays fresh
+    expect(
+      computeBuildFreshness("/dist", {
+        "/src/App.svelte": 11_000,
+        "/dist/index.html": 10_000,
+      }),
+    ).toEqual({ state: "fresh" });
+  });
+
+  it("reports stale when a source file is edited after the last build, while ignoring non-build files", () => {
+    expect(
+      computeBuildFreshness("/dist", {
+        "/src/App.svelte": 20_000,
+        "/vite.config.ts": 10_000,
+        "/dist/index.html": 15_000,
+        "/dist/assets/index.js": 15_100,
+      }),
+    ).toEqual({ state: "stale", newerFiles: ["/src/App.svelte"] });
+
+    // Editing README.md, tests, or supabase migrations does NOT mark the frontend build stale
+    expect(
+      computeBuildFreshness("/dist", {
+        "/README.md": 30_000,
+        "/tests/app.spec.ts": 30_000,
+        "/supabase/migrations/001.sql": 30_000,
+        "/src/App.svelte": 10_000,
+        "/dist/index.html": 15_000,
+      }),
+    ).toEqual({ state: "fresh" });
+
+    expect(isBuildSourcePath("/src/App.svelte", "/dist")).toBe(true);
+    expect(isBuildSourcePath("/dist/assets/app.js", "/dist")).toBe(false);
+    expect(isBuildSourcePath("/README.md", "/dist")).toBe(false);
+    expect(isBuildSourcePath("/tests/e2e.spec.ts", "/dist")).toBe(false);
   });
 });

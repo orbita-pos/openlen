@@ -48,7 +48,9 @@ import {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
-import { ChevronsDownUp, Columns2, FilePlus, FolderPlus, KeyRound, MoreHorizontal, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronsDownUp, Columns2, FilePlus, FolderPlus, Hammer, KeyRound, MoreHorizontal, RefreshCw } from "lucide-react";
+import type { BuildFreshness } from "@/lib/projects/build-freshness";
+import type { BuildOfProject } from "@/lib/projects/types";
 import { esDeSoloLectura } from "@/lib/agent/terminal/ficheros";
 import type { PeticionDeCodigo } from "@/lib/workspace-v2/abrir-fichero";
 import {
@@ -195,6 +197,10 @@ interface CodeViewProps {
   readonly onClose: () => void;
   /** Abre las variables de entorno (spec local 2026-10-10). Sólo en una app con proyecto. */
   readonly onEnvVars?: () => void;
+  /** Carril 3 (`data.build`, spec local 2026-12-11): when set with non-empty `outDir`, shows a stale/missing build banner. */
+  readonly build?: BuildOfProject | null;
+  /** Triggers Len to rebuild `build.outDir` when source files are newer than the last build. */
+  readonly onRebuild?: () => void;
   readonly labels: {
     /** Comentar una línea para el siguiente mensaje (la #8). */
     readonly comentar: EtiquetasDeComentar;
@@ -203,6 +209,10 @@ interface CodeViewProps {
     readonly ide: EtiquetasDelIde;
     readonly title: string;
     readonly envVars?: string;
+    readonly buildStale?: string;
+    readonly buildMissing?: (outDir: string) => string;
+    readonly rebuild?: string;
+    readonly buildNow?: string;
     readonly close: string;
     readonly copy: string;
     readonly copied: string;
@@ -240,6 +250,8 @@ interface Binario {
 interface ListaDeFicheros {
   readonly ficheros: readonly ({ readonly ruta: string; readonly contenido: string } | { readonly ruta: string; readonly binario: Binario })[];
   readonly perezosos: readonly string[];
+  /** Carril 3 (`data.build`): server-computed freshness comparing source vs `outDir` timestamps. */
+  readonly buildFreshness?: BuildFreshness;
   /** Cuándo se PIDIÓ (no cuándo llegó): ver `guardadoEn`. */
   readonly pedidaEn?: number;
 }
@@ -375,6 +387,7 @@ function Explorador({
   labels,
   soloLectura = false,
   space = false,
+  onBuildFreshness,
 }: {
   projectId: string;
   rutaActual: string | null;
@@ -383,6 +396,7 @@ function Explorador({
   /** Un lector del proyecto compartido: todo se ve, nada se cambia. */
   soloLectura?: boolean;
   labels: CodeViewProps["labels"];
+  onBuildFreshness?: (freshness: BuildFreshness | null) => void;
 }) {
   const ide = labels.ide;
   const recordada = SESIONES.get(projectId);
@@ -459,17 +473,38 @@ function Explorador({
   // Cuándo se guardó cada archivo desde aquí: una lista pedida ANTES de ese
   // guardado y llegada después trae lo de antes, y no puede deshacerlo.
   const guardadoEn = useRef<Record<string, number>>({});
+  // `/index.html` lives in `projects.data.html` (not `projectFiles`), so track manual saves of it for Carril 3 freshness.
+  const [manualIndexSaved, setManualIndexSaved] = useState(false);
+  useEffect(() => {
+    setManualIndexSaved(false);
+  }, [projectId, turnosConCambios]);
   useEffect(() => {
     let vivo = true;
     const pedidaEn = Date.now();
     fetch(`/api/projects/${encodeURIComponent(projectId)}/ficheros`, { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<ListaDeFicheros>) : Promise.reject(new Error(String(r.status)))))
-      .then((j) => vivo && setLista({ ...j, ficheros: space ? j.ficheros.filter((f) => f.ruta !== "/index.html") : j.ficheros, pedidaEn }))
+      .then((j) => {
+        if (!vivo) return;
+        setLista({ ...j, ficheros: space ? j.ficheros.filter((f) => f.ruta !== "/index.html") : j.ficheros, pedidaEn });
+      })
       .catch(() => vivo && setLista((l) => (typeof l === "string" ? "error" : l)));
     return () => {
       vivo = false;
     };
   }, [projectId, recarga, turnosConCambios, space]);
+  useEffect(() => {
+    if (!onBuildFreshness) return;
+    if (typeof lista === "string") return;
+    if (!lista.buildFreshness) {
+      onBuildFreshness(null);
+      return;
+    }
+    if (manualIndexSaved && lista.buildFreshness.state === "fresh") {
+      onBuildFreshness({ state: "stale", newerFiles: ["/index.html"] });
+      return;
+    }
+    onBuildFreshness(lista.buildFreshness);
+  }, [lista, manualIndexSaved, onBuildFreshness]);
   // Lo que cambió en la carpeta desde FUERA del turno de Len y de este editor (el arreglo de Len Watch traído).
   useEffect(() => onFolderChanged(projectId, ({ outside }) => outside && setRecarga((n) => n + 1)), [projectId]);
 
@@ -621,6 +656,7 @@ function Explorador({
             : { ...x, base: guardado, estado: { tipo: "listo" } },
         );
         avisarAlTaller(projectId, [ruta]);
+        if (ruta === "/index.html") setManualIndexSaved(true);
         setRecarga((n) => n + 1);
         return;
       }
@@ -1897,8 +1933,12 @@ function Bloque({ etiqueta, codigo, lenguaje, labels }: { etiqueta: string; codi
   );
 }
 
-export function CodeView({ html, projectId, rutaActual = "/index.html", peticion = null, onClose, onEnvVars, labels, soloLectura = false, space = false }: CodeViewProps) {
+export function CodeView({ html, projectId, rutaActual = "/index.html", peticion = null, onClose, onEnvVars, build = null, onRebuild, labels, soloLectura = false, space = false }: CodeViewProps) {
   const cierreRef = useRef<HTMLDivElement>(null);
+  const [buildFreshness, setBuildFreshness] = useState<BuildFreshness | null>(null);
+  useEffect(() => {
+    setBuildFreshness(null);
+  }, [projectId]);
 
   // Escape cierra, como cualquier panel superpuesto. Se engancha al documento
   // porque el foco puede estar en el <pre> o en el botón de copiar. Un Escape
@@ -1913,6 +1953,11 @@ export function CodeView({ html, projectId, rutaActual = "/index.html", peticion
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const showBuildBanner =
+    Boolean(build?.outDir) &&
+    !soloLectura &&
+    buildFreshness !== null &&
+    (buildFreshness.state === "stale" || buildFreshness.state === "missing");
 
   return (
     <div ref={cierreRef} className="absolute inset-0 z-30 flex flex-col bg-app">
@@ -1934,9 +1979,45 @@ export function CodeView({ html, projectId, rutaActual = "/index.html", peticion
           </IconBtn>
         </div>
       </div>
+      {showBuildBanner && build?.outDir && buildFreshness && (
+        <div
+          role="status"
+          data-testid="build-freshness-banner"
+          className="flex flex-wrap items-center gap-2 border-b border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[12px] text-amber-800 dark:text-amber-200"
+        >
+          <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="min-w-0 flex-1">
+            {buildFreshness.state === "missing"
+              ? (labels.buildMissing?.(build.outDir) ?? `No build in ${build.outDir} yet — build the project to see the preview.`)
+              : (labels.buildStale ?? "Source files changed since the last build — rebuild to update the preview.")}
+          </span>
+          {onRebuild && (
+            <button
+              type="button"
+              onClick={onRebuild}
+              className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md bg-amber-600 px-2.5 text-[11.5px] font-medium text-white hover:bg-amber-700 transition"
+            >
+              <Hammer size={11} />
+              <span>
+                {buildFreshness.state === "missing"
+                  ? (labels.buildNow ?? "Build")
+                  : (labels.rebuild ?? "Rebuild")}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
       {projectId ? (
         <div className="min-h-0 flex-1">
-          <Explorador projectId={projectId} rutaActual={rutaActual} peticion={peticion} labels={labels} soloLectura={soloLectura} space={space} />
+          <Explorador
+            projectId={projectId}
+            rutaActual={rutaActual}
+            peticion={peticion}
+            labels={labels}
+            soloLectura={soloLectura}
+            space={space}
+            onBuildFreshness={build?.outDir ? setBuildFreshness : undefined}
+          />
         </div>
       ) : (
         <div className="flex-1 overflow-auto nice-scroll">

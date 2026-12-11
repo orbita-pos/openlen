@@ -163,6 +163,16 @@
       "accountMismatch": "已发布页面的 Stripe 密钥与测试密钥属于不同账户。请使用同一账户的密钥。",
       "syncFailed": "无法把你的产品复制到正式 Stripe（{message}）。没有发布任何内容；请重试。",
       "willCreate": "将复制到你的正式 Stripe：{list}。"
+    },
+    "codeOnly": {
+      "title": "导出代码项目",
+      "subtitle": "*.{host} 用于发布静态 Web 应用。",
+      "body": "此项目没有可托管在 *.{host} 上的静态 Web 输出。你可以推送到 GitHub 或下载包含全部源码的 ZIP 压缩包。",
+      "githubTitle": "推送到 GitHub",
+      "githubSubtitle": "连接仓库并同步你的代码",
+      "downloadTitle": "下载 ZIP",
+      "downloadSubtitle": "将所有项目文件打包下载",
+      "downloading": "正在生成 ZIP…"
     }
   },
   "inspector": {

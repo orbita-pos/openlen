@@ -160,7 +160,11 @@
       "marcaNuevo": "Nieuw in deze sessie",
       "marcaCambiado": "Gewijzigd in deze sessie",
       "titleApp": "De code van je app",
-      "envVars": "Omgevingsvariabelen"
+      "envVars": "Omgevingsvariabelen",
+      "buildStale": "Bronbestanden zijn gewijzigd sinds de laatste build — bouw opnieuw om het voorbeeld bij te werken.",
+      "buildMissing": "Nog geen build in {outDir} — bouw het project om het voorbeeld te zien.",
+      "rebuild": "Opnieuw bouwen",
+      "buildNow": "Bouwen"
     },
     "terminal": {
       "title": "Lens terminal",

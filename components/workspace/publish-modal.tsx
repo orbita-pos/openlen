@@ -15,6 +15,8 @@ import { useDesktopInstalledForPublish } from "@/components/workspace-v2/desktop
 import {
   AlertCircle,
   CheckCircle2,
+  Code2,
+  Download,
   ExternalLink,
   Globe,
   Loader2,
@@ -22,6 +24,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { GithubIcon } from "@/components/ui/brand-icons";
+import type { BuildOfProject } from "@/lib/projects/types";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
 import { SpeedCard } from "@/components/workspace/speed-card";
@@ -47,6 +51,7 @@ import { MAX_SUBDOMAINS_PER_PLAN, upgradeRaisesSubdomainLimit } from "@/lib/subd
 
 export interface PublishModalProject {
   id: string;
+  title?: string;
   subdomain: string | null;
   publishedAt: Date | null;
   hasUnpublishedChanges: boolean;
@@ -55,6 +60,8 @@ export interface PublishModalProject {
   /** Es una app: sin traducción automática (invariante 6) — ni se ofrecen
    *  idiomas ni se mandan; su texto vive en el código. */
   esApp?: boolean;
+  /** Carril 3 (`data.build`, spec local 2026-12-11): when `outDir === ""`, shows GitHub / Download ZIP shortcuts. */
+  build?: BuildOfProject | null;
   /** Members module: pages flagged members-only while the module is OFF —
    *  they'd publish wide open. >0 renders the amber warning. */
   gatedFlagsWithModuleOff?: number;
@@ -94,6 +101,9 @@ export interface PublishModalProps {
   /** «Arreglar con Len» (revisión de seguridad, spec local 2026-10-15): el texto
    *  que se le manda a Len. Sin ella, el botón no sale. */
   onFixWithLen?: (text: string) => void;
+  /** Carril 3 solo-código (`outDir === ""`): abre la conexión / push a GitHub. */
+  onConnectGitHub?: () => void;
+  onDeployGitHub?: () => void;
 }
 
 type CheckState =
@@ -138,9 +148,14 @@ export function PublishModal({
   onOpenCustomDomain,
   onAntesDePublicar,
   onFixWithLen,
+  onConnectGitHub,
+  onDeployGitHub,
 }: PublishModalProps) {
   const t = useTranslations("modalsDomain");
   const tSecretos = useTranslations("panelsChat");
+  const isCodeOnly = Boolean(project.build && project.build.outDir === "");
+  const [downloadingZip, setDownloadingZip] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
   const [value, setValue] = useState(project.subdomain ?? "");
   const [langs, setLangs] = useState<string[]>(project.languages ?? []);
   const [check, setCheck] = useState<CheckState>({ kind: "idle" });
@@ -175,19 +190,19 @@ export function PublishModal({
   // «Stop and publish» met a decision being applied on the test: it says so and touches nothing.
   const [abDeciding, setAbDeciding] = useState(false);
   const detenerPrueba = useRef(false);
-  const dataPreview = useDataChangesPreview(project.id, open);
+  const dataPreview = useDataChangesPreview(project.id, open && !isCodeOnly);
   // La revisión de seguridad (spec local 2026-10-15): arranca al abrir y se
   // sigue mientras corre; un 428 de la ruta la sustituye. «Publicar igual»
   // vale para las peticiones siguientes (también la de los secretos o los datos).
   const locale = useLocale();
   const tSecurity = useTranslations("modalsDomain.security");
-  const [security, setSecurity] = useSecurityReview(project.id, open, locale);
+  const [security, setSecurity] = useSecurityReview(project.id, open && !isCodeOnly, locale);
   const aceptarSeguridad = useRef<string | null>(null);
   // La app en el escritorio (spec local 2026-11-26-apps-en-el-escritorio, §5): hay UNA producción, la del sitio y la de
   // la app instalada. Si alguien la tiene instalada, publicar lo dice — también a un editor: su publicación migra la base
   // de producción que usa la versión congelada del dueño, así que la pregunta es la de quien publica (`?for=publish`, un
   // booleano para cualquiera con acceso de edición), no la lectura del dueño. Sólo una app se instala.
-  const escritorioInstalado = useDesktopInstalledForPublish(project.id, open && project.esApp === true);
+  const escritorioInstalado = useDesktopInstalledForPublish(project.id, open && !isCodeOnly && project.esApp === true);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -211,6 +226,8 @@ export function PublishModal({
     aceptarArreglo.current = null;
     setAbRunning(null);
     detenerPrueba.current = false;
+    setDownloadingZip(false);
+    setZipError(null);
     // Focus input after the modal mount animation settles.
     const t = setTimeout(() => inputRef.current?.focus(), 30);
     return () => clearTimeout(t);
@@ -237,7 +254,7 @@ export function PublishModal({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     abortRef.current?.abort();
 
-    if (!normalized) {
+    if (isCodeOnly || !normalized) {
       setCheck({ kind: "idle" });
       return;
     }
@@ -499,7 +516,160 @@ export function PublishModal({
     }
   }, [submitting, project.id, project.subdomain, onSuccess, onClose, t]);
 
+  const handleDownloadZip = useCallback(async () => {
+    if (downloadingZip) return;
+    setDownloadingZip(true);
+    setZipError(null);
+    try {
+      const res = await fetch("/api/export/zip", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          html: "",
+          ...(project.title ? { title: project.title } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setZipError(data?.error ?? `HTTP ${res.status}`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const slug = (project.title || "project")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "project";
+      link.href = url;
+      link.download = `${slug}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setZipError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDownloadingZip(false);
+    }
+  }, [downloadingZip, project.id, project.title]);
+
   if (!open) return null;
+
+  if (isCodeOnly) {
+    const openGitHub = onConnectGitHub ?? onDeployGitHub;
+    const stackLabel = project.build?.stack?.trim();
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !downloadingZip) onClose();
+        }}
+      >
+        <div
+          data-testid="publish-code-only-modal"
+          className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0a0a0a] ring-1 ring-zinc-200 dark:ring-zinc-800 shadow-2xl overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-zinc-100 dark:border-zinc-900">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300">
+                <Code2 size={14} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-semibold tracking-tight truncate">
+                    {t("publish.codeOnly.title")}
+                  </span>
+                  {stackLabel && (
+                    <span className="inline-flex items-center rounded bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 text-[10.5px] font-mono uppercase text-zinc-600 dark:text-zinc-400">
+                      {stackLabel}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-zinc-500 truncate">
+                  {t("publish.codeOnly.subtitle", { host: BASE_HOST })}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={downloadingZip}
+              aria-label={t("publish.close")}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <div className="px-5 py-4 space-y-3">
+            <p className="text-[12.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+              {t("publish.codeOnly.body", { host: BASE_HOST })}
+            </p>
+            <div className="grid gap-2">
+              {openGitHub && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    openGitHub();
+                  }}
+                  className="flex items-center gap-3 w-full text-left rounded-xl border border-zinc-200 dark:border-zinc-800 px-3.5 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition"
+                >
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
+                    <GithubIcon size={15} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                      {t("publish.codeOnly.githubTitle")}
+                    </span>
+                    <span className="block text-[11.5px] text-zinc-500">
+                      {t("publish.codeOnly.githubSubtitle")}
+                    </span>
+                  </span>
+                  <ExternalLink size={13} className="shrink-0 text-zinc-400" />
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={downloadingZip}
+                onClick={() => void handleDownloadZip()}
+                className="flex items-center gap-3 w-full text-left rounded-xl border border-zinc-200 dark:border-zinc-800 px-3.5 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition disabled:opacity-60"
+              >
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-coral-50 dark:bg-coral-500/15 text-coral-600 dark:text-coral-400">
+                  {downloadingZip ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                    {downloadingZip ? t("publish.codeOnly.downloading") : t("publish.codeOnly.downloadTitle")}
+                  </span>
+                  <span className="block text-[11.5px] text-zinc-500">
+                    {t("publish.codeOnly.downloadSubtitle")}
+                  </span>
+                </span>
+              </button>
+            </div>
+            {zipError && (
+              <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-700 dark:text-red-300">
+                <AlertCircle size={13} className="shrink-0" />
+                <span>{zipError}</span>
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end px-5 py-3 border-t border-zinc-100 dark:border-zinc-900">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={downloadingZip}
+              className="inline-flex h-8 items-center rounded-lg border border-zinc-200 dark:border-zinc-800 px-3.5 text-[12px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition"
+            >
+              {t("publish.close")}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const previewSub = normalized || t("publish.previewName");
   const fullUrl = `https://${previewSub}.${BASE_HOST}`;

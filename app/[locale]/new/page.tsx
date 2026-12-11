@@ -1723,6 +1723,15 @@ function NewV2Inner() {
   );
   // LAS VARIABLES DE ENTORNO (spec local 2026-10-10): sólo en una app.
   const abrirVariables = esCodigo && loadedProject ? () => setEnvVarsOpen(true) : undefined;
+  const onRebuildBuild = useCallback(() => {
+    const b = loadedProject?.build;
+    if (!b?.outDir || soloLector) return;
+    const cmd = b.command || "npm run build";
+    setLeftCollapsed(false);
+    if (chatLayout === "minimized") setChatLayout("docked");
+    setPendingChatDraft(`Run \`${cmd}\` to rebuild \`${b.outDir}\` and update the preview.`);
+    setPendingChatAutoSend(true);
+  }, [loadedProject?.build, soloLector, chatLayout]);
   // El chat del equipo: las menciones del chat sin ver, un punto en su icono del
   // carril; con el chat a la vista, 0 (abrirlo las ve).
   const chatSinVer = useChatSinVer(
@@ -4171,6 +4180,8 @@ function NewV2Inner() {
                 reservaDerecha={designMode ? DESIGN_PANEL_WIDTH : 0}
                 esApp={esCodigo}
                 esJuego={esJuego}
+                build={loadedProject?.build ?? null}
+                onRebuild={loadedProject?.build?.outDir && !soloLector ? onRebuildBuild : undefined}
                 usesTestData={hasDatabase}
                 insertRequest={insertRequest}
                 removeRequest={removeRequest}
@@ -4628,6 +4639,22 @@ function NewV2Inner() {
           open={publishModalOpen}
           onClose={() => setPublishModalOpen(false)}
           onOpenCustomDomain={() => setCustomDomainOpen(true)}
+          onConnectGitHub={
+            loadedProject.rol === "dueno"
+              ? () => {
+                  setGithubAppErrorKey(null);
+                  setGithubAppOpen(true);
+                }
+              : undefined
+          }
+          onDeployGitHub={
+            loadedProject.rol === "dueno"
+              ? () => {
+                  setDeployErrorKey(null);
+                  setGithubOpen(true);
+                }
+              : undefined
+          }
           onAntesDePublicar={flushPendingSave}
           // «Arreglar con Len» (revisión de seguridad): la lista va al chat y se
           // manda sola, como el «Arréglalo» de los controles rotos.
@@ -4640,11 +4667,13 @@ function NewV2Inner() {
           }}
           project={{
             id: loadedProject.id,
+            title: loadedProject.title,
             subdomain: loadedProject.subdomain,
             publishedAt: loadedProject.publishedAt,
             hasUnpublishedChanges: loadedProject.hasUnpublishedChanges,
             languages: loadedProject.settings?.languages,
             esApp: esCodigo,
+            build: loadedProject.build,
             // ⚰️ Aquí se avisaba de bandas presentes con su módulo APAGADO,
             // porque publicar las recortaba en silencio. Ya no hay módulos que
             // apagar: lo que queda de esas secciones lo conserva

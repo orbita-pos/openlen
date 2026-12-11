@@ -163,6 +163,16 @@
       "accountMismatch": "The Stripe key for the published site is from a different account than the test one. Use keys from the same account.",
       "syncFailed": "Couldn't copy your products to live Stripe ({message}). Nothing was published; try again.",
       "willCreate": "Will be copied to your live Stripe: {list}."
+    },
+    "codeOnly": {
+      "title": "Export your code project",
+      "subtitle": "*.{host} publishes static web apps.",
+      "body": "This project has no static web output to host on *.{host}. Push it to GitHub or download a ZIP with all project files.",
+      "githubTitle": "Push to GitHub",
+      "githubSubtitle": "Connect a repository and sync your code",
+      "downloadTitle": "Download ZIP",
+      "downloadSubtitle": "Download all source files as an archive",
+      "downloading": "Preparing ZIP…"
     }
   },
   "inspector": {

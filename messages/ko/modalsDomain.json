@@ -163,6 +163,16 @@
       "accountMismatch": "게시된 페이지의 Stripe 키가 테스트 키와 다른 계정의 키예요. 같은 계정의 키를 쓰세요.",
       "syncFailed": "상품을 실제 Stripe에 복사하지 못했어요({message}). 아무것도 게시되지 않았어요. 다시 시도하세요.",
       "willCreate": "실제 Stripe에 복사해요: {list}."
+    },
+    "codeOnly": {
+      "title": "코드 프로젝트 내보내기",
+      "subtitle": "*.{host}는 정적 웹 앱을 호스팅합니다.",
+      "body": "이 프로젝트에는 *.{host}에 게시할 정적 웹 출력이 없습니다. GitHub에 푸시하거나 ZIP으로 다운로드하세요.",
+      "githubTitle": "GitHub에 푸시",
+      "githubSubtitle": "저장소를 연결하고 코드 동기화",
+      "downloadTitle": "ZIP 다운로드",
+      "downloadSubtitle": "모든 프로젝트 파일을 압축 파일로 다운로드",
+      "downloading": "ZIP 준비 중…"
     }
   },
   "inspector": {

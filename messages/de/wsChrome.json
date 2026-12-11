@@ -152,7 +152,11 @@
       "marcaNuevo": "Neu in dieser Sitzung",
       "marcaCambiado": "In dieser Sitzung geändert",
       "titleApp": "Der Code deiner App",
-      "envVars": "Umgebungsvariablen"
+      "envVars": "Umgebungsvariablen",
+      "buildStale": "Quelldateien wurden seit dem letzten Build geändert — neu erstellen, um die Vorschau zu aktualisieren.",
+      "buildMissing": "Noch kein Build in {outDir} — erstelle das Projekt, um die Vorschau zu sehen.",
+      "rebuild": "Neu erstellen",
+      "buildNow": "Erstellen"
     },
     "terminal": {
       "title": "Lens Terminal",

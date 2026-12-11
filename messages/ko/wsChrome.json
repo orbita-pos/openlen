@@ -152,7 +152,11 @@
       "marcaNuevo": "이번 세션에서 새로 생김",
       "marcaCambiado": "이번 세션에서 변경됨",
       "titleApp": "앱의 코드",
-      "envVars": "환경 변수"
+      "envVars": "환경 변수",
+      "buildStale": "마지막 빌드 이후 소스 파일이 변경되었습니다 — 미리보기를 업데이트하려면 다시 빌드하세요.",
+      "buildMissing": "{outDir}에 아직 빌드가 없습니다 — 미리보기를 보려면 프로젝트를 빌드하세요.",
+      "rebuild": "다시 빌드",
+      "buildNow": "빌드"
     },
     "terminal": {
       "title": "Len의 터미널",
