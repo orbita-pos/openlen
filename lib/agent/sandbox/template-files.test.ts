@@ -144,17 +144,37 @@ describe("the box's scripts", () => {
     expect(install).toContain(`@playwright/test@${PLAYWRIGHT_VERSION}`);
     expect(install).toContain(`PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS}`);
     expect(install).toContain("install --with-deps chromium");
-    expect(SANDBOX_TEMPLATE).toBe("openlen-terminal-v5");
+    expect(SANDBOX_TEMPLATE).toBe("openlen-terminal-v6");
   });
 
   // 🔴 A box born from an old template keeps its old files (runbook §6): files that change need a NEW template name,
-  // or production goes on with the old ones. v5 (spec local 2026-10-28-ficheros-al-nivel-de-claude-code): the
-  // manifest takes files up to 50 MB (binaries come back) and `gh` is bridged. Changing a file here changes this
-  // fingerprint: bump SANDBOX_TEMPLATE, then update both.
+  // or production goes on with the old ones. v6 (spec local 2026-12-11-multilenguaje-y-build-e2b-design): adds
+  // build-essential, pytest, pnpm, Rust (+ wasm32-unknown-unknown + wasm-pack), Go, and build-cache exclusions
+  // inside openlen-manifest. Changing a file here changes this fingerprint: bump SANDBOX_TEMPLATE, then update both.
   it("🔴 the template's files are the ones its name was built with", async () => {
     const { createHash } = await import("node:crypto");
     const fingerprint = createHash("sha256").update(JSON.stringify(templateFiles())).digest("hex").slice(0, 16);
-    expect({ template: SANDBOX_TEMPLATE, fingerprint }).toEqual({ template: "openlen-terminal-v5", fingerprint: "3bc31bffaba62fd4" });
+    expect({ template: SANDBOX_TEMPLATE, fingerprint }).toEqual({ template: "openlen-terminal-v6", fingerprint: "5fa789fe206763dc" });
+  });
+
+  it("v6 installs build-essential, pytest, pnpm, Rust (+ wasm32-unknown-unknown + wasm-pack), and Go, and skips build caches in manifest", async () => {
+    const { defineTemplate, APT_PACKAGES } = await import("@/infra/e2b/openlen-terminal/template");
+    const ran: string[] = [];
+    const builder: Record<string, (...a: unknown[]) => unknown> = {};
+    for (const m of ["fromImage", "aptInstall", "copy"]) builder[m] = () => builder;
+    builder.runCmd = (c: unknown) => (ran.push(String(c)), builder);
+    defineTemplate(() => builder as never, "x");
+    for (const pkg of ["build-essential", "pkg-config", "libssl-dev"]) expect(APT_PACKAGES).toContain(pkg);
+    const joined = ran.join("\n");
+    expect(joined).toContain("pytest==");
+    expect(joined).toContain("npm install -g pnpm");
+    expect(joined).toContain("wasm32-unknown-unknown");
+    expect(joined).toContain("wasm-pack");
+    expect(joined).toContain("/usr/local/go/bin/go version");
+    const manifest = manifestScript();
+    for (const cacheDir of ["target", ".venv", ".svelte-kit", ".astro", ".nuxt", ".vite", ".turbo"]) {
+      expect(manifest).toContain(JSON.stringify(cacheDir));
+    }
   });
 
   // THE PDF SKILL (spec local 2026-10-27-len-pdf-skill, §4.4 and §4.7): qpdf, tesseract in Len's ten

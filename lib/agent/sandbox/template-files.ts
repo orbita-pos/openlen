@@ -14,7 +14,7 @@
 
 import { MAX_FILE_BYTES } from "@/lib/files/limits";
 
-import { NEVER_SYNCED_ANYWHERE, SYSTEM_TOP_LEVEL } from "./paths";
+import { BUILD_CACHE_DIRS, NEVER_SYNCED_ANYWHERE, SYSTEM_TOP_LEVEL } from "./paths";
 
 export const BOX_BIN = "/opt/openlen/bin";
 export const BRIDGE_DIR = "/run/openlen";
@@ -28,7 +28,7 @@ export function manifestScript(): string {
   return `import hashlib, json, os, sys
 
 EXCLUDED = set(${JSON.stringify([...SYSTEM_TOP_LEVEL, ".openlen"])})
-ANYWHERE = set(${JSON.stringify(NEVER_SYNCED_ANYWHERE)})
+ANYWHERE = set(${JSON.stringify([...NEVER_SYNCED_ANYWHERE, ...BUILD_CACHE_DIRS])})
 MAX_BYTES = ${MAX_FILE_BYTES}
 ROOT = os.environ.get("OPENLEN_ROOT", "/")
 MEMORY = os.path.join(ROOT, "home", "user", ".len")

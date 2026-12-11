@@ -24,6 +24,11 @@ Since v5 (spec local `2026-10-28-ficheros-al-nivel-de-claude-code-design.md`): b
 50 MB (`MAX_FILE_BYTES`), so binaries and large files come back from the box, and `gh` is a bridged program
 (answered by OpenLen with the owner's GitHub App; no token in the box).
 
+Since v6 (spec local `2026-12-11-multilenguaje-y-build-e2b-design.md`): adds `build-essential`, `pkg-config`,
+`libssl-dev`, `pytest`, `pnpm`, Rust (`rustc`, `cargo`, `wasm32-unknown-unknown`, `wasm-pack` under `/opt/rust`),
+Go (`/usr/local/go`), and excludes compiler/framework build caches (`target`, `.venv`, `venv`, `.svelte-kit`,
+`.astro`, `.nuxt`, `.next`, `.vite`, `.parcel-cache`, `.turbo`) inside `openlen-manifest`.
+
 Size: 2 vCPU and 4 GiB (`lib/agent/sandbox/size.ts`), fixed at build.
 
 Build (needs the `e2b` package and `E2B_API_KEY`; costs E2B build time):

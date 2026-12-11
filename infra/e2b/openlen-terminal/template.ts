@@ -24,6 +24,7 @@ export const UBUNTU_IMAGE = "public.ecr.aws/ubuntu/ubuntu:24.04";
 
 export const APT_PACKAGES = [
   "ca-certificates", "curl", "git", "ripgrep", "jq", "sqlite3", "unzip", "python3", "python3-pip", "python3-venv", "libnss3-tools",
+  "build-essential", "pkg-config", "libssl-dev",
   "libreoffice-calc", "libreoffice-writer", "libreoffice-impress", "python3-uno", "poppler-utils", "fonts-dejavu",
   "qpdf", "tesseract-ocr", "tesseract-ocr-spa", "tesseract-ocr-por", "tesseract-ocr-fra", "tesseract-ocr-deu", "tesseract-ocr-ita",
   "tesseract-ocr-jpn", "tesseract-ocr-kor", "tesseract-ocr-chi-sim", "tesseract-ocr-nld",
@@ -61,15 +62,16 @@ export function defineTemplate(Template: () => TemplateBuilderLike, filesDir: st
       `mkdir -p ${PLAYWRIGHT_DIR} && cd ${PLAYWRIGHT_DIR} && npm init -y >/dev/null && npm i @playwright/test@${PLAYWRIGHT_VERSION} --no-audit --no-fund && PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS} npx playwright install --with-deps chromium && chmod -R a+rX ${PLAYWRIGHT_DIR} ${PLAYWRIGHT_BROWSERS}`,
       { user: "root" },
     )
-    // Multi-language toolchains (Bloque 2, spec 2026-12-11): pnpm, Rust (+ wasm32-unknown-unknown + wasm-pack), and Go.
+    // Multi-language toolchains (Bloque 2, spec 2026-12-11): pytest, pnpm, Rust (+ wasm32-unknown-unknown + wasm-pack), and Go.
     // Installed under /opt/rust and /usr/local/go (both in SYSTEM_TOP_LEVEL, never synced to Postgres/R2).
+    .runCmd("pip install --no-cache-dir pytest==8.3.4", { user: "root" })
     .runCmd("npm install -g pnpm --no-audit --no-fund", { user: "root" })
     .runCmd(
-      "export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo && mkdir -p /opt/rust && curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path && /opt/rust/cargo/bin/rustup target add wasm32-unknown-unknown && curl -fsSL https://rustwasm.github.io/wasm-pack/installer/init.sh | CARGO_HOME=/opt/rust/cargo sh && chmod -R a+rX /opt/rust",
+      "export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo PATH=\"/opt/rust/cargo/bin:$PATH\" && mkdir -p /opt/rust /home/user/.cargo /home/user/go && curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path && /opt/rust/cargo/bin/rustup target add wasm32-unknown-unknown && curl -fsSL https://rustwasm.github.io/wasm-pack/installer/init.sh | sh && /opt/rust/cargo/bin/rustc --version && /opt/rust/cargo/bin/wasm-pack --version && chmod -R a+rX /opt/rust && chown -R user:user /home/user/.cargo /home/user/go",
       { user: "root" },
     )
     .runCmd(
-      "curl -fsSL https://go.dev/dl/go1.23.6.linux-amd64.tar.gz | tar -C /usr/local -xzf - && chmod -R a+rX /usr/local/go",
+      "curl -fsSL https://go.dev/dl/go1.23.6.linux-amd64.tar.gz | tar -C /usr/local -xzf - && /usr/local/go/bin/go version && chmod -R a+rX /usr/local/go",
       { user: "root" },
     );
 }
