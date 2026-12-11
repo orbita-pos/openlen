@@ -15,7 +15,7 @@
 // rutas, y el empaquetador puede darles instancias de módulo distintas.
 
 import { randomBytes } from "node:crypto";
-import type { AppDeProyecto } from "@/lib/projects/types";
+import type { AppDeProyecto, BuildOfProject } from "@/lib/projects/types";
 import { etiquetaDeLienzo } from "./host";
 
 export const CADUCIDAD_MS = 30 * 60 * 1000;
@@ -55,6 +55,8 @@ export interface DocumentoGuardado {
   /** UNA APP WEB (spec local 2026-10-07-apps): con ella, `/api/lienzo/site`
    *  compila sus `.js` y le sirve su catálogo. Ausente = una página. */
   readonly app?: AppDeProyecto | null;
+  /** CARRIL 3 (spec local 2026-12-11): salida estática compilada en E2B (`outDir`). */
+  readonly build?: BuildOfProject | null;
   /** Su `import.meta.env` público (`lib/apps/entorno.ts`). */
   readonly entorno?: Readonly<Record<string, string>>;
   /** Quién más puede enmarcarlo, además del taller: la app del teléfono
@@ -124,6 +126,7 @@ export function guardarDocumento(
     userId: string;
     pagina: string | null;
     app?: AppDeProyecto | null;
+    build?: BuildOfProject | null;
     entorno?: Readonly<Record<string, string>>;
     framedBy?: readonly string[];
     /** A project born as a tool (spec local 2026-11-04-herramientas-hechas-por-len): its canvas serves the bridge. */
@@ -179,6 +182,7 @@ export function proyectoDeEtiqueta(
   projectId: string;
   userId: string;
   app: AppDeProyecto | null;
+  build?: BuildOfProject | null;
   entorno: Readonly<Record<string, string>> | undefined;
   tool: boolean;
 } | null {
@@ -191,7 +195,14 @@ export function proyectoDeEtiqueta(
     if (!elegido || d.creado > elegido.creado) elegido = d;
   }
   return elegido
-    ? { projectId: elegido.projectId, userId: elegido.userId, app: elegido.app ?? null, entorno: elegido.entorno, tool: elegido.tool === true }
+    ? {
+        projectId: elegido.projectId,
+        userId: elegido.userId,
+        app: elegido.app ?? null,
+        ...(elegido.build ? { build: elegido.build } : {}),
+        entorno: elegido.entorno,
+        tool: elegido.tool === true,
+      }
     : null;
 }
 

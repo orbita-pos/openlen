@@ -7,6 +7,7 @@ import { leerDocumento, proyectoDeEtiqueta } from "@/lib/lienzo/almacen";
 import { LIENZO_PARAM, etiquetaDeLienzo, etiquetaDelHost, frameAncestors } from "@/lib/lienzo/host";
 import { PAGE_PERMISSIONS_POLICY } from "@/lib/publish/permissions-policy";
 import { isBlobPointer } from "@/lib/files/blob-pointer";
+import { buildOutputFiles, resolveBuildOutputPath } from "@/lib/projects/build-output";
 import { TOOL_BRIDGE_PATH, toolBridgeScriptResponse } from "@/lib/tools/serve";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -108,6 +109,42 @@ export async function GET(
   if (ruta === TOOL_BRIDGE_PATH) {
     if (!canvas?.tool) return noEncontrado();
     return toolBridgeScriptResponse(req.headers.get("host"));
+  }
+
+  // CARRIL 3 (spec local 2026-12-11): static output re-rooted from `build.outDir` (e.g. "/dist/**") to "/".
+  // Root requests carrying `?__lienzo=<docId>` fall through to the stored document (already built from `outDir/index.html`);
+  // all assets (`/assets/*`, `/*.wasm`, etc.) and clean multi-page routes (`/about`) serve directly from `outDir`
+  // without touching `crates/bundler` or leaking raw source files.
+  if (canvas?.build?.outDir && !(ruta === "/" && url.searchParams.has(LIENZO_PARAM))) {
+    const { listProjectFiles } = await import("@/lib/backend/files");
+    const todos = await listProjectFiles(canvas.projectId).catch(() => null);
+    if (!todos) return noEncontrado();
+    const out = buildOutputFiles(todos, canvas.build.outDir);
+    const hit = resolveBuildOutputPath(out, ruta);
+    if (!hit) return noEncontrado();
+    if (hit.kind === "html") {
+      return new Response(hit.content, {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "content-security-policy": `frame-ancestors ${frameAncestors()}`,
+          "permissions-policy": PAGE_PERMISSIONS_POLICY,
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+    const body = isBlobPointer(hit.content) ? new Uint8Array(await (await import("@/lib/files/blob")).getBlob(hit.content)) : hit.content;
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "content-type": contentTypeFor(hit.path),
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+      },
+    });
   }
 
   // LOS FUENTES (.jsx .tsx .ts, y en una app también .js), antes que la

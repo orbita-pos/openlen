@@ -113,6 +113,9 @@ function baseEnvScript(turn: Readonly<Record<string, string>>): string {
   // missing --require stops every `node`.
   const require = `--require=${PLAYWRIGHT_RESOLVER}`;
   lines.push(`[ -f ${PLAYWRIGHT_RESOLVER} ] && case " $NODE_OPTIONS " in *" ${require} "*) ;; *) export NODE_OPTIONS="\${NODE_OPTIONS:+$NODE_OPTIONS }${require}" ;; esac`);
+  // Multi-language toolchains when present in the template (v6+: /opt/rust, /usr/local/go).
+  lines.push(`[ -d /opt/rust/cargo/bin ] && export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/home/user/.cargo PATH="$PATH:/opt/rust/cargo/bin:/home/user/.cargo/bin"`);
+  lines.push(`[ -d /usr/local/go/bin ] && export GOPATH=/home/user/go GOCACHE=/tmp/go-build PATH="$PATH:/usr/local/go/bin:/home/user/go/bin"`);
   return `${lines.join("\n")}\n`;
 }
 
@@ -181,6 +184,9 @@ export interface SandboxTerminalOptions {
   readonly fresh?: boolean;
   /** Variables of this turn for every command, on top of the platform's (BASE_URL: the draft for the tests). */
   readonly baseEnv?: Readonly<Record<string, string>>;
+  /** Path prefixes (e.g. `["/dist/"]`) that MUST sync back from the box even if `.gitignore` lists them
+   *  (Carril 3 static build outputs served by the canvas and `publishToDir`). */
+  readonly alwaysSyncPrefixes?: () => readonly string[];
 }
 
 type NotSaved = { readonly ruta: string; readonly motivo: "binary" | "too_large" };
@@ -395,9 +401,11 @@ export class SandboxTerminal implements TerminalBackend {
     // A file over the cap is never downloaded into this process (one of gigabytes would take it down): the manifest says its size.
     const isBig = (path: string) => box[path]?.startsWith(BIG_FILE_PREFIX) ?? false;
     // Like git: what the project's .gitignore ignores (or, without one, what a package manager or an
-    // interpreter regenerates) is not the project's, unless it already was.
+    // interpreter regenerates) is not the project's, unless it already was or lives in an active build `outDir`.
     const ignored = ignore().add(this.tree["/.gitignore"] ?? REGENERABLE_DEFAULTS.join("\n"));
-    const regenerable = (path: string) => !(path in this.tree) && ignored.ignores(path.slice(1));
+    const keepPrefixes = this.o.alwaysSyncPrefixes?.() ?? [];
+    const alwaysSynced = (path: string) => keepPrefixes.some((p) => path.startsWith(p));
+    const regenerable = (path: string) => !(path in this.tree) && !alwaysSynced(path) && ignored.ignores(path.slice(1));
     const read = await this.o.handle.read(changes.filter((c) => c.kind !== "deleted" && !isBig(c.path) && !regenerable(c.path)).map((c) => c.path));
     const tree = { ...this.tree };
     const notSaved: NotSaved[] = [];

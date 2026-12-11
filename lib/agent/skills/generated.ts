@@ -17,8 +17,14 @@ import { artifactManuals } from "@/lib/agent/artifact-manuals";
 import { RUTA_GUIA, RUTA_LIBRERIAS } from "@/lib/agent/ficheros/manual";
 import { conEdgeFunctions, guiaParaConvertir, manualSinPartir, partirElManual } from "@/lib/agent/manual-de-la-plataforma";
 import { GUIA_DE_LA_APP } from "@/lib/agent/modo-app";
-import { reactAppSkillFiles } from "@/lib/agent/unified-project";
+import {
+  customWebBuildSkillFiles,
+  pythonDevSkillFiles,
+  reactAppSkillFiles,
+  rustWasmSkillFiles,
+} from "@/lib/agent/unified-project";
 import { functionsEnabledIn } from "@/lib/functions/enabled";
+import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { availableArtifactKinds } from "@/lib/artifacts/capabilities";
 import type { ArtifactKind } from "@/lib/artifacts/types";
@@ -126,4 +132,39 @@ const reactApp: GeneratedSkill = {
   },
 };
 
-export const GENERATED_SKILLS: readonly GeneratedSkill[] = [frontendDesign, convertToApp, reactApp, ...artifactSkills];
+/** MULTI-LANGUAGE (Bloque 2, spec 2026-12-11): on-demand custom web build skill (Vue, Svelte, Astro, Solid, Vite). */
+const customWebBuild: GeneratedSkill = {
+  name: "custom-web-build",
+  description:
+    "How to configure and build Vue, Svelte, SvelteKit (static), Astro, Solid, Preact, or custom Vite web apps into /dist in the E2B sandbox for OpenLen canvas preview and static publishing on *.openlen.app. Load before setting up any non-React web framework.",
+  when: (ctx) => multiLangEnabled(ctx.env) && !ctx.game && !ctx.tool && !ctx.theme,
+  files: () => customWebBuildSkillFiles(),
+};
+
+/** MULTI-LANGUAGE (Bloque 2, spec 2026-12-11): on-demand Rust & WebAssembly skill. */
+const rustWasm: GeneratedSkill = {
+  name: "rust-wasm",
+  description:
+    "How to build and test Rust crates and WebAssembly (wasm-pack --target web) modules in OpenLen's E2B sandbox, either standalone into /dist or hybrid inside HTML/React apps. Load before writing Rust or WASM code.",
+  when: (ctx) => multiLangEnabled(ctx.env) && !ctx.game && !ctx.tool && !ctx.theme,
+  files: () => rustWasmSkillFiles(),
+};
+
+/** MULTI-LANGUAGE (Bloque 2, spec 2026-12-11): on-demand Python & Pyodide skill. */
+const pythonDev: GeneratedSkill = {
+  name: "python-dev",
+  description:
+    "How to write and test Python scripts, CLIs, and exportable APIs in the E2B sandbox, or build browser-hosted Python web apps with Pyodide that publish statically on *.openlen.app. Load before writing Python projects.",
+  when: (ctx) => multiLangEnabled(ctx.env) && !ctx.game && !ctx.tool && !ctx.theme,
+  files: () => pythonDevSkillFiles(),
+};
+
+export const GENERATED_SKILLS: readonly GeneratedSkill[] = [
+  frontendDesign,
+  convertToApp,
+  reactApp,
+  customWebBuild,
+  rustWasm,
+  pythonDev,
+  ...artifactSkills,
+];

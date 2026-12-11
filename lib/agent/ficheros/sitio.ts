@@ -66,7 +66,8 @@ export function resolverRuta(filePath: string): string {
 export function paginaDeRuta(ruta: string): { page: string | null } | null {
   const partes = resolverRuta(ruta).split("/").slice(1);
   if (partes.length === 1 && partes[0] === INDICE) return { page: null };
-  if (partes.length === 2 && partes[1] === INDICE && partes[0]) return { page: partes[0] };
+  // `/dist/index.html` is compiled build output (Carril 3), never a site page slug "dist".
+  if (partes.length === 2 && partes[1] === INDICE && partes[0] && partes[0] !== "dist") return { page: partes[0] };
   return null;
 }
 

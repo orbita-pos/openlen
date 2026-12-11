@@ -247,7 +247,7 @@ openlen.com, www.openlen.com {
 	# cambiar con el mismo nombre (/models/nave.glb).
 	# Y sus imágenes, fuentes y favicon (24/11): lo mismo que da a un dominio propio la ruta /served (FOLDER_CACHE).
 	@carpeta {
-		path *.js *.mjs *.jsx *.tsx *.ts *.css *.json *.webmanifest *.txt *.svg *.md *.glb *.gltf *.bin *.hdr *.opus *.flac *.ogg *.mp3 *.wav *.jpg *.jpeg *.png *.gif *.webp *.ico *.avif *.woff *.woff2
+		path *.js *.mjs *.jsx *.tsx *.ts *.css *.json *.webmanifest *.txt *.svg *.md *.wasm *.glb *.gltf *.bin *.hdr *.opus *.flac *.ogg *.mp3 *.wav *.jpg *.jpeg *.png *.gif *.webp *.ico *.avif *.woff *.woff2
 		not path /assets/* /uploads/* /openlen/figure-*
 		not header_regexp Host ^lienzo-
 		not path /storage/v1/*
@@ -276,6 +276,12 @@ openlen.com, www.openlen.com {
 		not path /storage/v1/*
 	}
 	header @markdown Content-Type "text/markdown; charset=utf-8"
+	@wasm {
+		path *.wasm
+		not header_regexp Host ^lienzo-
+		not path /storage/v1/*
+	}
+	header @wasm Content-Type "application/wasm"
 	# LOS DE UN JUEGO (spec local 2026-11-05-modo-juego-design, §8.6): el tipo de cada uno, a mano, porque la tabla
 	# del sistema de la máquina puede no traerlos y un GLTFLoader o un <audio> esperan el suyo.
 	@glb {

@@ -908,6 +908,7 @@ async function correrTurno(
   // sus herramientas son los suyos (`lib/agent/modo-app.ts`). Se decide UNA vez
   // por turno, con la fila del principio, como todo lo demás que lee el prompt.
   const appDelTurno = project.data?.app ?? null;
+  const buildDelTurno = project.data?.build ?? null;
   // A TOOL (spec local 2026-11-04-herramientas-hechas-por-len, §4.8): an app with the tool posture on top.
   const toolDelTurno = appDelTurno && project.data?.tool && toolsEnabled() ? true : false;
   // A GAME (spec local 2026-11-05-modo-juego-design, §8.4): an app with the game posture. Off, it is the app it is.
@@ -1392,12 +1393,13 @@ async function correrTurno(
       // En una app, las rutas de su carpeta (su código) y los nombres de las
       // variables del dueño. Si no se pueden leer, el turno sigue sin ellos
       // (Len saca la carpeta con la terminal; las variables, del manual).
-      ...(appDelTurno || unifiedProjectEnabled()
+      ...(appDelTurno || buildDelTurno || unifiedProjectEnabled()
         ? {
             ficherosDeLaCarpeta: Object.keys((await deps.projectFiles?.(projectId).catch(() => null)) ?? {}),
-            ...(appDelTurno ? { envVars: await (deps.envVarNames?.(projectId) ?? Promise.resolve(null)).catch(() => null) } : {}),
+            ...(appDelTurno || buildDelTurno ? { envVars: await (deps.envVarNames?.(projectId) ?? Promise.resolve(null)).catch(() => null) } : {}),
           }
         : {}),
+      realTerminal,
     },
     // La pagina ACTIVA: los rasgos del documento (tokens, modo, fuentes)
     // describen el que se va a editar, no siempre la Home.
@@ -1648,6 +1650,7 @@ async function correrTurno(
   const argsDelTurno = {
     mode,
     app: appDelTurno,
+    ...(buildDelTurno ? { build: buildDelTurno } : {}),
     tool: toolDelTurno,
     game: gameDelTurno,
     ...(themeDelTurno ? { theme: true as const } : {}),
@@ -1853,6 +1856,7 @@ async function correrTurno(
     ...(isUnattendedTurn(opts) ? { unattended: true as const } : {}),
     mode,
     app: appDelTurno,
+    ...(buildDelTurno ? { build: buildDelTurno } : {}),
     tool: toolDelTurno,
     game: gameDelTurno,
     ...(themeDelTurno ? { theme: true as const } : {}),

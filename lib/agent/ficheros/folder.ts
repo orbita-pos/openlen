@@ -124,6 +124,10 @@ export function classifyFolderPath(path: string): FolderPathClass {
   }
   // Before the pages: /.artifacts/index.html is an artifact's file, never a page called ".artifacts".
   if (segments[0] === ARTIFACTS_ROOT) return { ok: true, kind: "artifact" };
+  // Build output root `/dist/index.html` (Carril 3): always a folder file, never a site page called "dist".
+  if (segments[0] === "dist" && segments.length === 2 && segments[1] === "index.html") {
+    return { ok: true, kind: "file" };
+  }
   if (PAGE_PATH.test(path)) {
     return { ok: false, reason: `${path} is a page: pages are /index.html and /<slug>/index.html.` };
   }

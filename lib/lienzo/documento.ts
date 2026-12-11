@@ -18,7 +18,8 @@ import { injectLogoIntoHtml } from "@/lib/branding/inject-logo";
 import { withCheckoutEscape } from "./checkout-escape";
 import { shopifyEnabledIn } from "@/lib/shopify/enabled";
 import { sealRelease } from "@/lib/html-engine";
-import type { AppDeProyecto, ProjectData } from "@/lib/projects/types";
+import type { AppDeProyecto, BuildOfProject, ProjectData } from "@/lib/projects/types";
+import { buildOutputFiles } from "@/lib/projects/build-output";
 import { bakeModulesForPreviewHtml } from "@/lib/publish/preview-bake";
 import { isCompileInputPath, isPublishableFolderPath } from "@/lib/agent/ficheros/folder";
 import { entradaServida, ficherosDeLaApp, servirFuenteDePagina } from "@/lib/apps/servir";
@@ -38,6 +39,8 @@ export interface ContextoDeVista {
   /** UNA APP WEB (spec local 2026-10-07-apps): su entrada se sirve empaquetada
    *  (plan 02) y sus fuentes, compilados. Ausente = una página. */
   app?: AppDeProyecto | null;
+  /** CARRIL 3 (spec local 2026-12-11): salida estática compilada (`outDir`, p. ej. "/dist"). */
+  build?: BuildOfProject | null;
   /** Lo que vale `import.meta.env` en la app: sólo valores públicos
    *  (`lib/apps/entorno.ts`). */
   entorno?: Readonly<Record<string, string>>;
@@ -75,7 +78,11 @@ export async function carpetaServida(
   files: Readonly<Record<string, string>>,
   app: AppDeProyecto | null,
   entorno?: Readonly<Record<string, string>>,
+  build?: BuildOfProject | null,
 ): Promise<{ files: Record<string, string>; sourceMaps: Record<string, string> }> {
+  if (build?.outDir) {
+    return { files: buildOutputFiles(files, build.outDir).files, sourceMaps: {} };
+  }
   if (!app) {
     const out: Record<string, string> = {};
     // `/.env` entra a compilar (`import.meta.env`) pero no se sirve, como en Vite.
@@ -96,7 +103,7 @@ export async function carpetaServida(
  *  vista no trae ficheros: así quien mide una página sin carpeta llama igual
  *  que siempre. Una app trae siempre algo: su entrada, el paquete. */
 export async function carpetaDeLaVista(
-  vista: Pick<ContextoDeVista, "files" | "pagina" | "app" | "entorno" | "pantalla"> | null | undefined,
+  vista: Pick<ContextoDeVista, "files" | "pagina" | "app" | "build" | "entorno" | "pantalla"> | null | undefined,
 ): Promise<
   | {
       files: Readonly<Record<string, string>>;
@@ -109,18 +116,19 @@ export async function carpetaDeLaVista(
   | undefined
 > {
   const app = vista?.app ?? null;
+  const build = vista?.build ?? null;
   const files = vista?.files ?? {};
   // Una página con sólo `/.env` (que se compila pero no se sirve) no tiene
   // carpeta que servir: se mide como siempre, sin ella.
-  if (!vista || (!app && !Object.keys(files).some(isPublishableFolderPath))) return undefined;
-  const servida = await carpetaServida(files, app, vista.entorno);
+  if (!vista || (!app && !build?.outDir && !Object.keys(files).some(isPublishableFolderPath))) return undefined;
+  const servida = await carpetaServida(files, app, vista.entorno, build);
   return {
     files: servida.files,
     ...(Object.keys(servida.sourceMaps).length > 0 ? { sourceMaps: servida.sourceMaps } : {}),
     pagina: vista.pagina,
     // UNA APP: la pantalla pedida, y esperar a que pida sus datos (H12).
-    ...(app && vista.pantalla ? { hash: vista.pantalla } : {}),
-    ...(app ? { esperarALaRed: true } : {}),
+    ...((app || build?.outDir) && vista.pantalla ? { hash: vista.pantalla } : {}),
+    ...(app || build?.outDir ? { esperarALaRed: true } : {}),
   };
 }
 
@@ -157,7 +165,7 @@ export function documentoDeVista(html: string, ctx: ContextoDeVista): string {
 export interface FilaDeProyecto {
   title?: string | null;
   subdomain?: string | null;
-  data?: { settings?: ProjectData["settings"]; app?: AppDeProyecto | null } | null;
+  data?: { settings?: ProjectData["settings"]; app?: AppDeProyecto | null; build?: BuildOfProject | null } | null;
 }
 
 /**
@@ -191,6 +199,7 @@ export function vistaParaMedir(
     settings: fila.data?.settings,
     logoUrl: null,
     app: fila.data?.app ?? null,
+    ...(fila.data?.build ? { build: fila.data.build } : {}),
   };
 }
 

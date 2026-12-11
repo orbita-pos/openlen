@@ -60,5 +60,16 @@ export function defineTemplate(Template: () => TemplateBuilderLike, filesDir: st
     .runCmd(
       `mkdir -p ${PLAYWRIGHT_DIR} && cd ${PLAYWRIGHT_DIR} && npm init -y >/dev/null && npm i @playwright/test@${PLAYWRIGHT_VERSION} --no-audit --no-fund && PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS} npx playwright install --with-deps chromium && chmod -R a+rX ${PLAYWRIGHT_DIR} ${PLAYWRIGHT_BROWSERS}`,
       { user: "root" },
+    )
+    // Multi-language toolchains (Bloque 2, spec 2026-12-11): pnpm, Rust (+ wasm32-unknown-unknown + wasm-pack), and Go.
+    // Installed under /opt/rust and /usr/local/go (both in SYSTEM_TOP_LEVEL, never synced to Postgres/R2).
+    .runCmd("npm install -g pnpm --no-audit --no-fund", { user: "root" })
+    .runCmd(
+      "export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo && mkdir -p /opt/rust && curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path && /opt/rust/cargo/bin/rustup target add wasm32-unknown-unknown && curl -fsSL https://rustwasm.github.io/wasm-pack/installer/init.sh | CARGO_HOME=/opt/rust/cargo sh && chmod -R a+rX /opt/rust",
+      { user: "root" },
+    )
+    .runCmd(
+      "curl -fsSL https://go.dev/dl/go1.23.6.linux-amd64.tar.gz | tar -C /usr/local -xzf - && chmod -R a+rX /usr/local/go",
+      { user: "root" },
     );
 }

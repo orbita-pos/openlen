@@ -152,7 +152,7 @@ import { chatALaVista, useChatSinVer } from "@/components/workspace-v2/chat/use-
 import { setChatLayout, useChatLayout } from "@/components/workspace-v2/chat/use-chat-version";
 import { cambiosEnVivo } from "@/lib/workspace-v2/cambios-en-vivo";
 import { abrirEnElCodigo } from "@/lib/workspace-v2/abrir-fichero";
-import type { AppDeProyecto, SitePage } from "@/lib/projects/types";
+import type { AppDeProyecto, BuildOfProject, SitePage } from "@/lib/projects/types";
 import { PUBLISHED_BASE_HOST } from "@/lib/publish/base-host";
 import { AddressBar } from "@/components/workspace-v2/address-bar";
 import { abrirDesdeElTaller } from "@/components/workspace-v2/abrir-fuera";
@@ -229,6 +229,8 @@ interface LoadedProject {
    *  (una app que nace, una página que se convierte) y con su Deshacer: lo trae
    *  el refetch de `onChatChange`. */
   app: AppDeProyecto | null;
+  /** CARRIL 3 (`data.build`, spec local 2026-12-11): build externo en caja E2B o proyecto de código. */
+  build: BuildOfProject | null;
   /** A TOOL being built (`data.tool`, spec local 2026-11-04-herramientas-hechas-por-len): installed, not published. */
   tool: boolean;
   /** A GAME (`data.game`, spec local 2026-11-05-modo-juego-design): an app whose preview lens is called «Juego». */
@@ -1407,6 +1409,7 @@ function NewV2Inner() {
                 degradations?: Degradation[];
                 degradationsDismissed?: boolean;
                 app?: AppDeProyecto;
+                build?: BuildOfProject;
                 tool?: { bornAt: string };
                 game?: { bornAt: string };
                 theme?: { bornAt: string };
@@ -1480,6 +1483,7 @@ function NewV2Inner() {
         degradations: p.data?.degradations,
         degradationsDismissed: p.data?.degradationsDismissed,
         app: p.data?.app ?? null,
+        build: p.data?.build ?? null,
         tool: !!p.data?.tool,
         game: !!p.data?.game,
         theme: !!p.data?.theme,
@@ -1610,6 +1614,11 @@ function NewV2Inner() {
   // ni elegir un elemento para el chat; se cambia hablando con Len o en la
   // lente Código.
   const esApp = !!loadedProject?.app;
+  const esBuild = !!loadedProject?.build;
+  // Code-first projects (Carril 2 React app OR Carril 3 multi-language/custom build):
+  // Code lens first, no inline Content editing, no auto-translations, with Environment Variables.
+  // React fiber Design Mode and Desktop Apps remain Carril 2 (`esApp`) only.
+  const esCodigo = esApp || esBuild;
   // A game is an app with `data.game`; with games off (OPENLEN_GAMES=0) it reads as an app.
   const esJuego = esApp && juegosDisponibles && !!loadedProject?.game;
   // AN APP BEING BORN: the first turn of a project that is (or was just asked to
@@ -1617,7 +1626,7 @@ function NewV2Inner() {
   // canvas shows Len's workshop instead of the skeleton's blank «App» page.
   // A theme is born with no app: its canvas is the preview page, and there is no workshop for it (naceComo "theme").
   const nacePorApp = naceComo !== "pagina" && naceComo !== "theme";
-  const appBirth = useAppBirth(latestTurn, esApp || nacePorApp);
+  const appBirth = useAppBirth(latestTurn, esCodigo || nacePorApp);
   // LO QUE ENSEÑA EL CENTRO, como Claude con un artefacto (21/10): la conversación ocupa el medio mientras no hay
   // nada que ver; una pieza (presentación, dashboard, imagen, video, voz) se abre ahí si el proyecto no tiene
   // página; con página o app, el lienzo de siempre. La lista de piezas se lee UNA vez y la comparten la campana,
@@ -1634,7 +1643,7 @@ function NewV2Inner() {
   // `loading` vuelve a false y cuenta como ninguna).
   const centro = centerContent({
     hasPage: loadedProject ? activeDoc.trim() !== "" || Object.keys(loadedProject.pages ?? {}).length > 0 : null,
-    isApp: esApp || nacePorApp,
+    isApp: esCodigo || nacePorApp,
     deliverables:
       artifactsOn && artifacts.enabled === null && artifacts.loading ? null : artifactsOn && artifacts.enabled ? artifacts.items.length : 0,
   });
@@ -1713,7 +1722,7 @@ function NewV2Inner() {
     [loadedProject, t, toast],
   );
   // LAS VARIABLES DE ENTORNO (spec local 2026-10-10): sólo en una app.
-  const abrirVariables = esApp && loadedProject ? () => setEnvVarsOpen(true) : undefined;
+  const abrirVariables = esCodigo && loadedProject ? () => setEnvVarsOpen(true) : undefined;
   // El chat del equipo: las menciones del chat sin ver, un punto en su icono del
   // carril; con el chat a la vista, 0 (abrirlo las ve).
   const chatSinVer = useChatSinVer(
@@ -1748,7 +1757,7 @@ function NewV2Inner() {
   }, [loadedProject?.id, chatParam, chatLayout]);
   const editingActive =
     inspectMode &&
-    !esApp &&
+    !esCodigo &&
     !soloLector &&
     entryMode === "editing" &&
     !!loadedProject &&
@@ -1762,15 +1771,15 @@ function NewV2Inner() {
   // the Edit toggle: dragging a file over the page (or pasting an image) is
   // unambiguous intent, and the iframe script is visually silent when idle.
   const dropEnabled =
-    entryMode === "editing" && !!loadedProject && !sectionSelectMode && !esApp && !soloLector;
+    entryMode === "editing" && !!loadedProject && !sectionSelectMode && !esCodigo && !soloLector;
   // Si el proyecto PASA a ser una app con el lápiz encendido (nace o se
   // convierte en este mismo turno), se apaga: el inspector no tiene nada que
   // inspeccionar en una app.
   useEffect(() => {
-    if (!esApp) return;
+    if (!esCodigo) return;
     setInspectMode(false);
     setSectionSelectMode(false);
-  }, [esApp]);
+  }, [esCodigo]);
 
   // Compute which sidebar tabs are locked based on the entry mode + the
   // loaded project's shape. In an entry flow, only the relevant tab is
@@ -3697,7 +3706,7 @@ function NewV2Inner() {
           arriba. La barra habla sólo del proyecto. */}
       {!pantallaDeInicio && (
       <TopBar
-        esApp={esApp}
+        esApp={esCodigo}
         // Poner la app en el escritorio: de su dueño (spec local 2026-11-26-apps-en-el-escritorio, §6). Con el interruptor
         // apagado la ruta contesta 404 y el menú no ofrece nada.
         desktopApps={esApp && loadedProject?.rol === "dueno"}
@@ -3877,9 +3886,9 @@ function NewV2Inner() {
           currentProjectId={loadedProject?.id ?? null}
           onRestoreApplied={applyRestoredVersion}
           onPrepareSnapshot={flushPendingSave}
-          sectionSelectMode={esApp ? mentionPick : sectionSelectMode}
-          onToggleSectionSelect={esApp ? (designAvailable ? (active) => setMentionPick(active) : undefined) : (active) => setSectionSelectMode(active)}
-          esApp={esApp}
+          sectionSelectMode={esCodigo ? mentionPick : sectionSelectMode}
+          onToggleSectionSelect={esCodigo ? (designAvailable ? (active) => setMentionPick(active) : undefined) : (active) => setSectionSelectMode(active)}
+          esApp={esCodigo}
           esJuego={esJuego}
           incomingMention={incomingMention}
           onIncomingMentionConsumed={() => setIncomingMention(null)}
@@ -4120,7 +4129,7 @@ function NewV2Inner() {
                     onSwitch={switchSitePage}
                     onCreate={createSitePage}
                     onDelete={deleteSitePage}
-                    esApp={esApp}
+                    esApp={esCodigo}
                     esJuego={esJuego}
                   />
                 }
@@ -4153,14 +4162,14 @@ function NewV2Inner() {
                 editingActive={editingActive}
                 soloLectura={soloLector}
                 inspectMode={inspectMode}
-                onToggleInspect={esApp ? undefined : toggleInspect}
+                onToggleInspect={esCodigo ? undefined : toggleInspect}
                 designMode={designMode}
                 designPick={mentionPick}
                 onToggleDesign={designAvailable ? () => setDesignMode((v) => !v) : undefined}
                 // EL PANEL EMPUJA EL LIENZO (11/10): flotando encima tapaba la derecha de
                 // la app, y lo que quedaba debajo —un botón, un menú— no se podía elegir.
                 reservaDerecha={designMode ? DESIGN_PANEL_WIDTH : 0}
-                esApp={esApp}
+                esApp={esCodigo}
                 esJuego={esJuego}
                 usesTestData={hasDatabase}
                 insertRequest={insertRequest}
@@ -4544,7 +4553,7 @@ function NewV2Inner() {
           onSalir={() => router.push("/new?view=projects")}
         />
       )}
-      {loadedProject && esApp && (
+      {loadedProject && esCodigo && (
         <EnvVarsDialog
           key={`env-${loadedProject.id}`}
           projectId={loadedProject.id}
@@ -4570,7 +4579,7 @@ function NewV2Inner() {
           projectId={loadedProject.id}
           projectSubdomain={loadedProject.subdomain}
           projectTitle={loadedProject.title}
-          esApp={esApp}
+          esApp={esCodigo}
           onAutoPublished={(sub) => {
             // Reflect the silent first-publish in the workspace state so
             // the TopBar Live pill + Deploy dropdown stop saying "not
@@ -4635,7 +4644,7 @@ function NewV2Inner() {
             publishedAt: loadedProject.publishedAt,
             hasUnpublishedChanges: loadedProject.hasUnpublishedChanges,
             languages: loadedProject.settings?.languages,
-            esApp,
+            esApp: esCodigo,
             // ⚰️ Aquí se avisaba de bandas presentes con su módulo APAGADO,
             // porque publicar las recortaba en silencio. Ya no hay módulos que
             // apagar: lo que queda de esas secciones lo conserva
@@ -4645,7 +4654,7 @@ function NewV2Inner() {
             if (newSubdomain) {
               playReward(); // celebrate a real publish (not unpublish)
               toast.success(t("toast.publishedTitle"), {
-                description: t(esApp ? "toast.publishedBodyApp" : "toast.publishedBody", { subdomain: newSubdomain, host: PUBLISHED_BASE_HOST }),
+                description: t(esCodigo ? "toast.publishedBodyApp" : "toast.publishedBody", { subdomain: newSubdomain, host: PUBLISHED_BASE_HOST }),
                 action: {
                   label: t("toast.openSite"),
                   // De `base-host`, como el texto de al lado. Estaba cableado
@@ -4656,7 +4665,7 @@ function NewV2Inner() {
                 },
               });
             } else {
-              toast.info(t(esApp ? "toast.unpublishedTitleApp" : "toast.unpublishedTitle"), {
+              toast.info(t(esCodigo ? "toast.unpublishedTitleApp" : "toast.unpublishedTitle"), {
                 description: t("toast.unpublishedBody"),
               });
             }

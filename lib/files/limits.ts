@@ -13,4 +13,18 @@ export const LARGE_GIT_OBJECT_BYTES = 512 * 1024;
 
 /** What comes back from the box only if the project's own .gitignore doesn't say otherwise: what a
  *  package manager or an interpreter regenerates. Git ignores it; here it never leaves the box. */
-export const REGENERABLE_DEFAULTS: readonly string[] = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".cache/"];
+export const REGENERABLE_DEFAULTS: readonly string[] = [
+  "node_modules/",
+  ".venv/",
+  "venv/",
+  "__pycache__/",
+  ".cache/",
+  "target/",
+  ".svelte-kit/",
+  ".astro/",
+  ".nuxt/",
+  ".next/",
+  ".vite/",
+  ".parcel-cache/",
+  ".turbo/",
+];

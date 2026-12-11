@@ -48,6 +48,7 @@ import { chargeCredits } from "@/lib/credits";
 import type { LedgerUse } from "@/lib/credit-ledger";
 import { deshacerSobreLoActual, ultimaEscrituraDeLen } from "@/lib/agent/deshacer-lo-de-len";
 import { pantallaDe, vistaConCarpeta, vistaParaMedir, type ContextoDeVista } from "@/lib/lienzo/documento";
+import { buildOutputFiles, formatReservedCollisionError } from "@/lib/projects/build-output";
 import { newBrowserTabHolder, validarPasos, type BrowserTabHolder, type PasoDeUso } from "@/lib/agent/pasos-de-uso";
 import type { SignedInAs } from "@/lib/agent/usar-pagina";
 import type { DataChangesPreview } from "@/lib/backend/data-changes-types";
@@ -77,7 +78,8 @@ import {
   type SettingsPatchBody,
   type SettingsPatchOutcome,
 } from "@/lib/projects/settings-patch";
-import type { AppDeProyecto, ProjectData } from "@/lib/projects/types";
+import type { AppDeProyecto, BuildOfProject, ProjectData } from "@/lib/projects/types";
+import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { CONVERTIR_EN_APP, toolConvertirEnApp } from "@/lib/agent/convertir-en-app";
 import type { ResultadoDeDeshacer } from "@/lib/projects/deshacer-turno";
@@ -1282,6 +1284,9 @@ export interface AgentSession {
    *  devuelve Read, las guardas de la escritura y las herramientas que en una
    *  app hacen otra cosa (deshacer, publicar). */
   app?: AppDeProyecto | null;
+  /** CARRIL 3 (Bloque 2, spec local 2026-12-11): `project.data.build` al empezar
+   *  o activar durante el turno. Mutuamente excluyente con `app`. */
+  build?: BuildOfProject | null;
   /** A TOOL (spec local 2026-11-04-herramientas-hechas-por-len, §4.8): `publish` installs, and the eyes can open
    *  the installed version. Absent = not a tool. */
   tool?: boolean;
@@ -1836,11 +1841,14 @@ export function summarizeProjectState(
     email?: EmailStateForLen | null;
     /** SHOPIFY (spec local 2026-10-22-shopify-storefront, §6.7): the connected store. Absent ⇒ none or Shopify off. */
     shopify?: ShopifyStateForLen | null;
+    /** CARRIL 3 (Bloque 2): whether this session has the real E2B sandbox terminal (true) or the limited fallback (false). */
+    realTerminal?: boolean;
   },
   /** La página que el dueño tiene abierta en el editor; `null` es la Home. */
   page: string | null = null,
 ): Record<string, unknown> {
   const app = row.data.app ?? null;
+  const build = row.data.build ?? null;
   const modulos = {} as Record<AgentModule, boolean>;
   for (const m of AGENT_MODULES) {
     modulos[m] = row.data.settings?.[MODULE_SETTINGS_KEY[m]]?.enabled === true;
@@ -1882,7 +1890,7 @@ export function summarizeProjectState(
     // 2026-10-07-apps). Sin la memoria (LEN.md y sus notas, plans/len-md) ni
     // /ajustes, que no son de la app y la memoria ya va en el contexto.
     ficheros:
-      app || (unifiedProjectEnabled() && (row.ficherosDeLaCarpeta?.length ?? 0) > 0)
+      app || build || (unifiedProjectEnabled() && (row.ficherosDeLaCarpeta?.length ?? 0) > 0)
         ? [
             ...new Set([
               ...ficherosDelSitio(row.data),
@@ -1896,21 +1904,41 @@ export function summarizeProjectState(
       ? {
           project_mode: app
             ? "react"
-            : (row.data.html ?? "").trim() === "" && Object.keys(row.data.pages ?? {}).length === 0
-              ? "blank"
-              : "html",
+            : build
+              ? build.outDir
+                ? "build"
+                : "code"
+              : (row.data.html ?? "").trim() === "" && Object.keys(row.data.pages ?? {}).length === 0
+                ? "blank"
+                : "html",
         }
       : {}),
+    ...(multiLangEnabled() && row.realTerminal !== undefined ? { real_terminal: row.realTerminal } : {}),
     // La que el dueño tiene abierta en el editor, como el «fichero abierto en
     // el IDE» de Claude Code: puede que la petición sea sobre ésa, o no. En
     // una app el lienzo enseña la app entera: no hay página abierta que decir.
-    ...(app ? { app: { entrada: app.entrada, catalogo: app.catalogo } } : { abierta_en_el_editor: rutaDePagina(page) }),
+    ...(app
+      ? { app: { entrada: app.entrada, catalogo: app.catalogo } }
+      : build
+        ? {
+            build: {
+              outDir: build.outDir,
+              ...(build.command ? { command: build.command } : {}),
+              ...(build.stack ? { stack: build.stack } : {}),
+              has_dist_index: Boolean(
+                build.outDir &&
+                  (row.ficherosDeLaCarpeta?.includes(`${build.outDir.replace(/\/+$/, "")}/index.html`) ||
+                    Object.hasOwn(row.data.pages ?? {}, build.outDir.replace(/^\/+|\/+$/g, ""))),
+              ),
+            },
+          }
+        : { abierta_en_el_editor: rutaDePagina(page) }),
     modulos,
     // Lo que la página pone en `createClient(url, key)` (THE BACKEND, en el
     // manual). Con los nombres que tienen en Supabase.
     ...(row.supabase ? { supabase: { project_url: row.supabase.url, publishable_key: row.supabase.publishableKey } } : {}),
     // Las del dueño, por su NOMBRE (`import.meta.env.VITE_X`), y dónde valen.
-    ...(app && row.envVars && Object.keys(row.envVars).length > 0 ? { env_vars: row.envVars } : {}),
+    ...((app || build) && row.envVars && Object.keys(row.envVars).length > 0 ? { env_vars: row.envVars } : {}),
     // Las funciones, con los nombres de Supabase (como `supabase functions list`),
     // y los NOMBRES de sus secretos por entorno (nunca un valor).
     ...(row.edgeFunctions &&
@@ -2358,7 +2386,23 @@ async function toolMirarPagina(
   // Len 2.0: el fichero que se le dice, o la página que el dueño tiene abierta.
   const pedida = paginaPedida(session, row.data, args.file_path, { preferirLoEscrito: false });
   if (!pedida.ok) return { response: { ok: false, error: pedida.error } };
-  const html = activeHtml(row.data, pedida.page) ?? "";
+  let html = activeHtml(row.data, pedida.page) ?? "";
+  if (row.data.build) {
+    if (!row.data.build.outDir) {
+      return { response: { ok: false, error: "This is a code project without static web output (outDir is empty): test it with bash instead of view_page." } };
+    }
+    const buildFiles = deps.projectFiles ? await deps.projectFiles(session.projectId).catch(() => ({})) : {};
+    const out = buildOutputFiles(buildFiles ?? {}, row.data.build.outDir, row.data.pages);
+    if (out.html === null) {
+      return {
+        response: {
+          ok: false,
+          error: `No built web output in ${row.data.build.outDir}/index.html yet: run ${row.data.build.command ?? "the build command"} first.`,
+        },
+      };
+    }
+    html = out.html;
+  }
   if (!html) {
     return { response: { ok: false, error: "this page doesn't have a document to look at yet" } };
   }
@@ -2575,7 +2619,23 @@ async function toolUsarPagina(
   // abierta.
   const pedida = paginaPedida(session, row.data, args.file_path, { preferirLoEscrito: true });
   if (!pedida.ok) return { response: { ok: false, error: pedida.error } };
-  const html = activeHtml(row.data, pedida.page) ?? "";
+  let html = activeHtml(row.data, pedida.page) ?? "";
+  if (row.data.build) {
+    if (!row.data.build.outDir) {
+      return { response: { ok: false, error: "This is a code project without static web output (outDir is empty): test it with bash instead of use_page." } };
+    }
+    const buildFiles = deps.projectFiles ? await deps.projectFiles(session.projectId).catch(() => ({})) : {};
+    const out = buildOutputFiles(buildFiles ?? {}, row.data.build.outDir, row.data.pages);
+    if (out.html === null) {
+      return {
+        response: {
+          ok: false,
+          error: `No built web output in ${row.data.build.outDir}/index.html yet: run ${row.data.build.command ?? "the build command"} first.`,
+        },
+      };
+    }
+    html = out.html;
+  }
   if (!html) return { response: { ok: false, error: "this page doesn't have a document to use yet" } };
 
   // Entrar como un usuario de la página, como Lovable: con uno solo, ése; con
@@ -3080,6 +3140,36 @@ async function toolPublicar(
             ...errores.map(textoDeDiagnostico),
             ...cascaron.map((d) => `${d.ruta} — ${d.mensaje}`),
           ].join("\n")}`,
+        },
+      };
+    }
+    if (args.languages !== undefined) {
+      const { languages: _sinIdiomas, ...resto } = args;
+      args = resto;
+    }
+  }
+
+  const build = row.data.build ?? null;
+  if (build) {
+    if (!build.outDir) {
+      return {
+        response: {
+          ok: false,
+          error:
+            "This project has no static web output (outDir is empty): *.openlen.app publishes static web apps. Export or push it to GitHub instead.",
+        },
+      };
+    }
+    const v = deps.projectFiles ? await deps.projectFiles(session.projectId).catch(() => ({})) : {};
+    const out = buildOutputFiles(v ?? {}, build.outDir, row.data.pages);
+    if (out.reservedCollisions.length > 0) {
+      return { response: { ok: false, error: `${formatReservedCollisionError(build.outDir, out.reservedCollisions)} (nothing was published).` } };
+    }
+    if (out.html === null) {
+      return {
+        response: {
+          ok: false,
+          error: `This project has no built static web output in ${build.outDir}/index.html yet: run ${build.command ?? "the build command"} first, or export/push it to GitHub if it is a CLI or server project (nothing was published).`,
         },
       };
     }

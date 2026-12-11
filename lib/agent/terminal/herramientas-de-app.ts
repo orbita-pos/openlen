@@ -80,9 +80,11 @@ function typesOfInstalled(files: Readonly<Record<string, string>>, catalogName: 
 }
 
 export function appToolsFor(
-  session: Pick<AgentSession, "app" | "projectId" | "autor" | "nodeModulesView" | "readOnly">,
+  session: Pick<AgentSession, "app" | "build" | "projectId" | "autor" | "nodeModulesView" | "readOnly">,
   deps: Pick<AgentDeps, "checkApp" | "buildApp" | "testApp" | "entornoDeLaApp" | "projectFiles" | "installPackages" | "saveProjectFile">,
 ): AppTools | undefined {
+  // Carril 3 (`data.build`): let `npm`/`npx`/`tsc`/`eslint`/`vitest` run directly inside the E2B box.
+  if (session.build) return undefined;
   const app = session.app ?? (unifiedProjectEnabled() ? { catalogo: CATALOGO_ACTUAL, entrada: ENTRADA } : null);
   const check = deps.checkApp;
   if (!app || !check) return undefined;

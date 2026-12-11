@@ -13,6 +13,7 @@ import type { ProjectData } from "@/lib/projects/types";
 import { splitPagesForPublish } from "@/lib/projects/site-pages";
 import { injectModelRuntime } from "@/lib/ai-stream/model-runtime";
 import { bakeModulesForPreview } from "@/lib/publish/preview-bake";
+import { buildOutputFiles } from "@/lib/projects/build-output";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,6 +80,11 @@ export async function GET(
       return notFound();
     }
     html = pages[pageSlug].html;
+  } else if (data.build?.outDir) {
+    const { listProjectFiles } = await import("@/lib/backend/files");
+    const files = await listProjectFiles(id).catch(() => ({}));
+    html = buildOutputFiles(files, data.build.outDir, data.pages).html ?? "";
+    if (!html) return notFound();
   } else {
     html = data.html ?? "";
   }

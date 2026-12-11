@@ -27,7 +27,8 @@ export function sandboxConfig(env: Readonly<Record<string, string | undefined>> 
   const cap = Number(env.OPENLEN_SANDBOX_DAILY_USD);
   const dailyUsd = env.OPENLEN_SANDBOX_DAILY_USD !== undefined && Number.isFinite(cap) && cap >= 0 ? cap : DEFAULT_SANDBOX_DAILY_USD;
   const users = (env.OPENLEN_SANDBOX_ONLY_USERS ?? "").split(",").map((u) => u.trim()).filter(Boolean);
-  return { apiKey, template: SANDBOX_TEMPLATE, dailyUsd, onlyUsers: users.length > 0 ? users : null };
+  const template = env.OPENLEN_SANDBOX_TEMPLATE?.trim() || SANDBOX_TEMPLATE;
+  return { apiKey, template, dailyUsd, onlyUsers: users.length > 0 ? users : null };
 }
 
 /** Whether an owner gets the box: on a paid plan (Jesús, 05/11, spec local 2026-11-05-modo-juego-design, §11:

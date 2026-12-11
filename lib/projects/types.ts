@@ -193,12 +193,32 @@ export interface AppDeProyecto {
   entrada: string;
 }
 
+/**
+ * CARRIL 3 — MULTI-LENGUAJE / BUILD EN CAJA E2B (Bloque 2, spec local
+ * docs/superpowers/specs/2026-12-11-multilenguaje-y-build-e2b-design.md):
+ * el proyecto se compila con sus propias herramientas en la caja E2B y publica
+ * la salida estática de `outDir` (p. ej. "/dist") como raíz del sitio.
+ * Mutuamente excluyente con `data.app` (Carril 2, `crates/bundler`).
+ */
+export interface BuildOfProject {
+  /** Carpeta de salida estática dentro del proyecto (p. ej. "/dist", "/build", "/out"),
+   *  o `""` cuando es un proyecto sin salida web (CLI, librería, script, servidor para exportar). */
+  outDir: string;
+  /** Comando de build que produce `outDir` en la caja (p. ej. "npm run build", "wasm-pack build ..."). */
+  command?: string;
+  /** Etiqueta informativa ("svelte" | "vue" | "astro" | "solid" | "preact" | "rust-wasm" | "python" | "rust" | "go" | "custom"). */
+  stack?: string;
+}
+
 export interface ProjectData {
   /** Publish-ready static HTML — the source of truth for the project. */
   html: string;
   /** Presente = el proyecto es una APP WEB, no una página. Ausente en todo lo
    *  anterior al 2026-10-07. */
   app?: AppDeProyecto;
+  /** Presente = el proyecto usa Carril 3 (build propio en E2B o proyecto de código).
+   *  Mutuamente excluyente con `app`. */
+  build?: BuildOfProject;
   /** Present = the project was born as a TOOL (spec local 2026-11-04-herramientas-hechas-por-len, §4.1): an app
    *  that installs into its owner's OpenLen instead of being published. */
   tool?: ToolOfProject;

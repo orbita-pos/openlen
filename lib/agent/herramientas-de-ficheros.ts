@@ -25,9 +25,10 @@ import { preparePage } from "@/lib/page-engine/prepare";
 import { MAX_SITE_PAGES, validatePageSlug, withoutPage } from "@/lib/projects/site-pages";
 import type { ProjectData } from "@/lib/projects/types";
 import { diagnosticosDeLaApp, erroresDeLaApp, problemasDelCascaron, shellEntry } from "@/lib/agent/compila-la-app";
-import { decideAppShapeTransition } from "@/lib/agent/sync-app-shape";
+import { decideAppShapeTransition, decideBuildShapeTransition } from "@/lib/agent/sync-app-shape";
 import { CATALOGO_ACTUAL } from "@/lib/apps/dependencias";
 import { textoDeDiagnostico } from "@/lib/apps/compilador";
+import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
 import { isFunctionsInputPath } from "@/lib/functions/project-files";
 import { typesAndLintAfterWrite } from "@/lib/agent/types-and-lint";
@@ -771,14 +772,43 @@ async function aplicarPlan(
     // UNA APP: la carpeta de antes de la primera escritura del turno, con su lock.
     if (session.app) session.carpetaAlEmpezar ??= withEsmLock(v.folder, v.esmLock);
     const guardado = await guardarEnLaCarpeta(session, deps, v.folder, plan, herramienta, detalle, sinOpIds(data.html ?? ""));
+    // CARRIL 3 AUTO-SYNC (Bloque 2, spec 2026-12-11): when OPENLEN_MULTI_LANG=1, detect external
+    // web bundler configs (vite.config.*, svelte/vue/astro/solid), /dist/index.html, or standalone
+    // code-project manifests and activate/update `data.build` (mutually exclusive with `data.app`).
+    let switchedToBuild = false;
+    if (guardado.response.ok === true && multiLangEnabled()) {
+      const nextFolder = new Map(v.folder);
+      nextFolder.set(plan.ruta, plan.contenido);
+      const buildTransition = decideBuildShapeTransition({ data, folder: nextFolder });
+      if (buildTransition.kind === "activate-build") {
+        const nextBuild = buildTransition.nextBuild;
+        await deps.saveProjectData(session.projectId, session.userId, (actual) => {
+          if (buildTransition.clearApp) {
+            const { app: _removed, ...rest } = actual;
+            void _removed;
+            return { ...rest, build: nextBuild };
+          }
+          return { ...actual, build: nextBuild };
+        });
+        session.build = nextBuild;
+        if (buildTransition.clearApp) session.app = null;
+        switchedToBuild = true;
+      } else if (buildTransition.kind === "update-build") {
+        const nextBuild = buildTransition.nextBuild;
+        await deps.saveProjectData(session.projectId, session.userId, (actual) => ({ ...actual, build: nextBuild }));
+        session.build = nextBuild;
+        switchedToBuild = true;
+      }
+    }
     // Lo que no compila, una vez por herramienta: la terminal lo pide ella
     // misma al acabar el comando entero (`terminal/herramienta.ts`).
     if (herramienta === "bash") return guardado;
-    // NPM ABIERTO: lo que importa y nadie sirve se instala ANTES de compilar.
-    const npm = guardado.appCambiada ? await installPackagesAfterSave(session, deps, (d) => etiquetaDeVersion(session, "npm", d)) : { notes: [] as Diagnostico[] };
+    // NPM ABIERTO: lo que importa y nadie sirve se instala ANTES de compilar (only for Carril 2 React apps).
+    const isReactApp = Boolean(session.app) && !switchedToBuild;
+    const npm = isReactApp && guardado.appCambiada ? await installPackagesAfterSave(session, deps, (d) => etiquetaDeVersion(session, "npm", d)) : { notes: [] as Diagnostico[] };
     const diagnosticos = [
       ...npm.notes,
-      ...(guardado.appCambiada ? await diagnosticosDeLaAppTrasEscribir(session, deps, [plan.ruta]) : []),
+      ...(isReactApp && guardado.appCambiada ? await diagnosticosDeLaAppTrasEscribir(session, deps, [plan.ruta]) : []),
       ...(await diagnosticosDeFuncionesTrasEscribir(session, deps, [plan.ruta])),
     ];
     return { ...guardado, ...conDiagnosticos(diagnosticos) };
@@ -804,7 +834,7 @@ async function aplicarPlan(
   const unified = unifiedProjectEnabled();
   const shapeTransition =
     unified && plan.ruta === "/index.html"
-      ? decideAppShapeTransition({ data, newHtml: plan.contenido, folder: v.folder })
+      ? decideAppShapeTransition({ data, newHtml: plan.contenido, folder: v.folder, multiLang: multiLangEnabled() })
       : null;
   let npmNotesOnActivate: Diagnostico[] = [];
   if (shapeTransition?.kind === "activate-from-html") {

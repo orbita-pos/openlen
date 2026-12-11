@@ -16,11 +16,27 @@ export const SYSTEM_TOP_LEVEL: readonly string[] = [
 /** Visitor data: never in the box (Jesús, 21/10); Len reads it with its tools. */
 export const NEVER_IN_BOX = /^\/\.openlen\/(bandeja|resultados)(\/|$)/;
 
-/** Folders that are never a project's, at any depth: what an install, a clone or Python leaves. */
+/** Folders that are never a project's, at any depth: what an install, a clone or Python leaves.
+ *  Baked into the E2B template's `openlen-manifest` script (changing this list requires a template bump). */
 export const NEVER_SYNCED_ANYWHERE: readonly string[] = ["node_modules", ".git", "__pycache__"];
 
+/** Heavy compiler/framework cache folders (Carril 3, spec 2026-12-11) kept inside the E2B box
+ *  for fast incremental rebuilds and NEVER synced to Postgres/R2 (even on v5 boxes). */
+export const BUILD_CACHE_DIRS: readonly string[] = [
+  "target",
+  ".venv",
+  "venv",
+  ".svelte-kit",
+  ".astro",
+  ".nuxt",
+  ".next",
+  ".vite",
+  ".parcel-cache",
+  ".turbo",
+];
+
 const SYSTEM = new Set(SYSTEM_TOP_LEVEL);
-const ANYWHERE = new Set(NEVER_SYNCED_ANYWHERE);
+const ANYWHERE = new Set([...NEVER_SYNCED_ANYWHERE, ...BUILD_CACHE_DIRS]);
 const PERSONAL_MEMORY = `${HOME_DIR}/.len/`;
 
 function topLevel(path: string): string {

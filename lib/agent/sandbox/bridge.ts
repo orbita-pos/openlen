@@ -112,6 +112,9 @@ export interface BridgeHandlers {
       signal?: AbortSignal,
     ) => Promise<{ stdout: string; stderr: string; exitCode: number; files?: Readonly<Record<string, string | null>> }>;
   };
+  /** Carril 3 (Bloque 2): when true for the current project tree, `npm`/`npx`/`tsc`/`eslint`/`vitest`
+   *  passthrough to the real binaries inside the E2B box instead of OpenLen's React bundler. */
+  readonly isCustomBuild?: (files: Readonly<Record<string, string>>) => boolean;
   /** `stripe …` with the project's key, answered by OpenLen (lib/stripe/cli/real.ts). */
   readonly stripe?: (
     args: readonly string[],
@@ -149,7 +152,8 @@ export async function answerBridgeRequest(
   files: Readonly<Record<string, string>>,
   o: { readonly signal?: AbortSignal; readonly timeLeftMs?: number } = {},
 ): Promise<BridgeAnswer> {
-  const route = routeBoxCommand(req.program, req.args, { isApp: Boolean(handlers.appTools), functionsUrls: handlers.functionsUrls ?? [] });
+  const isApp = Boolean(handlers.appTools) && !(handlers.isCustomBuild?.(files) ?? false);
+  const route = routeBoxCommand(req.program, req.args, { isApp, functionsUrls: handlers.functionsUrls ?? [] });
   switch (route.kind) {
     case "git": {
       if (!handlers.git) return { passthrough: true };

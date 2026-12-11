@@ -52,8 +52,10 @@ import { isBlobPointer } from "@/lib/files/blob-pointer";
 import { SELF_UNREGISTERING_SW, serviceWorkerPaths } from "@/lib/publish/service-worker";
 import type {
   AppDeProyecto,
+  BuildOfProject,
   FormConfig,
 } from "@/lib/projects/types";
+import { buildOutputFiles, formatReservedCollisionError } from "@/lib/projects/build-output";
 import { AppNoCompilaError, compilarCarpeta, usesTailwindDirectives } from "@/lib/apps/compilador";
 import { BUNDLER_DID_NOT_ANSWER, bundleApp } from "@/lib/apps/bundler/bundle-app";
 import { catalogo as catalogoDeApps } from "@/lib/apps/dependencias";
@@ -190,6 +192,10 @@ export interface PublishParams {
    *  publica (`AppNoCompilaError`)— y su entrada se publica EMPAQUETADA, de
    *  producción (`bundleApp`): sin import map, sin precarga y sin catálogo. */
   app?: AppDeProyecto | null;
+  /** CARRIL 3 (spec local docs/superpowers/specs/2026-12-11-multilenguaje-y-build-e2b-design.md):
+   *  publica la salida estática compilada en `build.outDir` (p. ej. "/dist") como raíz `/`,
+   *  sin pasar por `crates/bundler` y sin filtrar ficheros fuente fuera de `outDir`. */
+  build?: BuildOfProject | null;
   /** Su `import.meta.env` público (`lib/apps/entorno.ts`). */
   entorno?: Readonly<Record<string, string>>;
   /** Lo último antes de activar la release, con ella YA escrita (spec local
@@ -929,7 +935,39 @@ export async function publishToDir(
   // La cápsula no se ve afectada: su hash se comprueba en `lib/projects.ts`
   // ANTES de llegar aquí, y sirve para autorizar, no se vuelve a validar contra
   // los bytes que se escriben.
-  const sinMarcadores = stripOpIds(params.html);
+  const build = params.build ?? null;
+  const app = build ? null : (params.app ?? null);
+
+  // CARRIL 3 (Bloque 2, spec 2026-12-11): static output re-rooted from `build.outDir` (e.g. "/dist") to "/".
+  // Validates `outDir/index.html` and reserved Caddy roots BEFORE touching disk or flipping symlinks.
+  let buildOut: ReturnType<typeof buildOutputFiles> | null = null;
+  if (build) {
+    if (!build.outDir) {
+      throw new Error(
+        "publishToDir: this project has no static web output (outDir is empty); export or push it to GitHub instead.",
+      );
+    }
+    const rawFiles: Record<string, string> = Object.fromEntries(
+      (params.files ?? []).map((f) => [f.path, f.content]),
+    );
+    const pagesMap = params.pages?.length
+      ? Object.fromEntries(params.pages.map((p) => [p.slug, { html: p.html }]))
+      : null;
+    buildOut = buildOutputFiles(rawFiles, build.outDir, pagesMap);
+    if (buildOut.reservedCollisions.length > 0) {
+      throw new Error(
+        `publishToDir: ${formatReservedCollisionError(build.outDir, buildOut.reservedCollisions)}`,
+      );
+    }
+    if (buildOut.html === null) {
+      throw new Error(
+        `publishToDir: no built static web output found at ${build.outDir}/index.html — run the build command first, or export/push it to GitHub if it is a CLI or server project.`,
+      );
+    }
+  }
+
+  const rootRawHtml = buildOut ? buildOut.html! : params.html;
+  const sinMarcadores = stripOpIds(rootRawHtml);
 
   // LA PUERTA, no el saneador. Lo que hay en `data.html` ya pasó por SU puerta
   // al entrar: el pegado por `from-html`, el remix por `remixProject`, el
@@ -950,14 +988,16 @@ export async function publishToDir(
   // media app en el subdominio del dueño sería peor que la release de antes,
   // que sigue sirviéndose. El mismo compilador que el lienzo y los ojos de Len
   // (`lib/apps/compilador.ts`): el de una página, aquí; el de una app, dentro
-  // de `bundleApp` (abajo), UNA vez.
-  const app = params.app ?? null;
+  // de `bundleApp` (abajo), UNA vez. En Carril 3 (`build`) la salida ya viene
+  // compilada en `outDir`.
   // Lo publicable y `/.env` (spec local 2026-10-10): el compilador lo lee para
   // `import.meta.env`. NO se escribe: lo que llega al disco pasa otra vez por
   // `publishableFolderFiles` (abajo), que sólo deja la web.
-  const carpetaPublicable: Record<string, string> = Object.fromEntries(
-    (params.files ?? []).filter((f) => isCompileInputPath(f.path)).map((f) => [f.path, f.content]),
-  );
+  const carpetaPublicable: Record<string, string> = build
+    ? {}
+    : Object.fromEntries(
+        (params.files ?? []).filter((f) => isCompileInputPath(f.path)).map((f) => [f.path, f.content]),
+      );
   if (app && !catalogoDeApps(app.catalogo)) {
     throw new Error(`publishToDir: la app pide el catálogo ${app.catalogo}, que no existe`);
   }
@@ -966,7 +1006,7 @@ export async function publishToDir(
       { ruta: app.entrada, linea: null, columna: null, mensaje: "the app's entry module does not exist" },
     ]);
   }
-  const compilada = app
+  const compilada = app || build
     ? null
     : compilarCarpeta({ carpeta: carpetaPublicable, catalogo: null, ...(params.entorno ? { entorno: params.entorno } : {}) });
   if (compilada && compilada.errores.length > 0) throw new AppNoCompilaError(compilada.errores);
@@ -1010,11 +1050,11 @@ export async function publishToDir(
     assistant: params.assistant,
     orders: params.orders,
     chat: params.chat,
-    fuentesDeClases: fuentesDeClasesDeLaCarpeta(params.files ?? []),
+    fuentesDeClases: build ? [] : fuentesDeClasesDeLaCarpeta(params.files ?? []),
     // Sólo una app: sólo en una app inyecta el compilador las hojas como `text/tailwindcss`.
     tailwindStylesheets: app ? tailwindStylesheetsOf(params.files ?? []) : [],
   };
-  const abSpec = !app ? params.abExperiment : undefined;
+  const abSpec = !app && !build ? params.abExperiment : undefined;
   const abTargetPath = abSpec
     ? abSpec.targetPath === "/"
       ? "/"
@@ -1140,8 +1180,9 @@ export async function publishToDir(
   // Multi-page: bake each site page through the same chain, stamp its own
   // canonical, and seal it. A page that carries editor markers fails the
   // whole publish — half a site must never ship silently.
+  // In Carril 3 (`build`), multi-page routes already live inside `build.outDir`.
   const pageDocs: Array<{ slug: string; html: string }> = [];
-  for (const page of params.pages ?? []) {
+  for (const page of build ? [] : (params.pages ?? [])) {
     // Misma cura que el documento raíz: una subpágina llega por las mismas
     // tuberías y puede traer los mismos op-ids.
     const pageSanitized = gateReservedMarker(stripOpIds(page.html));
@@ -1210,9 +1251,13 @@ export async function publishToDir(
   // haga (como `data-slot-path`): ni una prueba, ni una migración, ni una ruta
   // reservada o rara llegan al disco. Si el dueño trae su robots.txt o su
   // llms.txt, gana el suyo, como en Vercel con `public/`.
-  const folder = publishableFolderFiles(
-    app && paquete?.ok ? ficherosDeLaApp(carpetaPublicable, app, paquete.js) : (compilada?.ficheros ?? {}),
-  );
+  const folder = buildOut
+    ? Object.keys(buildOut.files)
+        .sort()
+        .map((p) => ({ path: p.slice(1), content: buildOut!.files[p]! }))
+    : publishableFolderFiles(
+        app && paquete?.ok ? ficherosDeLaApp(carpetaPublicable, app, paquete.js) : (compilada?.ficheros ?? {}),
+      );
   // Invariante 4 también para un .html suelto de la carpeta (spec local 2026-10-28): el marcador del editor nunca
   // llega al disco, como en el documento y las páginas.
   for (const f of folder) {

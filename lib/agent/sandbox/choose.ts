@@ -61,6 +61,8 @@ export interface TurnTerminalOptions {
   readonly network?: () => Promise<BoxNetwork | null>;
   /** This turn's variables for every command of the box (BASE_URL: the draft, for the tests). */
   readonly baseEnv?: () => Promise<Readonly<Record<string, string>>>;
+  /** Path prefixes (e.g. `["/dist/"]`) always synced back from the box even when `.gitignore` lists them. */
+  readonly alwaysSyncPrefixes?: () => readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly driver?: SandboxDriver;
   readonly store?: SandboxStore;
@@ -331,6 +333,7 @@ async function openTheBox(
       logFirstSync: (timings) => log(`[sandbox] first sync project=${session.projectId} ${timings}`),
       fresh: !resumed,
       baseEnv: (await o.baseEnv?.().catch(() => ({}))) ?? {},
+      ...(o.alwaysSyncPrefixes ? { alwaysSyncPrefixes: o.alwaysSyncPrefixes } : {}),
     });
     return new TurnSandbox(inner, { session, turnId, local: o.local, store, template: config.template, handle, startedAt, now, log });
   } catch (e) {

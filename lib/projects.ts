@@ -1088,6 +1088,7 @@ export async function publishProject(
   // UNA vez: las que van dentro del paquete y la huella que apaga «cambios sin
   // publicar» son las mismas.
   const app = project.data?.app ?? null;
+  const build = project.data?.build ?? null;
   const ownProductionEnv = app ? await envVarsFor(params.projectId, "production") : {};
   const projectFiles = branchFolder ?? (await listProjectFiles(params.projectId));
 
@@ -1180,7 +1181,7 @@ export async function publishProject(
       userId: params.userId,
       currentLogoUrl: project.logoUrl,
       html,
-      isApp: app !== null,
+      isApp: app !== null || build !== null,
     });
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -1255,6 +1256,7 @@ export async function publishProject(
       pages: toLive ? publicPages.map((p) => ({ ...p, html: toLive(p.html) })) : publicPages,
       files: Object.entries(projectFiles).map(([path, content]) => ({ path, content: toLive ? toLive(content) : content })),
       app,
+      ...(build ? { build } : {}),
       ...(entornoDeLaApp ? { entorno: entornoDeLaApp } : {}),
       // LOS DATOS (spec local 2026-10-09): con la release ya escrita y antes de
       // activarla, las migraciones del borrador a producción. Y DESPUÉS, las
@@ -1273,14 +1275,14 @@ export async function publishProject(
       // `targets` ya viene filtrado (códigos válidos, sin el idioma de origen),
       // así que es exactamente «lo que debería salir». Comparar contra ESTO es
       // lo que permite decirle al dueño qué idioma se cayó.
-      localesPedidos: app ? [] : targets,
+      localesPedidos: app || build ? [] : targets,
       // Variant B takes the same pre-bake steps as control above: the head pass and Stripe's live ids (review item 16).
       ...(params.abExperiment
         ? { abExperiment: await prebakeVariantB(params.abExperiment, { title: project.title, baseUrl: `https://${v.value}.${publishBaseHost()}`, toLive }) }
         : {}),
       ...(params.protectReleaseShas?.length ? { protectReleaseShas: params.protectReleaseShas } : {}),
       buildLocaleDocs:
-        !app && targets.length > 0
+        !app && !build && targets.length > 0
           ? (finalHtml) =>
               localizeForPublish({
                 projectId: params.projectId,

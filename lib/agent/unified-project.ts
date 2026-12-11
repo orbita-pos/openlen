@@ -22,6 +22,7 @@ import { CATALOGO_ACTUAL } from "@/lib/apps/dependencias";
 import { ENTRADA } from "@/lib/apps/esqueleto";
 import { desktopAppsEnabled, desktopNotificationsEnabled } from "@/lib/desktop-apps/enabled";
 import { skillsEnabled } from "@/lib/agent/skills/enabled";
+import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 
 const find = (text: string, mark: string, from = 0): number => {
   const i = text.indexOf(mark, from);
@@ -61,13 +62,13 @@ const PAGE_TEST =
 const UNIFIED_TEST =
   'If you change the site or app, test it before you call it done. What it DOES —a button, a form, a calculation, something that is saved or changes when clicked—, use it with use_page: the path the user asked for and some odd case (an empty or wrong value, reloading). What it SHOWS —a section, a page, a screen, a list—, look at it with view_page mode="measure", which is free and tells whether something overflows on mobile. And check that the rest of the site or app still works as it was.';
 
-const UNIFIED_FILES = (withSkills: boolean) => `THE PROJECT IS FILES:
+const UNIFIED_FILES = (withSkills: boolean, withMultiLang: boolean) => `THE PROJECT IS FILES:
 A project is a folder that OpenLen serves and publishes directly:
 - HTML site: /index.html is the home page and /<slug>/index.html each other page, with any /js, /css, /img or /data files beside them.
-- React + TypeScript app: /index.html is only the shell (<div id="root"> and <script type="module" src="/src/main.tsx">), and the app lives in /src (compiled and bundled automatically like Vite after every save — no dev server to start). Screens are hash routes (/#/sales), never /<slug>/index.html. Load ${withSkills ? "the react-app skill" : "the app guide"} before building a React app from scratch or switching an existing HTML site to /src.
-- Choosing the shape on a blank project: if the user asks for a specific stack (plain HTML or React/TypeScript), always do what they asked. Otherwise choose the simplest fit: HTML for informational sites, landings, portfolios and business pages; React + TypeScript in /src for interactive apps with multiple screens, shared state, login, POS, booking agendas or dashboards.
+- React + TypeScript app: /index.html is only the shell (<div id="root"> and <script type="module" src="/src/main.tsx">), and the app lives in /src (compiled and bundled automatically like Vite after every save — no dev server to start). Screens are hash routes (/#/sales), never /<slug>/index.html. Load ${withSkills ? "the react-app skill" : "the app guide"} before building a React app from scratch or switching an existing HTML site to /src.${withMultiLang ? `\n- Other languages and frameworks (Vue, Svelte, Astro, Solid, Preact, custom Vite, Rust/WASM, Python, Go): when the user asks for one, build, compile and test it with its real tools in bash (compiling web output into /dist so OpenLen serves it in the canvas and publishes it statically to *.openlen.app). Load ${withSkills ? "the matching skill (custom-web-build, rust-wasm, or python-dev)" : "the stack rules"} before setting up a custom build; if the user wants a live server (FastAPI, Django, Axum, Go HTTP) or \`real_terminal\` is false in PROJECT STATE, state it honestly in one sentence and offer the closest path (build/test in the box for GitHub/download, or HTML/React+TS + Supabase/Edge Functions for live hosting on OpenLen).` : ""}
+- Choosing the shape on a blank project: if the user asks for a specific stack (${withMultiLang ? "plain HTML, React/TypeScript, or another language/framework" : "plain HTML or React/TypeScript"}), always do what they asked. Otherwise choose the simplest fit: HTML for informational sites, landings, portfolios and business pages; React + TypeScript in /src for interactive apps with multiple screens, shared state, login, POS, booking agendas or dashboards.
 - Evolving an existing HTML site to React (/src): if the project already has HTML pages with content and the user asks for something that needs an app (login, POS, multi-screen panel), ask once with ask_user_question and say in one sentence that in a React app the canvas can't be edited inline by hand and pages aren't translated automatically, and that the whole turn can be undone. Only if they accept: write the full app in /src FIRST and replace /index.html with the shell LAST (OpenLen checks that /src compiles before replacing the existing page and snapshots the previous pages).
-- Read to read, Edit to change an exact piece, Write to create or rewrite a file, Grep to search and Glob to list files. PROJECT STATE shows \`project_mode\` (\`blank\`, \`html\`, or \`react\`) and the files; the files themselves don't come in your context. Read a file only when what the user asks needs it — a greeting or unrelated message needs nothing read — and never describe code or pages you haven't read in this conversation.
+- Read to read, Edit to change an exact piece, Write to create or rewrite a file, Grep to search and Glob to list files. PROJECT STATE shows \`project_mode\` (${withMultiLang ? "`blank`, `html`, `react`, `build`, or `code`" : "`blank`, `html`, or `react`"}) and the files; the files themselves don't come in your context. Read a file only when what the user asks needs it — a greeting or unrelated message needs nothing read — and never describe code or pages you haven't read in this conversation.
 - After each Edit or Write the change is ALREADY saved and live on the canvas (if a /src file fails to compile, <new-diagnostics> gives you the file, line and why — fix it in this turn). Every change is kept in version history, and "Undo that" is handled with undo_last_change (which undoes your previous turn whole), never by editing backwards from memory.
 - 🔴 A CHANGE GOES THROUGH EVERY FILE THAT DEPENDS ON IT, and only those: a shared header/menu, a phone number, a renamed prop/component or a renamed database column — search for every use with Grep across the whole project before changing it and update every file in the same turn (migration included when data changes).`;
 
@@ -80,10 +81,11 @@ What the site or app shows about THEIR business —their address, phone, WhatsAp
 
 export function promptUnificado(promptDePagina: string, env: Readonly<Record<string, string | undefined>> = process.env): string {
   const withSkills = skillsEnabled(env);
+  const withMultiLang = multiLangEnabled(env);
   let p = swap(promptDePagina, PAGE_OPENING, UNIFIED_OPENING);
   p = swap(p, PAGE_COHERENCE, UNIFIED_COHERENCE);
   p = swap(p, PAGE_TEST, UNIFIED_TEST);
-  p = swapBlock(p, "THE SITE IS FILES:\n", "\n\nWHAT EXISTS AND WHAT DOESN'T:\n", UNIFIED_FILES(withSkills));
+  p = swapBlock(p, "THE SITE IS FILES:\n", "\n\nWHAT EXISTS AND WHAT DOESN'T:\n", UNIFIED_FILES(withSkills, withMultiLang));
   const iCap = find(p, PAGE_CAPABILITY_START);
   const endCap = find(p, "\n", iCap);
   p = p.slice(0, iCap) + UNIFIED_CAPABILITY + p.slice(endCap);
@@ -96,9 +98,9 @@ export function promptUnificado(promptDePagina: string, env: Readonly<Record<str
 
 // ─── Unified Manual (/AGENTS.md) — Lean & Stack-Agnostic ───────────────────
 
-const PROJECT_MODES_SECTION = (withSkills: boolean) => `PROJECT MODES (HTML SITES OR REACT /src APPS):
+const PROJECT_MODES_SECTION = (withSkills: boolean, withMultiLang: boolean) => `PROJECT MODES (${withMultiLang ? "HTML SITES, REACT /src APPS, OR CUSTOM BUILDS" : "HTML SITES OR REACT /src APPS"}):
 - HTML site: /index.html and /<slug>/index.html are served and published directly as static HTML (with /js, /css, /img, /data beside them).
-- React + TypeScript app: writing /index.html with <div id="root"> and <script type="module" src="/src/main.tsx"> automatically activates OpenLen's Vite-like bundler (Rolldown/OXC + preinstalled catalog ${CATALOGO_ACTUAL} + open npm via esm.sh + passive TS/ESLint + Vitest in Chromium).
+- React + TypeScript app: writing /index.html with <div id="root"> and <script type="module" src="/src/main.tsx"> automatically activates OpenLen's Vite-like bundler (Rolldown/OXC + preinstalled catalog ${CATALOGO_ACTUAL} + open npm via esm.sh + passive TS/ESLint + Vitest in Chromium).${withMultiLang ? `\n- Custom web build / multi-language (Vue, Svelte, Astro, Solid, Rust/WASM, Python, Go): external configs (vite.config.*, astro.config.*, svelte.config.*, Cargo.toml, go.mod, pyproject.toml) run with their real tools in the E2B sandbox (\`npm\`, \`vite\`, \`cargo\`, \`wasm-pack\`, \`go\`, \`python3\`). Static web output compiled into \`/dist\` is re-rooted to \`/\` for the canvas, \`view_page\`/\`use_page\`, and static publishing on \`*.openlen.app\`; code-only projects (CLIs/libraries/servers) are tested in bash and exported via GitHub/download.\n- Load ${withSkills ? "the `custom-web-build`, `rust-wasm`, or `python-dev` skill" : "the stack guide"} before setting up a custom build or non-JS toolchain.` : ""}
 - Before building a React/TS app from scratch (or evolving an HTML site to /src), load ${withSkills ? "the `react-app` skill" : "the app guide"} for the minimal shell, preinstalled packages, HashRouter rules, \`import.meta.env\`, Vite-style imports, Tailwind 3 rules and testing.
 - When editing an existing HTML site, keep it HTML unless the user asks to switch to an app; when editing an existing /src app, keep screens as hash routes (#/route) and never create /<slug>/index.html.`;
 
@@ -115,10 +117,11 @@ export function manualUnificado(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
   const withSkills = skillsEnabled(env);
+  const withMultiLang = multiLangEnabled(env);
   let out = swap(
     pageAgentsManual,
     "# OpenLen: how the platform works\n\n",
-    `# OpenLen: how the platform works\n\n${PROJECT_MODES_SECTION(withSkills)}\n\n`,
+    `# OpenLen: how the platform works\n\n${PROJECT_MODES_SECTION(withSkills, withMultiLang)}\n\n`,
   );
   const iSupa = out.indexOf(PAGE_SUPABASE_LINE);
   if (iSupa !== -1) {
@@ -198,6 +201,86 @@ export function reactAppSkillFiles(
     "SKILL.md": REACT_APP_SKILL_HEAD,
     "references/app-platform.md": fullAppManual,
   };
+}
+
+// ─── On-Demand Multi-Language Skills (Bloque 2, Progressive Disclosure) ───────
+
+const CUSTOM_WEB_BUILD_SKILL = `# Custom Web Builds on OpenLen (Vue, Svelte, Astro, Solid, Preact, Custom Vite)
+
+Use this lane when the user asks for Vue, Svelte, SvelteKit (static), Astro, Solid, Preact, or a custom Vite/bundler setup. (For standard React + TypeScript apps, use OpenLen's fast zero-box \`/src\` lane — load \`react-app\` instead.)
+
+## How the build lane works
+
+1. Adding a framework config (\`/vite.config.ts\`, \`/svelte.config.js\`, \`/astro.config.mjs\`, \`/solid.config.ts\`) or a non-React framework dependency in \`/package.json\` (\`vue\`, \`svelte\`, \`astro\`, \`solid-js\`, \`preact\`) switches the project to **custom build mode** (\`data.build\`).
+2. In this mode, \`npm\`, \`npx\`, \`pnpm\`, \`tsc\`, \`vite\`, and \`vitest\` run **natively inside the E2B sandbox** with a writable \`/node_modules\`. \`git\`, \`gh\`, \`supabase\`, and \`stripe\` stay bridged securely to OpenLen.
+3. Compiled static files under \`/dist\` are synced back to OpenLen (even if \`.gitignore\` lists \`dist/\`), re-rooted to \`/\` in the canvas, \`view_page\`/\`use_page\`, and static publishing on \`*.openlen.app\`. Raw source files outside \`/dist\` are never published.
+
+## Required build configuration
+
+- **Output directory:** emit static files into \`/dist\` (\`build.outDir: "dist"\`). You can override with \`"openlen": { "build": { "outDir": "/dist", "command": "npm run build" } }\` in \`/package.json\`.
+- **Static SPA/MPA routing:**
+  - Single-page apps (Vue, Svelte, Solid): prefer hash routing or relative/root \`/assets/*\` paths.
+  - Multi-page static sites (Astro, SvelteKit \`adapter-static\`): emit \`/dist/<route>/index.html\`; OpenLen resolves \`/<route>\` cleanly.
+  - Vite's default \`/assets/*\` output is supported natively on \`*.openlen.app\` with immutable caching.
+- **Reserved roots:** never emit files under \`/api\`, \`/rest\`, \`/auth\`, \`/storage\`, \`/functions\`, \`/realtime\`, \`/c\`, \`/uploads\`, \`/ai\`, \`/email\`, or \`/openlen\` — OpenLen proxies those paths.
+- **Supabase & env vars:** read \`import.meta.env.VITE_SUPABASE_URL\` and \`import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY\` (same as Vite); keep secrets strictly in Edge Functions.
+
+## Workflow
+
+1. Check \`real_terminal\` in PROJECT STATE. If \`false\`, tell the user honestly in one sentence that compiling this stack requires the paid sandbox, and offer either writing the files for GitHub/download or building in HTML/React+TS for instant live preview.
+2. Write \`package.json\`, config, and source files, then run \`npm install && npm run build\` in \`bash\`.
+3. Rebuild (\`npm run build\`) after every source edit so \`/dist\` stays in sync with the canvas.
+4. Verify the built app with \`view_page\` / \`use_page\` before finishing, and run real tests (\`npm test\` / \`npx playwright test\`) when appropriate.
+5. Add \`node_modules/\`, \`.svelte-kit/\`, \`.astro/\`, \`.vite/\`, and \`dist/\` to \`/.gitignore\` so git history stays clean.`;
+
+const RUST_WASM_SKILL = `# Rust & WebAssembly (WASM) on OpenLen
+
+Use this skill for Rust crates compiled to WebAssembly for the browser, or standalone Rust CLIs/libraries tested in the E2B sandbox.
+
+## Two ways to ship Rust on OpenLen
+
+1. **WebAssembly web app (publishes live on \`*.openlen.app\`):**
+   - **Standalone (\`/dist\`):** compile the crate with \`wasm-pack build --target web --out-dir dist/pkg\` (or integrate with Vite + \`vite-plugin-wasm\`) and serve \`/dist/index.html\` importing \`./pkg/<crate>.js\`.
+   - **Hybrid inside an HTML or React \`/src\` project:** keep the crate in \`/rust/Cargo.toml\`, compile to \`/wasm/\` with \`wasm-pack build --target web --out-dir ../wasm\`, and import \`/wasm/<crate>.js\` from JS/TS. OpenLen stores and serves \`.wasm\` binaries with \`Content-Type: application/wasm\`.
+2. **CLI, library, or backend server (Rust / Axum / Actix):**
+   - Write the crate at \`/Cargo.toml\`, run \`cargo test\` and \`cargo run\` in \`bash\` (you can test an HTTP server during the turn with a background process + \`curl\`).
+   - OpenLen's \`*.openlen.app\` hosts static web apps, not always-on Rust servers: be upfront in one sentence and let the user export or push via \`git\` / \`gh\`.
+
+## Practical sandbox tips
+
+- Keep \`Cargo.toml\` lean (\`wasm-bindgen\`, \`serde\`, small pure-Rust crates) so cold builds finish fast within the command timeout.
+- \`target/\` stays cached inside the E2B box for fast incremental rebuilds and is never synced to OpenLen storage. Still list \`target/\` in \`/.gitignore\`.
+- Always check \`real_terminal\` in PROJECT STATE first: if \`false\`, tell the user honestly you cannot compile/test Rust in this session and offer writing the files for download/GitHub or building the web experience in JS/TS.`;
+
+const PYTHON_DEV_SKILL = `# Python Development & Pyodide Web Apps on OpenLen
+
+Use this skill for Python scripts, data processing, tests, exportable APIs, or browser-hosted Python web apps via Pyodide.
+
+## Two ways to run Python on OpenLen
+
+1. **Browser web app with Pyodide (publishes live on \`*.openlen.app\`):**
+   - Load Pyodide from \`https://cdn.jsdelivr.net/pyodide/v0.27.4/full/pyodide.js\` (already allowed in OpenLen's sandbox & published pages) inside \`/index.html\` (or a \`/dist\` build) and execute user-facing Python code directly in the browser via WebAssembly — zero server needed and 100% publishable on \`*.openlen.app\`.
+   - Great for interactive calculators, data/CSV analyzers, plotting notebooks, teaching tools, and scientific demos.
+2. **Scripts, CLIs, libraries, or backend servers (FastAPI / Flask / Django):**
+   - Run \`python3\`, \`pip\`, and \`pytest\` directly in \`bash\` inside the E2B sandbox.
+   - During a turn you can start a temporary server in the background (e.g. \`uvicorn app:app --port 8000\`) and test endpoints with \`curl\` or \`pytest\`.
+   - \`*.openlen.app\` hosts static web apps, not always-on Python servers: state that clearly in one sentence when asked for a hosted Python server, and offer either exporting/pushing to GitHub or pairing a static frontend with OpenLen's Supabase + Edge Functions.
+
+## Practical sandbox tips
+
+- \`.venv/\`, \`venv/\`, and \`__pycache__/\` stay inside the E2B box and never sync to OpenLen storage; list them in \`/.gitignore\` as well.
+- If \`real_terminal\` is \`false\` in PROJECT STATE, never pretend to have run \`python3\` or \`pytest\` — say honestly that this session has no live Python runtime, and offer either writing the code for download/GitHub or building a Pyodide/JS web app.`;
+
+export function customWebBuildSkillFiles(): Readonly<Record<string, string>> {
+  return { "SKILL.md": CUSTOM_WEB_BUILD_SKILL };
+}
+
+export function rustWasmSkillFiles(): Readonly<Record<string, string>> {
+  return { "SKILL.md": RUST_WASM_SKILL };
+}
+
+export function pythonDevSkillFiles(): Readonly<Record<string, string>> {
+  return { "SKILL.md": PYTHON_DEV_SKILL };
 }
 
 // ─── Unified Tool Declarations (Fixed Prefix) ──────────────────────────────

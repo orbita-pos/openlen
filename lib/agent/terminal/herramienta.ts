@@ -46,6 +46,8 @@ import { boxNetworkFor, type BoxNetwork } from "@/lib/agent/sandbox/box-network"
 import { NEVER_IN_BOX } from "@/lib/agent/sandbox/paths";
 import { whileWorking } from "./still-working";
 import { longSleep, longSleepRefusal } from "./sleep-rule";
+import { detectCustomBuild } from "@/lib/agent/sync-app-shape";
+import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 
 export async function toolBash(session: AgentSession, deps: AgentDeps, args: Record<string, unknown>): Promise<ToolOutcome> {
   if (!terminalEncendida()) {
@@ -278,6 +280,11 @@ export async function terminalOfTheTurn(session: AgentSession, deps: AgentDeps):
     bridge: () => bridgeHandlersFor(session, deps),
     network: () => boxNetworkOf(session),
     baseEnv: () => boxBaseEnvOf(session),
+    alwaysSyncPrefixes: () => {
+      const outDir = session.build?.outDir?.replace(/\/+$/, "");
+      if (outDir) return [`${outDir}/`];
+      return multiLangEnabled() ? ["/dist/"] : [];
+    },
   }));
 }
 
@@ -510,6 +517,7 @@ async function bridgeHandlersFor(session: AgentSession, deps: AgentDeps): Promis
         }
       : {}),
     ...(appTools ? { appTools } : {}),
+    isCustomBuild: (files) => Boolean(session.build) || (multiLangEnabled() && detectCustomBuild(files) !== null),
     // EDGE FUNCTIONS: the box's `curl` to them runs in today's terminal over the box's files, through the same door.
     ...(curl
       ? {

@@ -16,6 +16,7 @@
  */
 import { pasaLosGlobs } from "./patron-glob";
 import { unifiedProjectEnabled } from "@/lib/projects/unified-enabled";
+import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 
 export interface PathRule {
   readonly id: string;
@@ -77,6 +78,46 @@ export const BUILTIN_REACT_SRC_RULE: PathRule = {
     "- `npm install <pkg>`, `npx tsc --noEmit`, `npm run lint`, `npm run build` and `npm test` run for real in bash; load the `react-app` skill for the full catalog and shell details.",
 };
 
+/**
+ * Multi-language just-in-time path rules (Bloque 2, spec local 2026-12-11-multilenguaje-y-build-e2b-design, §5.5):
+ * injected ONCE per turn only when Len actually touches custom bundler configs, Rust, or Python files.
+ */
+export const BUILTIN_CUSTOM_WEB_CONFIG_RULE: PathRule = {
+  id: "builtin:custom-web-config",
+  globs: [
+    "vite.config.{ts,js,mjs,cjs}",
+    "astro.config.{ts,js,mjs,cjs}",
+    "svelte.config.{ts,js,mjs,cjs}",
+    "nuxt.config.{ts,js,mjs,cjs}",
+    "solid.config.{ts,js,mjs,cjs}",
+    "Trunk.toml",
+  ],
+  body:
+    "OpenLen custom web build rules:\n" +
+    "- Emit static output to `/dist` (`outDir: \"dist\"`) so OpenLen serves it in the canvas, view_page/use_page, and `*.openlen.app`.\n" +
+    "- Do not output files under reserved OpenLen roots (`/api`, `/rest`, `/auth`, `/storage`, `/functions`, `/realtime`, `/c`, `/uploads`, `/ai`, `/email`, `/openlen`); Vite's `/assets/` is supported.\n" +
+    "- Re-run the build command (`npm run build`) in bash after source edits to refresh `/dist` and the canvas.",
+};
+
+export const BUILTIN_RUST_CARGO_RULE: PathRule = {
+  id: "builtin:rust-cargo",
+  globs: ["Cargo.toml", "**/Cargo.toml", "**/*.rs"],
+  body:
+    "OpenLen Rust / WASM rules:\n" +
+    "- For browser web apps, compile with `wasm-pack build --target web` (into `/dist/pkg` or `/wasm`) — OpenLen serves `.wasm` with `application/wasm`.\n" +
+    "- Keep `target/` in `/.gitignore` (it stays cached in the E2B sandbox and never syncs to OpenLen storage).\n" +
+    "- Verify changes with `cargo test` or `wasm-pack build` in bash (if `real_terminal` is false, tell the user honestly you cannot compile Rust in this session).",
+};
+
+export const BUILTIN_PYTHON_PROJECT_RULE: PathRule = {
+  id: "builtin:python-project",
+  globs: ["pyproject.toml", "requirements.txt", "**/*.py"],
+  body:
+    "OpenLen Python rules:\n" +
+    "- Scripts, CLIs, and backend APIs can be run and tested with `python3` / `pytest` in the E2B sandbox and exported via GitHub/download; `*.openlen.app` hosts static web apps, not always-on Python servers.\n" +
+    "- For a Python web app published live on `*.openlen.app`, run Python in the browser with Pyodide (`cdn.jsdelivr.net/pyodide/`) or pair a static frontend with Supabase + Edge Functions.",
+};
+
 /** Returns newly-matched path rules formatted in `<path-rules>` (mutating `seen` so each rule fires at most once per turn), or null. */
 export function collectPathRules(
   absolutePath: string,
@@ -85,7 +126,13 @@ export function collectPathRules(
 ): string | null {
   const rel = absolutePath.replace(/^\/+/, "");
   if (!rel) return null;
-  const rules = unifiedProjectEnabled(env) ? [...BUILTIN_PATH_RULES, BUILTIN_REACT_SRC_RULE] : BUILTIN_PATH_RULES;
+  const rules = [
+    ...BUILTIN_PATH_RULES,
+    ...(unifiedProjectEnabled(env) ? [BUILTIN_REACT_SRC_RULE] : []),
+    ...(multiLangEnabled(env)
+      ? [BUILTIN_CUSTOM_WEB_CONFIG_RULE, BUILTIN_RUST_CARGO_RULE, BUILTIN_PYTHON_PROJECT_RULE]
+      : []),
+  ];
   const matched: PathRule[] = [];
   for (const rule of rules) {
     if (seen.has(rule.id)) continue;
