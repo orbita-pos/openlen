@@ -7,6 +7,7 @@ import { entornoPublicoDeLaApp } from "@/lib/apps/entorno";
 import { guardarDocumento } from "@/lib/lienzo/almacen";
 import { documentoDeVista } from "@/lib/lienzo/documento";
 import { lienzoApagado, urlDelDocumento } from "@/lib/lienzo/host";
+import { resolveBuildCanvasHtml } from "@/lib/lienzo/open-document";
 import { exigirAcceso } from "@/lib/projects/acceso";
 
 export const runtime = "nodejs";
@@ -62,7 +63,13 @@ export async function GET(
   const pageSlug = url.searchParams.get("page");
   const page = pageSlug ? row.data?.pages?.[pageSlug] : null;
   if (pageSlug && !page) return text("page not found", 404);
-  const html = page ? page.html : (row.data?.html ?? "");
+  const projectBuild = row.data?.build ?? null;
+  const html =
+    !page && projectBuild
+      ? await resolveBuildCanvasHtml(id, projectBuild, row.data?.pages)
+      : page
+        ? page.html
+        : (row.data?.html ?? "");
   const pagina = page ? pageSlug : null;
 
   // «ABRIR EN PESTAÑA» → AL LIENZO, en `.app`. El mismo documento que enseña el
@@ -84,6 +91,7 @@ export async function GET(
         settings: row.data?.settings,
         logoUrl: row.logoUrl ?? null,
         app,
+        build: projectBuild,
       });
       const docId = guardarDocumento({
         html: vista,
@@ -91,6 +99,7 @@ export async function GET(
         userId: duenoId,
         pagina,
         app,
+        ...(projectBuild ? { build: projectBuild } : {}),
         ...(entorno ? { entorno } : {}),
       });
       const destino = urlDelDocumento({ projectId: id, docId, pagina, hostDeLaPeticion });

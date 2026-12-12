@@ -1437,6 +1437,26 @@ export async function publishToDir(
     }
   }
 
+  // Carril 3 (Vite/Svelte/Vue/Astro default `assetsDir: "assets"`): Caddy serves
+  // `handle /assets/*` from `<sub>/assets/` (sibling of `current/`), so mirror
+  // any compiled `assets/...` files from `buildOut` there before flipping `current`.
+  if (buildOut) {
+    for (const f of folder) {
+      if (!f.path.startsWith("assets/")) continue;
+      const dst = safeJoin(subDir, f.path);
+      await mkdir(path.dirname(dst), { recursive: true });
+      const tmp = `${dst}.${randomUUID()}.tmp`;
+      try {
+        if (isBlobPointer(f.content)) await writeFile(tmp, await getBlob(f.content));
+        else await writeFile(tmp, f.content, "utf8");
+        await rename(tmp, dst);
+      } catch (err) {
+        await rm(tmp, { force: true }).catch(() => {});
+        throw err;
+      }
+    }
+  }
+
   await params.beforeSwap?.();
 
   // Atomically flip the current symlink. symlink(target, current.new) then

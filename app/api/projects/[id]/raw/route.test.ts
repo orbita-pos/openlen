@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   limit: vi.fn(),
   bake: vi.fn(async (html: string) => `${html}<!--horneado-->`),
+  listProjectFiles: vi.fn(async () => ({}) as Record<string, string>),
 }));
 
 // Compartir el proyecto: aquí quien pide es el dueño (ver acceso-de-prueba.ts).
@@ -36,6 +37,9 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/publish/preview-bake", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/publish/preview-bake")>()),
   bakeModulesForPreview: mocks.bake,
+}));
+vi.mock("@/lib/backend/files", () => ({
+  listProjectFiles: mocks.listProjectFiles,
 }));
 
 import { GET } from "./route";
@@ -108,6 +112,47 @@ describe("«abrir en pestaña» — /raw?bake=1 en primer nivel", () => {
     const html = await (await abrir(destino)).text();
     expect(html).toContain("<h1>Menú</h1>");
     expect(html).not.toContain("<h1>Tienda</h1>");
+  });
+
+  it("Carril 3 (data.build.outDir): sirve /dist/index.html y sus assets en el lienzo, nunca /src/main.ts", async () => {
+    mocks.limit.mockResolvedValue([
+      {
+        data: {
+          html: '<!doctype html><html><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>',
+          build: { outDir: "/dist", command: "npm run build", stack: "svelte" },
+          settings: {},
+        },
+        title: "Svelte App",
+        subdomain: null,
+        logoUrl: null,
+      },
+    ]);
+    mocks.listProjectFiles.mockResolvedValue({
+      "/src/main.ts": "import { mount } from 'svelte';",
+      "/dist/index.html": '<!doctype html><html><head><script type="module" src="./app/index-abc.js"></script></head><body><div id="app">Built Svelte</div></body></html>',
+      "/dist/app/index-abc.js": "console.log('svelte dist bundle');",
+    });
+
+    const res = await GET(pide("?bake=1", "document"), params);
+    expect(res.status).toBe(303);
+    const destino = new URL(res.headers.get("location")!);
+    const htmlRes = await abrir(destino);
+    expect(htmlRes.status).toBe(200);
+    const html = await htmlRes.text();
+    expect(html).toContain("Built Svelte");
+    expect(html).toContain("./app/index-abc.js");
+    expect(html).not.toContain("/src/main.ts");
+
+    // Compiled JS asset serves directly from /dist
+    const assetUrl = new URL("/app/index-abc.js", destino.origin);
+    const assetRes = await abrir(assetUrl);
+    expect(assetRes.status).toBe(200);
+    expect(await assetRes.text()).toBe("console.log('svelte dist bundle');");
+
+    // Raw source file is never compiled or leaked
+    const srcUrl = new URL("/src/main.ts", destino.origin);
+    const srcRes = await abrir(srcUrl);
+    expect(srcRes.status).toBe(404);
   });
 
   it("una página que no existe sigue siendo 404, sin guardar nada en el lienzo", async () => {

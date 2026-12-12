@@ -23,6 +23,7 @@ import { pythonDevSkillFiles } from "@/lib/agent/unified-project";
 import { collectPathRules } from "@/lib/agent/ficheros/path-rules";
 import { summarizeProjectState } from "@/lib/agent/tools";
 import { carpetaServida } from "@/lib/lienzo/documento";
+import { injectLienzoAlive } from "@/lib/lienzo/open-document";
 import { publishToDir } from "@/lib/publish/filesystem";
 import { makePointer } from "@/lib/files/blob-pointer";
 import type { ProjectData } from "@/lib/projects/types";
@@ -328,6 +329,9 @@ describe("5. real publishToDir & carpetaServida for Carril 3", () => {
       expect(publishedIndex).toContain("/assets/index.js");
       const publishedJs = await readFile(join(releaseDir, "assets", "index.js"), "utf8");
       expect(publishedJs).toBe("console.log('built svelte bundle');");
+      // Caddy serves `handle /assets/*` from `<subDir>/assets/` (sibling of `current/`), so Vite default assets must also be mirrored there.
+      const mirroredAssetJs = await readFile(join(root, "svelte-demo", "assets", "index.js"), "utf8");
+      expect(mirroredAssetJs).toBe("console.log('built svelte bundle');");
 
       // Missing /dist/index.html must reject cleanly
       await expect(
@@ -384,6 +388,18 @@ describe("5. real publishToDir & carpetaServida for Carril 3", () => {
     );
     expect(served.files).toEqual({ "/assets/app.js": "console.log('vue');" });
     expect(served.sourceMaps).toEqual({});
+  });
+
+  it("injectLienzoAlive stamps the iframe handshake script into compiled Carril 3 HTML once", () => {
+    const raw = '<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body><div id="app"></div></body></html>';
+    const once = injectLienzoAlive(raw);
+    expect(once).toContain("openlen:lienzo-vivo");
+    expect(once.indexOf("openlen:lienzo-vivo")).toBeGreaterThan(once.indexOf("<head>"));
+    expect(once.indexOf("openlen:lienzo-vivo")).toBeLessThan(once.indexOf('<meta charset="utf-8">'));
+    // Idempotent if already present
+    expect(injectLienzoAlive(once)).toBe(once);
+    // Fallback when HTML has no <head>
+    expect(injectLienzoAlive("<div>hi</div>")).toContain("openlen:lienzo-vivo");
   });
 });
 

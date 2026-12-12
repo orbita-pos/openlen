@@ -709,8 +709,17 @@ export function PreviewArea({
   // capacidades de la publicada. Excepciones: plantillas (`previewUrl`) y el
   // chat escribiendo (`untrustedDoc`), que siguen en local. Si el remoto no
   // responde, local con banda.
+  const [buildRefreshTick, setBuildRefreshTick] = useState(0);
+  const buildReuploadKey = build ? `${build.outDir}:${build.stack ?? ""}:${buildRefreshTick}` : undefined;
   const remotoActivo = !previewUrl && !untrustedDoc && !!projectId && !deliverableStage;
-  const lienzo = useLienzoRemoto({ html: finalSrcDoc, projectId, pagina, activo: remotoActivo, recarga: refreshTick });
+  const lienzo = useLienzoRemoto({
+    html: finalSrcDoc,
+    projectId,
+    pagina,
+    activo: remotoActivo,
+    recarga: refreshTick,
+    reuploadKey: buildReuploadKey,
+  });
   const marcarListoRef = useRef(lienzo.marcarListo);
   marcarListoRef.current = lienzo.marcarListo;
   const urlRemota = lienzo.estado.modo === "remoto" ? lienzo.estado.url : null;
@@ -719,17 +728,22 @@ export function PreviewArea({
   // LA CARPETA CAMBIÓ (pieza 9 de Len 2.5): un `js/app.js` o un CSS nuevo no
   // cambian el documento, así que nada lo resubiría. Se recarga el MISMO
   // documento, que vuelve a pedir sus ficheros (el host del lienzo los sirve
-  // sin caché). Sólo en el remoto —en local no hay carpeta que cargar— y
-  // juntando los avisos de una tanda en una recarga.
+  // sin caché). En Carril 3 (`build.outDir`), `/dist/index.html` también cambia
+  // los hashes de Vite, así que re-subimos el documento al lienzo.
   const modoRemotoRef = useRef(modoRemoto);
   modoRemotoRef.current = modoRemoto;
+  const hasBuildOutDirRef = useRef(Boolean(build?.outDir));
+  hasBuildOutDirRef.current = Boolean(build?.outDir);
   useEffect(() => {
     if (!projectId) return;
     let reloj: ReturnType<typeof setTimeout> | null = null;
     const quitar = onFolderChanged(projectId, () => {
-      if (!modoRemotoRef.current) return;
+      if (!modoRemotoRef.current && !hasBuildOutDirRef.current) return;
       if (reloj) clearTimeout(reloj);
-      reloj = setTimeout(() => setRefreshTick((t) => t + 1), 300);
+      reloj = setTimeout(() => {
+        if (hasBuildOutDirRef.current) setBuildRefreshTick((t) => t + 1);
+        setRefreshTick((t) => t + 1);
+      }, 300);
     });
     return () => {
       quitar();

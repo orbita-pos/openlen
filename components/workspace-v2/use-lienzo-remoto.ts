@@ -31,8 +31,10 @@ export function useLienzoRemoto(opts: {
   activo: boolean;
   /** Cambia cuando el iframe se vuelve a montar con el mismo documento. */
   recarga: number;
+  /** Carril 3 (`build.outDir`): cambia al recompilar `/dist/index.html` para re-subir el documento aunque `/index.html` raíz no cambie (o sea vacío). */
+  reuploadKey?: string;
 }): { estado: EstadoLienzo; marcarListo: () => void } {
-  const { html, projectId, pagina, activo, recarga } = opts;
+  const { html, projectId, pagina, activo, recarga, reuploadKey } = opts;
   const [interno, despachar] = useReducer(reducir, { estado: INICIAL, reintentos: 0 });
   const estado = interno.estado;
   const local = estado.modo === "local";
@@ -64,11 +66,11 @@ export function useLienzoRemoto(opts: {
 
   // Cada documento nuevo se sube. En local no: la reserva no parpadea.
   useEffect(() => {
-    if (!activo || !projectId || !html || local) return;
+    if (!activo || !projectId || (!html && !reuploadKey) || local) return;
     const c = new AbortController();
     void subir(false, c.signal);
     return () => c.abort();
-  }, [activo, projectId, html, local, subir, envVersion]);
+  }, [activo, projectId, html, local, subir, envVersion, reuploadKey]);
 
   // El reintento, una vez por documento.
   const subirRef = useRef(subir);
