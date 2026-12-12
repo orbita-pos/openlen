@@ -111,7 +111,7 @@ describe("buildFunctionDeclarations", () => {
   });
 
   it("declara exactamente las de Len por defecto: los ficheros primero y la terminal al final", () => {
-    const names = buildFunctionDeclarations().map((d) => d.name);
+    const names = buildFunctionDeclarations({}).map((d) => d.name);
     expect(names).toEqual([
       // El sitio como ficheros, con el contrato de Claude Code. Grep y Glob
       // salen: con la terminal —encendida por defecto desde N45, 03/10— se
@@ -176,8 +176,6 @@ describe("buildFunctionDeclarations", () => {
       // The person's skills, proposed on a card (spec local 2026-11-19-agentes-para-todos, delivery 2).
       "propose_skills",
       "undo_last_change",
-      // F4 de las apps: convertir una página en app (sólo en una página).
-      "convert_to_app",
       // Pieza 5 de Len 2.5: buscar en las charlas pasadas, como DeepSeek.
       "session_search",
       "session_event_search",
@@ -192,6 +190,8 @@ describe("buildFunctionDeclarations", () => {
       // La terminal (F1), encendida por defecto (N45).
       "bash",
     ]);
+    // Con el kill-switch del modo unificado, vuelve `convert_to_app`.
+    expect(buildFunctionDeclarations({ OPENLEN_UNIFIED_PROJECT: "0" }).map((d) => d.name)).toContain("convert_to_app");
   });
 
   it("🔴 LEN'S ARTIFACTS: publish_artifact and artifact_data are Len's, right after present, and the eyes take `artifact`", () => {
@@ -274,8 +274,15 @@ describe("buildFunctionDeclarations", () => {
   });
 
   it("view_page y undo_last_change dicen A QUÉ FICHERO, sin página activa", () => {
+    // En modo unificado por defecto: view_page lleva file_path opcional y undo_last_change deshace el turno entero.
+    const viewUnified = buildFunctionDeclarations({}).find((x) => x.name === "view_page") as any;
+    expect(viewUnified.parameters.properties.file_path?.type).toBe("STRING");
+    expect(viewUnified.parameters.required ?? []).not.toContain("file_path");
+    const undoUnified = buildFunctionDeclarations({}).find((x) => x.name === "undo_last_change") as any;
+    expect(undoUnified.parameters.properties).toEqual({});
+    // En modo página clásico (OPENLEN_UNIFIED_PROJECT=0): ambos aceptan file_path opcional.
     for (const nombre of ["view_page", "undo_last_change"]) {
-      const d = buildFunctionDeclarations().find((x) => x.name === nombre) as any;
+      const d = buildFunctionDeclarations({ OPENLEN_UNIFIED_PROJECT: "0" }).find((x) => x.name === nombre) as any;
       expect(d.parameters.properties.file_path?.type, nombre).toBe("STRING");
       expect(d.parameters.required ?? [], nombre).not.toContain("file_path");
     }
@@ -585,6 +592,8 @@ describe("buildAgentSystemPrompt", () => {
     // markup on purpose, and has its own tests (manual-de-la-plataforma.test.ts).
     vi.stubEnv("OPENLEN_SHOPIFY", "0");
     const p = instruccionesDeLen();
+    vi.stubEnv("OPENLEN_UNIFIED_PROJECT", "0");
+    const pLegacy = instruccionesDeLen();
     vi.unstubAllEnvs();
 
     for (const id of ["agente", "contrato-completo", "conductas"] as const) {
@@ -635,30 +644,19 @@ describe("buildAgentSystemPrompt", () => {
     expect(p).not.toContain("CSS puro");
     expect(p).toContain("if the script fails, the page arrives blank");
     expect(p).not.toContain("si el script se descarta");
-    // LA FRONTERA ES EL SERVIDOR, NO EL CATÁLOGO. Es la frase que sustituye a
-    // las cinco de arriba, y la que decide si el Agente construye un carrito o
-    // se niega. Lo que NO se puede sigue dicho, y es poco y concreto. En llano
-    // desde el 2026-09-29, sin el «NO ES» que contestaba a la regla vieja.
+    // LA FRONTERA ES EL SERVIDOR, NO EL CATÁLOGO.
     expect(p).toContain("is not limited by your list of tools but by whether it needs a server");
     expect(p).toContain("WHAT REALLY CAN'T BE DONE");
     expect(p).toContain("there is no payment gateway");
-    // EL CARRITO SE NOMBRA COMO POSIBLE, Y EN AFIRMATIVO.
-    //
-    // La primera redacción de este arreglo lo nombraba DOS VECES dentro de la
-    // lista de limitaciones («un carrito puede sumar… PERO el pago se cierra
-    // fuera», «un carrito, un favorito… son suyos y sólo suyos»). Medido el
-    // 2026-08-27: el Agente lo leyó como el caso emblemático de lo limitado y
-    // volvió a negarse — esta vez diciendo que podría hacerlo pero que sería
-    // «una maqueta muerta». Un ejemplo dentro de una lista de peros ENSEÑA el
-    // pero, no el ejemplo.
-    expect(p).toMatch(/A cart \(buttons that add/);
-    expect(p).toContain("you build them, even if what they save stays in the browser");
+    // EL CARRITO SE NOMBRA COMO POSIBLE, Y EN AFIRMATIVO (en unificado y en modo página clásico).
+    expect(p).toContain("Everything that runs in the browser —a cart, a calculator, a configurator, a game—");
     expect(p).not.toContain("maqueta muerta\"");
-    // Y el dato que dijo mal: localStorage NO se pierde al cerrar la pestaña.
-    expect(p).toContain("SURVIVES closing the tab");
-    // Discutirle el negocio al usuario es la otra mitad de la negativa.
     expect(p).toContain("do it without arguing with them about their business");
     expect(p).not.toContain("INTERACTION WITH JAVASCRIPT");
+    // Modo página clásico (OPENLEN_UNIFIED_PROJECT=0) conserva su frase de localStorage y carrito.
+    expect(pLegacy).toMatch(/A cart \(buttons that add/);
+    expect(pLegacy).toContain("you build them, even if what they save stays in the browser");
+    expect(pLegacy).toContain("SURVIVES closing the tab");
   });
 
   it("carries the hard rules and module knowledge", () => {
@@ -698,7 +696,7 @@ describe("buildAgentSystemPrompt", () => {
   // que ya tenía su diseño, para cumplir la guía, y perdieron el lema del dueño.
   it("H8 · la página que ya existe manda: se edita a su manera, la guía es para lo que Len crea", () => {
     const p = instruccionesDeLen();
-    expect(p).toContain("What you add to a page that already exists is written the way that page is written");
+    expect(p).toContain("What you add to a project that already exists is written the way it is already written");
     expect(p).toContain("their texts stay exactly as they are, word for word");
     expect(p).toContain("DESIGN GUIDE (for the pages you create yourself and for a redesign you are asked for;");
     // El bloque oscuro, sólo en lo que crea (desde el 2026-09-29, con el
@@ -707,6 +705,10 @@ describe("buildAgentSystemPrompt", () => {
     // La orden que empujaba a convertir la página entera ya no está.
     expect(p).not.toContain("If the page doesn't define it yet, write it yourself");
     expect(p).not.toContain("If the page doesn't have one yet, write its dark version yourself");
+    // Modo página clásico (OPENLEN_UNIFIED_PROJECT=0).
+    vi.stubEnv("OPENLEN_UNIFIED_PROJECT", "0");
+    expect(instruccionesDeLen()).toContain("What you add to a page that already exists is written the way that page is written");
+    vi.unstubAllEnvs();
   });
   // MOTION, MÚSICA Y 3D salieron de esta lista el 2026-08-26 con sus
   // herramientas. Lo que sigue vigilado es que el prompt conozca las que
@@ -799,16 +801,19 @@ describe("buildAgentSystemPrompt", () => {
   });
   it("carries the link rule: user URLs verbatim, absolute, never invented, /<slug> for internal pages", () => {
     const p = instruccionesDeLen();
-    expect(p).toContain("LINKS");
-    expect(p).toContain("VERBATIM");
-    // The empty-destination fallback — an invented link is worse than none.
-    expect(p).toContain('href="#"');
-    // The why that makes the rule load-bearing: a scheme-less (or .html)
-    // href is a relative path, and Caddy's `try_files … /index.html` serves
-    // the HOME with 200 instead of 404ing — the break is invisible.
-    expect(p).toContain("SILENT");
-    expect(p).toContain("menu.html");
-    expect(p).toContain("/<slug>");
+    expect(p).toContain("THEIR DATA AND THEIR LINKS");
+    expect(p).toContain("Links they give you go verbatim and absolute; never guess a handle or URL.");
+    expect(p).toContain("/<slug>/index.html");
+    // Modo página clásico (OPENLEN_UNIFIED_PROJECT=0) conserva el bloque largo con href="#" y SILENT.
+    vi.stubEnv("OPENLEN_UNIFIED_PROJECT", "0");
+    const pLegacy = instruccionesDeLen();
+    vi.unstubAllEnvs();
+    expect(pLegacy).toContain("LINKS");
+    expect(pLegacy).toContain("VERBATIM");
+    expect(pLegacy).toContain('href="#"');
+    expect(pLegacy).toContain("SILENT");
+    expect(pLegacy).toContain("menu.html");
+    expect(pLegacy).toContain("/<slug>");
   });
 
   // ── LÁPIDAS del 2026-08-29 ────────────────────────────────────────────────
@@ -878,11 +883,13 @@ describe("lo que el Agente cree que puede", () => {
   });
 
   it("sabe que la navegación es de TODO el sitio, no de una página", () => {
-    const p = buildAgentSystemPrompt();
-    expect(p).toMatch(/NAVIGATION BELONGS TO THE WHOLE SITE/);
-    // Y la herramienta que lo hace posible en una sola llamada: buscar en
-    // todos los ficheros a la vez (`grep` en `bash`, con la terminal).
-    expect(p.slice(p.indexOf("NAVIGATION BELONGS TO THE WHOLE SITE")).split(String.fromCharCode(10))[0]).toContain("grep in bash");
+    const p = buildAgentSystemPrompt({});
+    expect(p).toMatch(/A CHANGE GOES THROUGH EVERY FILE THAT DEPENDS ON IT/);
+    expect(p.slice(p.indexOf("A CHANGE GOES THROUGH EVERY FILE THAT DEPENDS ON IT")).split(String.fromCharCode(10))[0]).toContain("grep in bash");
+    // Modo página clásico (OPENLEN_UNIFIED_PROJECT=0).
+    const pLegacy = buildAgentSystemPrompt({ OPENLEN_UNIFIED_PROJECT: "0" });
+    expect(pLegacy).toMatch(/NAVIGATION BELONGS TO THE WHOLE SITE/);
+    expect(pLegacy.slice(pLegacy.indexOf("NAVIGATION BELONGS TO THE WHOLE SITE")).split(String.fromCharCode(10))[0]).toContain("grep in bash");
   });
 
   it("y comprueba lo que no controla ANTES de construirlo", () => {
@@ -942,11 +949,15 @@ describe("el prompt enseña la conducta buena, no narra la mala", () => {
     const texto = p();
     const abiertos = (texto.match(/<example>/g) ?? []).length;
     const cerrados = (texto.match(/<\/example>/g) ?? []).length;
-    // 6 desde la auditoría del 2026-09-29: salieron el del estudio de tatuajes
-    // (su regla se juntó con la de las reseñas, que conserva el suyo) y el de
-    // los formularios (el dato que enseñaba va ahora en la propia frase).
-    expect(abiertos, "se quedó sin ejemplos: la regla volvió a ser sólo un NO").toBeGreaterThanOrEqual(6);
+    // En el prompt unificado quedan los 3 ejemplos transversales (el resto vive en los skills).
+    expect(abiertos, "se quedó sin ejemplos: la regla volvió a ser sólo un NO").toBeGreaterThanOrEqual(3);
     expect(cerrados, "hay un <ejemplo> sin cerrar").toBe(abiertos);
+    // Modo página clásico (OPENLEN_UNIFIED_PROJECT=0) sigue llevando >= 6 ejemplos.
+    const legacy = buildAgentSystemPrompt({ OPENLEN_UNIFIED_PROJECT: "0" });
+    const legacyAbiertos = (legacy.match(/<example>/g) ?? []).length;
+    const legacyCerrados = (legacy.match(/<\/example>/g) ?? []).length;
+    expect(legacyAbiertos).toBeGreaterThanOrEqual(6);
+    expect(legacyCerrados).toBe(legacyAbiertos);
   });
 
   it("tiene una sección de TONO, y va delante de las reglas", () => {
