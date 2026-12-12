@@ -359,7 +359,9 @@
     },
     "closeMenu": "关闭菜单",
     "pasteTitle": "粘贴 HTML",
-    "pasteHint": "从你已有的页面开始"
+    "pasteHint": "从你已有的页面开始",
+    "importTitle": "导入项目",
+    "importHint": "从 GitHub 或 ZIP / 本地文件夹导入"
   },
   "empty": {
     "badge": "OpenLen 工作区",

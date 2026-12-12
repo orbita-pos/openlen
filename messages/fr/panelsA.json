@@ -173,5 +173,34 @@
   "toast": {
     "saved": "Profil enregistré",
     "saveError": "Impossible d'enregistrer votre entreprise. Réessayez."
+  },
+  "import": {
+    "heading": "Importer un projet",
+    "description": "Importez un dépôt ou dossier existant (HTML, React, Svelte, Vue, Astro, Rust, Python, Go…) et travaillez dessus avec Len.",
+    "tabGithub": "GitHub",
+    "tabZip": "ZIP / Dossier",
+    "loadingRepos": "Chargement de vos dépôts GitHub…",
+    "yourReposLabel": "Vos dépôts connectés",
+    "githubPublicHint": "Collez une URL GitHub publique, ou connectez GitHub pour accéder aux dépôts privés.",
+    "repoUrlLabel": "URL du dépôt",
+    "branchLabel": "Branche (optionnel)",
+    "rootDirLabel": "Sous-dossier (optionnel)",
+    "rootDirPlaceholder": "ex. apps/web",
+    "scanning": "Analyse des fichiers et filtrage des caches…",
+    "dropHint": "Déposez un fichier .zip ici, ou choisissez un ZIP ou un dossier local.",
+    "pickZip": "Choisir .zip",
+    "pickFolder": "Choisir un dossier…",
+    "reviewSummary": "{files} fichiers ({size}) · {skipped} caches/ignorés exclus",
+    "secretsExcluded": "{count} fichier(s) secret(s) exclu(s) (.env / clés) — seuls les noms sont conservés :",
+    "projectNameLabel": "Nom du projet (optionnel)",
+    "projectNamePlaceholder": "Détecté automatiquement",
+    "securityNote": "node_modules, caches de build, .git et .env sont exclus automatiquement ; les secrets dans le code sont masqués.",
+    "submit": "Importer et ouvrir avec Len",
+    "importing": "Importation en cours…",
+    "errorEmpty": "Aucun fichier importable trouvé après filtrage.",
+    "errorTooLarge": "L'archive dépasse la limite de {maxMb} Mo.",
+    "errorTooManyFiles": "Trop de fichiers après filtrage (max {max}).",
+    "errorInvalidZip": "Impossible de lire cette archive ZIP.",
+    "errorHttp": "Échec de l'importation (HTTP {status})."
   }
 }

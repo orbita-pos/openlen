@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, Link } from "@/i18n/navigation";
 import { useSession } from "next-auth/react";
-import { ClipboardPaste, Sparkles, X } from "lucide-react";
+import { ClipboardPaste, FolderUp, Sparkles, X } from "lucide-react";
 import { AgentJobChips } from "./agent-job-chips";
 import { useHeroLenReport } from "./hero-len";
 import { useHomeDropRef } from "./home-drop";
@@ -161,9 +161,9 @@ export function HeroPromptInput({ tools = false, agents = false, unified = false
     }
   };
 
-  // «PEGAR HTML», as in /new's `+`: a page thing, so only with Página chosen. It opens /new's paste flow — after
-  // signing in, without an account.
+  // «PEGAR HTML» (+ «IMPORTAR PROYECTO» cuando el proyecto unificado está activo).
   const PASTE = "/new?mode=paste";
+  const IMPORT = "/new?mode=import";
   const moreOptions =
     kind === "pagina"
       ? [
@@ -175,6 +175,18 @@ export function HeroPromptInput({ tools = false, agents = false, unified = false
             onSelect: () =>
               router.push(status === "authenticated" ? PASTE : `/login?next=${encodeURIComponent(PASTE)}`),
           },
+          ...(unified
+            ? [
+                {
+                  key: "import",
+                  icon: <FolderUp size={15} />,
+                  title: tw("start.importTitle"),
+                  hint: tw("start.importHint"),
+                  onSelect: () =>
+                    router.push(status === "authenticated" ? IMPORT : `/login?next=${encodeURIComponent(IMPORT)}`),
+                },
+              ]
+            : []),
         ]
       : [];
 

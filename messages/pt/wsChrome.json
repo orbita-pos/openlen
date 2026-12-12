@@ -367,7 +367,9 @@
     },
     "closeMenu": "Fechar menu",
     "pasteTitle": "Colar HTML",
-    "pasteHint": "Comece a partir de uma página que você já tem"
+    "pasteHint": "Comece a partir de uma página que você já tem",
+    "importTitle": "Importar projeto",
+    "importHint": "Do GitHub ou de um ZIP / pasta local"
   },
   "empty": {
     "badge": "Espaço de trabalho OpenLen",

@@ -173,5 +173,34 @@
   "toast": {
     "saved": "프로필을 저장했어요",
     "saveError": "비즈니스를 저장하지 못했어요. 다시 시도해 주세요."
+  },
+  "import": {
+    "heading": "프로젝트 가져오기",
+    "description": "기존 저장소나 폴더(HTML, React, Svelte, Vue, Astro, Rust, Python, Go…)를 가져와 Len과 함께 작업하세요.",
+    "tabGithub": "GitHub",
+    "tabZip": "ZIP / 폴더",
+    "loadingRepos": "GitHub 저장소 불러오는 중…",
+    "yourReposLabel": "연결된 저장소",
+    "githubPublicHint": "공개 GitHub URL을 붙여넣거나 GitHub를 연결해 비공개 저장소에 접근하세요.",
+    "repoUrlLabel": "저장소 URL",
+    "branchLabel": "브랜치 (선택)",
+    "rootDirLabel": "하위 폴더 (선택)",
+    "rootDirPlaceholder": "예: apps/web",
+    "scanning": "파일을 검사하고 캐시를 필터링하는 중…",
+    "dropHint": ".zip 파일을 여기에 놓거나 ZIP 또는 로컬 폴더를 선택하세요.",
+    "pickZip": ".zip 선택",
+    "pickFolder": "폴더 선택…",
+    "reviewSummary": "{files}개 파일 ({size}) · 캐시/제외 {skipped}개 건너뜀",
+    "secretsExcluded": "비밀 파일 {count}개 제외됨(.env / 키) — 변수 이름만 표시:",
+    "projectNameLabel": "프로젝트 이름 (선택)",
+    "projectNamePlaceholder": "저장소 또는 제목에서 자동 감지",
+    "securityNote": "node_modules, 빌드 캐시, .git, .env 파일은 자동 제외되며 코드 내 리터럴 비밀값은 마스킹됩니다.",
+    "submit": "가져와서 Len으로 열기",
+    "importing": "프로젝트 가져오는 중…",
+    "errorEmpty": "필터링 후 가져올 수 있는 파일이 없습니다.",
+    "errorTooLarge": "아카이브가 {maxMb} MB 제한을 초과합니다.",
+    "errorTooManyFiles": "필터링 후 파일이 너무 많습니다(최대 {max}개).",
+    "errorInvalidZip": "ZIP 아카이브를 읽을 수 없습니다.",
+    "errorHttp": "가져오기 실패 (HTTP {status})."
   }
 }

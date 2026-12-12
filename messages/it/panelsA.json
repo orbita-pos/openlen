@@ -173,5 +173,34 @@
   "toast": {
     "saved": "Profilo salvato",
     "saveError": "Impossibile salvare la tua attività. Riprova."
+  },
+  "import": {
+    "heading": "Importa progetto",
+    "description": "Porta un repository o una cartella esistente (HTML, React, Svelte, Vue, Astro, Rust, Python, Go…) e lavoraci con Len.",
+    "tabGithub": "GitHub",
+    "tabZip": "ZIP / Cartella",
+    "loadingRepos": "Caricamento dei repository GitHub…",
+    "yourReposLabel": "I tuoi repository connessi",
+    "githubPublicHint": "Incolla un URL GitHub pubblico oppure connetti GitHub per accedere ai repository privati.",
+    "repoUrlLabel": "URL del repository",
+    "branchLabel": "Branch (opzionale)",
+    "rootDirLabel": "Sottocartella (opzionale)",
+    "rootDirPlaceholder": "es. apps/web",
+    "scanning": "Scansione file e filtro cache…",
+    "dropHint": "Trascina qui un archivio .zip oppure scegli uno ZIP o una cartella locale.",
+    "pickZip": "Scegli .zip",
+    "pickFolder": "Scegli cartella…",
+    "reviewSummary": "{files} file ({size}) · {skipped} cache/ignorati esclusi",
+    "secretsExcluded": "{count} file segreti esclusi (.env / chiavi) — mantenuti solo i nomi delle variabili:",
+    "projectNameLabel": "Nome progetto (opzionale)",
+    "projectNamePlaceholder": "Rilevato automaticamente",
+    "securityNote": "node_modules, cache di build, .git e file .env vengono esclusi automaticamente; i segreti nel codice vengono oscurati.",
+    "submit": "Importa e apri con Len",
+    "importing": "Importazione progetto…",
+    "errorEmpty": "Nessun file importabile trovato dopo il filtro.",
+    "errorTooLarge": "L'archivio supera il limite di {maxMb} MB.",
+    "errorTooManyFiles": "Troppi file dopo il filtro (max {max}).",
+    "errorInvalidZip": "Impossibile leggere questo archivio ZIP.",
+    "errorHttp": "Importazione fallita (HTTP {status})."
   }
 }

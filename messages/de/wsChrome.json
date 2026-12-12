@@ -359,7 +359,9 @@
     },
     "closeMenu": "Menü schließen",
     "pasteTitle": "HTML einfügen",
-    "pasteHint": "Starte mit einer Seite, die du schon hast"
+    "pasteHint": "Starte mit einer Seite, die du schon hast",
+    "importTitle": "Projekt importieren",
+    "importHint": "Von GitHub oder aus ZIP / lokalem Ordner"
   },
   "empty": {
     "badge": "OpenLen Workspace",

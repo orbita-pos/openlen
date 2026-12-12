@@ -367,7 +367,9 @@
     },
     "closeMenu": "Menu sluiten",
     "pasteTitle": "HTML plakken",
-    "pasteHint": "Begin met een pagina die je al hebt"
+    "pasteHint": "Begin met een pagina die je al hebt",
+    "importTitle": "Project importeren",
+    "importHint": "Vanaf GitHub of een ZIP / lokale map"
   },
   "empty": {
     "badge": "OpenLen-werkruimte",

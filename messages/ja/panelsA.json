@@ -173,5 +173,34 @@
   "toast": {
     "saved": "プロフィールを保存しました",
     "saveError": "ビジネスを保存できませんでした。もう一度お試しください。"
+  },
+  "import": {
+    "heading": "プロジェクトをインポート",
+    "description": "既存のリポジトリやフォルダ（HTML・React・Svelte・Vue・Astro・Rust・Python・Go など）を取り込んで Len と作業できます。",
+    "tabGithub": "GitHub",
+    "tabZip": "ZIP / フォルダ",
+    "loadingRepos": "GitHub リポジトリを読み込み中…",
+    "yourReposLabel": "接続済みのリポジトリ",
+    "githubPublicHint": "公開 GitHub URL を貼り付けるか、GitHub を接続して非公開リポジトリにアクセスしてください。",
+    "repoUrlLabel": "リポジトリ URL",
+    "branchLabel": "ブランチ（任意）",
+    "rootDirLabel": "サブフォルダ（任意）",
+    "rootDirPlaceholder": "例: apps/web",
+    "scanning": "ファイルをスキャンしキャッシュを除外中…",
+    "dropHint": "ここに .zip をドロップするか、ZIP またはローカルフォルダを選択してください。",
+    "pickZip": ".zip を選択",
+    "pickFolder": "フォルダを選択…",
+    "reviewSummary": "{files} ファイル（{size}）· キャッシュ等 {skipped} 件を除外",
+    "secretsExcluded": "シークレットファイル {count} 件を除外しました（.env / 鍵）— 変数名のみ表示：",
+    "projectNameLabel": "プロジェクト名（任意）",
+    "projectNamePlaceholder": "リポジトリ名またはタイトルから自動検出",
+    "securityNote": "node_modules・ビルドキャッシュ・.git・.env は自動的に除外され、コード内のシークレットもマスクされます。",
+    "submit": "インポートして Len で開く",
+    "importing": "インポート中…",
+    "errorEmpty": "フィルタ後にインポート可能なファイルが見つかりませんでした。",
+    "errorTooLarge": "アーカイブが上限（{maxMb} MB）を超えています。",
+    "errorTooManyFiles": "フィルタ後のファイル数が多すぎます（上限 {max} 件）。",
+    "errorInvalidZip": "ZIP アーカイブを読み込めませんでした。",
+    "errorHttp": "インポートに失敗しました（HTTP {status}）。"
   }
 }

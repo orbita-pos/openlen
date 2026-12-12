@@ -30,6 +30,7 @@ import { CHAT_WIDTH_DEFAULT, setChatLayout, useChatLayout, useChatsSidebarOpen, 
 import { CHATS_SIDEBAR_WIDTH } from "./chat/chat-sessions-list";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { PastePanel } from "./panels/paste-panel";
+import { ImportPanel } from "./panels/import-panel";
 import type { SitePageSummary } from "@/lib/projects/site-pages";
 import { TemplatesPanel } from "./panels/templates-panel";
 import { VersionsPanel } from "./panels/versions-panel";
@@ -241,7 +242,7 @@ interface LeftSidebarProps {
   /** When set, the panel rendered in the active slot is overridden by the
    *  matching entry-mode component (PastePanel for `paste`, etc). The
    *  default mode-based panel rendering only applies in `editing` mode. */
-  entryMode?: "ai" | "template" | "paste" | "editing";
+  entryMode?: "ai" | "template" | "paste" | "import" | "editing";
   /** Raw HTML of the currently loaded flat project (template-clone or paste).
    *  When present, ChatPanel switches from the mock Orchestra round-trip to
    *  the real Gemini design surface, and ContentPanel renders a hint card
@@ -416,7 +417,12 @@ export function LeftSidebar({
   // antes, con `?chat=old`. Mismo sitio y mismas props. Lleva su propia
   // cabecera y un panel más ancho que se estira desde su borde, como en el mock.
   const chatVersion = useChatVersion();
-  const newChat = chatVersion === "new" && mode === "chat" && entryMode !== "paste" && entryMode !== "ai";
+  const newChat =
+    chatVersion === "new" &&
+    mode === "chat" &&
+    entryMode !== "paste" &&
+    entryMode !== "import" &&
+    entryMode !== "ai";
   // The old chat (`?chat=old`) knows one scope: a page mention becomes it.
   const legacyScope: ScopedSelection | null =
     incomingMention?.ref.type === "element" && incomingMention.ref.target.type === "page"
@@ -604,6 +610,8 @@ export function LeftSidebar({
       <div key={`${entryMode}:${mode}:${newChat ? "new" : "old"}`} className={`flex-1 min-h-0 ${chatOut ? "" : "fade-slide"}`}>
         {entryMode === "paste" ? (
           <PastePanel />
+        ) : entryMode === "import" ? (
+          <ImportPanel />
         ) : entryMode === "ai" ? (
           // /new without a page: the only box is the home's (06/11), so the sidebar
           // shows the gallery here — never a composer of its own.

@@ -72,6 +72,7 @@ import { StartColumn, StartRail, StartTopRow, type StartItem } from "@/component
 import { AccountMenu } from "@/components/workspace-v2/account-menu";
 import { HeroLenMark } from "@/components/marketing/hero-len";
 import { PastePanel } from "@/components/workspace-v2/panels/paste-panel";
+import { IMPORT_HANDOFF_KEY, ImportPanel } from "@/components/workspace-v2/panels/import-panel";
 import type { NaceComo } from "@/components/workspace-v2/tarjetas-nace-como";
 import { homeHref, KIND_PARAM, kindFromParam, naceComoConEsqueleto, naceComoDisponible } from "@/components/workspace-v2/chat/nace-como";
 import { spaceRedirectOf } from "@/lib/space/href";
@@ -271,7 +272,7 @@ function degradationDetail(
 // through, and it now also strips Editor V5's marker set (overlay, run-wrap,
 // editable/edit-hidden/edit-noedit).
 
-type EntryMode = "ai" | "template" | "paste" | "editing";
+type EntryMode = "ai" | "template" | "paste" | "import" | "editing";
 
 // What a drop/placement commit carries: an OS file (uploaded on commit) or a
 // panel asset whose URL is already hosted. The promises start at gesture time
@@ -424,7 +425,7 @@ function NewV2Inner() {
   // land in the same spot.
   const entryMode: EntryMode = projectParam
     ? "editing"
-    : modeParam === "template" || modeParam === "paste"
+    : modeParam === "template" || modeParam === "paste" || modeParam === "import"
       ? modeParam
       : "ai";
 
@@ -757,6 +758,21 @@ function NewV2Inner() {
   } | null>(null);
   const [originalRestoring, setOriginalRestoring] = useState(false);
   const [pendingChatDraft, setPendingChatDraft] = useState<string | null>(null);
+  // Pre-fill a ready-to-send inspection prompt when arriving from ?mode=import.
+  useEffect(() => {
+    if (!projectParam || searchParams.get("imported") !== "1") return;
+    try {
+      const raw = window.sessionStorage.getItem(IMPORT_HANDOFF_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { projectId?: string; draft?: string };
+      if (parsed.projectId === projectParam && typeof parsed.draft === "string" && parsed.draft.trim()) {
+        window.sessionStorage.removeItem(IMPORT_HANDOFF_KEY);
+        setPendingChatDraft(parsed.draft);
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [projectParam, searchParams]);
   // ¿El borrador se manda solo? Sólo lo pone el envío desde el estado vacío de
   // un proyecto en blanco (`handleHeroSend`): el usuario YA pulsó enviar allí,
   // y hacerle pulsar otra vez en el chat sería preguntar dos veces lo mismo. Los
@@ -4036,15 +4052,13 @@ function NewV2Inner() {
             )}
           </div>
         )}
-        {entryMode === "paste" && (
+        {(entryMode === "paste" || entryMode === "import") && (
           // SIN PROYECTO NO HAY BARRA LATERAL (las dos pantallas del taller,
-          // `enElEditor`), y el panel de pegar vivía sólo ahí: esta pantalla
-          // decía «Pega tu HTML en la barra lateral» sin barra y sin cuadro. Va
-          // aquí, en el centro, con el ancho de un formulario.
+          // `enElEditor`), y los paneles de pegar/importar van aquí, en el centro.
           <section className="relative flex flex-col flex-1 min-w-0 bg-preview-a">
             <div className="flex-1 min-h-0 flex justify-center px-4 py-6">
               <div className="w-full max-w-2xl min-h-0 flex flex-col rounded-xl ring-1 ring-[color:var(--border)] bg-elev">
-                <PastePanel />
+                {entryMode === "import" ? <ImportPanel /> : <PastePanel />}
               </div>
             </div>
           </section>

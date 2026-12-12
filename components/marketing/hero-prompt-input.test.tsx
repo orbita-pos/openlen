@@ -265,6 +265,30 @@ describe("the home's box has everything /new's has", () => {
     expect(push).toHaveBeenLastCalledWith(`/login?next=${encodeURIComponent("/new?mode=paste")}`);
   });
 
+  it("with unified=true, `+` also offers «Import project» and navigates to /new?mode=import", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const r = createRoot(host);
+    try {
+      act(() => r.render(<HeroPromptInput unified />));
+      expect(plusMenu(host)).toEqual([
+        "heroPrompt.attachImages",
+        "composer.attachFile",
+        "start.pasteTitle",
+        "start.importTitle",
+      ]);
+      act(() =>
+        [...host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+          .find((b) => b.textContent?.includes("start.importTitle"))!
+          .click(),
+      );
+      expect(push).toHaveBeenCalledWith("/new?mode=import");
+    } finally {
+      act(() => r.unmount());
+      host.remove();
+    }
+  });
+
   it("🔴 a file picked goes in as a chip, and sending leaves it for /new before going", async () => {
     const el = mount();
     const file = pdf();

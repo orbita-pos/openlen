@@ -173,5 +173,34 @@
   "toast": {
     "saved": "资料已保存",
     "saveError": "无法保存你的业务，请重试。"
+  },
+  "import": {
+    "heading": "导入项目",
+    "description": "导入现有仓库或本地文件夹（HTML、React、Svelte、Vue、Astro、Rust、Python、Go…），直接交给 Len 协作开发。",
+    "tabGithub": "GitHub",
+    "tabZip": "ZIP / 文件夹",
+    "loadingRepos": "正在加载你的 GitHub 仓库…",
+    "yourReposLabel": "已连接的仓库",
+    "githubPublicHint": "粘贴任意公开 GitHub 链接，或连接 GitHub 访问私有仓库。",
+    "repoUrlLabel": "仓库 URL",
+    "branchLabel": "分支（可选）",
+    "rootDirLabel": "子目录（可选）",
+    "rootDirPlaceholder": "例如 apps/web",
+    "scanning": "正在扫描文件并过滤缓存…",
+    "dropHint": "拖放 .zip 压缩包到此处，或选择 ZIP 文件 / 本地文件夹。",
+    "pickZip": "选择 .zip",
+    "pickFolder": "选择文件夹…",
+    "reviewSummary": "{files} 个文件（{size}）· 已跳过 {skipped} 个缓存/忽略文件",
+    "secretsExcluded": "已排除 {count} 个密钥文件（.env / 私钥）— 仅保留变量名：",
+    "projectNameLabel": "项目名称（可选）",
+    "projectNamePlaceholder": "自动从仓库或标题检测",
+    "securityNote": "node_modules、构建缓存、.git 和 .env 文件会自动排除；代码中的明文密钥会被脱敏替换。",
+    "submit": "导入并用 Len 打开",
+    "importing": "正在导入项目…",
+    "errorEmpty": "过滤缓存和密钥文件后没有找到可导入的文件。",
+    "errorTooLarge": "压缩包超出 {maxMb} MB 限制。",
+    "errorTooManyFiles": "过滤后文件数量过多（最多 {max} 个）。",
+    "errorInvalidZip": "无法读取该 ZIP 压缩包。",
+    "errorHttp": "导入失败（HTTP {status}）。"
   }
 }

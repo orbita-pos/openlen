@@ -173,5 +173,34 @@
   "toast": {
     "saved": "Profil gespeichert",
     "saveError": "Dein Unternehmen konnte nicht gespeichert werden. Versuch es erneut."
+  },
+  "import": {
+    "heading": "Projekt importieren",
+    "description": "Bringe ein bestehendes Repository oder einen Ordner (HTML, React, Svelte, Vue, Astro, Rust, Python, Go…) mit und arbeite mit Len daran.",
+    "tabGithub": "GitHub",
+    "tabZip": "ZIP / Ordner",
+    "loadingRepos": "Lade deine GitHub-Repositories…",
+    "yourReposLabel": "Deine verbundenen Repositories",
+    "githubPublicHint": "Füge eine öffentliche GitHub-URL ein oder verbinde GitHub für private Repos.",
+    "repoUrlLabel": "Repository-URL",
+    "branchLabel": "Branch (optional)",
+    "rootDirLabel": "Unterordner (optional)",
+    "rootDirPlaceholder": "z. B. apps/web",
+    "scanning": "Prüfe Dateien und filtere Caches…",
+    "dropHint": "Ziehe eine .zip-Datei hierher oder wähle eine ZIP-Datei bzw. einen lokalen Ordner.",
+    "pickZip": ".zip wählen",
+    "pickFolder": "Ordner wählen…",
+    "reviewSummary": "{files} Dateien ({size}) · {skipped} Cache-/ignorierte Dateien übersprungen",
+    "secretsExcluded": "{count} geheime Datei(en) ausgeschlossen (.env / Schlüssel) — nur Variablennamen behalten:",
+    "projectNameLabel": "Projektname (optional)",
+    "projectNamePlaceholder": "Automatisch erkannt",
+    "securityNote": "node_modules, Build-Caches, .git und .env-Dateien werden automatisch ausgeschlossen; literale Secrets im Code werden geschwärzt.",
+    "submit": "Importieren & mit Len öffnen",
+    "importing": "Importiere Projekt…",
+    "errorEmpty": "Nach dem Filtern wurden keine importierbaren Dateien gefunden.",
+    "errorTooLarge": "Das Archiv überschreitet das Limit von {maxMb} MB.",
+    "errorTooManyFiles": "Zu viele Dateien nach dem Filtern (max. {max}).",
+    "errorInvalidZip": "ZIP-Archiv konnte nicht gelesen werden.",
+    "errorHttp": "Import fehlgeschlagen (HTTP {status})."
   }
 }

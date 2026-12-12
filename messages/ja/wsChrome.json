@@ -359,7 +359,9 @@
     },
     "closeMenu": "メニューを閉じる",
     "pasteTitle": "HTMLを貼り付け",
-    "pasteHint": "手元にあるページから始める"
+    "pasteHint": "手元にあるページから始める",
+    "importTitle": "プロジェクトをインポート",
+    "importHint": "GitHub または ZIP・ローカルフォルダから"
   },
   "empty": {
     "badge": "OpenLen ワークスペース",

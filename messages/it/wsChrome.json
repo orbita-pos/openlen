@@ -359,7 +359,9 @@
     },
     "closeMenu": "Chiudi menu",
     "pasteTitle": "Incolla HTML",
-    "pasteHint": "Parti da una pagina che hai già"
+    "pasteHint": "Parti da una pagina che hai già",
+    "importTitle": "Importa progetto",
+    "importHint": "Da GitHub o da uno ZIP / cartella locale"
   },
   "empty": {
     "badge": "Spazio di lavoro OpenLen",

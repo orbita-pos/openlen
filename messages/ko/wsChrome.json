@@ -359,7 +359,9 @@
     },
     "closeMenu": "메뉴 닫기",
     "pasteTitle": "HTML 붙여넣기",
-    "pasteHint": "이미 있는 페이지에서 시작하기"
+    "pasteHint": "이미 있는 페이지에서 시작하기",
+    "importTitle": "프로젝트 가져오기",
+    "importHint": "GitHub 또는 ZIP / 로컬 폴더에서"
   },
   "empty": {
     "badge": "OpenLen 워크스페이스",
