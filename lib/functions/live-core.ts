@@ -8,6 +8,7 @@
 
 import type { FunctionsBundle } from "./bundler/bundle-functions";
 import { bundleHash } from "./bundler/bundle-hash";
+import { packStoredBundle, unpackStoredBundle } from "./bundler/wasm-modules";
 import { FUNCTIONS_CATALOG_CURRENT } from "./catalog";
 import { engineLimits, functionEnv, pendingFor, serialized, type DeployDeps } from "./deploy-core";
 import type { Destination } from "./engines/types";
@@ -61,7 +62,7 @@ export async function prepareLiveRelease(
 /** The bundle with Stripe's live ids in place of the test ones (spec local 2026-10-21-stripe-integration, §6.4), and its hash. */
 export function swapBundle(b: OkBundle, swap: (text: string) => string): OkBundle {
   const files = Object.fromEntries(Object.entries(b.files).map(([k, v]) => [k, swap(v)]));
-  return { ...b, files, hash: bundleHash(files) };
+  return { ...b, files, hash: bundleHash(files, b.wasm) };
 }
 
 /** Dentro del `beforeSwap`: si lanza, la release no se activa. `swap`: los ids reales de Stripe. */
@@ -78,7 +79,12 @@ export function deployLiveRelease(projectId: string, release: LiveRelease, deps:
     const b = swap ? swapBundle(release.bundle, swap) : release.bundle;
     const anotado = await deps.store.get(projectId, "live");
     if (anotado?.hash === b.hash && (await deps.engine.deployedHash(dest)) === b.hash) return;
-    await deps.engine.deploy(dest, { hash: b.hash, files: b.files }, functionEnv(t), engineLimits(t.plan));
+    await deps.engine.deploy(
+      dest,
+      { hash: b.hash, files: b.files, ...(b.wasm ? { wasm: b.wasm } : {}) },
+      functionEnv(t),
+      engineLimits(t.plan),
+    );
     await deps.store.put(
       {
         projectId,
@@ -89,7 +95,7 @@ export function deployLiveRelease(projectId: string, release: LiveRelease, deps:
         deployedAt: new Date(),
       },
       b.maps,
-      b.files,
+      packStoredBundle(b.files, b.wasm),
     );
   });
 }
@@ -107,9 +113,15 @@ export async function ensureLiveDeployed(projectId: string, ref: string, deps: D
   await serialized(projectId, "live", async () => {
     const otraVez = await deps.store.get(projectId, "live");
     if (!otraVez || (await deps.engine.deployedHash(dest)) === otraVez.hash) return;
-    const files = await deps.store.bundle(projectId, "live");
-    if (!files) return; // sin paquete guardado: la puerta dará NOT_FOUND
+    const stored = await deps.store.bundle(projectId, "live");
+    if (!stored) return; // sin paquete guardado: la puerta dará NOT_FOUND
+    const unpacked = unpackStoredBundle(stored);
     const t = await deps.target(projectId, "live");
-    await deps.engine.deploy(dest, { hash: otraVez.hash, files }, functionEnv(t), engineLimits(t.plan));
+    await deps.engine.deploy(
+      dest,
+      { hash: otraVez.hash, files: unpacked.files, ...(unpacked.wasm ? { wasm: unpacked.wasm } : {}) },
+      functionEnv(t),
+      engineLimits(t.plan),
+    );
   });
 }

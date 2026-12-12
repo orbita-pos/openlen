@@ -76,7 +76,12 @@ export async function deployDraft(projectId: string, deps: DeployDeps, o: { read
     if (anotado?.hash === b.hash && (await deps.engine.deployedHash(dest)) === b.hash) {
       return { kind: "unchanged", functions: b.functions.map((f) => f.name), warnings: b.warnings };
     }
-    await deps.engine.deploy(dest, { hash: b.hash, files: b.files }, functionEnv(t), engineLimits(t.plan));
+    await deps.engine.deploy(
+      dest,
+      { hash: b.hash, files: b.files, ...(b.wasm ? { wasm: b.wasm } : {}) },
+      functionEnv(t),
+      engineLimits(t.plan),
+    );
   } catch (e) {
     // El motor no pudo (Cloudflare contestó un error, o no contestó): lo de antes
     // sigue sirviendo, y Len lo lee como un diagnóstico (after-write.ts).

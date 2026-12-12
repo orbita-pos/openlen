@@ -20,6 +20,7 @@ const RAIZ = path.join(os.tmpdir(), "openlen-functions");
 interface Slot {
   readonly hash: string;
   readonly dir: string;
+  readonly wasmModules: ReadonlyArray<readonly [string, string]>;
   readonly env: Readonly<Record<string, string>>;
   readonly limits: EngineLimits;
   worker: Worker | null;
@@ -42,8 +43,17 @@ export class LocalEngine implements FunctionsEngine {
       mkdirSync(path.dirname(destino), { recursive: true });
       writeFileSync(destino, texto);
     }
+    const wasmModules: Array<readonly [string, string]> = [];
+    if (bundle.wasm) {
+      for (const [f, bytes] of Object.entries(bundle.wasm)) {
+        const destino = path.join(dir, f);
+        mkdirSync(path.dirname(destino), { recursive: true });
+        writeFileSync(destino, bytes);
+        wasmModules.push([f, destino]);
+      }
+    }
     const viejo = this.#slots.get(nombre);
-    this.#slots.set(nombre, { hash: bundle.hash, dir, env: { ...env }, limits, worker: null, nextId: 0, listeners: new Map() });
+    this.#slots.set(nombre, { hash: bundle.hash, dir, wasmModules, env: { ...env }, limits, worker: null, nextId: 0, listeners: new Map() });
     if (viejo) {
       this.#kill(viejo, "uncaught", "the function was redeployed");
       this.#removeDir(viejo.dir);
@@ -61,7 +71,7 @@ export class LocalEngine implements FunctionsEngine {
     // Mismo código y misma carpeta; OTRO hilo para lo que llegue. Las llamadas
     // en curso acaban en el suyo, con lo de antes: cambiar un secreto no corta
     // el streaming de nadie (Lambda tampoco corta lo que corre).
-    this.#slots.set(nombre, { hash: viejo.hash, dir: viejo.dir, env: { ...env }, limits: viejo.limits, worker: null, nextId: 0, listeners: new Map() });
+    this.#slots.set(nombre, { hash: viejo.hash, dir: viejo.dir, wasmModules: viejo.wasmModules, env: { ...env }, limits: viejo.limits, worker: null, nextId: 0, listeners: new Map() });
     this.#retire(viejo);
   }
 
@@ -119,7 +129,10 @@ export class LocalEngine implements FunctionsEngine {
   #workerOf(slot: Slot): Worker {
     if (slot.worker) return slot.worker;
     const w = new Worker(HILO, {
-      workerData: { entry: pathToFileURL(path.join(slot.dir, "index.mjs")).href },
+      workerData: {
+        entry: pathToFileURL(path.join(slot.dir, "index.mjs")).href,
+        wasmModules: slot.wasmModules,
+      },
       env: { ...slot.env },
       resourceLimits: { maxOldGenerationSizeMb: slot.limits.memoryMb },
       stdout: true,

@@ -52,3 +52,11 @@ export function configuredEngineName(env: Readonly<Record<string, string | undef
 export function functionsEnabledIn(env: Readonly<Record<string, string | undefined>>): boolean {
   return configuredEngineName(env) !== null && Boolean(env.PAGES_DATABASE_URL && env.PAGES_AUTHENTICATOR_PASSWORD);
 }
+
+/** Rust→WASM modules inside `/supabase/functions/**` (Bloque 5, spec 2026-12-11).
+ *  Strictly OFF by default until Cloudflare Edge Functions are enabled in production. */
+export function functionsWasmEnabled(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return env.OPENLEN_FUNCTIONS_WASM === "1";
+}

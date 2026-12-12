@@ -16,6 +16,7 @@ import { functionsCatalog } from "../catalog";
 import { WORKER_MAIN_MODULE } from "../engines/cloudflare-api";
 import { readFunctionsLayout, type FunctionSpec } from "../project-files";
 import { bundleHash } from "./bundle-hash";
+import { prepareWasmForFunctionsBundle, workerEntryWithWasm } from "./wasm-modules";
 
 export type FunctionsBundleMode = "development" | "production";
 
@@ -24,6 +25,7 @@ export type FunctionsBundle =
       readonly ok: true;
       readonly hash: string;
       readonly files: Readonly<Record<string, string>>;
+      readonly wasm?: Readonly<Record<string, Uint8Array>>;
       readonly maps: Readonly<Record<string, string>>;
       readonly functions: readonly FunctionSpec[];
       readonly warnings: readonly Diagnostico[];
@@ -115,30 +117,44 @@ function diagnostico(m: ThreadMessage, gravedad: Gravedad, codigo: string): Diag
   };
 }
 
-export function bundleFunctions(args: {
+export async function bundleFunctions(args: {
   readonly files: Readonly<Record<string, string>>;
   readonly catalog: string;
   readonly mode: FunctionsBundleMode;
   readonly timeoutMs?: number;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly resolveBlob?: (pointer: string) => Promise<Uint8Array>;
 }): Promise<FunctionsBundle | null> {
   const layout = readFunctionsLayout(args.files);
   if (!layout.ok) {
-    return Promise.resolve({
+    return {
       ok: false,
       warnings: [],
       errors: layout.errors.map((e) => ({ ruta: e.path, linea: e.line ?? 1, columna: 1, gravedad: "Error" as const, mensaje: e.message, codigo: "functions-layout", fuente: "supabase" })),
-    });
+    };
   }
-  if (layout.functions.length === 0) return Promise.resolve(VACIO);
+  if (layout.functions.length === 0) return VACIO;
   const catalog = functionsCatalog(args.catalog);
   if (!catalog) throw new Error(`no hay catálogo de funciones ${args.catalog}`);
-  const sources = Object.fromEntries(Object.entries(args.files).filter(([r]) => r.startsWith("/supabase/") && FUENTE.test(r)));
+  const rawSources = Object.fromEntries(Object.entries(args.files).filter(([r]) => r.startsWith("/supabase/") && FUENTE.test(r)));
+  const preparedWasm = await prepareWasmForFunctionsBundle({
+    files: args.files,
+    sources: rawSources,
+    ...(args.resolveBlob ? { resolveBlob: args.resolveBlob } : {}),
+    ...(args.env ? { env: args.env } : {}),
+  });
+  if (!preparedWasm.ok) {
+    return { ok: false, errors: preparedWasm.errors, warnings: [] };
+  }
+  const sources = preparedWasm.sources;
+  const wasmModules = preparedWasm.wasm;
+  const wasmNames = Object.keys(wasmModules).sort();
   const importMaps = Object.fromEntries(layout.functions.map((f) => [f.name, f.importMap]));
   const clave = createHash("sha256")
-    .update(JSON.stringify([args.mode, args.catalog, layout.functions, layout.sharedImportMap, Object.entries(sources).sort(([a], [b]) => a.localeCompare(b))]))
+    .update(JSON.stringify([args.mode, args.catalog, layout.functions, layout.sharedImportMap, Object.entries(sources).sort(([a], [b]) => a.localeCompare(b)), wasmNames]))
     .digest("hex");
   const hecho = hechos.get(clave);
-  if (hecho) return Promise.resolve(hecho);
+  if (hecho) return hecho;
   const ya = enCamino.get(clave);
   if (ya) return ya;
   const promesa = runOnBundlerThread<ThreadOutput>(
@@ -165,9 +181,18 @@ export function bundleFunctions(args: {
       if (nombre.endsWith(".map")) maps[nombre.slice(0, -".map".length)] = texto;
       else files[nombre] = texto;
     }
-    files[WORKER_MAIN_MODULE] = WORKER_ENTRY;
-    const hash = bundleHash(files);
-    const bundle: FunctionsBundle = { ok: true, hash, files, maps: projectMapsOnly(maps), functions: layout.functions, warnings };
+    files[WORKER_MAIN_MODULE] = workerEntryWithWasm(wasmNames, WORKER_ENTRY);
+    const hasWasm = wasmNames.length > 0;
+    const hash = bundleHash(files, hasWasm ? wasmModules : undefined);
+    const bundle: FunctionsBundle = {
+      ok: true,
+      hash,
+      files,
+      ...(hasWasm ? { wasm: wasmModules } : {}),
+      maps: projectMapsOnly(maps),
+      functions: layout.functions,
+      warnings,
+    };
     hechos.set(clave, bundle);
     if (hechos.size > CACHE_MAX) hechos.delete(hechos.keys().next().value!);
     return bundle;

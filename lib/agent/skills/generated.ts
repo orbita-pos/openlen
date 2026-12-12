@@ -149,7 +149,7 @@ const rustWasm: GeneratedSkill = {
   description:
     "How to build and test Rust crates and WebAssembly (wasm-pack --target web) modules in OpenLen's E2B sandbox, either standalone into /dist or hybrid inside HTML/React apps. Load before writing Rust or WASM code.",
   when: (ctx) => multiLangEnabled(ctx.env) && !ctx.game && !ctx.tool && !ctx.theme,
-  files: () => rustWasmSkillFiles(),
+  files: (ctx) => rustWasmSkillFiles(ctx.env),
 };
 
 /** MULTI-LANGUAGE (Bloque 2, spec 2026-12-11): on-demand Python & Pyodide skill. */

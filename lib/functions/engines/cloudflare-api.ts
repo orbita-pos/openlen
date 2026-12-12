@@ -56,10 +56,21 @@ export async function cfRequest<T>(
   return data.result as T;
 }
 
-/** El multipart de subir un script: `metadata` y cada fichero como módulo ES. */
-export function scriptForm(metadata: Readonly<Record<string, unknown>>, files: Readonly<Record<string, string>>): FormData {
+/** El multipart de subir un script: `metadata`, cada módulo ES y opcionalmente cada módulo WebAssembly (`application/wasm`). */
+export function scriptForm(
+  metadata: Readonly<Record<string, unknown>>,
+  files: Readonly<Record<string, string>>,
+  wasm?: Readonly<Record<string, Uint8Array>>,
+): FormData {
   const form = new FormData();
   form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-  for (const [nombre, texto] of Object.entries(files)) form.append(nombre, new Blob([texto], { type: "application/javascript+module" }), nombre);
+  for (const [nombre, texto] of Object.entries(files)) {
+    form.append(nombre, new Blob([texto], { type: "application/javascript+module" }), nombre);
+  }
+  if (wasm) {
+    for (const [nombre, bytes] of Object.entries(wasm)) {
+      form.append(nombre, new Blob([new Uint8Array(bytes)], { type: "application/wasm" }), nombre);
+    }
+  }
   return form;
 }

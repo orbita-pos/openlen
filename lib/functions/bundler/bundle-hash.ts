@@ -5,8 +5,20 @@
 
 import { createHash } from "node:crypto";
 
-export function bundleHash(files: Readonly<Record<string, string>>): string {
-  return createHash("sha256")
-    .update(JSON.stringify(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))))
-    .digest("hex");
+export function bundleHash(
+  files: Readonly<Record<string, string>>,
+  wasm?: Readonly<Record<string, Uint8Array>>,
+): string {
+  const hash = createHash("sha256").update(
+    JSON.stringify(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))),
+  );
+  if (wasm) {
+    const entries = Object.entries(wasm).sort(([a], [b]) => a.localeCompare(b));
+    if (entries.length > 0) {
+      for (const [name, bytes] of entries) {
+        hash.update("\u0000wasm:").update(name).update("\u0000").update(bytes);
+      }
+    }
+  }
+  return hash.digest("hex");
 }

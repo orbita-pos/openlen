@@ -22,6 +22,7 @@ import { CATALOGO_ACTUAL } from "@/lib/apps/dependencias";
 import { ENTRADA } from "@/lib/apps/esqueleto";
 import { desktopAppsEnabled, desktopNotificationsEnabled } from "@/lib/desktop-apps/enabled";
 import { skillsEnabled } from "@/lib/agent/skills/enabled";
+import { functionsWasmEnabled } from "@/lib/functions/enabled";
 import { multiLangEnabled } from "@/lib/projects/multi-lang-enabled";
 
 const find = (text: string, mark: string, from = 0): number => {
@@ -278,8 +279,27 @@ export function customWebBuildSkillFiles(): Readonly<Record<string, string>> {
   return { "SKILL.md": CUSTOM_WEB_BUILD_SKILL };
 }
 
-export function rustWasmSkillFiles(): Readonly<Record<string, string>> {
-  return { "SKILL.md": RUST_WASM_SKILL };
+const RUST_WASM_EDGE_SECTION = `
+
+## Server-side Rust → WASM in Edge Functions
+
+- Compile the crate with \`wasm-pack build --target web --out-dir ../supabase/functions/<fn>/pkg\` (modules up to 4 MB each, 8 MB total per project).
+- Import the \`.wasm\` binary statically inside \`/supabase/functions/<fn>/index.ts\` — OpenLen uploads it as a native Cloudflare Workers \`application/wasm\` module (and precompiles it locally):
+\`\`\`ts
+import wasmMod from "./pkg/<crate>_bg.wasm";
+import { initSync, run } from "./pkg/<crate>.js";
+
+initSync({ module: wasmMod });
+\`\`\``;
+
+export function rustWasmSkillFiles(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Readonly<Record<string, string>> {
+  return {
+    "SKILL.md": functionsWasmEnabled(env)
+      ? `${RUST_WASM_SKILL}${RUST_WASM_EDGE_SECTION}`
+      : RUST_WASM_SKILL,
+  };
 }
 
 export function pythonDevSkillFiles(): Readonly<Record<string, string>> {

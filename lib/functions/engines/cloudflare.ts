@@ -72,7 +72,7 @@ export class CloudflareEngine implements FunctionsEngine {
       bindings: Object.entries(env).map(([name, text]) => ({ type: "secret_text", name, text })),
       tags: [`${HASH_TAG}${bundle.hash}`],
     };
-    await cfRequest(this.#cfg, this.#fetch, "PUT", this.#script(dest), scriptForm(metadata, bundle.files));
+    await cfRequest(this.#cfg, this.#fetch, "PUT", this.#script(dest), scriptForm(metadata, bundle.files, bundle.wasm));
     this.#hashes.set(destinationName(dest), { hash: bundle.hash, at: this.#now() });
     this.#puestos.set(destinationName(dest), new Map(Object.entries(env).map(([k, v]) => [k, huellaDe(v)])));
   }

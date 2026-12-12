@@ -19,6 +19,8 @@ export interface Destination {
 export interface EngineBundle {
   readonly hash: string;
   readonly files: Readonly<Record<string, string>>;
+  /** Optional compiled WebAssembly modules (`wasm/<sha12>-<name>.wasm` → raw bytes, Bloque 5). */
+  readonly wasm?: Readonly<Record<string, Uint8Array>>;
 }
 
 export interface EngineLimits {
