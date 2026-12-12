@@ -464,6 +464,7 @@ export function PreviewArea({
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeLocalRef = useRef<HTMLIFrameElement | null>(null);
   const [fitScale, setFitScale] = useState(1);
+  const [canvasWidth, setCanvasWidth] = useState(0);
   const [scanBusy, setScanBusy] = useState(false);
 
   // Backdrop behind/around the iframe. The wrapper is a fixed-height "screen"
@@ -922,9 +923,11 @@ export function PreviewArea({
         // The room is the content box: the container's OWN padding (`p-3 sm:p-4`), read off the
         // element. A fixed 24 left 8px too little at `sm` and up and the canvas stuttered (26/11).
         const cs = getComputedStyle(el);
+        const cw = el.clientWidth;
+        setCanvasWidth((prev) => (Math.abs(cw - prev) < 12 ? prev : cw));
         const next = canvasFitScale(
           {
-            clientWidth: el.clientWidth,
+            clientWidth: cw,
             clientHeight: el.clientHeight,
             paddingX: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight),
             paddingY: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom),
@@ -989,7 +992,7 @@ export function PreviewArea({
           vive en el cálculo de `fitScale` unas líneas más arriba, y su propio
           comentario dice que el fallo era anterior a la fila: ésta sólo lo
           destapó. */}
-      <div data-glass-surface="" className="relative z-20 h-10 shrink-0 px-2.5 grid grid-cols-[auto_1fr_auto] items-center gap-2 border-b bd bg-app/85 backdrop-blur">
+      <div data-glass-surface="" className="relative z-20 h-10 shrink-0 px-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b bd bg-app/85 backdrop-blur overflow-hidden">
         {/* LA LENTE, CON SU NOMBRE. Aquí sí lleva texto: es lo primero que se
             lee de la barra y decide qué enseña el resto de la pantalla, así que
             un icono a secas obligaría a adivinar. El conmutador de dispositivo
@@ -998,11 +1001,12 @@ export function PreviewArea({
             Se pinta vacía —no ausente— cuando no hay documento propio: la
             columna tiene que existir o la dirección se correría a la izquierda
             cada vez que se abre una plantilla. */}
-        <div className="flex items-center">
+        <div className="flex items-center min-w-0">
           {(hayCodigo || hayArtifacts) && (
             <Segmented<Lente>
               size="sm"
-              // Cinco lentes con su nombre no caben en un móvil: allí, el icono.
+              // Si el lienzo se estrecha (< 680 px) o en móvil, solo icono + tooltip para no aplastar la dirección.
+              soloIcono={canvasWidth > 0 && canvasWidth < 680}
               soloIconoEnMovil
               value={lente}
               onChange={setLente}
@@ -1038,9 +1042,9 @@ export function PreviewArea({
             controles de abajo ya dicen: el ancho lo elige el dispositivo y el
             zoom lo elige el zoom. Un dato que repite al control que tiene al
             lado no informa, sólo llena. */}
-        <div className="flex min-w-0 items-center gap-2 px-2">
+        <div className="flex min-w-0 items-center gap-2 px-1 sm:px-2">
           {addressBar}
-          <TestDataBadge show={usesTestData && lente === "pagina"} />
+          {!(canvasWidth > 0 && canvasWidth < 560) && <TestDataBadge show={usesTestData && lente === "pagina"} />}
         </div>
 
         {/* LAS ACCIONES. Editar y Refrescar actúan sobre el LIENZO —el lápiz
@@ -1076,7 +1080,7 @@ export function PreviewArea({
                 }`}
               >
                 <MousePointerClick size={ICONO_BARRA} />
-                {t("preview.toolbar.designShort")}
+                {!(canvasWidth > 0 && canvasWidth < 620) && t("preview.toolbar.designShort")}
               </button>
             </Tooltip>
           )}

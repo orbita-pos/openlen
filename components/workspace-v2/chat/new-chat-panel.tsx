@@ -122,6 +122,8 @@ export interface NewChatPanelProps {
    *  deliverable), as Claude keeps the chat in the middle until an artifact exists. Docked, centered at a reading
    *  width, and with no way to float it off an empty screen. */
   centered?: boolean;
+  /** When true, the «Chats» sidebar opens as an overlay drawer over the chat rather than taking width from the canvas. */
+  chatsOverlay?: boolean;
   /** Opens the Publish modal: Len Watch's Approve sends there when a publish gate needs a review. */
   onOpenPublish?: () => void;
   /** THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio, §4.6): the panel is its place — its name and
@@ -229,6 +231,7 @@ function NoProject({ loading }: { loading: boolean }) {
 function AgentChatView({
   projectId,
   centered = false,
+  chatsOverlay = false,
   flatProjectHtml = "",
   flatProjectPage = null,
   onLocalUpdate,
@@ -499,12 +502,14 @@ function AgentChatView({
   const flotante = layout === "floating";
   const [historiaAbierta, setHistoriaAbierta] = useState(false);
   const plegado = flotante && !historiaAbierta;
-  // The «Chats» column: remembered on a computer, closed by default on a phone (it would cover the chat).
+  // The «Chats» column: docked beside the chat on wide screens; overlay drawer over the chat when space is tight
+  // (phones, laptops, split windows) so opening Chats never squeezes the canvas.
   const chatsSidebarStored = useChatsSidebarOpen();
-  const [chatsOnPhone, setChatsOnPhone] = useState(false);
-  const sidebarShown = !plegado && (isMobile ? chatsOnPhone : chatsSidebarStored);
-  const showChats = () => (isMobile ? setChatsOnPhone(true) : setChatsSidebarOpen(true));
-  const hideChats = () => (isMobile ? setChatsOnPhone(false) : setChatsSidebarOpen(false));
+  const overlayChats = isMobile || chatsOverlay || flotante;
+  const [chatsOverlayOpen, setChatsOverlayOpen] = useState(false);
+  const sidebarShown = !plegado && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
+  const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
+  const hideChats = () => (overlayChats ? setChatsOverlayOpen(false) : setChatsSidebarOpen(false));
   // Sólo avisa de un turno que se vio correr en esta pestaña: el último de una
   // charla vieja, al recargar, no es noticia.
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
@@ -967,29 +972,33 @@ function AgentChatView({
     </div>
   );
 
-  // THE «CHATS» COLUMN beside the chat (Jesús, 29/11: «deben de estar en el sidebar a lado»), like Claude Code's and
-  // Gemini's session sidebar. Its width is added to the panel's (left-sidebar.tsx), never taken from the chat; on a
-  // phone it opens over the chat and closes when a chat is picked.
+  // THE «CHATS» COLUMN beside the chat: docked when the viewport has room for Rail + Chats + Chat + Canvas;
+  // otherwise an overlay drawer over the chat so the canvas stays wide and responsive.
   const body = (
     <div className={`relative flex h-full min-h-0 bg-side ${flotante ? "overflow-hidden rounded-[22px]" : ""}`}>
       {sidebarShown && (
         <>
-          {isMobile && <button type="button" aria-label={t("chats.hide")} className="absolute inset-0 z-20 bg-black/30" onClick={hideChats} />}
+          {overlayChats && <button type="button" aria-label={t("chats.hide")} className="absolute inset-0 z-20 bg-black/25" onClick={hideChats} />}
           <aside
             data-chats-sidebar=""
-            style={isMobile ? undefined : { width: CHATS_SIDEBAR_WIDTH }}
-            className={isMobile ? "absolute inset-y-0 left-0 z-30 w-[82%] max-w-[300px] border-r bd bg-side shadow-xl" : "shrink-0 border-r bd"}
+            data-chats-overlay={overlayChats ? "true" : "false"}
+            style={isMobile ? undefined : { width: CHATS_SIDEBAR_WIDTH, ...(overlayChats ? { maxWidth: "85%" } : {}) }}
+            className={
+              overlayChats
+                ? `absolute inset-y-0 left-0 z-30 border-r bd bg-side shadow-xl ${isMobile ? "w-[82%] max-w-[300px]" : ""}`
+                : "shrink-0 border-r bd"
+            }
           >
             <ChatSessionsList
               sessions={chats.sessions}
               current={chats.open.id}
               onOpen={(id) => {
                 void chats.openChat(id);
-                if (isMobile) hideChats();
+                if (overlayChats) hideChats();
               }}
               onCreate={() => {
                 void chats.create();
-                if (isMobile) hideChats();
+                if (overlayChats) hideChats();
               }}
               onRename={chats.rename}
               onDelete={chats.remove}

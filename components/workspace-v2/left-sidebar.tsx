@@ -26,7 +26,7 @@ import { useIsMobile } from "./use-is-mobile";
 import { NewChatPanel } from "./chat/new-chat-panel";
 import type { IncomingMention } from "@/lib/mentions/types";
 import type { PendingAttachments } from "./chat/use-agent-chat";
-import { CHAT_WIDTH_DEFAULT, setChatLayout, useChatLayout, useChatsSidebarOpen, useChatVersion, useChatWidth } from "./chat/use-chat-version";
+import { CHAT_WIDTH_DEFAULT, computeWorkspaceChatLayout, setChatLayout, useChatLayout, useChatsSidebarOpen, useChatVersion, useChatWidth, useViewportWidth } from "./chat/use-chat-version";
 import { CHATS_SIDEBAR_WIDTH } from "./chat/chat-sessions-list";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { PastePanel } from "./panels/paste-panel";
@@ -437,19 +437,30 @@ export function LeftSidebar({
   const chatOut = newChat && chatLayout !== "docked" && !isMobileLayout && !fillWidth;
   const filling = Boolean(fillWidth) && newChat && !isMobileLayout;
   const [chatWidth, setChatWidth] = useChatWidth();
-  // The «Chats» column beside the chat adds its width to the panel: the chat keeps the width it had.
+  const viewportWidth = useViewportWidth();
+  // Responsive budget: keeps the canvas comfortable on laptops & split windows.
+  // When Rail + Chats + Chat would squeeze the canvas, «Chats» overlays the chat instead of pushing the canvas.
   const chatsSidebarOpen = useChatsSidebarOpen();
-  const panelWidth = chatWidth + (chatsSidebarOpen ? CHATS_SIDEBAR_WIDTH : 0);
+  const chatMetrics = computeWorkspaceChatLayout({
+    viewportWidth,
+    preferredChatWidth: chatWidth,
+    chatsOpen: chatsSidebarOpen,
+    chatsSidebarWidth: CHATS_SIDEBAR_WIDTH,
+    fillWidth: filling,
+    isMobile: isMobileLayout,
+  });
+  const panelWidth = chatMetrics.panelWidth;
   const [dragging, setDragging] = useState(false);
   const dragFrom = useRef<{ x: number; w: number } | null>(null);
   const startDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    dragFrom.current = { x: e.clientX, w: chatWidth };
+    dragFrom.current = { x: e.clientX, w: chatMetrics.chatWidth };
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const moveDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragFrom.current) return;
-    setChatWidth(dragFrom.current.w + (e.clientX - dragFrom.current.x));
+    const raw = dragFrom.current.w + (e.clientX - dragFrom.current.x);
+    setChatWidth(Math.min(chatMetrics.maxChatWidth, raw));
   };
   const endDrag = () => {
     dragFrom.current = null;
@@ -582,7 +593,7 @@ export function LeftSidebar({
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
               e.preventDefault();
-              setChatWidth(chatWidth + (e.key === "ArrowRight" ? 24 : -24));
+              setChatWidth(Math.min(chatMetrics.maxChatWidth, chatMetrics.chatWidth + (e.key === "ArrowRight" ? 24 : -24)));
             }
           }}
           className="nc-split absolute -right-[5px] top-0 bottom-0 z-30 w-[10px] cursor-col-resize touch-none outline-none"
@@ -659,6 +670,7 @@ export function LeftSidebar({
                 esJuego={esJuego}
                 onClose={onToggleCollapse}
                 centered={filling}
+                chatsOverlay={chatMetrics.chatsOverlay}
                 onOpenPublish={onOpenPublish}
               />
             )}

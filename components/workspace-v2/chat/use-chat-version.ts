@@ -52,10 +52,89 @@ const WIDTH_KEY = "ol:chat-width";
 export const CHAT_WIDTH_DEFAULT = 400;
 export const CHAT_WIDTH_MIN = 320;
 export const CHAT_WIDTH_MAX = 640;
+/** Minimum chat width allowed when the browser window itself is narrow (split-screen / small tablet). */
+export const CHAT_WIDTH_TIGHT_MIN = 280;
+/** Fixed width of the left icon rail (`w-12`). */
+export const WORKSPACE_RAIL_WIDTH = 48;
+/** Minimum width reserved for the preview canvas when chat is docked beside it. */
+export const MIN_CANVAS_WIDTH = 520;
+/** Minimum canvas width required to dock the «Chats» sidebar beside the chat instead of overlaying it. */
+export const MIN_CANVAS_FOR_DOCKED_CHATS = 640;
 
-export function clampChatWidth(w: number): number {
+export function clampChatWidth(w: number, max = CHAT_WIDTH_MAX, min = CHAT_WIDTH_MIN): number {
   if (!Number.isFinite(w)) return CHAT_WIDTH_DEFAULT;
-  return Math.round(Math.min(CHAT_WIDTH_MAX, Math.max(CHAT_WIDTH_MIN, w)));
+  const hi = Math.max(min, max);
+  return Math.round(Math.min(hi, Math.max(min, w)));
+}
+
+export interface WorkspaceChatLayoutMetrics {
+  /** Effective width (px) of the chat column itself (excluding any docked Chats column). */
+  readonly chatWidth: number;
+  /** True when the «Chats» list must open as a drawer overlaying the chat so the canvas stays wide. */
+  readonly chatsOverlay: boolean;
+  /** Total width (px) occupied beside the 48px rail (chatWidth + docked Chats column when it fits). */
+  readonly panelWidth: number;
+  /** Maximum chat width allowed at the current viewport width during drag-resize. */
+  readonly maxChatWidth: number;
+}
+
+/** Pure responsive budget for Rail + Chats + Chat + Canvas.
+ *  Guarantees the preview canvas never collapses into a narrow strip when the
+ *  «Chats» sidebar is open or the window is resized. */
+export function computeWorkspaceChatLayout(input: {
+  readonly viewportWidth: number;
+  readonly preferredChatWidth: number;
+  readonly chatsOpen: boolean;
+  readonly chatsSidebarWidth: number;
+  readonly fillWidth: boolean;
+  readonly isMobile: boolean;
+}): WorkspaceChatLayoutMetrics {
+  const preferred = clampChatWidth(input.preferredChatWidth);
+  if (input.isMobile) {
+    return {
+      chatWidth: preferred,
+      chatsOverlay: true,
+      panelWidth: preferred,
+      maxChatWidth: CHAT_WIDTH_MAX,
+    };
+  }
+  if (input.fillWidth) {
+    return {
+      chatWidth: preferred,
+      chatsOverlay: false,
+      panelWidth: preferred + (input.chatsOpen ? input.chatsSidebarWidth : 0),
+      maxChatWidth: CHAT_WIDTH_MAX,
+    };
+  }
+  const vw = Number.isFinite(input.viewportWidth) && input.viewportWidth > 0 ? input.viewportWidth : 1440;
+  const usable = Math.max(0, vw - WORKSPACE_RAIL_WIDTH);
+  // Reserve at least MIN_CANVAS_WIDTH (and ~48% of usable width on tight windows) for the canvas.
+  const budgetForLeft = Math.min(usable - MIN_CANVAS_WIDTH, Math.floor(usable * 0.52));
+  const maxChatWidth = Math.max(CHAT_WIDTH_TIGHT_MIN, Math.min(CHAT_WIDTH_MAX, budgetForLeft));
+  const minChatWidth = Math.min(CHAT_WIDTH_MIN, maxChatWidth);
+  const chatWidth = clampChatWidth(preferred, maxChatWidth, minChatWidth);
+  // Dock the «Chats» column beside the chat ONLY when the canvas still keeps >= MIN_CANVAS_FOR_DOCKED_CHATS.
+  const canDockChats = usable - (chatWidth + input.chatsSidebarWidth) >= MIN_CANVAS_FOR_DOCKED_CHATS;
+  const chatsOverlay = !canDockChats;
+  const dockedChatsWidth = input.chatsOpen && !chatsOverlay ? input.chatsSidebarWidth : 0;
+  return {
+    chatWidth,
+    chatsOverlay,
+    panelWidth: chatWidth + dockedChatsWidth,
+    maxChatWidth,
+  };
+}
+
+/** Tracks `window.innerWidth` cleanly for responsive sidebar budgeting (SSR-safe default: 1440). */
+export function useViewportWidth(): number {
+  const [vw, setVw] = useState(1440);
+  useEffect(() => {
+    const sync = () => setVw(window.innerWidth);
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
+  return vw;
 }
 
 /** El ancho del chat nuevo, que se estira desde su borde y se recuerda. */

@@ -168,6 +168,8 @@ interface SegmentedProps<T extends string> {
   options: SegmentedOption<T>[];
   size?: "xs" | "sm" | "md";
   className?: string;
+  /** En el lienzo compacto, ocultar las etiquetas de texto (se mantiene aria-label y title). */
+  soloIcono?: boolean;
   /** En pantallas estrechas, sólo el icono (la etiqueta sigue como nombre
    *  accesible y como título). Para filas que con su texto no caben en un móvil. */
   soloIconoEnMovil?: boolean;
@@ -179,6 +181,7 @@ export function Segmented<T extends string>({
   options,
   size = "md",
   className = "",
+  soloIcono = false,
   soloIconoEnMovil = false,
 }: SegmentedProps<T>) {
   // `xs` existe para la BARRA DE ESTADO, que mide 28px: un `sm` (28px de
@@ -194,20 +197,35 @@ export function Segmented<T extends string>({
     >
       {options.map((o) => {
         const active = value === o.value;
+        const hideLabel = Boolean(o.icon) && (soloIcono || soloIconoEnMovil);
         return (
           <button
             key={o.value}
             type="button"
             onClick={() => onChange(o.value)}
-            aria-label={o.ariaLabel ?? (soloIconoEnMovil && o.icon ? o.label : undefined)}
-            title={soloIconoEnMovil && o.icon ? o.label : undefined}
+            aria-label={o.ariaLabel ?? (hideLabel ? o.label : undefined)}
+            title={hideLabel ? o.label : undefined}
             aria-pressed={active}
-            className={`inline-flex items-center gap-1.5 ${sizes[size]} ${size === "xs" ? "px-1.5" : "px-2.5"} rounded-md font-medium transition ${
+            className={`inline-flex items-center gap-1.5 ${sizes[size]} ${
+              size === "xs" ? "px-1.5" : soloIcono && o.icon ? "px-2" : "px-2.5"
+            } rounded-md font-medium transition ${
               active ? "seg-active" : "fg-muted hover:fg"
             }`}
           >
             {o.icon && <o.icon size={ICONO_BARRA} />}
-            {o.label && <span className={soloIconoEnMovil && o.icon ? "hidden sm:inline" : undefined}>{o.label}</span>}
+            {o.label && (
+              <span
+                className={
+                  soloIcono && o.icon
+                    ? "hidden"
+                    : soloIconoEnMovil && o.icon
+                      ? "hidden sm:inline"
+                      : undefined
+                }
+              >
+                {o.label}
+              </span>
+            )}
           </button>
         );
       })}
