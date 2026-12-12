@@ -196,7 +196,8 @@ export function reactAppSkillFiles(
     env,
   )
     .replace(/^# OpenLen: how the platform works\n\n/, "")
-    .replace("THIS PROJECT IS A WEB APP:", "REACT / TYPESCRIPT APP PLATFORM REFERENCE:");
+    .replace("THIS PROJECT IS A WEB APP:", "REACT / TYPESCRIPT APP PLATFORM REFERENCE:")
+    .replace(/\n• MAPS and VIDEOS are <iframe>s[^\n]*/, "");
   return {
     "SKILL.md": REACT_APP_SKILL_HEAD,
     "references/app-platform.md": fullAppManual,

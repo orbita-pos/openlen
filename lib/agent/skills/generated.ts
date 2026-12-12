@@ -90,8 +90,10 @@ const frontendDesign: GeneratedSkill = {
     if (ctx.app && ctx.game) return { "SKILL.md": FROM_CLAUDE_FRONTEND_DESIGN };
     if (unifiedProjectEnabled(ctx.env) && !ctx.tool && !ctx.theme) {
       const docs = partirElManual().docs;
+      // Avoid repeating the maps/videos iframe URL already stated once in the unified base contract.
+      const appGuide = GUIA_DE_LA_APP.replace(/\n• MAPS and VIDEOS are <iframe>s[^\n]*/, "");
       return {
-        "SKILL.md": `${docs[RUTA_GUIA]}\n\n${GUIA_DE_LA_APP}\n\n${FROM_CLAUDE_FRONTEND_DESIGN}\n\n${LIBRARIES_POINTER}`,
+        "SKILL.md": `${docs[RUTA_GUIA]}\n\n${appGuide}\n\n${FROM_CLAUDE_FRONTEND_DESIGN}\n\n${LIBRARIES_POINTER}`,
         "references/libraries.md": docs[RUTA_LIBRERIAS]!,
       };
     }
