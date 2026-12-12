@@ -29,7 +29,8 @@
       "name": "이름순 (A → Z)"
     },
     "gridView": "그리드 보기",
-    "listView": "목록 보기"
+    "listView": "목록 보기",
+    "import": "가져오기"
   },
   "usage": {
     "total": "전체",

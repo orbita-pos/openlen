@@ -160,7 +160,11 @@
       "tool-suggestions": "为你的 OpenLen 提议一个工具",
       "verify": "在浏览器里检查改动是否可用",
       "btw": "在不打断当前对话的情况下顺便提问",
-      "meshy-3d": "用 Meshy 3D 生成 3D 模型（.glb）并接入 Three.js"
+      "meshy-3d": "用 Meshy 3D 生成 3D 模型（.glb）并接入 Three.js",
+      "react-app": "构建或升级交互式 React + TypeScript 网页应用",
+      "custom-web-build": "构建 Vue、Svelte、Astro、Solid 或自定义 Vite 应用",
+      "rust-wasm": "构建浏览器用的 Rust crate 与 WebAssembly 模块",
+      "python-dev": "编写 Python 脚本、pytest 测试、API 或 Pyodide 网页应用"
     },
     "fileLimit": "每条消息最多 4 个文件。",
     "fileTooBig": "该文件超过 20 MB。",

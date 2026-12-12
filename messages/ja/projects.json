@@ -29,7 +29,8 @@
       "name": "名前（A → Z）"
     },
     "gridView": "グリッド表示",
-    "listView": "リスト表示"
+    "listView": "リスト表示",
+    "import": "インポート"
   },
   "usage": {
     "total": "合計",

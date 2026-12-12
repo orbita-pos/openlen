@@ -244,7 +244,7 @@ Use this skill for Rust crates compiled to WebAssembly for the browser, or stand
 
 1. **WebAssembly web app (publishes live on \`*.openlen.app\`):**
    - **Standalone (\`/dist\`):** compile the crate with \`wasm-pack build --target web --out-dir dist/pkg\` (or integrate with Vite + \`vite-plugin-wasm\`) and serve \`/dist/index.html\` importing \`./pkg/<crate>.js\`.
-   - **Hybrid inside an HTML or React \`/src\` project:** keep the crate in \`/rust/Cargo.toml\`, compile to \`/wasm/\` with \`wasm-pack build --target web --out-dir ../wasm\`, and import \`/wasm/<crate>.js\` from JS/TS. OpenLen stores and serves \`.wasm\` binaries with \`Content-Type: application/wasm\`.
+   - **Hybrid inside an HTML or React \`/src\` project:** keep the crate in \`/rust/Cargo.toml\`, compile to \`/wasm/\` with \`wasm-pack build --target web --out-dir ../wasm\`, and import \`/wasm/<crate>.js\` from JS/TS. OpenLen keeps and serves \`.wasm\` binaries with \`Content-Type: application/wasm\`.
 2. **CLI, library, or backend server (Rust / Axum / Actix):**
    - Write the crate at \`/Cargo.toml\`, run \`cargo test\` and \`cargo run\` in \`bash\` (you can test an HTTP server during the turn with a background process + \`curl\`).
    - OpenLen's \`*.openlen.app\` hosts static web apps, not always-on Rust servers: be upfront in one sentence and let the user export or push via \`git\` / \`gh\`.

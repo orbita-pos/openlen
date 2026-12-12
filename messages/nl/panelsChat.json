@@ -160,7 +160,11 @@
       "tool-suggestions": "Een tool voor je OpenLen voorstellen",
       "verify": "In een browser controleren of wat veranderd is werkt",
       "btw": "Stel een zijvraag zonder de chat te onderbreken",
-      "meshy-3d": "3D-modellen (.glb) genereren met Meshy 3D en in Three.js laden"
+      "meshy-3d": "3D-modellen (.glb) genereren met Meshy 3D en in Three.js laden",
+      "react-app": "Bouw een interactieve React + TypeScript-webapp",
+      "custom-web-build": "Bouw een Vue-, Svelte-, Astro-, Solid- of Vite-webapp",
+      "rust-wasm": "Bouw Rust-crates en WebAssembly-modules voor de browser",
+      "python-dev": "Schrijf Python-scripts, pytest-tests, API's of Pyodide-webapps"
     },
     "fileLimit": "Maximaal 4 bestanden per bericht.",
     "fileTooBig": "Dat bestand is groter dan 20 MB.",

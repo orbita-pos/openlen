@@ -160,7 +160,11 @@
       "tool-suggestions": "OpenLen에서 쓸 도구 제안하기",
       "verify": "바뀐 부분이 작동하는지 브라우저에서 확인",
       "btw": "대화를 중단하지 않고 부가 질문하기",
-      "meshy-3d": "Meshy 3D로 3D 모델(.glb)을 생성하고 Three.js에 연결"
+      "meshy-3d": "Meshy 3D로 3D 모델(.glb)을 생성하고 Three.js에 연결",
+      "react-app": "대화형 React + TypeScript 웹 앱 만들기",
+      "custom-web-build": "Vue, Svelte, Astro, Solid 또는 Vite 웹 앱 빌드하기",
+      "rust-wasm": "브라우저용 Rust 크레이트와 WebAssembly 모듈 만들기",
+      "python-dev": "Python 스크립트, pytest 테스트, API 또는 Pyodide 웹 앱 작성"
     },
     "fileLimit": "메시지당 파일은 4개까지예요.",
     "fileTooBig": "그 파일은 20MB를 넘어요.",

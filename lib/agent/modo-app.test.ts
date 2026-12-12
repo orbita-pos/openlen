@@ -11,7 +11,7 @@ import { CATALOGO_ACTUAL, catalogo } from "@/lib/apps/dependencias";
 import { RESOURCE_TOOL_NAMES } from "@/lib/mcp-connectors/turn";
 
 const APP = { catalogo: CATALOGO_ACTUAL, entrada: "/src/main.jsx" };
-const ENV = { OPENLEN_TERMINAL: "0" };
+const ENV = { OPENLEN_TERMINAL: "0", OPENLEN_UNIFIED_PROJECT: "0" };
 
 describe("el prompt de sistema de una app", () => {
   const pagina = buildAgentSystemPrompt(ENV);
@@ -236,7 +236,7 @@ describe("las herramientas en una app", () => {
   });
 
   it("🔴 bash, en una app: npm test, npm run build, npm run lint y npx tsc existen, y /tests es de vitest; en una página, como siempre", () => {
-    const CON_TERMINAL = { OPENLEN_TERMINAL: "1" };
+    const CON_TERMINAL = { OPENLEN_TERMINAL: "1", OPENLEN_UNIFIED_PROJECT: "0" };
     const bashApp = de(buildFunctionDeclarations(CON_TERMINAL, {}, "len", APP), "bash").description;
     const bashPagina = de(buildFunctionDeclarations(CON_TERMINAL), "bash").description;
     expect(bashApp).not.toMatch(/no node, npm, pip or git/);
@@ -253,7 +253,7 @@ describe("las herramientas en una app", () => {
   });
 
   it("bash in an app without git: the old sentence still gets its npm clause", () => {
-    const bashApp = de(buildFunctionDeclarations({ OPENLEN_TERMINAL: "1", OPENLEN_GIT: "0" }, {}, "len", APP), "bash").description;
+    const bashApp = de(buildFunctionDeclarations({ OPENLEN_TERMINAL: "1", OPENLEN_GIT: "0", OPENLEN_UNIFIED_PROJECT: "0" }, {}, "len", APP), "bash").description;
     expect(bashApp).toMatch(/no node, pip or git \(in this app, npm install/);
   });
 });
@@ -275,10 +275,15 @@ describe("el estado del proyecto en una app", () => {
   });
 
   it("en una página, el estado de siempre (la carpeta no entra)", () => {
-    const estado = summarizeProjectState({ ...fila, data: { html: "<p>hola</p>" } });
-    expect(estado.ficheros).toEqual(["/index.html"]);
-    expect(estado.abierta_en_el_editor).toBe("/index.html");
-    expect(estado).not.toHaveProperty("app");
+    vi.stubEnv("OPENLEN_UNIFIED_PROJECT", "0");
+    try {
+      const estado = summarizeProjectState({ ...fila, data: { html: "<p>hola</p>" } });
+      expect(estado.ficheros).toEqual(["/index.html"]);
+      expect(estado.abierta_en_el_editor).toBe("/index.html");
+      expect(estado).not.toHaveProperty("app");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -291,7 +296,7 @@ describe("los nombres que usa el modo app", () => {
   const declaradas = new Set(app.map((d) => String(d.name)));
 
   it("cada herramienta que cambia en una app existe en el catálogo (con la terminal encendida, como en producción: bash sólo existe con ella)", () => {
-    const conTerminal = new Set(buildFunctionDeclarations({ OPENLEN_TERMINAL: "1" }, {}, "len", APP).map((d) => String(d.name)));
+    const conTerminal = new Set(buildFunctionDeclarations({ OPENLEN_TERMINAL: "1", OPENLEN_UNIFIED_PROJECT: "0" }, {}, "len", APP).map((d) => String(d.name)));
     for (const n of HERRAMIENTAS_QUE_CAMBIAN_EN_UNA_APP) expect(conTerminal.has(n), n).toBe(true);
   });
 
@@ -445,7 +450,7 @@ describe("desktop notifications in Len's manual", () => {
 
   it("a page's manual and the doc for converting a page never carry it", () => {
     expect(manual({}, null)).not.toContain("openlenApp");
-    expect(Object.values(documentosDeLaPlataforma()).join("\n")).not.toContain("openlenApp");
+    expect(Object.values(documentosDeLaPlataforma(null, ENV)).join("\n")).not.toContain("openlenApp");
   });
 });
 

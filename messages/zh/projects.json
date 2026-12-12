@@ -29,7 +29,8 @@
       "name": "名称（A → Z）"
     },
     "gridView": "网格视图",
-    "listView": "列表视图"
+    "listView": "列表视图",
+    "import": "导入"
   },
   "usage": {
     "total": "总计",

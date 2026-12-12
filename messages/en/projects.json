@@ -29,7 +29,8 @@
       "name": "Name (A → Z)"
     },
     "gridView": "Grid view",
-    "listView": "List view"
+    "listView": "List view",
+    "import": "Import"
   },
   "usage": {
     "total": "Total",

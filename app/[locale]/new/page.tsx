@@ -583,10 +583,16 @@ function NewV2Inner() {
   // Len mira el estado, y una base sin crear todavía no guarda nada.
   const [hasDatabase, setHasDatabase] = useState(false);
   const loadedProjectId = loadedProject?.id ?? null;
+  const loadedIsCodeOnly = Boolean(
+    loadedProject?.build &&
+      loadedProject.build.outDir === "" &&
+      (!loadedProject.html || loadedProject.html.trim() === ""),
+  );
   // Reset canvas lens on project switch so an artifact/tool/code lens from Project A never leaks into Project B.
+  // Code-only projects (Python/Rust/Go CLIs or APIs without HTML) open directly in the Code lens.
   useEffect(() => {
-    setLente("pagina");
-  }, [loadedProjectId]);
+    setLente(loadedIsCodeOnly ? "codigo" : "pagina");
+  }, [loadedProjectId, loadedIsCodeOnly]);
   useEffect(() => {
     setHasDatabase(false);
     if (!loadedProjectId) return;

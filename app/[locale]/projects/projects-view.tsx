@@ -24,6 +24,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FolderUp,
   Globe,
   Grid3x3,
   Layers,
@@ -706,6 +707,13 @@ function Toolbar({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/new?mode=import"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg ring-1 ring-zinc-200 dark:ring-zinc-800 bg-white dark:bg-[#0a0a0a] hover:bg-zinc-50 dark:hover:bg-zinc-900 transition text-[13px] font-medium text-zinc-700 dark:text-zinc-200"
+          >
+            <FolderUp size={13} />
+            <span>{t("toolbar.import")}</span>
+          </Link>
           <div className="relative">
             <Search
               size={13}

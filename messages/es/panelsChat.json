@@ -160,7 +160,11 @@
       "tool-suggestions": "Proponer una herramienta para tu OpenLen",
       "verify": "Comprobar en un navegador que lo cambiado funciona",
       "btw": "Haz una pregunta aparte sin interrumpir el chat",
-      "meshy-3d": "Generar modelos 3D (.glb) con Meshy 3D y cargarlos en Three.js"
+      "meshy-3d": "Generar modelos 3D (.glb) con Meshy 3D y cargarlos en Three.js",
+      "react-app": "Crear o evolucionar una app web interactiva en React + TypeScript",
+      "custom-web-build": "Crear y compilar una app en Vue, Svelte, Astro, Solid o Vite",
+      "rust-wasm": "Crear crates en Rust y módulos WebAssembly para el navegador",
+      "python-dev": "Escribir scripts Python, pruebas pytest, APIs o apps con Pyodide"
     },
     "fileLimit": "Caben 4 archivos por mensaje.",
     "fileTooBig": "Ese archivo pasa de 20 MB.",

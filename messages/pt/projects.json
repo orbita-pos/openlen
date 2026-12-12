@@ -29,7 +29,8 @@
       "name": "Nome (A → Z)"
     },
     "gridView": "Visualização em grade",
-    "listView": "Visualização em lista"
+    "listView": "Visualização em lista",
+    "import": "Importar"
   },
   "usage": {
     "total": "Total",

@@ -35,17 +35,22 @@ const ENV_MULTI = {
 
 const ENV_UNIFIED_ONLY = {
   OPENLEN_UNIFIED_PROJECT: "1",
+  OPENLEN_MULTI_LANG: "0",
   OPENLEN_SKILLS: "1",
 } as const;
 
-const ENV_OFF = {} as const;
+const ENV_OFF = {
+  OPENLEN_UNIFIED_PROJECT: "0",
+  OPENLEN_MULTI_LANG: "0",
+} as const;
 
 describe("1. feature gate & buildOutputFiles (re-rooting, binaries, reserved roots)", () => {
-  it("multiLangEnabled requires both OPENLEN_UNIFIED_PROJECT=1 and OPENLEN_MULTI_LANG=1", () => {
+  it("multiLangEnabled is on by default and respects OPENLEN_UNIFIED_PROJECT=0 / OPENLEN_MULTI_LANG=0 kill switches", () => {
+    expect(multiLangEnabled({})).toBe(true);
+    expect(multiLangEnabled(ENV_MULTI)).toBe(true);
     expect(multiLangEnabled(ENV_OFF)).toBe(false);
     expect(multiLangEnabled(ENV_UNIFIED_ONLY)).toBe(false);
-    expect(multiLangEnabled({ OPENLEN_MULTI_LANG: "1" })).toBe(false);
-    expect(multiLangEnabled(ENV_MULTI)).toBe(true);
+    expect(multiLangEnabled({ OPENLEN_UNIFIED_PROJECT: "0", OPENLEN_MULTI_LANG: "1" })).toBe(false);
   });
 
   it("validateOutDir normalizes valid paths, allows empty string for code-only, and rejects traversal/reserved", () => {

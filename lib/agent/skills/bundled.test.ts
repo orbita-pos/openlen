@@ -32,8 +32,8 @@ describe("bundled skills", () => {
     expect(bundledSkills().map((b) => b.skill.name)).toEqual([
       "agent-creation",
       "artifacts",
-      "convert-to-app",
       "cooking",
+      "custom-web-build",
       "dataviz",
       "deep-research",
       "fitness-coach",
@@ -51,6 +51,9 @@ describe("bundled skills", () => {
       "office-xlsx",
       "pdf",
       "personal-finance",
+      "python-dev",
+      "react-app",
+      "rust-wasm",
       "schedule",
       "setup-brand",
       "skill-creator",
@@ -572,10 +575,12 @@ describe("bundled skills", () => {
       for (const text of [page, app]) expect(text).toContain(FROM_CLAUDE_FRONTEND_DESIGN.slice(0, 120));
     });
 
-    it("convert-to-app only in a page, with the app manual in references", () => {
-      expect(names(PAGE)).toContain("convert-to-app");
-      expect(names(APP_CTX)).not.toContain("convert-to-app");
-      const files = bundledSkillFiles(PAGE);
+    it("convert-to-app only in a legacy page (OPENLEN_UNIFIED_PROJECT=0), with the app manual in references", () => {
+      const legacyPage: BundledContext = { app: null, env: { OPENLEN_UNIFIED_PROJECT: "0" } };
+      const legacyApp: BundledContext = { app: APP, env: { OPENLEN_UNIFIED_PROJECT: "0" } };
+      expect(names(legacyPage)).toContain("convert-to-app");
+      expect(names(legacyApp)).not.toContain("convert-to-app");
+      const files = bundledSkillFiles(legacyPage);
       expect(files[`${BUNDLED_SKILLS_DIR}/convert-to-app/SKILL.md`]).toContain("HOW A WEB APP IS BUILT HERE");
     });
 
@@ -584,12 +589,14 @@ describe("bundled skills", () => {
       expect(readFileSync("lib/agent/skills/bundled/NOTICE.md", "utf8")).toContain("frontend-design");
     });
 
-    // Converting a page into an app mid-conversation changes what is offered: the catalog goes again
+    // Converting a page into an app mid-conversation in legacy mode changes what is offered: the catalog goes again
     // as DeepSeek's replacement message (the durable one above stays, so the cache holds).
-    it("converting changes the catalog the right way", () => {
+    it("converting changes the catalog the right way (legacy mode)", () => {
+      const legacyPage: BundledContext = { app: null, env: { OPENLEN_UNIFIED_PROJECT: "0" } };
+      const legacyApp: BundledContext = { app: APP, env: { OPENLEN_UNIFIED_PROJECT: "0" } };
       const shared = (ctx: BundledContext) => resolveSkills({ bundled: bundledSkills(ctx), project: [], personal: [] }).shared();
-      const first = skillCatalogMessage(shared(PAGE), null, 100_000)!;
-      const after = skillCatalogMessage(shared(APP_CTX), first.digest, 100_000)!;
+      const first = skillCatalogMessage(shared(legacyPage), null, 100_000)!;
+      const after = skillCatalogMessage(shared(legacyApp), first.digest, 100_000)!;
       expect(after.digest).not.toBe(first.digest);
       expect(after.text).toContain("`frontend-design`");
       expect(after.text).not.toContain("`convert-to-app`");

@@ -160,7 +160,11 @@
       "tool-suggestions": "OpenLen 用のツールを提案する",
       "verify": "変更が動くかブラウザで確認",
       "btw": "チャットを中断せずに補足質問をする",
-      "meshy-3d": "Meshy 3Dで3Dモデル（.glb）を生成してThree.jsに組み込む"
+      "meshy-3d": "Meshy 3Dで3Dモデル（.glb）を生成してThree.jsに組み込む",
+      "react-app": "React + TypeScript のインタラクティブな Web アプリを作成",
+      "custom-web-build": "Vue・Svelte・Astro・Solid・Vite の Web アプリをビルド",
+      "rust-wasm": "ブラウザ向け Rust クレートと WebAssembly モジュールを作成",
+      "python-dev": "Python スクリプト・pytest・API・Pyodide Web アプリを作成"
     },
     "fileLimit": "1つのメッセージに添付できるファイルは4つまでです。",
     "fileTooBig": "そのファイルは20MBを超えています。",

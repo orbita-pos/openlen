@@ -13,7 +13,7 @@ import { bundleApp } from "@/lib/apps/bundler/bundle-app";
 import { cambiosDelTurnoParaDeshacer, conForma, planearDeshacer } from "@/lib/projects/deshacer-turno-plan";
 import type { ProjectData } from "@/lib/projects/types";
 
-const UNIFIED_ENV = { OPENLEN_UNIFIED_PROJECT: "1", OPENLEN_SKILLS: "1" } as const;
+const UNIFIED_ENV = { OPENLEN_UNIFIED_PROJECT: "1", OPENLEN_MULTI_LANG: "0", OPENLEN_SKILLS: "1" } as const;
 const LEGACY_ENV = { OPENLEN_UNIFIED_PROJECT: "0", OPENLEN_SKILLS: "1" } as const;
 const APP = { catalogo: CATALOGO_ACTUAL, entrada: "/src/main.tsx" } as const;
 

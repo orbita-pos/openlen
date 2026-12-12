@@ -47,7 +47,8 @@
       "name": "Naam (A → Z)"
     },
     "gridView": "Rasterweergave",
-    "listView": "Lijstweergave"
+    "listView": "Lijstweergave",
+    "import": "Importeren"
   },
   "usage": {
     "total": "Totaal",

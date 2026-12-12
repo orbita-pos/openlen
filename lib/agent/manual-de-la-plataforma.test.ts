@@ -26,7 +26,7 @@ import { clauseMarker } from "@/lib/ai/js-clause";
 
 // Con las skills APAGADAS (OPENLEN_SKILLS=0), el reparto de siempre: el índice y /.openlen/docs. Con
 // ellas encendidas, las guías son skills (spec local 2026-10-27-len-five-skills): abajo.
-const SIN_SKILLS = { ...process.env, OPENLEN_SKILLS: "0" };
+const SIN_SKILLS = { ...process.env, OPENLEN_SKILLS: "0", OPENLEN_UNIFIED_PROJECT: "0" };
 
 describe("el manual de la plataforma", () => {
   const manual = buildManualDeLaPlataforma(SIN_SKILLS);
@@ -148,6 +148,7 @@ describe("el manual de la plataforma", () => {
 
   it("Read encuentra cada uno por su ruta, y nada más", () => {
     vi.stubEnv("OPENLEN_SKILLS", "0");
+    vi.stubEnv("OPENLEN_UNIFIED_PROJECT", "0");
     expect(textoDeLaPlataforma(RUTA_MANUAL)).toBe(manual);
     for (const ruta of RUTAS_DE_DOCS) expect(textoDeLaPlataforma(ruta)).toBe(docs[ruta]);
     expect(textoDeLaPlataforma(`${CARPETA_DOCS}/otro.md`)).toBeNull();
@@ -493,7 +494,7 @@ describe("the deliverables manuals as skills", () => {
 // Spec local 2026-10-27-len-five-skills, §4.2: with skills on, the guides are skills and /AGENTS.md
 // loses its index; the catalog announces them. With OPENLEN_SKILLS=0, the block above: as always.
 describe("the guides as skills", () => {
-  const ON = { ...process.env, OPENLEN_SKILLS: "1" };
+  const ON = { ...process.env, OPENLEN_SKILLS: "1", OPENLEN_UNIFIED_PROJECT: "0" };
   const APP = { catalogo: "2026-11", entrada: "/src/main.jsx" } as const;
 
   it("the manual no longer carries the index, with skills on, in a page and in an app", () => {
