@@ -22,6 +22,7 @@ import {
   Loader2,
   Sparkles,
   Trash2,
+  Triangle,
   X,
 } from "lucide-react";
 import { GithubIcon } from "@/components/ui/brand-icons";
@@ -101,7 +102,8 @@ export interface PublishModalProps {
   /** «Arreglar con Len» (revisión de seguridad, spec local 2026-10-15): el texto
    *  que se le manda a Len. Sin ella, el botón no sale. */
   onFixWithLen?: (text: string) => void;
-  /** Carril 3 solo-código (`outDir === ""`): abre la conexión / push a GitHub. */
+  /** Carril 3 solo-código (`outDir === ""`): abre la conexión / deploy a Vercel o GitHub. */
+  onDeployVercel?: () => void;
   onConnectGitHub?: () => void;
   onDeployGitHub?: () => void;
 }
@@ -148,6 +150,7 @@ export function PublishModal({
   onOpenCustomDomain,
   onAntesDePublicar,
   onFixWithLen,
+  onDeployVercel,
   onConnectGitHub,
   onDeployGitHub,
 }: PublishModalProps) {
@@ -607,6 +610,29 @@ export function PublishModal({
               {t("publish.codeOnly.body", { host: BASE_HOST })}
             </p>
             <div className="grid gap-2">
+              {onDeployVercel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onDeployVercel();
+                  }}
+                  className="flex items-center gap-3 w-full text-left rounded-xl border border-zinc-200 dark:border-zinc-800 px-3.5 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition"
+                >
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white dark:bg-white dark:text-black">
+                    <Triangle size={13} className="fill-current" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                      {t("publish.codeOnly.vercelTitle")}
+                    </span>
+                    <span className="block text-[11.5px] text-zinc-500">
+                      {t("publish.codeOnly.vercelSubtitle")}
+                    </span>
+                  </span>
+                  <ExternalLink size={13} className="shrink-0 text-zinc-400" />
+                </button>
+              )}
               {openGitHub && (
                 <button
                   type="button"

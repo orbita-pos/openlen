@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "Publicada na {provider}",
     "deployedBody": "Sua página está sendo construída — entra no ar em instantes.",
-    "disconnectedTitle": "Desconectado da {provider}"
+    "disconnectedTitle": "Desconectado da {provider}",
+    "deployedSourceBody": "A Vercel está compilando seu projeto — costuma levar 30–90 segundos.",
+    "deployedCodeRepoBody": "Seu repositório de código está pronto no GitHub."
   },
   "header": {
     "titleVercel": "Publicar na Vercel",
@@ -35,7 +37,13 @@
     "drift": "Você tem alterações que ainda não foram publicadas.",
     "propagation": "O GitHub Pages pode levar um minuto para entrar no ar na primeira vez.",
     "publishing": "Publicando… pode levar até um minuto para entrar no ar. Se você abrir logo de cara, pode aparecer um 404 por um instante — é só atualizar.",
-    "disconnect": "Desconectar"
+    "disconnect": "Desconectar",
+    "nameHintGithubRepo": "Usado na URL: github.com/voce/nome",
+    "modeStatic": "Estático · {count} arquivos",
+    "modeSource": "Build na Vercel ({stack}) · {count} arquivos",
+    "modeCodeRepo": "Repo de código · {count} arquivos",
+    "publishingSource": "A Vercel está compilando e publicando seu projeto (30–90 segundos).",
+    "viewBuildLogs": "Ver logs do build"
   },
   "errors": {
     "loadFailed": "Não foi possível carregar a conexão.",
@@ -48,7 +56,10 @@
     "denied": "A autorização foi cancelada.",
     "state": "Falha na verificação da conexão. Tente novamente.",
     "exchange": "Não foi possível concluir a conexão. Tente novamente.",
-    "not_configured": "Este destino de publicação não está configurado nesta instância do OpenLen."
+    "not_configured": "Este destino de publicação não está configurado nesta instância do OpenLen.",
+    "unsupportedCli": "Este é um projeto CLI/script sem ponto de entrada web ou API. Envie para o GitHub ou baixe o ZIP, ou peça ao Len para adicionar um endpoint /api e vercel.json.",
+    "buildMissing": "Nenhuma saída compilada encontrada ainda. Compile o projeto primeiro antes de fazer deploy.",
+    "payloadTooLarge": "Este projeto excede o limite de envio direto da Vercel. Envie para o GitHub e importe o repositório na Vercel."
   },
   "confirmDisconnect": "Desconectar {provider}? Sua página publicada continua no ar — você só vai precisar reconectar para publicar de novo.",
   "githubApp": {

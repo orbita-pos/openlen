@@ -4639,6 +4639,14 @@ function NewV2Inner() {
           open={publishModalOpen}
           onClose={() => setPublishModalOpen(false)}
           onOpenCustomDomain={() => setCustomDomainOpen(true)}
+          onDeployVercel={
+            loadedProject.rol === "dueno"
+              ? () => {
+                  setDeployErrorKey(null);
+                  setVercelOpen(true);
+                }
+              : undefined
+          }
           onConnectGitHub={
             loadedProject.rol === "dueno"
               ? () => {

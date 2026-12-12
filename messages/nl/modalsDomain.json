@@ -172,7 +172,9 @@
       "githubSubtitle": "Koppel een repository en synchroniseer je code",
       "downloadTitle": "ZIP downloaden",
       "downloadSubtitle": "Download alle bronbestanden als archief",
-      "downloading": "ZIP voorbereiden…"
+      "downloading": "ZIP voorbereiden…",
+      "vercelTitle": "Deployen naar Vercel",
+      "vercelSubtitle": "Host Python-, Go- of SSR-API's op je eigen Vercel-account"
     }
   },
   "inspector": {

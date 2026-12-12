@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "Déployé sur {provider}",
     "deployedBody": "Votre page est en cours de construction — elle sera en ligne dans un instant.",
-    "disconnectedTitle": "Déconnecté de {provider}"
+    "disconnectedTitle": "Déconnecté de {provider}",
+    "deployedSourceBody": "Vercel compile votre projet — cela prend généralement 30 à 90 secondes.",
+    "deployedCodeRepoBody": "Votre dépôt de code est prêt sur GitHub."
   },
   "header": {
     "titleVercel": "Déployer sur Vercel",
@@ -35,7 +37,13 @@
     "drift": "Vous avez des modifications qui ne sont pas encore déployées.",
     "propagation": "La première mise en ligne sur GitHub Pages peut prendre une minute.",
     "publishing": "Publication… la mise en ligne peut prendre jusqu'à une minute. Si vous l'ouvrez tout de suite, une erreur 404 peut s'afficher un instant — il suffit d'actualiser.",
-    "disconnect": "Déconnecter"
+    "disconnect": "Déconnecter",
+    "nameHintGithubRepo": "Utilisé dans l'URL : github.com/vous/nom",
+    "modeStatic": "Statique · {count} fichiers",
+    "modeSource": "Build Vercel ({stack}) · {count} fichiers",
+    "modeCodeRepo": "Dépôt de code · {count} fichiers",
+    "publishingSource": "Vercel compile et déploie votre projet (30 à 90 secondes).",
+    "viewBuildLogs": "Voir les logs de build"
   },
   "errors": {
     "loadFailed": "Impossible de charger la connexion.",
@@ -48,7 +56,10 @@
     "denied": "L'autorisation a été annulée.",
     "state": "La vérification de la connexion a échoué. Veuillez réessayer.",
     "exchange": "Impossible de finaliser la connexion. Réessayez.",
-    "not_configured": "Cette cible de déploiement n'est pas configurée sur cette instance OpenLen."
+    "not_configured": "Cette cible de déploiement n'est pas configurée sur cette instance OpenLen.",
+    "unsupportedCli": "Ce projet est un script/CLI sans point d'entrée web ou API. Poussez-le sur GitHub ou téléchargez le ZIP, ou demandez à Len d'ajouter un endpoint /api et vercel.json.",
+    "buildMissing": "Aucune sortie compilée trouvée. Compilez d'abord le projet avant de déployer.",
+    "payloadTooLarge": "Ce projet dépasse la limite d'envoi direct de Vercel. Poussez-le sur GitHub puis importez le dépôt dans Vercel."
   },
   "confirmDisconnect": "Déconnecter {provider} ? Votre page déployée reste en ligne — vous devrez simplement vous reconnecter pour déployer à nouveau.",
   "githubApp": {

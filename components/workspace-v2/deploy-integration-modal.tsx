@@ -39,6 +39,15 @@ export interface DeployIntegrationModalProps {
   initialErrorKey?: string | null;
 }
 
+type DeployMode =
+  | "static"
+  | "source"
+  | "code-repo"
+  | "unsupported-cli"
+  | "build-missing"
+  | "compile-error"
+  | "payload-too-large";
+
 interface DeployStatus {
   configured: boolean;
   connected: boolean;
@@ -47,6 +56,10 @@ interface DeployStatus {
   liveUrl: string | null;
   lastDeployedAt: string | null;
   hasUnpublishedChanges: boolean;
+  deployMode?: DeployMode;
+  stack?: string | null;
+  fileCount?: number;
+  modeReason?: string | null;
 }
 
 const PROVIDER_LABEL: Record<"vercel" | "github", string> = {
@@ -79,6 +92,8 @@ export function DeployIntegrationModal({
   // notice so users don't read the first-load 404 (Pages/Vercel still building)
   // as a failure.
   const [justDeployed, setJustDeployed] = useState(false);
+  const [lastDeployMode, setLastDeployMode] = useState<string | null>(null);
+  const [inspectorUrl, setInspectorUrl] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -107,6 +122,8 @@ export function DeployIntegrationModal({
     setError(initialErrorKey ? t(`errors.${initialErrorKey}`) : null);
     setName("");
     setJustDeployed(false);
+    setLastDeployMode(null);
+    setInspectorUrl(null);
     void refresh();
   }, [open, initialErrorKey, refresh, t]);
 
@@ -153,6 +170,8 @@ export function DeployIntegrationModal({
       const body = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         liveUrl?: string;
+        mode?: string;
+        inspectorUrl?: string;
         error?: string;
         message?: string;
       };
@@ -164,6 +183,12 @@ export function DeployIntegrationModal({
         } else if (body.error === "token_invalid") {
           setError(t("errors.tokenInvalid"));
           setStatus((s) => (s ? { ...s, connected: false } : s));
+        } else if (body.error === "unsupported_cli") {
+          setError(body.message || t("errors.unsupportedCli"));
+        } else if (body.error === "build_missing") {
+          setError(body.message || t("errors.buildMissing"));
+        } else if (body.error === "payload_too_large") {
+          setError(body.message || t("errors.payloadTooLarge"));
         } else if (body.message) {
           setError(t("errors.deployFailed", { message: body.message }));
         } else {
@@ -173,8 +198,15 @@ export function DeployIntegrationModal({
       }
       await refresh();
       setJustDeployed(true);
+      setLastDeployMode(body.mode ?? null);
+      setInspectorUrl(body.inspectorUrl ?? null);
       toast.success(t("toast.deployedTitle", { provider: label }), {
-        description: t("toast.deployedBody"),
+        description:
+          body.mode === "code-repo"
+            ? t("toast.deployedCodeRepoBody")
+            : body.mode === "source"
+              ? t("toast.deployedSourceBody")
+              : t("toast.deployedBody"),
         ...(body.liveUrl
           ? { action: { label: t("connected.open"), href: body.liveUrl } }
           : {}),
@@ -214,10 +246,28 @@ export function DeployIntegrationModal({
     provider === "vercel"
       ? t("header.subtitleVercel")
       : t("header.subtitleGithub");
+  const isCodeRepo = provider === "github" && status?.deployMode === "code-repo";
+  const isBlockedMode =
+    status?.deployMode === "unsupported-cli" ||
+    status?.deployMode === "build-missing" ||
+    status?.deployMode === "payload-too-large";
   const nameHint =
     provider === "vercel"
       ? t("connected.nameHintVercel")
-      : t("connected.nameHintGithub");
+      : isCodeRepo
+        ? t("connected.nameHintGithubRepo")
+        : t("connected.nameHintGithub");
+  const modeSummary =
+    status?.deployMode === "source"
+      ? t("connected.modeSource", {
+          stack: status.stack ?? "app",
+          count: status.fileCount ?? 0,
+        })
+      : status?.deployMode === "code-repo"
+        ? t("connected.modeCodeRepo", { count: status.fileCount ?? 0 })
+        : status?.deployMode === "static" && (status.fileCount ?? 0) > 1
+          ? t("connected.modeStatic", { count: status.fileCount ?? 0 })
+          : null;
   const nameValid = NAME_RE.test(name.trim().toLowerCase());
   const connected = !!status?.connected;
   const configured = status ? status.configured : true;
@@ -309,14 +359,34 @@ export function DeployIntegrationModal({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center gap-1.5 text-[11.5px] text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 size={12} />
-                <span>
-                  {status?.accountLabel
-                    ? t("connected.as", { account: status.accountLabel })
-                    : t("connected.asAnon")}
-                </span>
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 size={12} />
+                  <span>
+                    {status?.accountLabel
+                      ? t("connected.as", { account: status.accountLabel })
+                      : t("connected.asAnon")}
+                  </span>
+                </div>
+                {modeSummary && (
+                  <span className="rounded-md bg-app px-2 py-0.5 text-[10.5px] font-mono fg-muted ring-1 ring-[color:var(--border)]">
+                    {modeSummary}
+                  </span>
+                )}
               </div>
+
+              {isBlockedMode && (
+                <div className="flex items-start gap-2 rounded-md ring-1 ring-amber-200 dark:ring-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-800 dark:text-amber-200">
+                  <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                  <span>
+                    {status?.deployMode === "unsupported-cli"
+                      ? t("errors.unsupportedCli")
+                      : status?.deployMode === "build-missing"
+                        ? t("errors.buildMissing")
+                        : status?.modeReason || t("errors.payloadTooLarge")}
+                  </span>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[11.5px] font-medium fg mb-1.5">
@@ -359,14 +429,32 @@ export function DeployIntegrationModal({
                 </div>
               )}
 
-              {justDeployed && (
+              {justDeployed && lastDeployMode !== "code-repo" && (
                 <div className="flex items-start gap-2 rounded-md ring-1 ring-amber-200 dark:ring-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-800 dark:text-amber-200">
                   <Loader2 size={13} className="mt-0.5 shrink-0 animate-spin" />
-                  <span>{t("connected.publishing")}</span>
+                  <div className="space-y-1">
+                    <span>
+                      {lastDeployMode === "source"
+                        ? t("connected.publishingSource")
+                        : t("connected.publishing")}
+                    </span>
+                    {inspectorUrl && (
+                      <div>
+                        <a
+                          href={inspectorUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 underline font-medium"
+                        >
+                          {t("connected.viewBuildLogs")} <ExternalLink size={10} />
+                        </a>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
-              {provider === "github" && !justDeployed && (
+              {provider === "github" && !isCodeRepo && !justDeployed && (
                 <p className="text-[10.5px] fg-faint">
                   {t("connected.propagation")}
                 </p>
@@ -376,7 +464,7 @@ export function DeployIntegrationModal({
                 <button
                   type="button"
                   onClick={onDeploy}
-                  disabled={deploying || !nameValid}
+                  disabled={deploying || !nameValid || isBlockedMode}
                   className="inline-flex items-center gap-2 h-9 px-3.5 rounded-md bg-[var(--accent-strong)] text-white text-[12.5px] font-medium hover:brightness-105 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {deploying ? (

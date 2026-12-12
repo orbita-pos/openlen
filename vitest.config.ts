@@ -183,6 +183,7 @@ export default defineConfig({
       "lib/stripe/**/*.test.ts",
       // GitHub: the App and `gh` (spec local 2026-10-28-ficheros-al-nivel-de-claude-code, §9).
       "lib/integrations/github-app*.test.ts",
+      "lib/integrations/multi-lang-deploy.test.ts",
       "app/api/integrations/github-app/**/*.test.ts",
       "lib/gh/**/*.test.ts",
       // Project email (spec local 2026-10-22-email-integration).

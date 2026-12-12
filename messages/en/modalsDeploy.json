@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "Deployed to {provider}",
     "deployedBody": "Your page is building — it goes live in a moment.",
-    "disconnectedTitle": "Disconnected from {provider}"
+    "disconnectedTitle": "Disconnected from {provider}",
+    "deployedSourceBody": "Vercel is building your project — it usually takes 30–90 seconds.",
+    "deployedCodeRepoBody": "Your code repository is ready on GitHub."
   },
   "header": {
     "titleVercel": "Deploy to Vercel",
@@ -35,7 +37,13 @@
     "drift": "You have changes that aren't deployed yet.",
     "propagation": "GitHub Pages can take a minute to go live the first time.",
     "publishing": "Publishing… it can take up to a minute to go live. Opening it right away may show a 404 for a moment — just refresh.",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "nameHintGithubRepo": "Used in the URL: github.com/you/name",
+    "modeStatic": "Static · {count} files",
+    "modeSource": "Vercel build ({stack}) · {count} files",
+    "modeCodeRepo": "Code repo · {count} files",
+    "publishingSource": "Vercel is compiling and deploying your project (30–90 seconds).",
+    "viewBuildLogs": "View build logs"
   },
   "errors": {
     "loadFailed": "Couldn't load the connection.",
@@ -48,7 +56,10 @@
     "denied": "Authorization was cancelled.",
     "state": "Connection check failed. Please try again.",
     "exchange": "Couldn't complete the connection. Try again.",
-    "not_configured": "This deploy target isn't set up on this OpenLen instance."
+    "not_configured": "This deploy target isn't set up on this OpenLen instance.",
+    "unsupportedCli": "This is a CLI/script project without a web or API entrypoint. Push it to GitHub or download the ZIP, or ask Len to add an /api endpoint and vercel.json for Vercel.",
+    "buildMissing": "No compiled output found yet. Build the project first so OpenLen can deploy the static output.",
+    "payloadTooLarge": "This project exceeds Vercel direct upload limits. Push it to GitHub and import the repo in Vercel."
   },
   "confirmDisconnect": "Disconnect {provider}? Your deployed page stays live — you'll just need to reconnect to deploy again.",
   "githubApp": {

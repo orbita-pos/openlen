@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "Auf {provider} veröffentlicht",
     "deployedBody": "Deine Seite wird erstellt — sie geht gleich live.",
-    "disconnectedTitle": "Von {provider} getrennt"
+    "disconnectedTitle": "Von {provider} getrennt",
+    "deployedSourceBody": "Vercel erstellt dein Projekt — das dauert normalerweise 30–90 Sekunden.",
+    "deployedCodeRepoBody": "Dein Code-Repository ist auf GitHub bereit."
   },
   "header": {
     "titleVercel": "Bei Vercel veröffentlichen",
@@ -35,7 +37,13 @@
     "drift": "Du hast Änderungen, die noch nicht veröffentlicht sind.",
     "propagation": "GitHub Pages kann beim ersten Mal eine Minute brauchen, bis es live ist.",
     "publishing": "Wird veröffentlicht… es kann bis zu einer Minute dauern, bis die Seite live ist. Wenn du sie sofort öffnest, erscheint kurz ein 404 — einfach neu laden.",
-    "disconnect": "Trennen"
+    "disconnect": "Trennen",
+    "nameHintGithubRepo": "Wird in der URL verwendet: github.com/du/name",
+    "modeStatic": "Statisch · {count} Dateien",
+    "modeSource": "Vercel-Build ({stack}) · {count} Dateien",
+    "modeCodeRepo": "Code-Repo · {count} Dateien",
+    "publishingSource": "Vercel kompiliert und deployt dein Projekt (30–90 Sekunden).",
+    "viewBuildLogs": "Build-Logs ansehen"
   },
   "errors": {
     "loadFailed": "Die Verbindung konnte nicht geladen werden.",
@@ -48,7 +56,10 @@
     "denied": "Die Autorisierung wurde abgebrochen.",
     "state": "Verbindungsprüfung fehlgeschlagen. Bitte versuche es erneut.",
     "exchange": "Die Verbindung konnte nicht abgeschlossen werden. Versuche es erneut.",
-    "not_configured": "Dieses Veröffentlichungsziel ist auf dieser OpenLen-Instanz nicht eingerichtet."
+    "not_configured": "Dieses Veröffentlichungsziel ist auf dieser OpenLen-Instanz nicht eingerichtet.",
+    "unsupportedCli": "Dies ist ein CLI-/Skript-Projekt ohne Web- oder API-Einstiegspunkt. Pushe es zu GitHub oder lade das ZIP herunter, oder bitte Len um einen /api-Endpunkt und vercel.json.",
+    "buildMissing": "Noch keine kompilierte Ausgabe vorhanden. Erstelle das Projekt zuerst vor dem Deploy.",
+    "payloadTooLarge": "Dieses Projekt überschreitet das direkte Upload-Limit von Vercel. Pushe es zu GitHub und importiere das Repo in Vercel."
   },
   "confirmDisconnect": "{provider} trennen? Deine veröffentlichte Seite bleibt live — du musst dich nur erneut verbinden, um wieder zu veröffentlichen.",
   "githubApp": {

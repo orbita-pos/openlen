@@ -172,7 +172,9 @@
       "githubSubtitle": "连接仓库并同步你的代码",
       "downloadTitle": "下载 ZIP",
       "downloadSubtitle": "将所有项目文件打包下载",
-      "downloading": "正在生成 ZIP…"
+      "downloading": "正在生成 ZIP…",
+      "vercelTitle": "部署到 Vercel",
+      "vercelSubtitle": "在你自己的 Vercel 账号上托管 Python、Go 或 SSR 接口"
     }
   },
   "inspector": {

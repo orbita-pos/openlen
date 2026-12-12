@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "Pubblicata su {provider}",
     "deployedBody": "La tua pagina è in fase di build — andrà online tra un istante.",
-    "disconnectedTitle": "Scollegata da {provider}"
+    "disconnectedTitle": "Scollegata da {provider}",
+    "deployedSourceBody": "Vercel sta compilando il progetto — di solito richiede 30–90 secondi.",
+    "deployedCodeRepoBody": "Il repository del codice è pronto su GitHub."
   },
   "header": {
     "titleVercel": "Pubblica su Vercel",
@@ -35,7 +37,13 @@
     "drift": "Hai modifiche non ancora pubblicate.",
     "propagation": "La prima volta GitHub Pages può impiegare un minuto per andare online.",
     "publishing": "Pubblicazione in corso… può volerci fino a un minuto per andare online. Se la apri subito potresti vedere un 404 per un istante: basta aggiornare.",
-    "disconnect": "Scollega"
+    "disconnect": "Scollega",
+    "nameHintGithubRepo": "Usato nell'URL: github.com/tu/nome",
+    "modeStatic": "Statico · {count} file",
+    "modeSource": "Build Vercel ({stack}) · {count} file",
+    "modeCodeRepo": "Repo codice · {count} file",
+    "publishingSource": "Vercel sta compilando e distribuendo il progetto (30–90 secondi).",
+    "viewBuildLogs": "Vedi log di build"
   },
   "errors": {
     "loadFailed": "Impossibile caricare la connessione.",
@@ -48,7 +56,10 @@
     "denied": "Autorizzazione annullata.",
     "state": "Verifica della connessione non riuscita. Riprova.",
     "exchange": "Impossibile completare la connessione. Riprova.",
-    "not_configured": "Questa destinazione di pubblicazione non è configurata su questa istanza di OpenLen."
+    "not_configured": "Questa destinazione di pubblicazione non è configurata su questa istanza di OpenLen.",
+    "unsupportedCli": "Questo è un progetto CLI/script senza un entrypoint web o API. Caricalo su GitHub o scarica lo ZIP, oppure chiedi a Len di aggiungere un endpoint /api e vercel.json.",
+    "buildMissing": "Nessun output compilato trovato. Compila prima il progetto per distribuirlo.",
+    "payloadTooLarge": "Questo progetto supera il limite di caricamento diretto di Vercel. Caricalo su GitHub e importalo in Vercel."
   },
   "confirmDisconnect": "Scollegare {provider}? La pagina pubblicata resta online: dovrai solo ricollegarti per pubblicare di nuovo.",
   "githubApp": {

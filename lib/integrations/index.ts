@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { listProjectFiles } from "@/lib/backend/files";
 import { db, schema } from "@/lib/db";
 import { optimizeHtmlForProduction } from "@/lib/publish/optimize-html";
 import { stripDesignStash } from "@/lib/publish/design-stash-strip";
@@ -7,6 +8,12 @@ import { injectTrackingStrip } from "@/lib/publish/tracking-strip";
 import { splitPagesForPublish } from "@/lib/projects/site-pages";
 import type { ProjectData } from "@/lib/projects/types";
 import { encryptToken } from "./crypto";
+import {
+  planExternalDeploy,
+  type ExportFile,
+  type ExternalDeployMode,
+  type ExternalDeployPlan,
+} from "./deploy-plan";
 import { ProviderError, type Provider } from "./oauth";
 import { deployToVercel } from "./vercel";
 import { deployToGitHub } from "./github";
@@ -18,7 +25,7 @@ import { deployToGitHub } from "./github";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export { ProviderError };
-export type { Provider };
+export type { Provider, ExportFile, ExternalDeployMode, ExternalDeployPlan };
 
 type ConnectionRow = typeof schema.userConnections.$inferSelect;
 type DeploymentRow = typeof schema.projectDeployments.$inferSelect;
@@ -202,27 +209,64 @@ export async function getExportHtml(
   return { html: optimizedHtml, pages, sha, title: row.title };
 }
 
-// Dispatch a deploy to the right provider driver. Home ships as index.html,
-// each site page as <slug>/index.html — both hosts serve /<slug> from that.
+/** Load a project (verifying ownership) + its folder files and build the
+ *  provider-specific deploy plan across all lanes (HTML, React+TS, static
+ *  custom builds, Vercel backend/SSR sources, and GitHub code repos). */
+export async function getExportPlan(
+  projectId: string,
+  userId: string,
+  provider: Provider,
+  options: { readonly includeBlobs?: boolean } = {},
+): Promise<ExternalDeployPlan | null> {
+  const rows = await db
+    .select({
+      data: schema.projects.data,
+      title: schema.projects.title,
+      userId: schema.projects.userId,
+    })
+    .from(schema.projects)
+    .where(eq(schema.projects.id, projectId))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.userId !== userId) return null;
+
+  const data = (row.data ?? { html: "" }) as ProjectData;
+  const folderFiles = await listProjectFiles(projectId);
+  return planExternalDeploy({
+    provider,
+    title: row.title,
+    data,
+    folderFiles,
+    includeBlobs: options.includeBlobs ?? true,
+  });
+}
+
+// Dispatch a deploy to the right provider driver.
 export async function runDeploy(params: {
   provider: Provider;
   accessToken: string;
   teamId: string | null;
   name: string;
-  html: string;
-  pages?: Array<{ slug: string; html: string }>;
-}): Promise<{ liveUrl: string; remoteName: string }> {
-  const files = [
-    { path: "index.html", content: params.html },
-    ...(params.pages ?? []).map((pg) => ({
-      path: `${pg.slug}/index.html`,
-      content: pg.html,
-    })),
-  ];
+  files: readonly ExportFile[];
+  mode: "static" | "source" | "code-repo";
+}): Promise<{
+  liveUrl: string;
+  remoteName: string;
+  mode: "static" | "source" | "code-repo";
+  inspectorUrl?: string;
+}> {
   if (params.provider === "vercel") {
-    return deployToVercel(params.accessToken, params.teamId, params.name, files);
+    return deployToVercel(
+      params.accessToken,
+      params.teamId,
+      params.name,
+      params.files,
+      { mode: params.mode === "source" ? "source" : "static" },
+    );
   }
-  return deployToGitHub(params.accessToken, params.name, files);
+  return deployToGitHub(params.accessToken, params.name, params.files, {
+    enablePages: params.mode !== "code-repo",
+  });
 }
 
 // Slugify a project title into a default repo / Vercel project name:

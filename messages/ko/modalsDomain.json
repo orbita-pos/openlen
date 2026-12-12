@@ -172,7 +172,9 @@
       "githubSubtitle": "저장소를 연결하고 코드 동기화",
       "downloadTitle": "ZIP 다운로드",
       "downloadSubtitle": "모든 프로젝트 파일을 압축 파일로 다운로드",
-      "downloading": "ZIP 준비 중…"
+      "downloading": "ZIP 준비 중…",
+      "vercelTitle": "Vercel에 배포",
+      "vercelSubtitle": "내 Vercel 계정에서 Python, Go 또는 SSR API 호스팅"
     }
   },
   "inspector": {

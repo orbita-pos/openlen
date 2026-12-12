@@ -150,3 +150,45 @@ describe("el diálogo de publicar, con la app en el escritorio", () => {
     expect(texto).not.toContain("desktopInstall.publishNotice");
   });
 });
+
+describe("el diálogo de publicar en proyectos solo-código (outDir === '')", () => {
+  it("muestra accesos directos a Vercel, GitHub y Descargar ZIP y dispara sus callbacks", async () => {
+    const onClose = vi.fn();
+    const onDeployVercel = vi.fn();
+    const onDeployGitHub = vi.fn();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () =>
+      root!.render(
+        <PublishModal
+          open
+          onClose={onClose}
+          onSuccess={() => {}}
+          onDeployVercel={onDeployVercel}
+          onDeployGitHub={onDeployGitHub}
+          project={{
+            id: "p-py",
+            title: "FastAPI API",
+            subdomain: null,
+            publishedAt: null,
+            hasUnpublishedChanges: false,
+            build: { outDir: "", command: "pytest", stack: "python" },
+          }}
+        />,
+      ),
+    );
+    expect(host.textContent).toContain("publish.codeOnly.vercelTitle");
+    expect(host.textContent).toContain("publish.codeOnly.githubTitle");
+    expect(host.textContent).toContain("publish.codeOnly.downloadTitle");
+
+    const buttons = Array.from(host.querySelectorAll("button"));
+    const vercelBtn = buttons.find((b) => b.textContent?.includes("publish.codeOnly.vercelTitle"));
+    expect(vercelBtn).toBeDefined();
+    await act(async () => {
+      vercelBtn!.click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onDeployVercel).toHaveBeenCalledTimes(1);
+  });
+});

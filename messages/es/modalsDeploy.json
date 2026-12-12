@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "Desplegado en {provider}",
     "deployedBody": "Tu página se está construyendo — estará en vivo en un momento.",
-    "disconnectedTitle": "Desconectado de {provider}"
+    "disconnectedTitle": "Desconectado de {provider}",
+    "deployedSourceBody": "Vercel está compilando tu proyecto — suele tardar 30–90 segundos.",
+    "deployedCodeRepoBody": "Tu repositorio de código ya está listo en GitHub."
   },
   "header": {
     "titleVercel": "Desplegar en Vercel",
@@ -35,7 +37,13 @@
     "drift": "Tienes cambios que aún no se han desplegado.",
     "propagation": "La primera vez, GitHub Pages puede tardar un minuto en estar en vivo.",
     "publishing": "Publicando… puede tardar hasta un minuto en estar en vivo. Si la abres enseguida quizá veas un 404 un momento — recarga.",
-    "disconnect": "Desconectar"
+    "disconnect": "Desconectar",
+    "nameHintGithubRepo": "Aparece en la URL: github.com/tu/nombre",
+    "modeStatic": "Estático · {count} archivos",
+    "modeSource": "Build en Vercel ({stack}) · {count} archivos",
+    "modeCodeRepo": "Repo de código · {count} archivos",
+    "publishingSource": "Vercel está compilando y desplegando tu proyecto (30–90 segundos).",
+    "viewBuildLogs": "Ver logs del build"
   },
   "errors": {
     "loadFailed": "No se pudo cargar la conexión.",
@@ -48,7 +56,10 @@
     "denied": "Se canceló la autorización.",
     "state": "Falló la comprobación de conexión. Inténtalo de nuevo.",
     "exchange": "No se pudo completar la conexión. Inténtalo de nuevo.",
-    "not_configured": "Este destino de despliegue no está configurado en esta instancia de OpenLen."
+    "not_configured": "Este destino de despliegue no está configurado en esta instancia de OpenLen.",
+    "unsupportedCli": "Este proyecto es un script/CLI sin servidor web ni endpoint /api. Súbelo a GitHub o descarga el ZIP, o pídele a Len que añada un endpoint /api y vercel.json para desplegarlo en Vercel.",
+    "buildMissing": "Aún no hay salida compilada. Compila el proyecto primero para poder desplegarlo.",
+    "payloadTooLarge": "Este proyecto supera el límite de subida directa de Vercel. Súbelo a GitHub e impórtalo desde Vercel."
   },
   "confirmDisconnect": "¿Desconectar {provider}? Tu página desplegada sigue en vivo — solo tendrás que volver a conectarte para desplegar de nuevo.",
   "githubApp": {

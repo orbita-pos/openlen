@@ -3,7 +3,7 @@ import { isProvider } from "@/lib/integrations/oauth";
 import { decryptToken } from "@/lib/integrations/crypto";
 import {
   getConnection,
-  getExportHtml,
+  getExportPlan,
   ProviderError,
   recordDeployment,
   runDeploy,
@@ -13,16 +13,22 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // POST /api/projects/[id]/integrations/[provider]/deploy  body: { name }
-// Push the project's optimized static files (home + one <slug>/index.html per
-// site page) to the connected provider account.
+// Push the project to the connected provider account across all lanes:
+//   - Carril 1 HTML, Carril 2 compiled React+TS, Carril 3A static `/dist`
+//   - Carril 3B backend/API/SSR (Vercel source build / GitHub code repo)
+//   - Carril 3C CLI/library (GitHub code repo; clear guidance on Vercel)
 //
 // Status map (UI matches on these):
-//   400 invalid_name   — name fails the slug regex
-//   400 not_connected  — no stored connection (user must connect first)
-//   401 token_invalid  — provider rejected the token (reconnect needed)
-//   404 not_found      — project doesn't exist for this user
-//   502 provider_error — provider API failed (message forwarded)
-//   500 deploy_failed  — unexpected error
+//   400 invalid_name       — name fails the slug regex
+//   400 not_connected      — no stored connection (user must connect first)
+//   400 build_missing      — Carril 3 web project has no compiled outDir/index.html yet
+//   400 unsupported_cli    — CLI/library without web/API entrypoint sent to Vercel
+//   400 compile_error      — Carril 2 React+TS bundle failed to compile
+//   401 token_invalid      — provider rejected the token (reconnect needed)
+//   404 not_found          — project doesn't exist for this user
+//   413 payload_too_large  — exceeds Vercel direct upload limit (use GitHub)
+//   502 provider_error     — provider API failed (message forwarded)
+//   500 deploy_failed      — unexpected error
 
 // Lowercase, hyphen-separated, no leading/trailing hyphen, 1–39 chars. Safe for
 // both a GitHub repo name and a Vercel project name.
@@ -41,8 +47,23 @@ export async function POST(
   const name = (body?.name ?? "").trim().toLowerCase();
   if (!NAME_RE.test(name)) return json({ error: "invalid_name" }, 400);
 
-  const exportHtml = await getExportHtml(id, session.user.id);
-  if (!exportHtml) return json({ error: "not_found" }, 404);
+  const plan = await getExportPlan(id, session.user.id, provider, {
+    includeBlobs: true,
+  });
+  if (!plan) return json({ error: "not_found" }, 404);
+
+  if (plan.mode === "unsupported-cli") {
+    return json({ error: "unsupported_cli", message: plan.reason }, 400);
+  }
+  if (plan.mode === "build-missing") {
+    return json({ error: "build_missing", message: plan.reason }, 400);
+  }
+  if (plan.mode === "compile-error") {
+    return json({ error: "compile_error", message: plan.reason }, 400);
+  }
+  if (plan.mode === "payload-too-large") {
+    return json({ error: "payload_too_large", message: plan.reason }, 413);
+  }
 
   const conn = await getConnection(session.user.id, provider);
   if (!conn) return json({ error: "not_connected" }, 400);
@@ -61,17 +82,26 @@ export async function POST(
       accessToken,
       teamId: conn.teamId,
       name,
-      html: exportHtml.html,
-      pages: exportHtml.pages,
+      files: plan.files,
+      mode: plan.mode,
     });
     await recordDeployment({
       projectId: id,
       provider,
       remoteName: result.remoteName,
       liveUrl: result.liveUrl,
-      sha: exportHtml.sha,
+      sha: plan.sha,
     });
-    return json({ ok: true, liveUrl: result.liveUrl, remoteName: result.remoteName }, 200);
+    return json(
+      {
+        ok: true,
+        liveUrl: result.liveUrl,
+        remoteName: result.remoteName,
+        mode: result.mode,
+        ...(result.inspectorUrl ? { inspectorUrl: result.inspectorUrl } : {}),
+      },
+      200,
+    );
   } catch (err) {
     if (err instanceof ProviderError) {
       if (err.status === 401) {

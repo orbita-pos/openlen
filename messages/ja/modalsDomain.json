@@ -172,7 +172,9 @@
       "githubSubtitle": "リポジトリを連携してコードを同期",
       "downloadTitle": "ZIP をダウンロード",
       "downloadSubtitle": "すべてのソースファイルをアーカイブで取得",
-      "downloading": "ZIP を準備中…"
+      "downloading": "ZIP を準備中…",
+      "vercelTitle": "Vercel にデプロイ",
+      "vercelSubtitle": "Python・Go・SSR の API を自分の Vercel アカウントで公開"
     }
   },
   "inspector": {

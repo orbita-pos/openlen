@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "{provider} にデプロイしました",
     "deployedBody": "ページをビルドしています — まもなく公開されます。",
-    "disconnectedTitle": "{provider} の接続を解除しました"
+    "disconnectedTitle": "{provider} の接続を解除しました",
+    "deployedSourceBody": "Vercel でビルド中です（通常 30〜90 秒かかります）。",
+    "deployedCodeRepoBody": "GitHub にコードリポジトリを作成しました。"
   },
   "header": {
     "titleVercel": "Vercel にデプロイ",
@@ -35,7 +37,13 @@
     "drift": "まだデプロイされていない変更があります。",
     "propagation": "GitHub Pages は初回の公開までに 1 分ほどかかることがあります。",
     "publishing": "公開中… 反映までに最大 1 分ほどかかることがあります。すぐに開くと一時的に 404 が表示される場合がありますが、更新すれば解決します。",
-    "disconnect": "接続を解除"
+    "disconnect": "接続を解除",
+    "nameHintGithubRepo": "URL に使用されます: github.com/you/name",
+    "modeStatic": "静的 · {count} ファイル",
+    "modeSource": "Vercel ビルド ({stack}) · {count} ファイル",
+    "modeCodeRepo": "コードリポジトリ · {count} ファイル",
+    "publishingSource": "Vercel でプロジェクトをビルド・デプロイしています（30〜90 秒）。",
+    "viewBuildLogs": "ビルドログを見る"
   },
   "errors": {
     "loadFailed": "接続を読み込めませんでした。",
@@ -48,7 +56,10 @@
     "denied": "認証がキャンセルされました。",
     "state": "接続の確認に失敗しました。もう一度お試しください。",
     "exchange": "接続を完了できませんでした。もう一度お試しください。",
-    "not_configured": "このデプロイ先は、この OpenLen インスタンスでは設定されていません。"
+    "not_configured": "このデプロイ先は、この OpenLen インスタンスでは設定されていません。",
+    "unsupportedCli": "Web または API エントリーポイントがない CLI/スクリプトプロジェクトです。GitHub へプッシュするか ZIP をダウンロードするか、Len に /api と vercel.json の追加を依頼してください。",
+    "buildMissing": "ビルド出力がまだありません。先にビルドを実行してからデプロイしてください。",
+    "payloadTooLarge": "Vercel の直接アップロード上限を超えています。GitHub にプッシュして Vercel からインポートしてください。"
   },
   "confirmDisconnect": "{provider} の接続を解除しますか？ デプロイ済みのページは公開されたままです。再びデプロイするには再接続が必要になるだけです。",
   "githubApp": {

@@ -1,16 +1,17 @@
+import type { ExportFile } from "./deploy-plan";
 import { ProviderError } from "./oauth";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GitHub deploy driver — push the project's static files (index.html + one
-// <slug>/index.html per site page) to a repo in the connected user's account
-// and enable GitHub Pages. Plain fetch (no @octokit) to stay symmetric with
-// the Vercel driver and add zero dependencies.
+// GitHub deploy driver — push the project's files (UTF-8 text or base64 binary)
+// to a repository in the connected user's account. Plain fetch, zero extra deps.
 //
-// Flow: GET /user (owner) → POST /user/repos (tolerate 422 "exists") →
-// GET /repos/.. (default branch) → per file: GET .../contents/<path> (capture
-// sha if present) → PUT .../contents/<path> (base64 body; sha only on update)
-// → delete <slug>/index.html files left over from since-deleted pages →
-// POST .../pages (tolerate 409 already-enabled).
+// Two modes:
+//   - enablePages: true  ("static" — Carril 1, Carril 2, Carril 3A /dist):
+//     pushes the static site in a single atomic commit, removes deleted
+//     `<slug>/index.html` site pages, and enables GitHub Pages.
+//   - enablePages: false ("code-repo" — Carril 3B/3C Python/Rust/Go/SSR/CLI):
+//     pushes all source files in a single atomic commit without enabling GitHub
+//     Pages, returning the repository URL (`https://github.com/<owner>/<name>`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const API = "https://api.github.com";
@@ -39,17 +40,200 @@ function fail(res: Response, body: Record<string, unknown>, fallback: string): n
   throw new ProviderError("github", msg, res.status === 401 ? 401 : 502);
 }
 
+function toBase64(file: ExportFile): string {
+  return file.encoding === "base64"
+    ? file.data
+    : Buffer.from(file.data, "utf8").toString("base64");
+}
+
+function encodeContentsPath(relPath: string): string {
+  return relPath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+}
+
 export interface GitHubDeployResult {
   liveUrl: string;
   remoteName: string;
   owner: string;
+  mode: "static" | "code-repo";
+}
+
+async function commitSequentialViaContentsApi(
+  token: string,
+  owner: string,
+  name: string,
+  files: readonly ExportFile[],
+): Promise<void> {
+  for (const f of files) {
+    const encodedPath = encodeContentsPath(f.path);
+    let sha: string | undefined;
+    const getRes = await fetch(
+      `${API}/repos/${owner}/${name}/contents/${encodedPath}`,
+      { headers: ghHeaders(token) },
+    );
+    if (getRes.ok) {
+      const existing = await ghBody(getRes);
+      if (typeof existing.sha === "string") sha = existing.sha;
+    }
+    const putRes = await fetch(
+      `${API}/repos/${owner}/${name}/contents/${encodedPath}`,
+      {
+        method: "PUT",
+        headers: { ...ghHeaders(token), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Deploy from OpenLen",
+          content: toBase64(f),
+          ...(sha ? { sha } : {}),
+        }),
+      },
+    );
+    if (!putRes.ok) {
+      fail(putRes, await ghBody(putRes), `Could not commit ${f.path}.`);
+    }
+  }
+}
+
+async function commitAtomicViaGitDataApi(
+  token: string,
+  owner: string,
+  name: string,
+  branch: string,
+  files: readonly ExportFile[],
+  cleanDeletedSitePages: boolean,
+): Promise<boolean> {
+  // 1. Resolve current branch head commit & tree. Empty repos return 404/409 → caller falls back.
+  const refRes = await fetch(
+    `${API}/repos/${owner}/${name}/git/ref/heads/${encodeURIComponent(branch)}`,
+    { headers: ghHeaders(token) },
+  );
+  if (!refRes.ok) return false;
+  const refBody = await ghBody(refRes);
+  const refObj = refBody.object as { sha?: unknown } | undefined;
+  const headCommitSha = typeof refObj?.sha === "string" ? refObj.sha : "";
+  if (!headCommitSha) return false;
+
+  const commitRes = await fetch(
+    `${API}/repos/${owner}/${name}/git/commits/${headCommitSha}`,
+    { headers: ghHeaders(token) },
+  );
+  if (!commitRes.ok) return false;
+  const commitBody = await ghBody(commitRes);
+  const treeObj = commitBody.tree as { sha?: unknown } | undefined;
+  const baseTreeSha = typeof treeObj?.sha === "string" ? treeObj.sha : "";
+  if (!baseTreeSha) return false;
+
+  // 2. Create blobs (in small concurrent batches to keep latency low without tripping secondary limits).
+  const treeEntries: Array<{
+    path: string;
+    mode: "100644";
+    type: "blob";
+    sha: string | null;
+  }> = [];
+
+  const BATCH = 6;
+  for (let i = 0; i < files.length; i += BATCH) {
+    const slice = files.slice(i, i + BATCH);
+    const created = await Promise.all(
+      slice.map(async (f) => {
+        const blobRes = await fetch(`${API}/repos/${owner}/${name}/git/blobs`, {
+          method: "POST",
+          headers: { ...ghHeaders(token), "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: toBase64(f),
+            encoding: "base64",
+          }),
+        });
+        const blobBody = await ghBody(blobRes);
+        if (!blobRes.ok || typeof blobBody.sha !== "string") {
+          fail(blobRes, blobBody, `Could not upload ${f.path}.`);
+        }
+        return {
+          path: f.path,
+          mode: "100644" as const,
+          type: "blob" as const,
+          sha: blobBody.sha,
+        };
+      }),
+    );
+    treeEntries.push(...created);
+  }
+
+  // 3. Soft-delete stale `<slug>/index.html` site pages from previous static deploys in the same atomic commit.
+  if (cleanDeletedSitePages) {
+    try {
+      const keep = new Set(files.map((f) => f.path));
+      const existingTreeRes = await fetch(
+        `${API}/repos/${owner}/${name}/git/trees/${baseTreeSha}?recursive=1`,
+        { headers: ghHeaders(token) },
+      );
+      if (existingTreeRes.ok) {
+        const existingTree = await ghBody(existingTreeRes);
+        const existingEntries = Array.isArray(existingTree.tree) ? existingTree.tree : [];
+        for (const raw of existingEntries) {
+          const entry = raw as { path?: unknown };
+          const p = typeof entry.path === "string" ? entry.path : "";
+          if (!p || keep.has(p)) continue;
+          if (!/^[a-z0-9][a-z0-9-]*\/index\.html$/.test(p)) continue;
+          treeEntries.push({ path: p, mode: "100644", type: "blob", sha: null });
+        }
+      }
+    } catch {
+      /* soft */
+    }
+  }
+
+  // 4. Create the new tree, commit, and fast-forward the branch ref.
+  const newTreeRes = await fetch(`${API}/repos/${owner}/${name}/git/trees`, {
+    method: "POST",
+    headers: { ...ghHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      base_tree: baseTreeSha,
+      tree: treeEntries,
+    }),
+  });
+  const newTreeBody = await ghBody(newTreeRes);
+  if (!newTreeRes.ok || typeof newTreeBody.sha !== "string") {
+    fail(newTreeRes, newTreeBody, "Could not build Git tree.");
+  }
+
+  const newCommitRes = await fetch(`${API}/repos/${owner}/${name}/git/commits`, {
+    method: "POST",
+    headers: { ...ghHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: "Deploy from OpenLen",
+      tree: newTreeBody.sha,
+      parents: [headCommitSha],
+    }),
+  });
+  const newCommitBody = await ghBody(newCommitRes);
+  if (!newCommitRes.ok || typeof newCommitBody.sha !== "string") {
+    fail(newCommitRes, newCommitBody, "Could not create commit.");
+  }
+
+  const updateRefRes = await fetch(
+    `${API}/repos/${owner}/${name}/git/refs/heads/${encodeURIComponent(branch)}`,
+    {
+      method: "PATCH",
+      headers: { ...ghHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ sha: newCommitBody.sha, force: false }),
+    },
+  );
+  if (!updateRefRes.ok) {
+    fail(updateRefRes, await ghBody(updateRefRes), "Could not update repository branch.");
+  }
+  return true;
 }
 
 export async function deployToGitHub(
   token: string,
   name: string,
-  files: Array<{ path: string; content: string }>,
+  files: readonly ExportFile[],
+  options: { readonly enablePages?: boolean } = {},
 ): Promise<GitHubDeployResult> {
+  const enablePages = options.enablePages ?? true;
+
   // 1. Resolve the owner login.
   const userRes = await fetch(`${API}/user`, { headers: ghHeaders(token) });
   const user = await ghBody(userRes);
@@ -58,6 +242,8 @@ export async function deployToGitHub(
   if (!owner) throw new ProviderError("github", "GitHub account has no login.", 502);
 
   // 2. Create the repo. 422 = already exists ⇒ reuse it (re-deploy).
+  // `auto_init: true` initializes the default branch so multi-file pushes land
+  // in one atomic Git Data API commit instead of N sequential commits.
   const createRes = await fetch(`${API}/user/repos`, {
     method: "POST",
     headers: { ...ghHeaders(token), "Content-Type": "application/json" },
@@ -65,7 +251,7 @@ export async function deployToGitHub(
       name,
       description: "Published with OpenLen",
       private: false,
-      auto_init: false,
+      auto_init: true,
       has_issues: false,
       has_projects: false,
       has_wiki: false,
@@ -75,73 +261,32 @@ export async function deployToGitHub(
     fail(createRes, await ghBody(createRes), "Could not create the repository.");
   }
 
-  // 3. Default branch (an empty repo still reports its future default, e.g. "main").
+  // 3. Default branch.
   const repoRes = await fetch(`${API}/repos/${owner}/${name}`, { headers: ghHeaders(token) });
   const repo = await ghBody(repoRes);
   const branch = typeof repo.default_branch === "string" ? repo.default_branch : "main";
 
-  // 4. Commit every file (content MUST be base64). The contents API needs the
-  // existing blob sha to update; 404 on an empty/new repo or new path ⇒ create.
-  // Sequential on purpose — parallel PUTs to the same branch race on the head
-  // commit and GitHub rejects the losers with 409s.
-  for (const f of files) {
-    let sha: string | undefined;
-    const getRes = await fetch(
-      `${API}/repos/${owner}/${name}/contents/${f.path}`,
-      { headers: ghHeaders(token) },
-    );
-    if (getRes.ok) {
-      const existing = await ghBody(getRes);
-      if (typeof existing.sha === "string") sha = existing.sha;
-    }
-    const putRes = await fetch(
-      `${API}/repos/${owner}/${name}/contents/${f.path}`,
-      {
-        method: "PUT",
-        headers: { ...ghHeaders(token), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: "Deploy from OpenLen",
-          content: Buffer.from(f.content, "utf8").toString("base64"),
-          ...(sha ? { sha } : {}),
-        }),
-      },
-    );
-    if (!putRes.ok) {
-      fail(putRes, await ghBody(putRes), `Could not commit ${f.path}.`);
-    }
+  // 4. Commit all files (atomic Git Data API when branch has a head commit; sequential fallback for empty repos).
+  const committedAtomically = await commitAtomicViaGitDataApi(
+    token,
+    owner,
+    name,
+    branch,
+    files,
+    enablePages,
+  );
+  if (!committedAtomically) {
+    await commitSequentialViaContentsApi(token, owner, name, files);
   }
 
-  // 5. Remove <slug>/index.html files from site pages deleted since the last
-  // deploy, so their URLs don't stay live. Strictly scoped to that path shape
-  // and never index.html itself — files the user added by hand are untouched.
-  // Soft: a stale page is cosmetic, cleanup must never fail the deploy.
-  try {
-    const keep = new Set(files.map((f) => f.path));
-    const treeRes = await fetch(
-      `${API}/repos/${owner}/${name}/git/trees/${branch}?recursive=1`,
-      { headers: ghHeaders(token) },
-    );
-    if (treeRes.ok) {
-      const tree = await ghBody(treeRes);
-      const entries = Array.isArray(tree.tree) ? tree.tree : [];
-      for (const raw of entries) {
-        const entry = raw as { path?: unknown; sha?: unknown };
-        const path = typeof entry.path === "string" ? entry.path : "";
-        const blobSha = typeof entry.sha === "string" ? entry.sha : "";
-        if (!path || !blobSha || keep.has(path)) continue;
-        if (!/^[a-z0-9][a-z0-9-]*\/index\.html$/.test(path)) continue;
-        await fetch(`${API}/repos/${owner}/${name}/contents/${path}`, {
-          method: "DELETE",
-          headers: { ...ghHeaders(token), "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: "Remove deleted page (OpenLen)",
-            sha: blobSha,
-          }),
-        }).catch(() => {});
-      }
-    }
-  } catch {
-    /* soft */
+  // 5. Code-only repository mode: return the repo URL without enabling GitHub Pages.
+  if (!enablePages) {
+    return {
+      owner,
+      remoteName: name,
+      liveUrl: `https://github.com/${owner}/${name}`,
+      mode: "code-repo",
+    };
   }
 
   // 6. Enable GitHub Pages from the default branch root. 409 = already enabled.
@@ -162,5 +307,6 @@ export async function deployToGitHub(
     liveUrl: isRootSite
       ? `https://${owner}.github.io/`
       : `https://${owner}.github.io/${name}/`,
+    mode: "static",
   };
 }

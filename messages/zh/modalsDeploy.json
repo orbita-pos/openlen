@@ -2,7 +2,9 @@
   "toast": {
     "deployedTitle": "已部署到 {provider}",
     "deployedBody": "你的页面正在构建——稍后即可上线。",
-    "disconnectedTitle": "已断开与 {provider} 的连接"
+    "disconnectedTitle": "已断开与 {provider} 的连接",
+    "deployedSourceBody": "Vercel 正在构建你的项目，通常需要 30–90 秒。",
+    "deployedCodeRepoBody": "你的代码仓库已在 GitHub 上准备就绪。"
   },
   "header": {
     "titleVercel": "部署到 Vercel",
@@ -35,7 +37,13 @@
     "drift": "你有尚未部署的更改。",
     "propagation": "GitHub Pages 首次上线可能需要一分钟。",
     "publishing": "正在发布…上线最多可能需要一分钟。立即打开可能会短暂显示 404——刷新一下即可。",
-    "disconnect": "断开连接"
+    "disconnect": "断开连接",
+    "nameHintGithubRepo": "将用于 URL：github.com/you/name",
+    "modeStatic": "静态 · {count} 个文件",
+    "modeSource": "Vercel 构建 ({stack}) · {count} 个文件",
+    "modeCodeRepo": "代码仓库 · {count} 个文件",
+    "publishingSource": "Vercel 正在编译并部署你的项目（约 30–90 秒）。",
+    "viewBuildLogs": "查看构建日志"
   },
   "errors": {
     "loadFailed": "无法加载连接。",
@@ -48,7 +56,10 @@
     "denied": "授权已取消。",
     "state": "连接检查失败，请重试。",
     "exchange": "无法完成连接，请重试。",
-    "not_configured": "此 OpenLen 实例尚未配置该部署目标。"
+    "not_configured": "此 OpenLen 实例尚未配置该部署目标。",
+    "unsupportedCli": "这是一个没有 Web 或 API 入口的 CLI/脚本项目。请推送到 GitHub 或下载 ZIP，或让 Len 添加 /api 端点和 vercel.json 再部署到 Vercel。",
+    "buildMissing": "尚未找到编译输出。请先构建项目再部署。",
+    "payloadTooLarge": "该项目超出 Vercel 直接上传限制。请先推送到 GitHub，再在 Vercel 中导入仓库。"
   },
   "confirmDisconnect": "要断开 {provider} 的连接吗？你已部署的页面将保持上线——只是下次部署时需要重新连接。",
   "githubApp": {

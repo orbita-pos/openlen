@@ -224,6 +224,7 @@ Use this lane when the user asks for Vue, Svelte, SvelteKit (static), Astro, Sol
   - Vite's default \`/assets/*\` output is supported natively on \`*.openlen.app\` with immutable caching.
 - **Reserved roots:** never emit files under \`/api\`, \`/rest\`, \`/auth\`, \`/storage\`, \`/functions\`, \`/realtime\`, \`/c\`, \`/uploads\`, \`/ai\`, \`/email\`, or \`/openlen\` — OpenLen proxies those paths.
 - **Supabase & env vars:** read \`import.meta.env.VITE_SUPABASE_URL\` and \`import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY\` (same as Vite); keep secrets strictly in Edge Functions.
+- **Optional Vercel SSR / API deploy:** if the user asks to deploy a Next.js, Nuxt, SvelteKit/Astro SSR app, or \`/api/*\` backend to their own Vercel account, include standard config (\`vercel.json\` / framework config) — OpenLen's **Deploy to Vercel** button automatically uploads source mode so Vercel compiles and hosts it in their account.
 
 ## Workflow
 
@@ -264,7 +265,7 @@ Use this skill for Python scripts, data processing, tests, exportable APIs, or b
 2. **Scripts, CLIs, libraries, or backend servers (FastAPI / Flask / Django):**
    - Run \`python3\`, \`pip\`, and \`pytest\` directly in \`bash\` inside the E2B sandbox.
    - During a turn you can start a temporary server in the background (e.g. \`uvicorn app:app --port 8000\`) and test endpoints with \`curl\` or \`pytest\`.
-   - \`*.openlen.app\` hosts static web apps, not always-on Python servers: state that clearly in one sentence when asked for a hosted Python server, and offer either exporting/pushing to GitHub or pairing a static frontend with OpenLen's Supabase + Edge Functions.
+   - \`*.openlen.app\` hosts static web apps, not always-on Python servers: state that clearly in one sentence when asked for a hosted Python server, and offer either deploying to the user's own **Vercel** account (structure it with root \`/app.py\` or \`/main.py\` + \`/requirements.txt\` + \`/vercel.json\` — note \`/api/\` is reserved in OpenLen's folder — so OpenLen's **Deploy to Vercel** button builds and hosts FastAPI/Flask live), exporting/pushing to GitHub, or pairing a static frontend with OpenLen's Supabase + Edge Functions.
 
 ## Practical sandbox tips
 

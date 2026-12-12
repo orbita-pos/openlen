@@ -172,7 +172,9 @@
       "githubSubtitle": "Connect a repository and sync your code",
       "downloadTitle": "Download ZIP",
       "downloadSubtitle": "Download all source files as an archive",
-      "downloading": "Preparing ZIP…"
+      "downloading": "Preparing ZIP…",
+      "vercelTitle": "Deploy to Vercel",
+      "vercelSubtitle": "Host Python, Go, or SSR APIs on your own Vercel account"
     }
   },
   "inspector": {
