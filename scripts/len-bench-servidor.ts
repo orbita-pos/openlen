@@ -20,7 +20,13 @@ function main(): void {
   const raiz = process.cwd();
   fs.mkdirSync(path.join(raiz, DIR_PUBLICADAS), { recursive: true });
   fs.mkdirSync(path.join(raiz, DIR_GRABACIONES), { recursive: true });
-  const env: Record<string, string | undefined> = { ...entornoDeLenBench(process.env, raiz), PAGES_STORAGE_LOCAL_MEMORY: "1" };
+  const env: Record<string, string | undefined> = {
+    ...entornoDeLenBench(process.env, raiz),
+    PAGES_STORAGE_LOCAL_MEMORY: "1",
+    OPENLEN_THUMBNAILS: "0",
+  };
+  const modoProd = process.argv.includes("--prod");
+  console.log(`[len-bench] modo: ${modoProd ? "next start (producción)" : "next dev"}`);
   console.log(`[len-bench] apagadas: ${variablesApagadas(raiz).join(", ")}`);
   console.log(`[len-bench] PUBLISH_ROOT=${env.PUBLISH_ROOT}`);
   console.log(`[len-bench] OPENLEN_AGENT_RECORD_DIR=${env.OPENLEN_AGENT_RECORD_DIR}`);
@@ -28,7 +34,7 @@ function main(): void {
   // `Entorno` es un registro normal y los tipos de Next hacen obligatorio
   // `NODE_ENV` en `ProcessEnv`; el entorno sale de process.env, así que lo lleva
   // si el padre lo llevaba, y si no Next pone el suyo.
-  const hijo = spawn("npx", ["next", "dev", "-p", String(PUERTO_LEN_BENCH)], {
+  const hijo = spawn("npx", ["next", modoProd ? "start" : "dev", "-p", String(PUERTO_LEN_BENCH)], {
     env: env as NodeJS.ProcessEnv,
     stdio: "inherit",
     shell: true,
