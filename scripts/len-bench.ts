@@ -181,6 +181,7 @@ async function main(): Promise<number> {
   // La página final de cada corrida, en escritorio y en móvil, junto a sus
   // resultados (lib/len-bench/capturas.ts). `--sin-capturas` para no hacerlas.
   const capturasEn = arg("--sin-capturas") === undefined ? path.join(dir, "capturas") : undefined;
+  const archivarEn = arg("--archivar") !== undefined ? path.join(dir, "artefactos") : undefined;
   const opciones = {
     base,
     cookie,
@@ -194,6 +195,7 @@ async function main(): Promise<number> {
     // sano no toca, y producción no corta a los 20 min: con Dynamis, el doble.
     timeoutTurnoMs: mode ? 2 * TIMEOUT_TURNO_MS : TIMEOUT_TURNO_MS,
     ...(capturasEn ? { capturasEn } : {}),
+    ...(archivarEn ? { archivarEn } : {}),
     ...(mode ? { mode } : {}),
   };
   // El tope es de la PASADA (spec local 2026-11-12-len-3-1-ruta, §7.5): al reanudar se sigue contando desde lo

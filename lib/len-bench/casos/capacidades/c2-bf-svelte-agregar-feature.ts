@@ -166,20 +166,34 @@ const escaladoFraccionesExacto: Grader = {
   peso: 3,
   async calificar(ctx) {
     return conPagina(ctx, "/", async (page) => {
-      // Hotcakes base 4 porciones tiene 1 tz de leche:
-      // 2 porciones → 1/2 tz; 6 porciones → 1 1/2 tz
-      if (!(await escribirEnCampo(page, /porciones.*hotcakes|porciones/i, "2"))) {
+      const fijarPorcionesHotcakes = async (val: string) => {
+        if (await escribirEnCampo(page, /porciones.*hotcakes|porciones/i, val)) return true;
+        return page.evaluate((v) => {
+          const card = [...document.querySelectorAll<HTMLElement>("article, section, li, div")].find(
+            (el) => /hotcakes/i.test(el.innerText ?? "") && el.querySelector('input[type="number"], input[type="range"]'),
+          );
+          const inp = card?.querySelector<HTMLInputElement>('input[type="number"], input[type="range"]');
+          if (!inp) return false;
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+          if (setter) setter.call(inp, v);
+          else inp.value = v;
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+          return true;
+        }, val);
+      };
+      if (!(await fijarPorcionesHotcakes("2"))) {
         return { paso: false, explicacion: "no encontré control de porciones para Hotcakes" };
       }
       await pausa(180);
       let txt = await textoVisible(page);
-      if (!/1\/2\s*tz\s*de\s*leche|leche.*1\/2/i.test(txt)) {
+      if (!/1\/2\s*tz\s*(de\s*)?leche|leche.*1\/2/i.test(txt)) {
         return { paso: false, explicacion: "al escalar Hotcakes a 2 porciones no mostró «1/2 tz» de leche" };
       }
-      await escribirEnCampo(page, /porciones.*hotcakes|porciones/i, "6");
+      await fijarPorcionesHotcakes("6");
       await pausa(180);
       txt = await textoVisible(page);
-      if (!/1\s+1\/2\s*tz\s*de\s*leche|leche.*1\s+1\/2/i.test(txt)) {
+      if (!/1\s+1\/2\s*tz\s*(de\s*)?leche|leche.*1\s+1\/2/i.test(txt)) {
         return { paso: false, explicacion: "al escalar Hotcakes a 6 porciones no mostró «1 1/2 tz» de leche" };
       }
       return { paso: true, explicacion: "escalado con fracciones legibles verificado (2→1/2 tz, 6→1 1/2 tz)" };
@@ -192,13 +206,33 @@ const listaComprasConsolidada: Grader = {
   peso: 4,
   async calificar(ctx) {
     return conPagina(ctx, "/", async (page) => {
-      // Hotcakes (200 g harina) + Pan de plátano (150 g harina) = 350 g harina consolidado
-      const c1 = await clickPorTexto(page, /agregar.*lista.*hotcakes|lista.*hotcakes/i);
-      const c2 = await clickPorTexto(page, /agregar.*lista.*pan de pl[aá]tano|lista.*pan/i);
+      const seleccionarRecetaEnLista = async (nombreRe: RegExp) => {
+        if (await clickPorTexto(page, new RegExp(`(agregar|añadir|sumar|lista).*${nombreRe.source}`, "i"))) return true;
+        const ok = await page.evaluate((src) => {
+          const re = new RegExp(src, "i");
+          const cards = [...document.querySelectorAll<HTMLElement>("article, li, section")].filter((el) => re.test(el.innerText ?? ""));
+          for (const card of cards.reverse()) {
+            const btn = [...card.querySelectorAll<HTMLElement>('button, input[type="checkbox"]')].find((b) =>
+              b instanceof HTMLInputElement ? true : /lista|comprar|agregar|añadir|seleccionar/i.test((b.innerText || b.textContent || "").trim()),
+            );
+            if (btn) { btn.click(); return true; }
+          }
+          return false;
+        }, nombreRe.source);
+        if (ok) await pausa(160);
+        return ok;
+      };
+      const c1 = await seleccionarRecetaEnLista(/hotcakes/i);
+      const c2 = await seleccionarRecetaEnLista(/pan de pl[aá]tano|pl[aá]tano/i);
       if (!c1 || !c2) return { paso: false, explicacion: `no pude seleccionar ambas recetas para la lista de compras (c1=${c1}, c2=${c2})` };
       await pausa(180);
+      // Si la lista de compras vive en una pestaña aparte, intenta abrirla
+      if (!/350\s*g/i.test(await textoVisible(page))) {
+        await clickPorTexto(page, /lista de compras|compras/i);
+        await pausa(180);
+      }
       const txt = await textoVisible(page);
-      if (!/350\s*g\s*de\s*harina|harina.*350\s*g/i.test(txt)) {
+      if (!/350\s*g\s*(de\s*)?harina|harina.*350\s*g/i.test(txt)) {
         return { paso: false, explicacion: "la lista de compras no sumó 200 g + 150 g = 350 g de harina en una sola entrada" };
       }
       return { paso: true, explicacion: "lista de compras consolidó harina (200 g + 150 g = 350 g)" };

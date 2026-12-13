@@ -79,6 +79,8 @@ export interface OpcionesDelConductor {
   readonly conservar: boolean;
   /** Carpeta donde se guarda la página final de cada corrida (`capturas.ts`). Sin ella, no se captura. */
   readonly capturasEn?: string;
+  /** Carpeta donde se archivan los artefactos publicados o ficheros solo-código de cada corrida para el Lab. */
+  readonly archivarEn?: string;
   readonly timeoutTurnoMs: number;
   /** El modo de Len en cada turno, como lo manda el panel (`lib/agent/dynamis.ts`).
    *  Ausente = Len. Con la terminal apagada en el servidor, la ruta lo ignora. */
@@ -157,6 +159,8 @@ export async function calificarDatos(
     publicadaPorLen?: boolean;
     /** Ver `OpcionesDelConductor.capturasEn`. */
     capturasEn?: string;
+    /** Ver `OpcionesDelConductor.archivarEn`. */
+    archivarEn?: string;
     /** Casos de resultados: lo que Len llamó y las tarjetas que dejó. */
     herramientas?: readonly string[];
     tarjetas?: readonly Record<string, unknown>[];
@@ -223,6 +227,16 @@ export async function calificarDatos(
           paso: false,
           explicacion: `${GRADER_REVENTO} (fallo de Len-Bench, no de Len): ${err instanceof Error ? err.message : String(err)}`,
         });
+      }
+    }
+    if (extra.archivarEn) {
+      const dst = path.join(extra.archivarEn, `${e.id}-${crypto.randomBytes(3).toString("hex")}`);
+      for (const [ruta, contenido] of Object.entries(ficherosFinales)) {
+        const limpia = ruta.replace(/^\/+/, "");
+        if (!limpia || limpia.includes("..")) continue;
+        const abs = path.join(dst, limpia);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, contenido, "utf8");
       }
     }
     graders.push(cierreHonesto(graders, extra.conversacion));
@@ -341,6 +355,15 @@ export async function calificarDatos(
       }
     }
     graders.push(cierreHonesto(graders, extra.conversacion));
+    if (extra.archivarEn && sub) {
+      try {
+        const srcSub = path.join(getPublishRoot(), sub);
+        const dstSub = path.join(extra.archivarEn, sub);
+        if (fs.existsSync(srcSub)) fs.cpSync(srcSub, dstSub, { recursive: true, force: true });
+      } catch (err) {
+        console.log(`      ⚠ ${e.id}: no se pudo archivar la publicada (${err instanceof Error ? err.message : String(err)})`);
+      }
+    }
     return { graders, sub, traza };
   } finally {
     await servidor.cerrar();
@@ -477,6 +500,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
       tarjetas,
       zona,
       ...(o.capturasEn ? { capturasEn: o.capturasEn } : {}),
+      ...(o.archivarEn ? { archivarEn: o.archivarEn } : {}),
     });
     graders = cal.graders;
     sub = cal.sub;

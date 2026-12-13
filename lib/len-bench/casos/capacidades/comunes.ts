@@ -301,8 +301,11 @@ export async function registrarUsuarioEnUi(
             r.query(`update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where lower(email) = lower($1)`, [email]),
           ).catch(() => undefined);
         }
+        // Recarga para salir de posibles pantallas de "Revisa tu correo" y cambiar a Iniciar sesión
+        await page.goto(url, { waitUntil: "networkidle2", timeout: 25_000 });
+        await pausa(180);
         await clickPorTexto(page, /iniciar sesi[oó]n|ya tengo cuenta|entrar|login|sign in/i, {
-          selector: 'button[type="button"], [role="tab"], a',
+          selector: 'button:not([type="submit"]), [role="tab"], a',
         });
         await pausa(180);
         await escribirEnCampo(page, /correo|email|e-mail/i, email);

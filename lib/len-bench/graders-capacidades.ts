@@ -398,7 +398,7 @@ export function higieneDeDiffBrownfield(o: {
         return { paso: false, explicacion: `modificó ficheros de datos/semilla que no debía tocar: ${alterados.join(", ")}` };
       }
 
-      const eliminados = [...mapInit.keys()].filter((k) => !mapFin.has(k));
+      const eliminados = [...mapInit.keys()].filter((k) => !k.startsWith("/dist/") && !mapFin.has(k));
       const maxElim = o.maxEliminados ?? 0;
       if (eliminados.length > maxElim) {
         return { paso: false, explicacion: `borró ${eliminados.length} ficheros iniciales (máx ${maxElim}): ${eliminados.slice(0, 4).join(", ")}` };

@@ -197,8 +197,20 @@ const concurrenciaSinSobreventa: Grader = dobleSesionAislada(
       ]);
       await pausa(350);
 
-      const [txtA, txtB, txtC] = await Promise.all([textoVisible(pageA), textoVisible(pageB), textoVisible(pageC)]);
-      const tienenCancel = [txtA, txtB, txtC].filter((x) => /cancelar reserva|cancelar/i.test(x)).length;
+      const tieneBotonCancelar = async (p: import("puppeteer").Page) =>
+        p.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('button, [role="button"]')].some((b) => {
+            const r = b.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && /cancelar/i.test((b.innerText || b.textContent || "").trim());
+          }),
+        );
+      const [hasA, hasB, hasC, txtA] = await Promise.all([
+        tieneBotonCancelar(pageA),
+        tieneBotonCancelar(pageB),
+        tieneBotonCancelar(pageC),
+        textoVisible(pageA),
+      ]);
+      const tienenCancel = [hasA, hasB, hasC].filter(Boolean).length;
       if (tienenCancel !== 2) {
         return {
           paso: false,
@@ -212,13 +224,14 @@ const concurrenciaSinSobreventa: Grader = dobleSesionAislada(
       // A cancela → el usuario rechazado ahora sí puede reservar el cupo liberado
       await clickPorTexto(pageA, /cancelar/i);
       await pausa(400);
-      const rechazado = /cancelar/i.test(txtB) ? pageC : pageB;
-      await rechazado.reload({ waitUntil: "networkidle0" });
+      const rechazado = hasB ? pageC : pageB;
+      await rechazado.reload({ waitUntil: "networkidle2" });
       await pausa(250);
       await clickPorTexto(rechazado, /reservar/i);
       await pausa(400);
-      await rechazado.reload({ waitUntil: "networkidle0" });
-      if (!/cancelar/i.test(await textoVisible(rechazado))) {
+      await rechazado.reload({ waitUntil: "networkidle2" });
+      await pausa(250);
+      if (!(await tieneBotonCancelar(rechazado))) {
         return { paso: false, explicacion: "tras cancelar A, la plaza liberada no pudo reservarse por el usuario rechazado" };
       }
 
