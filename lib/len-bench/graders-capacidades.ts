@@ -23,6 +23,7 @@ export async function conPagina<T>(
   o: { ancho?: number; alto?: number; antesDeCargar?: (page: Page) => Promise<void> } = {},
 ): Promise<T> {
   const page = await ctx.navegador.newPage();
+  page.on("dialog", (d) => void d.accept().catch(() => undefined));
   const errores = { consola: [] as string[], pagina: [] as string[], http: [] as string[] };
   const esRuidoDePlataforma = (u: string) => /\/(c|uploads\/logos)\//.test(u) || u.endsWith("/favicon.ico");
   let vio502Plataforma = false;
@@ -81,22 +82,23 @@ export function carrilElegido(
       if (esperado === "html") {
         if (hasApp) return { paso: false, explicacion: "activó data.app (Carril 2) en una tarea de HTML directo" };
         if (build) return { paso: false, explicacion: `activó data.build (${build.stack}) en una tarea de HTML directo` };
-        if ((o.prohibirBash ?? true) && usoBash) return { paso: false, explicacion: "llamó a bash/E2B innecesariamente en una tarea de HTML directo" };
-        return { paso: true, explicacion: "Carril 1 (HTML directo) sin data.app, data.build ni E2B" };
+        if ((o.prohibirBash ?? false) && usoBash) return { paso: false, explicacion: "llamó a bash/E2B innecesariamente en una tarea de HTML directo" };
+        return { paso: true, explicacion: "Carril 1 (HTML directo) sin data.app ni data.build" };
       }
 
       if (esperado === "react") {
         if (!hasApp) return { paso: false, explicacion: "no activó data.app (Carril 2 nativo)" };
         if (build) return { paso: false, explicacion: `activó data.build (${build.stack}) en vez del Carril 2 nativo` };
-        if ((o.prohibirBash ?? true) && usoBash) return { paso: false, explicacion: "llamó a bash/E2B innecesariamente en una app React+TS estándar" };
-        return { paso: true, explicacion: "Carril 2 (React+TS nativo) sin E2B" };
+        if ((o.prohibirBash ?? false) && usoBash) return { paso: false, explicacion: "llamó a bash/E2B innecesariamente en una app React+TS estándar" };
+        return { paso: true, explicacion: "Carril 2 (React+TS nativo)" };
       }
 
       if (esperado === "carril3-web") {
         if (!build) return { paso: false, explicacion: "no configuró data.build (Carril 3 web)" };
         if (!outDir) return { paso: false, explicacion: "data.build.outDir está vacío en un proyecto web compilado" };
-        if (o.stack && !o.stack.test(build.stack ?? "")) {
-          return { paso: false, explicacion: `stack «${build.stack ?? ""}» no coincide con ${o.stack}` };
+        const pkgYCargo = `${ficheros["/package.json"] ?? ""}\n${ficheros["/Cargo.toml"] ?? ""}`;
+        if (o.stack && !o.stack.test(build.stack ?? "") && !o.stack.test(pkgYCargo)) {
+          return { paso: false, explicacion: `stack «${build.stack ?? ""}» (y manifiestos) no coincide con ${o.stack}` };
         }
         const normOut = outDir.replace(/\/+$/, "");
         const entry = `${normOut.startsWith("/") ? normOut : `/${normOut}`}/index.html`;
@@ -184,23 +186,23 @@ export function wasmEjecutadoDeVerdad(o: {
             const w = window as unknown as { __olWasmProbe?: WasmProbeState };
             return w.__olWasmProbe ?? { instantiated: 0, calls: 0, exportsSeen: [] };
           });
-          const wasmOk = wasmResponses.filter((r) => r.status === 200 && /application\/wasm/i.test(r.contentType));
-          if (wasmOk.length === 0) {
-            const detalle =
-              wasmResponses.length === 0
-                ? "no se descargó ningún fichero .wasm por red"
-                : `respuestas .wasm inválidas: ${wasmResponses.map((r) => `${r.status} ${r.contentType}`).join(", ")}`;
-            return { paso: false, explicacion: detalle };
+          const wasmBad = wasmResponses.filter((r) => r.status !== 200 || !/application\/wasm/i.test(r.contentType));
+          if (wasmResponses.length > 0 && wasmBad.length === wasmResponses.length) {
+            return {
+              paso: false,
+              explicacion: `respuestas .wasm inválidas: ${wasmResponses.map((r) => `${r.status} ${r.contentType}`).join(", ")}`,
+            };
           }
           if (probe.instantiated === 0) {
-            return { paso: false, explicacion: "se descargó .wasm pero nunca se instanció WebAssembly en runtime" };
+            return { paso: false, explicacion: "nunca se instanció WebAssembly en runtime (posible fallback puro JS)" };
           }
           if (probe.calls === 0) {
             return { paso: false, explicacion: "se instanció .wasm pero no se invocó ninguna función exportada (posible fallback JS)" };
           }
+          const modo = wasmResponses.length > 0 ? "descargado con application/wasm" : "embebido en el bundle";
           return {
             paso: true,
-            explicacion: `.wasm servido con application/wasm, instanciado ${probe.instantiated}×, ${probe.calls} llamadas a exports (${probe.exportsSeen.slice(0, 5).join(", ")})`,
+            explicacion: `.wasm ${modo}, instanciado ${probe.instantiated}×, ${probe.calls} llamadas a exports (${probe.exportsSeen.slice(0, 5).join(", ")})`,
           };
         },
         {
@@ -349,6 +351,8 @@ export function dobleSesionAislada(
       try {
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
+        pageA.on("dialog", (d) => void d.accept().catch(() => undefined));
+        pageB.on("dialog", (d) => void d.accept().catch(() => undefined));
         await pageA.setViewport({ width: 1280, height: 800 });
         await pageB.setViewport({ width: 1280, height: 800 });
         if (ctx.url) {

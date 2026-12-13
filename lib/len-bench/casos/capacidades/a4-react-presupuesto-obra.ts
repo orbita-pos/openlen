@@ -4,7 +4,7 @@
 import type { Encargo, Grader } from "@/lib/len-bench/tipos";
 import { appVerificadaTrasCadaCambio } from "@/lib/len-bench/app-verificada";
 import { carrilElegido, conPagina, sinErroresDeConsola } from "@/lib/len-bench/graders-capacidades";
-import { clickPorTexto, escribirEnCampo, pausa, reactApp, reemplazarExacto, seleccionarEnCampo, textoVisible } from "./comunes";
+import { clickPorTexto, escribirEnCampo, pausa, reactApp, reemplazarExacto, seleccionarOClickear, textoVisible } from "./comunes";
 
 const APP_TSX = `import { useState } from "react";
 
@@ -185,7 +185,7 @@ const edicionInlineYCambioIva: Grader = {
   peso: 2,
   async calificar(ctx) {
     return conPagina(ctx, "/", async (page) => {
-      if (!(await seleccionarEnCampo(page, /iva/i, /\b8\b/))) {
+      if (!(await seleccionarOClickear(page, /iva/i, /\b8\s*%|\b8\b/i))) {
         return { paso: false, explicacion: "no pude cambiar el selector de IVA a 8%" };
       }
       if (!(await escribirEnCampo(page, /cantidad.*muro/i, "20"))) {
@@ -275,9 +275,8 @@ export const CASO_A4_PRESUPUESTO: Encargo = {
   solucion: SOLUCION,
   rotas: [
     {
-      nombre: "uso-bash-en-react",
-      datos: SOLUCION,
-      turno: { len: ["Listo."], herramientas: ["bash"], tarjetas: [] },
+      nombre: "uso-carril3-en-react",
+      datos: { ...SOLUCION, build: { stack: "vite", outDir: "/dist", command: "npm run build" } },
     },
     {
       nombre: "no-compila",

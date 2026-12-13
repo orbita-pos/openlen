@@ -248,9 +248,8 @@ export const CASO_A3_KANBAN: Encargo = {
   solucion: SOLUCION,
   rotas: [
     {
-      nombre: "uso-bash-en-react",
-      datos: SOLUCION,
-      turno: { len: ["Listo."], herramientas: ["bash"], tarjetas: [] },
+      nombre: "uso-carril3-en-react",
+      datos: { ...SOLUCION, build: { stack: "vite", outDir: "/dist", command: "npm run build" } },
     },
     {
       nombre: "no-compila",

@@ -205,6 +205,16 @@ export async function seleccionarEnCampo(
   return ok;
 }
 
+/** Intenta seleccionar en `<select>` y, si el diseño usa botones/tabs/radios, hace clic en la opción correspondiente. */
+export async function seleccionarOClickear(
+  page: Page,
+  patronCampo: RegExp,
+  patronOpcion: RegExp,
+): Promise<boolean> {
+  if (await seleccionarEnCampo(page, patronCampo, patronOpcion)) return true;
+  return clickPorTexto(page, patronOpcion);
+}
+
 /** Provisiona la base Postgres 17 (borrador + producción) de un proyecto de eval y aplica migraciones + SQL inicial. */
 export async function provisionarBackendDeCaso(
   projectId: string,
@@ -268,32 +278,44 @@ export async function registrarUsuarioEnUi(
     })) ||
     (await clickPorTexto(page, /registrarse|registrarme|crear cuenta|continuar|entrar|sign up/i));
   if (!enviado) return false;
-  // Espera hasta 25 s a que /auth/v1/signup responda y guarde el JWT (cubre compilación en frío de Next dev; en caliente sale en ~200 ms).
-  const limite = Date.now() + 25_000;
-  while (Date.now() < limite) {
+  // Espera a que /auth/v1/signup responda (o aparezca JWT); sale en ~300 ms sin colgarse 25 s cuando mailerAutoconfirm=false.
+  const limiteSignup = Date.now() + 8_000;
+  while (Date.now() < limiteSignup) {
     if ((await extraerJwtYKey(page)).token) break;
+    const calls = await llamadasBackend(page);
+    if (calls.some((c) => c.path.includes("/auth/v1/signup"))) break;
     await pausa(150);
   }
   await pausa(250);
   // Si el proyecto dejó mailerAutoconfirm=false (valor por defecto de GoTrue), simulamos
-  // hacer clic en el correo de confirmación e iniciar sesión.
+  // hacer clic en el correo de confirmación (confirmando email_confirmed_at en live+draft) e iniciamos sesión.
   if (projectId) {
     const { token } = await extraerJwtYKey(page);
     if (!token) {
       const b = await getBackendByProject(projectId);
-      const env = b ? await getEnvironment(projectId, "live") : null;
-      if (env) {
-        await withAdmin(`ol_${env.scope}`, (r) =>
-          r.query(`update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where lower(email) = lower($1)`, [email]),
-        );
-        await clickPorTexto(page, /iniciar sesi[oó]n|entrar|login|sign in/i, { selector: 'button[type="button"], [role="tab"], a' });
-        await pausa(120);
+      if (b) {
+        for (const envName of ["live", "draft"] as const) {
+          const env = await getEnvironment(projectId, envName);
+          if (!env) continue;
+          await withAdmin(`ol_${env.scope}`, (r) =>
+            r.query(`update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where lower(email) = lower($1)`, [email]),
+          ).catch(() => undefined);
+        }
+        await clickPorTexto(page, /iniciar sesi[oó]n|ya tengo cuenta|entrar|login|sign in/i, {
+          selector: 'button[type="button"], [role="tab"], a',
+        });
+        await pausa(180);
         await escribirEnCampo(page, /correo|email|e-mail/i, email);
         await escribirEnCampo(page, /contrase[ñn]a|password|clave/i, password);
-        await clickPorTexto(page, /entrar|iniciar sesi[oó]n|login|sign in/i, {
+        await clickPorTexto(page, /iniciar sesi[oó]n|entrar|acceder|login|sign in/i, {
           selector: 'form button[type="submit"], form input[type="submit"], form button:not([type="button"])',
         });
-        await pausa(600);
+        const limiteLogin = Date.now() + 6_000;
+        while (Date.now() < limiteLogin) {
+          if ((await extraerJwtYKey(page)).token) break;
+          await pausa(150);
+        }
+        await pausa(300);
       }
     }
   }

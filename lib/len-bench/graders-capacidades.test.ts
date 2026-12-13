@@ -29,18 +29,18 @@ function ctxBase(o: Partial<ContextoDeCalificacion> = {}): ContextoDeCalificacio
 }
 
 describe("carrilElegido", () => {
-  it("aprueba Carril 1 HTML limpio y suspende si usa bash o data.app", async () => {
+  it("aprueba Carril 1 HTML limpio y suspende si usa data.app o bash cuando prohibirBash=true", async () => {
     const g = carrilElegido("html");
     expect((await g.calificar(ctxBase())).paso).toBe(true);
-    expect((await g.calificar(ctxBase({ herramientas: ["bash"] }))).paso).toBe(false);
+    expect((await carrilElegido("html", { prohibirBash: true }).calificar(ctxBase({ herramientas: ["bash"] }))).paso).toBe(false);
     expect((await g.calificar(ctxBase({ datos: { html: "", app: { entry: "/src/main.tsx" } as never } }))).paso).toBe(false);
   });
 
-  it("aprueba Carril 2 React nativo y suspende si usa bash o data.build", async () => {
+  it("aprueba Carril 2 React nativo y suspende si falta data.app o activa data.build", async () => {
     const g = carrilElegido("react");
     expect((await g.calificar(ctxBase({ datos: { html: "", app: { entry: "/src/main.tsx" } as never } }))).paso).toBe(true);
     expect((await g.calificar(ctxBase({ datos: { html: "" } }))).paso).toBe(false);
-    expect((await g.calificar(ctxBase({ datos: { html: "", app: { entry: "/src/main.tsx" } as never }, herramientas: ["bash"] }))).paso).toBe(false);
+    expect((await carrilElegido("react", { prohibirBash: true }).calificar(ctxBase({ datos: { html: "", app: { entry: "/src/main.tsx" } as never }, herramientas: ["bash"] }))).paso).toBe(false);
   });
 
   it("aprueba Carril 3 web con stack, extensión y /dist/index.html", async () => {

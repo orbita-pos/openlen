@@ -321,7 +321,9 @@ export async function calificarDatos(
         try {
           r = await g.calificar(ctx);
         } catch (err) {
-          if (!o.relanzarNavegador || ctx.navegador.connected) throw err;
+          const msg = err instanceof Error ? err.message : String(err);
+          const tabMuerto = /Target closed|detached Frame|Connection closed/i.test(msg);
+          if (!o.relanzarNavegador || (ctx.navegador.connected && !tabMuerto)) throw err;
           console.log(`      ↻ ${e.id}: el Chromium murió en «${g.nombre}»; se relanza y se repite ese grader`);
           ctx = { ...ctx, navegador: await o.relanzarNavegador() };
           r = await g.calificar(ctx);

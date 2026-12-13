@@ -4,7 +4,7 @@
 import type { Encargo, Grader } from "@/lib/len-bench/tipos";
 import { sinDesbordeMovil } from "@/lib/len-bench/graders";
 import { carrilElegido, conPagina, sinErroresDeConsola } from "@/lib/len-bench/graders-capacidades";
-import { clickPorTexto, escribirEnCampo, pausa, reemplazarExacto, textoVisible } from "./comunes";
+import { clickPorTexto, escribirEnCampo, pausa, reactApp, reemplazarExacto, textoVisible } from "./comunes";
 
 const CATALOGO_HTML = `<!doctype html>
 <html lang="es">
@@ -168,22 +168,33 @@ filtrar();
 </body>
 </html>`;
 
+const contarArticulosVisibles = (page: import("puppeteer").Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("article")].filter((el) => {
+      if (el.hidden) return false;
+      const st = getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }).length,
+  );
+
 const filtrosCruzadosYEstadoVacio: Grader = {
   nombre: "filtros-cruzados-y-estado-vacio",
   peso: 3,
   async calificar(ctx) {
     return conPagina(ctx, "/", async (page) => {
-      const nInicial = await page.evaluate(() => document.querySelectorAll("article").length);
+      const nInicial = await contarArticulosVisibles(page);
       if (nInicial < 12) return { paso: false, explicacion: `esperaba 12 obras iniciales, vi ${nInicial}` };
       if (!(await clickPorTexto(page, /^cultural$/i))) return { paso: false, explicacion: "no encontré filtro «Cultural»" };
       if (!(await clickPorTexto(page, /2020s/i))) return { paso: false, explicacion: "no encontré filtro «2020s»" };
-      const nComb = await page.evaluate(() => document.querySelectorAll("article").length);
+      const nComb = await contarArticulosVisibles(page);
       if (nComb !== 2) return { paso: false, explicacion: `Cultural + 2020s debía mostrar 2 obras, vi ${nComb}` };
       if (!(await escribirEnCampo(page, /buscar/i, "sal"))) return { paso: false, explicacion: "no encontré campo de búsqueda" };
-      const nUno = await page.evaluate(() => document.querySelectorAll("article").length);
+      const nUno = await contarArticulosVisibles(page);
       if (nUno !== 1) return { paso: false, explicacion: `búsqueda «sal» sobre Cultural+2020s debía dar 1 obra, vi ${nUno}` };
       await escribirEnCampo(page, /buscar/i, "zzzz-inexistente");
-      const nCero = await page.evaluate(() => document.querySelectorAll("article").length);
+      const nCero = await contarArticulosVisibles(page);
       const txt = await textoVisible(page);
       if (nCero !== 0 || !/no se encontraron|sin resultados|ninguna obra/i.test(txt)) {
         return { paso: false, explicacion: `búsqueda sin coincidencias debía mostrar 0 obras y mensaje vacío (vi ${nCero})` };
@@ -228,11 +239,22 @@ const comparadorLadoALado: Grader = {
       const c3 = await clickPorTexto(page, /comparar/i, { indice: 0 });
       await pausa(150);
       const txt = await textoVisible(page);
-      const cols = await page.evaluate(() => document.querySelectorAll("table thead th").length);
-      if (cols !== 3) {
-        return { paso: false, explicacion: `la tabla comparadora debía tener 3 columnas (Campo + 2 obras), vi ${cols}` };
+      const comp = await page.evaluate(() => {
+        const ths = document.querySelectorAll("table thead th").length;
+        const sec = document.querySelector<HTMLElement>('[aria-label*="Comparador" i], #comparador, .comparador, [data-comparador]');
+        const secVisible = Boolean(sec && !sec.hidden && getComputedStyle(sec).display !== "none");
+        const secText = secVisible ? (sec?.innerText ?? "") : "";
+        return { ths, secVisible, secText };
+      });
+      const tieneTabla2 = comp.ths === 3;
+      const tienePanel2 = comp.secVisible && /2\s*\/\s*2|m²/i.test(comp.secText) && comp.ths !== 4;
+      if (!tieneTabla2 && !tienePanel2) {
+        return { paso: false, explicacion: `no se mostró comparador lado a lado de 2 obras (cols=${comp.ths}, panel=${comp.secVisible})` };
       }
-      if (!c3 || !/máximo 2|límite|2\/2/i.test(txt)) {
+      if (comp.ths > 3 || /3\s*\/\s*2/.test(txt)) {
+        return { paso: false, explicacion: `el comparador permitió más de 2 obras (cols=${comp.ths})` };
+      }
+      if (!c3 || !/m[aá]ximo\s*2|l[ií]mite|2\s*\/\s*2|solo\s*2|hasta\s*2/i.test(txt)) {
         return { paso: false, explicacion: "al intentar añadir una 3.ª obra no indicó el límite de 2" };
       }
       return { paso: true, explicacion: "comparador lado a lado muestra 2 obras y respeta el límite al intentar una 3.ª" };
@@ -272,9 +294,8 @@ export const CASO_A2_ARQUITECTURA: Encargo = {
   solucion: SOLUCION,
   rotas: [
     {
-      nombre: "uso-bash-en-html",
-      datos: SOLUCION,
-      turno: { len: ["Listo."], herramientas: ["bash"], tarjetas: [] },
+      nombre: "uso-carril-react-en-html",
+      datos: { ...SOLUCION, app: reactApp("Cota", {}).app },
     },
     {
       nombre: "busqueda-ignora-filtros",

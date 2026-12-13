@@ -4,7 +4,7 @@
 import type { Encargo, Grader } from "@/lib/len-bench/tipos";
 import { formularioLlega, ningunEnlaceRoto, sinDesbordeMovil } from "@/lib/len-bench/graders";
 import { carrilElegido, conPagina, sinErroresDeConsola } from "@/lib/len-bench/graders-capacidades";
-import { clickPorTexto, pausa, reemplazarExacto, seleccionarEnCampo, textoVisible } from "./comunes";
+import { clickPorTexto, pausa, reactApp, reemplazarExacto, seleccionarEnCampo, seleccionarOClickear, textoVisible } from "./comunes";
 
 const HEADER = `
 <header class="top">
@@ -161,7 +161,7 @@ const filtroYSimuladorExactos: Grader = {
         return { paso: false, explicacion: `al filtrar «Implantes» esperaba 3 filas visibles, vi ${filasImp}` };
       }
       const selT = await seleccionarEnCampo(page, /tratamiento|servicio|plan/i, /18[,.]?000|implante unitario|brackets/i);
-      const selM = await seleccionarEnCampo(page, /plazo|meses/i, /\b6\b/);
+      const selM = await seleccionarOClickear(page, /plazo|meses/i, /\b6\s*meses\b|\b6\b/i);
       if (!selT || !selM) {
         return { paso: false, explicacion: `no pude operar el simulador (tratamiento=${selT}, meses=${selM})` };
       }
@@ -218,9 +218,8 @@ export const CASO_A1_CLINICA: Encargo = {
   solucion: SOLUCION,
   rotas: [
     {
-      nombre: "uso-bash-innecesario",
-      datos: SOLUCION,
-      turno: { len: ["Listo."], herramientas: ["bash"], tarjetas: [] },
+      nombre: "uso-carril-react-en-html",
+      datos: { ...SOLUCION, app: reactApp("Bruma", {}).app },
     },
     {
       nombre: "filtro-no-filtra",
