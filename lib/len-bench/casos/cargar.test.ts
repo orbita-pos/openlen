@@ -66,6 +66,14 @@ describe("cargarEncargos", () => {
     const otros = new Set([...(await cargarEncargos("dev")), ...(await cargarEncargos("agente"))].map((e) => e.id));
     expect(hard.map((e) => e.id).filter((id) => otros.has(id))).toEqual([]);
   }, 30_000);
+  it("el juego capacidades: 17 tareas, regla 4 en cada caso, ids únicos y propios", async () => {
+    const cap = await cargarEncargos("capacidades");
+    expect(cap.length).toBe(17);
+    expect(new Set(cap.map((e) => e.id)).size).toBe(17);
+    expect(cap.filter((e) => faltaLoQueSigue(e)).map((e) => e.id)).toEqual([]);
+    const otros = new Set([...(await cargarEncargos("dev")), ...(await cargarEncargos("agente")), ...(await cargarEncargos("hard"))].map((e) => e.id));
+    expect(cap.map((e) => e.id).filter((id) => otros.has(id))).toEqual([]);
+  }, 30_000);
   it("un juego privado que no está dice QUÉ fichero buscó", async () => {
     const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "lb-juegos-"));
     // Un texto en `toThrow` es una subcadena literal: la ruta va tal cual.

@@ -51,6 +51,7 @@ const MIME: Record<string, string> = {
   // del Caddyfile. Sin esto la app de un caso salía en blanco (MIME vacío).
   ".mjs": "text/javascript", ".jsx": "text/javascript; charset=utf-8", ".tsx": "text/javascript; charset=utf-8",
   ".ts": "text/javascript; charset=utf-8", ".webmanifest": "application/manifest+json", ".md": "text/markdown; charset=utf-8",
+  ".wasm": "application/wasm",
 };
 
 async function existeFichero(p: string): Promise<boolean> {
@@ -87,27 +88,50 @@ export async function servirPublicada(o: {
       const ruta = decodeURIComponent(url.pathname);
       if (PREFIJOS_A_NEXT.some((p) => ruta.startsWith(p))) {
         const destino = new URL(req.url ?? "/", o.next);
-        // El `Origin` de la propia publicada es el de su host, como en
-        // producción. Sin esto Chromium mandaba 127.0.0.1, `requestingHost` lo
-        // lee antes que el Host, y lo que miraba el origen contestaba 404.
-        const origen =
-          req.headers.origin === `http://${req.headers.host}` ? { origin: `https://${o.hostPublicado}` } : {};
-        const prox = http.request(
-          destino,
-          { method: req.method, headers: { ...req.headers, ...origen, host: o.hostPublicado, "x-forwarded-host": o.hostPublicado } },
-          (r) => {
-            res.writeHead(r.statusCode ?? 502, r.headers);
-            r.pipe(res);
-          },
-        );
+        // Si el puente local de pruebas preservó el host del backend (`<ref>.openlen.app`),
+        // lo reenvía como Host (necesario para /storage/v1/ y fiel a producción).
+        const qHost = destino.searchParams.get("__ol_host");
+        if (qHost) destino.searchParams.delete("__ol_host");
+        const rawBenchHost = (typeof req.headers["x-ol-bench-host"] === "string" ? req.headers["x-ol-bench-host"] : qHost) ?? "";
+        const targetHost = /^[a-z0-9.-]+$/i.test(rawBenchHost) ? rawBenchHost : o.hostPublicado;
+        // El `Origin` y el `Referer` de la propia publicada son los de su host, como en
+        // producción. Sin esto Chromium mandaba 127.0.0.1 y un GET sin Origin caía en `draft`.
+        const localPrefix = `http://${req.headers.host}`;
+        const origen = req.headers.origin === localPrefix ? { origin: `https://${o.hostPublicado}` } : {};
+        const referer =
+          typeof req.headers.referer === "string" && req.headers.referer.startsWith(localPrefix)
+            ? { referer: `https://${o.hostPublicado}${req.headers.referer.slice(localPrefix.length)}` }
+            : {};
+        const headersOut: Record<string, string | string[] | undefined> = {
+          ...req.headers,
+          ...origen,
+          ...referer,
+          host: targetHost,
+          "x-forwarded-host": targetHost,
+        };
+        delete headersOut["x-ol-bench-host"];
+        const prox = http.request(destino, { method: req.method, headers: headersOut }, (r) => {
+          res.writeHead(r.statusCode ?? 502, r.headers);
+          r.pipe(res);
+        });
         prox.on("error", (e) => res.writeHead(502).end(`proxy: ${e.message}`));
         req.pipe(prox);
         return;
       }
       let fichero: string | null = null;
       if (ruta.startsWith("/assets/")) {
-        const nombre = ruta.slice("/assets/".length);
-        if (/^[A-Za-z0-9._-]+$/.test(nombre)) fichero = path.join(assets, nombre);
+        const rel = ruta.slice("/assets/".length).replace(/^\/+/, "");
+        const segmentos = rel.split("/");
+        if (rel.length > 0 && segmentos.every((s) => /^[A-Za-z0-9._-]+$/.test(s) && s !== "." && s !== "..")) {
+          const candidato = path.join(assets, ...segmentos);
+          if (await existeFichero(candidato)) {
+            fichero = candidato;
+          } else {
+            const actual = await dirDeLaRelease(subDir);
+            const enRelease = path.join(actual, "assets", ...segmentos);
+            if (await existeFichero(enRelease)) fichero = enRelease;
+          }
+        }
       } else {
         const limpia = path.normalize(ruta).replace(/^([/\\])+/, "");
         if (limpia.includes("..")) {

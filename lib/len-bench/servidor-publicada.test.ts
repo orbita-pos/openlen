@@ -23,6 +23,8 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(rel, "index.html"), "<h1>HOME</h1>");
   fs.writeFileSync(path.join(rel, "menu", "index.html"), "<h1>MENU</h1>");
   fs.writeFileSync(path.join(raiz, "demo", "assets", "a.css"), "body{}");
+  fs.mkdirSync(path.join(raiz, "demo", "assets", "pkg"), { recursive: true });
+  fs.writeFileSync(path.join(raiz, "demo", "assets", "pkg", "mod.wasm"), Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
   // Los fuentes de una app, ya compilados en su misma ruta.
   fs.mkdirSync(path.join(rel, "src"), { recursive: true });
   fs.writeFileSync(path.join(rel, "src", "main.jsx"), "export {};");
@@ -59,6 +61,25 @@ describe("servirPublicada", () => {
     try {
       const r = await fetch(`${s.url}/src/main.jsx`);
       expect(r.headers.get("content-type")).toMatch(/^text\/javascript/);
+    } finally {
+      await s.cerrar();
+    }
+  });
+  it("sirve .wasm con application/wasm y subrutas seguras dentro de /assets/, rechazando traversal", async () => {
+    const s = await servirPublicada({ raiz, sub: "demo", next: nextUrl, hostPublicado: "demo.openlen.app" });
+    try {
+      const ok = await fetch(`${s.url}/assets/pkg/mod.wasm`);
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get("content-type")).toBe("application/wasm");
+      // Raw HTTP request (sin normalización client-side de WHATWG URL) para probar el bloqueo en el servidor.
+      const u = new URL(s.url);
+      const badStatus = await new Promise<number>((resolve, reject) => {
+        http.get({ host: u.hostname, port: Number(u.port), path: "/assets/pkg/..%2f..%2fcurrent%2findex.html" }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        }).on("error", reject);
+      });
+      expect(badStatus).toBe(404);
     } finally {
       await s.cerrar();
     }

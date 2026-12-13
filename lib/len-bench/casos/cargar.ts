@@ -8,7 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Encargo } from "../tipos";
 
-export type Juego = "dev" | "pendientes" | "sellado" | "resultados" | "agente" | "hard" | "clientes";
+export type Juego = "dev" | "pendientes" | "sellado" | "resultados" | "agente" | "hard" | "clientes" | "capacidades";
 
 export async function cargarEncargos(juego: Juego, raiz = process.cwd()): Promise<Encargo[]> {
   if (juego === "dev") return (await import("./dev")).ENCARGOS;
@@ -21,6 +21,8 @@ export async function cargarEncargos(juego: Juego, raiz = process.cwd()): Promis
   if (juego === "hard") return (await import("./hard")).ENCARGOS;
   // La batería 1 de Len 3.1: proyectos reales de clientes, traídos fuera del repo (`npm run bench:clientes:fetch`).
   if (juego === "clientes") return (await import("./clientes")).loadCustomerCases(raiz);
+  // OpenLen Lab «Más allá del HTML» (plans/len-lab-capacidades/spec.md): 17 tareas multi-lenguaje, full-stack y brownfield.
+  if (juego === "capacidades") return [...(await import("./capacidades")).ENCARGOS];
   const ruta = path.resolve(raiz, "plans", "len-2", juego, "index.ts");
   try {
     return ((await import(pathToFileURL(ruta).href)) as { ENCARGOS: Encargo[] }).ENCARGOS;

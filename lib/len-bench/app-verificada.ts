@@ -33,7 +33,7 @@ export function problemasDeLaApp(data: Pick<ProjectData, "html" | "app">, ficher
   ];
 }
 
-/** La verificación del proyecto tal como está en la base ahora. */
+/** La verificación del proyecto tal como está en la base ahora (Carril 2 `data.app` o Carril 3 `data.build`). */
 export async function verificarAppDelProyecto(projectId: string): Promise<{ ok: boolean; problemas: string[] }> {
   const fila = await db
     .select({ data: schema.projects.data })
@@ -41,9 +41,23 @@ export async function verificarAppDelProyecto(projectId: string): Promise<{ ok: 
     .where(eq(schema.projects.id, projectId))
     .limit(1);
   const data = (fila[0]?.data ?? {}) as ProjectData;
-  const problemas = problemasDeLaApp(data, await listProjectFiles(projectId));
-  if (problemas === null) return { ok: false, problemas: ["el proyecto no es una app (no tiene data.app)"] };
-  return { ok: problemas.length === 0, problemas };
+  const ficheros = await listProjectFiles(projectId);
+  const problemas = problemasDeLaApp(data, ficheros);
+  if (problemas !== null) return { ok: problemas.length === 0, problemas };
+  if (data.build) {
+    const outDir = (data.build.outDir ?? "").replace(/\/+$/, "");
+    if (outDir === "") {
+      return Object.keys(ficheros).length > 0
+        ? { ok: true, problemas: [] }
+        : { ok: false, problemas: ["proyecto solo-código sin archivos en projectFiles"] };
+    }
+    const entry = `${outDir.startsWith("/") ? outDir : `/${outDir}`}/index.html`;
+    const html = ficheros[entry];
+    return typeof html === "string" && html.trim().length > 0
+      ? { ok: true, problemas: [] }
+      : { ok: false, problemas: [`falta el build compilado en ${entry}`] };
+  }
+  return { ok: false, problemas: ["el proyecto no es una app ni un build (no tiene data.app ni data.build)"] };
 }
 
 const resumir = (ps: readonly string[]) => ps.slice(0, 3).join(" · ") + (ps.length > 3 ? ` (+${ps.length - 3})` : "");

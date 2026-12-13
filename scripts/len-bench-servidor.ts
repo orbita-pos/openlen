@@ -20,7 +20,7 @@ function main(): void {
   const raiz = process.cwd();
   fs.mkdirSync(path.join(raiz, DIR_PUBLICADAS), { recursive: true });
   fs.mkdirSync(path.join(raiz, DIR_GRABACIONES), { recursive: true });
-  const env = entornoDeLenBench(process.env, raiz);
+  const env: Record<string, string | undefined> = { ...entornoDeLenBench(process.env, raiz), PAGES_STORAGE_LOCAL_MEMORY: "1" };
   console.log(`[len-bench] apagadas: ${variablesApagadas(raiz).join(", ")}`);
   console.log(`[len-bench] PUBLISH_ROOT=${env.PUBLISH_ROOT}`);
   console.log(`[len-bench] OPENLEN_AGENT_RECORD_DIR=${env.OPENLEN_AGENT_RECORD_DIR}`);

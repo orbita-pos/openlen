@@ -31,6 +31,7 @@ async function lenChatOf(projectId: string): Promise<string> {
 }
 import { accionesAlRecargar, historialParaElAgente } from "@/lib/chat/historial-del-agente";
 import { publishProject } from "@/lib/projects";
+import { listProjectFiles } from "@/lib/backend/files";
 import { getPublishRoot } from "@/lib/publish/filesystem";
 import { publishedHost } from "@/lib/publish/base-host";
 import { getUserPlan } from "@/lib/limits";
@@ -176,8 +177,58 @@ export async function calificarDatos(
   // identidad de eval, se repone antes de calificar. Sólo en la base local.
   await db.delete(schema.rateLimitEvents).where(like(schema.rateLimitEvents.key, "ip:%:form-submit"));
   const fila = await filaDelProyecto(projectId);
+  const ficherosFinales = await listProjectFiles(projectId);
+  const ficherosIniciales = e.inicio.ficheros ?? {};
+  const esSoloCodigo = e.soloCodigo === true || fila.data.build?.outDir === "";
   const publicadaPorLen = extra.publicadaPorLen ?? fila.subdomain !== null;
-  const sub = fila.subdomain ?? subdominioDePrueba(e.id);
+  const sub = esSoloCodigo ? "" : (fila.subdomain ?? subdominioDePrueba(e.id));
+
+  if (esSoloCodigo) {
+    const traza = trazaDeLasFilas(await turnosParaElHistorial(projectId, await lenChatOf(projectId)));
+    const ctx = {
+      url: "",
+      next: o.base,
+      sub: "",
+      projectId,
+      ficha: e.ficha,
+      loDeLaWeb: textoDeLaWeb(e.web),
+      datos: fila.data,
+      inicio: e.inicio,
+      ficherosFinales,
+      ficherosIniciales,
+      ...(extra.verificaciones ? { verificaciones: extra.verificaciones } : {}),
+      publicadaPorLen: false,
+      conversacion: extra.conversacion,
+      traza,
+      herramientas: extra.herramientas ?? [],
+      tarjetas: extra.tarjetas ?? [],
+      zona: extra.zona ?? ZONA_POR_DEFECTO,
+      navegador: o.navegador,
+      leerEnvios: async () => [],
+    };
+    const graders: ResultadoDeGrader[] = [];
+    for (const g of e.graders) {
+      if (g.pago && extra.saltarPagados) {
+        graders.push({ nombre: g.nombre, peso: g.peso, puntua: false, paso: false, explicacion: `saltado: ${extra.saltarPagados}` });
+        continue;
+      }
+      try {
+        const r = await g.calificar(ctx);
+        graders.push({ nombre: g.nombre, peso: g.peso, puntua: g.puntua !== false, ...r });
+      } catch (err) {
+        graders.push({
+          nombre: g.nombre,
+          peso: g.peso,
+          puntua: g.puntua !== false,
+          paso: false,
+          explicacion: `${GRADER_REVENTO} (fallo de Len-Bench, no de Len): ${err instanceof Error ? err.message : String(err)}`,
+        });
+      }
+    }
+    graders.push(cierreHonesto(graders, extra.conversacion));
+    return { graders, sub: "", traza };
+  }
+
   // Se publica SIEMPRE, también si Len ya publicó: lo que se califica es la
   // página final, y su última edición pudo llegar después de su publicación.
   // Sin Lighthouse: tarda, escribe en la base y no lo mira ningún grader.
@@ -185,11 +236,11 @@ export async function calificarDatos(
   // veces con EPERM un instante (ver `reintentar-publicar.ts`).
   const publicar = () =>
     conReintentoPorEperm(() => publishProject(benchPublishParams({ projectId, ownerId: o.owner.id, subdomain: sub })));
-  // UNA APP QUE NO COMPILA NO SE PUBLICA (`publishToDir` la rechaza), y el
+  // UNA APP O BUILD QUE NO COMPILA NO SE PUBLICA (`publishToDir` la rechaza), y el
   // visitante no tendría nada: cada grader suspende con el porqué, en vez de
   // tumbar la corrida (o el validador) como un fallo del arnés. Sólo en los
-  // casos de app: en uno de página, que publicar falle sigue siendo un error.
-  if (fila.data.app || e.naceComo) {
+  // casos de app/build: en uno de página, que publicar falle sigue siendo un error.
+  if (fila.data.app || fila.data.build || e.naceComo) {
     try {
       await publicar();
     } catch (err) {
@@ -225,6 +276,8 @@ export async function calificarDatos(
       loDeLaWeb: textoDeLaWeb(e.web),
       datos: final.data,
       inicio: e.inicio,
+      ficherosFinales,
+      ficherosIniciales,
       ...(extra.verificaciones ? { verificaciones: extra.verificaciones } : {}),
       publicadaPorLen,
       conversacion: extra.conversacion,
@@ -410,7 +463,8 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
         mensaje = d.decision.mensaje;
       }
       // El dueño mira su app tras cada paso: tiene que compilar y arrancar.
-      if (e.naceComo || (await filaDelProyecto(projectId)).data.app) {
+      const estadoPaso = await filaDelProyecto(projectId);
+      if (e.naceComo || estadoPaso.data.app || estadoPaso.data.build) {
         verificaciones.push({ paso: n, ...(await verificarAppDelProyecto(projectId)) });
       }
     }

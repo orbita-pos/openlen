@@ -13,7 +13,7 @@
 // que el cuerpo se corte: `AbortMultipartUpload`, y no queda nada.
 
 import { ERRORS, StorageError } from "./errors";
-import type { BlobStore, PutOptions } from "./blob-store";
+import { MemoryBlobStore, type BlobStore, type PutOptions } from "./blob-store";
 
 /** Un comando de S3 por su nombre (`PutObject`…) y su entrada. */
 export type S3Send = (name: string, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -201,12 +201,19 @@ function sdkSend(env: Record<string, string | undefined>): S3Send {
   };
 }
 
-let cached: { key: string; store: R2BlobStore } | null = null;
+let cached: { key: string; store: BlobStore } | null = null;
 
-/** El almacén de este servidor, o null sin credenciales de R2. */
+/** El almacén de este servidor, o null sin credenciales de R2.
+ *  En Len-Bench local (sin R2), `PAGES_STORAGE_LOCAL_MEMORY=1` habilita un `MemoryBlobStore` en proceso. */
 export function pageBlobStore(env: Record<string, string | undefined> = process.env): BlobStore | null {
   const { R2_ACCOUNT_ID, R2_ACCESS_KEY, R2_SECRET_KEY } = env;
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY || !R2_SECRET_KEY) return null;
+  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY || !R2_SECRET_KEY) {
+    if (env.PAGES_STORAGE_LOCAL_MEMORY === "1") {
+      if (cached?.key !== "__memory__") cached = { key: "__memory__", store: new MemoryBlobStore() };
+      return cached.store;
+    }
+    return null;
+  }
   const bucket = env.PAGES_STORAGE_R2_BUCKET?.trim() || "openlen-page-storage";
   const key = `${R2_ACCOUNT_ID}|${R2_ACCESS_KEY}|${bucket}`;
   if (cached?.key !== key) cached = { key, store: new R2BlobStore({ send: sdkSend(env), bucket }) };

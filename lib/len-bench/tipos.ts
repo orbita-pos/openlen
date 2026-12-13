@@ -98,6 +98,10 @@ export interface ContextoDeCalificacion {
   readonly datos: ProjectData;
   /** La página de partida, para no culpar a Len de lo que ya venía roto. */
   readonly inicio: ProjectData;
+  /** Ficheros finales del proyecto en `projectFiles` (ruta → contenido). */
+  readonly ficherosFinales?: Readonly<Record<string, string>>;
+  /** Ficheros de partida del caso (`inicio.ficheros`), para medir diff y regresiones en brownfield. */
+  readonly ficherosIniciales?: Readonly<Record<string, string>>;
   /** UNA APP: su verificación al cerrar CADA paso del guion, en orden. Ausente
    *  al validar (no hay pasos) y en los casos de página. */
   readonly verificaciones?: readonly VerificacionDeLaApp[];
@@ -208,6 +212,8 @@ export interface Encargo {
    *  solución, su estado final en producción. Se califica con una rúbrica genérica, así que no declara lo que no
    *  se pidió tocar (la regla 4 de `validar.ts` no aplica) y su solución puede suspender de verdad (el oráculo). */
   readonly origen?: "cliente";
+  /** Proyecto solo-código (`outDir: ""`, p. ej. Python/CLI): omite la publicación web y califica sobre `ficherosFinales`. */
+  readonly soloCodigo?: true;
 }
 
 /**

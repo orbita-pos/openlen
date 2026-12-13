@@ -40,7 +40,12 @@ async function main(): Promise<number> {
   apagarEnEsteProceso(process.cwd());
   await exigirBaseLocal();
   const owner = await resolveEvalUser();
-  const navegador = await lanzarNavegador();
+  let navegador = await lanzarNavegador();
+  const relanzarNavegador = async () => {
+    await navegador.close().catch(() => undefined);
+    navegador = await lanzarNavegador();
+    return navegador;
+  };
 
   // Los casos de resultados (plans/len-resultados/) siembran la base y se
   // califican por lo que Len diría (`turno`): al validar no hay Len.
@@ -56,7 +61,8 @@ async function main(): Promise<number> {
       const siembra: Siembra = { projectId: id, ownerId: owner.id, zona: e.zona ?? ZONA_POR_DEFECTO, ahora: new Date() };
       if (e.sembrar) await e.sembrar(siembra);
       if (despues) await despues(siembra);
-      return (await calificarDatos(e, id, { base: BASE_LEN_BENCH, owner, navegador, conservar: false }, {
+      if (!navegador.connected) await relanzarNavegador();
+      return (await calificarDatos(e, id, { base: BASE_LEN_BENCH, owner, navegador, conservar: false, relanzarNavegador }, {
         conversacion: conversacionAlValidar(e, turno),
         publicadaPorLen: publicadaAlValidar(e, etiqueta),
         herramientas: turno?.herramientas ?? [],
