@@ -24,7 +24,7 @@ import { lenArtifactsEnabled } from "@/lib/len-artifacts/enabled";
 import { lenArtifactsOf, type LenArtifactRow, type LenArtifactScope } from "@/lib/len-artifacts/store";
 import { isSpaceData } from "@/lib/space/types";
 import { ASK_LEN_DECLARATION } from "@/lib/assistants/ask-len";
-import { resolveChat, touchChat } from "@/lib/agent-chats/store";
+import { createChat, resolveChat, touchChat } from "@/lib/agent-chats/store";
 import { otherChatWorkingLine } from "@/lib/agent-chats/concurrency";
 import { maybeTitleChat } from "@/lib/agent-chats/title";
 import { LIST_CHATS_DECLARATION, MESSAGE_CHAT_DECLARATION } from "@/lib/agent-chats/peer-messages/tool";
@@ -459,6 +459,8 @@ type CuerpoDelTurno = {
   /** THE CHAT the turn runs in (spec local 2026-11-28-varios-chats-como-claude-code): an `agentChats` id of the
    *  project (Len) or of the assistant. None (the installed phone, an old tab) → the chat a person wrote in last. */
   conversationId?: unknown;
+  /** True when the user started from a lazy local "New chat" draft: creates a fresh `agentChats` row on this first turn. */
+  newChat?: unknown;
   /** Len móvil is her app (spec local 2026-11-16-movil-es-tu-asistente, §5.3): the project on the owner's phone, with
    *  `assistantId` only. */
   viewingProjectId?: unknown;
@@ -673,10 +675,13 @@ async function correrTurno(
   const duenoDelChat = { projectId: proyectoDelChat, assistantId: asistente?.id ?? null };
   // A turn the SERVER started whose chat was deleted while it waited (Review Focus 3): the fallback chat, never a
   // failed task. A person naming a chat that isn't theirs still gets 404.
+  // Explicit `newChat: true` from a lazy local draft creates a fresh session on the first message.
   const lanzadoPorElServidor = Boolean(programadaDelTurno || opts.hilo || opts.email || opts.round);
-  const chatDelTurno =
-    (await resolveChat(duenoDelChat, chatPedido, quien).catch(() => null)) ??
-    (lanzadoPorElServidor && chatPedido ? await resolveChat(duenoDelChat, undefined, quien).catch(() => null) : null);
+  const pedirChatNuevo = body?.newChat === true && !chatPedido && !lanzadoPorElServidor;
+  const chatDelTurno = pedirChatNuevo
+    ? await createChat(duenoDelChat, { createdBy: quien, byPerson: true }).catch(() => null)
+    : (await resolveChat(duenoDelChat, chatPedido, quien).catch(() => null)) ??
+      (lanzadoPorElServidor && chatPedido ? await resolveChat(duenoDelChat, undefined, quien).catch(() => null) : null);
   if (!chatDelTurno) return errorJson(404, "chat not found", "chat_not_found");
   const charlaDelTurno = chatDelTurno.id;
   /** Where this chat's subagents' notices wait: never another chat's (spec local 2026-11-28-varios-chats-como-claude-code). */

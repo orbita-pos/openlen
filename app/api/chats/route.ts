@@ -32,8 +32,13 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
   if (!owner) return json({ error: "not_found" }, 404);
   const chats = await listChats(owner);
   const first = await firstPromptsOf(owner.projectId, chats.filter((c) => !c.customTitle && !c.title).map((c) => c.id));
+  // Hide empty placeholder chats that never received a message (no title, no first prompt, no human turn, not live).
+  const visible = chats.filter((c) => {
+    if (c.customTitle || c.title || c.lastPersonAt != null || first.has(c.id)) return true;
+    return hayTurnoVivoEnElChat(c.id);
+  });
   return json({
-    sessions: chats.map((c) => ({
+    sessions: visible.map((c) => ({
       id: c.id,
       title: displayTitle(c, first.get(c.id) ?? null),
       lastActiveAt: c.lastActiveAt.toISOString(),

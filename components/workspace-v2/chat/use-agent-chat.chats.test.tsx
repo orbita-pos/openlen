@@ -46,7 +46,7 @@ function stub(serverChat = "c-server") {
   return calls;
 }
 
-async function render(o: { conversationId: string | null; onConversation?: (id: string) => void }) {
+async function render(o: { conversationId: string | null; newChatDraft?: boolean; onConversation?: (id: string) => void }) {
   let chat: ReturnType<typeof useAgentChat> | null = null;
   function Chat() {
     chat = useAgentChat({ projectId: "p1", projectHtml: "", onLocalUpdate: () => {}, ...o } as Parameters<typeof useAgentChat>[0]);
@@ -80,6 +80,23 @@ describe("the chat in every request", () => {
     await act(async () => void chat().send("dos"));
     await tick();
     expect(calls.filter((c) => c.url === "/api/agent")[1]!.body.conversationId).toBe("c-server");
+  });
+
+  it("an explicit new-chat draft sends newChat: true on the first message, adopts the id, then sends conversationId", async () => {
+    const calls = stub("c-brand-new");
+    const adopted: string[] = [];
+    const chat = await render({ conversationId: null, newChatDraft: true, onConversation: (id) => adopted.push(id) });
+    await act(async () => void chat().send("primer mensaje"));
+    await tick();
+    const firstBody = calls.filter((c) => c.url === "/api/agent")[0]!.body;
+    expect(firstBody.newChat).toBe(true);
+    expect(firstBody).not.toHaveProperty("conversationId");
+    expect(adopted).toEqual(["c-brand-new"]);
+    await act(async () => void chat().send("segundo mensaje"));
+    await tick();
+    const secondBody = calls.filter((c) => c.url === "/api/agent")[1]!.body;
+    expect(secondBody.conversationId).toBe("c-brand-new");
+    expect(secondBody).not.toHaveProperty("newChat");
   });
 
   it("clearing the goal names the open chat", async () => {

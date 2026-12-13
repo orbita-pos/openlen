@@ -15,6 +15,7 @@ const m = vi.hoisted(() => {
     /** Chats whose title is being made right now. */
     making: new Set<string>(),
     running: new Set<string>(),
+    emptyPrompts: new Set<string>(),
     renamed: [] as [string, string | null][],
     deleted: [] as string[],
   };
@@ -35,7 +36,7 @@ vi.mock("@/lib/agent-chats/title", () => ({ titleBeingMade: (id: string) => m.ma
 vi.mock("@/lib/agent/direcciones", () => ({ hayTurnoVivoEnElChat: (id: string) => m.live.has(id) }));
 vi.mock("@/lib/projects/chat", () => ({
   CHAT_LIMIT: 50,
-  firstPromptsOf: async (_p: string, ids: string[]) => new Map(ids.map((id) => [id, `primero de ${id}`])),
+  firstPromptsOf: async (_p: string, ids: string[]) => new Map(ids.filter((id) => !m.emptyPrompts.has(id)).map((id) => [id, `primero de ${id}`])),
   chatHasRunningTurn: async (_p: string, id: string) => m.running.has(id),
   getChatMessages: async (_p: string, o: { conversationId: string; before?: string }) => [{ id: `${o.conversationId}-t1`, userText: "hola", before: o.before ?? null }],
 }));
@@ -74,6 +75,7 @@ beforeEach(() => {
   m.live = new Set();
   m.making = new Set();
   m.running = new Set();
+  m.emptyPrompts = new Set();
   m.renamed = [];
   m.deleted = [];
   m.CHATS.old = { id: "old", projectId: "p1", assistantId: null, title: "Horario", customTitle: null, createdAt: at(1), lastActiveAt: at(1) };
@@ -136,6 +138,19 @@ describe("/api/chats", () => {
   it("✎'s chat is not the fallback until a person writes in it (found with real turns: a reload opened it empty)", async () => {
     const { id } = (await (await POST(req("/api/chats", { method: "POST", body: JSON.stringify({ projectId: "p1" }) }))).json()) as { id: string };
     expect(m.CHATS[id]).toMatchObject({ byPerson: false });
+  });
+
+  it("hides empty placeholder chats that never received a message from GET /api/chats", async () => {
+    m.CHATS.ghost = { id: "ghost", projectId: "p1", assistantId: null, title: "", customTitle: null, createdAt: at(10), lastActiveAt: at(10), lastPersonAt: null };
+    m.emptyPrompts.add("ghost");
+    const r = await GET(req("/api/chats?project=p1"));
+    const { sessions } = (await r.json()) as { sessions: { id: string }[] };
+    expect(sessions.map((s) => s.id)).not.toContain("ghost");
+    // Once a turn is running in it, it becomes visible immediately.
+    m.live.add("ghost");
+    const rLive = await GET(req("/api/chats?project=p1"));
+    const liveSessions = ((await rLive.json()) as { sessions: { id: string }[] }).sessions;
+    expect(liveSessions.map((s) => s.id)).toContain("ghost");
   });
 
   it('PATCH renames, "" clears', async () => {

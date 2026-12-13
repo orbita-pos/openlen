@@ -53,10 +53,21 @@ afterEach(() => {
 });
 
 describe("useChatSessions", () => {
-  it("create opens the new chat", async () => {
+  it("create opens a local empty draft without hitting POST /api/chats, and repeated clicks are a no-op", async () => {
     await montar("a");
     await act(async () => void (await hook!.create()));
-    expect(hook!.open).toMatchObject({ id: "fresh", history: [], slot: 1 });
+    expect(hook!.open).toMatchObject({ id: null, history: [], draft: true, slot: 1 });
+    // Clicking "New chat" repeatedly never creates empty DB rows or remounts the draft.
+    await act(async () => void (await hook!.create()));
+    await act(async () => void (await hook!.create()));
+    expect(hook!.open).toMatchObject({ id: null, history: [], draft: true, slot: 1 });
+    const postCalls = (fetch as unknown as { mock: { calls: [string, RequestInit | undefined][] } }).mock.calls.filter(
+      ([u, init]) => u === "/api/chats" && init?.method === "POST",
+    );
+    expect(postCalls).toHaveLength(0);
+    // Adopting the server id after the first message keeps the slot and clears draft.
+    await act(async () => hook!.adopt("fresh"));
+    expect(hook!.open).toMatchObject({ id: "fresh", draft: false, slot: 1 });
   });
 
   it("removing the open chat opens the newest remaining one", async () => {

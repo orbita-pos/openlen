@@ -368,6 +368,10 @@ const agentChatsStore = vi.hoisted(() => {
       const known = KNOWN[id];
       return known && known.projectId === owner.projectId && known.assistantId === owner.assistantId ? { id, ...known } : null;
     }),
+    createChat: vi.fn(async (owner: { projectId: string; assistantId: string | null }) => ({
+      id: "c-new",
+      ...owner,
+    })),
     touchChat: vi.fn(async (_id: string, _by: "person" | "server") => {}),
   };
 });

@@ -317,6 +317,7 @@ function AgentChatView({
     pendingAttachments,
     ...(assistant ? { assistantId: assistant.id } : {}),
     conversationId: chats.open.id,
+    newChatDraft: chats.open.draft === true && chats.open.id === null,
     onConversation: chats.adopt,
   });
   const quoteSeq = useRef(0);
@@ -588,12 +589,13 @@ function AgentChatView({
     setEnviandoEquipo(true);
     setErrorEquipo(false);
     try {
+      const targetChatId = chats.open.id ?? (chats.open.draft ? await chats.ensurePersisted() : null);
       const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/chat/mensajes`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           // The team's message goes in the OPEN chat (spec local 2026-11-28-varios-chats-como-claude-code).
-          ...(chats.open.id ? { conversationId: chats.open.id } : {}),
+          ...(targetChatId ? { conversationId: targetChatId } : {}),
           texto: textoAEnviar,
           menciones: destino.personas.map((p) => p.userId),
           idioma: document.documentElement.lang || undefined,

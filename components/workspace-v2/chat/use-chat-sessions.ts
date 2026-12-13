@@ -23,19 +23,24 @@ const TITLE_RETRIES = 6;
 export type ChatsOwner = { readonly projectId: string } | { readonly assistantId: string };
 
 /** The chat the panel shows: its id (null = none yet; the first turn's chat is adopted) and, when it was opened here,
- *  its history; `slot` changes only when the person switches chat (the chat view remounts). */
+ *  its history; `slot` changes only when the person switches chat (the chat view remounts).
+ *  `draft` is true when the user clicked "New chat" and hasn't sent a first message yet (not persisted in DB). */
 export interface OpenChat {
   readonly id: string | null;
   readonly history: StoredChatTurn[] | null;
   readonly startsWith: string | null;
   readonly slot: number;
+  readonly draft?: boolean;
 }
 
 export interface ChatSessions {
   readonly sessions: ChatSessionView[] | null;
   readonly open: OpenChat;
   openChat(id: string): Promise<void>;
+  /** Opens a local empty draft chat without persisting a row until the first message is sent. */
   create(): Promise<string | null>;
+  /** Persists the current draft chat on demand (for non-agent writes like team messages) and returns its id. */
+  ensurePersisted(): Promise<string | null>;
   rename(id: string, title: string): Promise<void>;
   remove(id: string): Promise<"ok" | "busy" | "error">;
   /** The server named the chat a turn ran in (the panel had none): no remount. */
@@ -101,7 +106,7 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
       if (id === openRef.current.id && openRef.current.slot > 0) return;
       try {
         const body = await loadHistory(id);
-        setOpen((o) => ({ id, history: body.chatHistory ?? [], startsWith: body.startsWith ?? null, slot: o.slot + 1 }));
+        setOpen((o) => ({ id, history: body.chatHistory ?? [], startsWith: body.startsWith ?? null, slot: o.slot + 1, draft: false }));
       } catch {
         /* stays on the chat it had */
       }
@@ -109,7 +114,17 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
     [loadHistory],
   );
 
+  // Lazy "New chat": opens a clean local draft without creating an empty DB row.
+  // Clicking "New chat" repeatedly while already on an empty draft is a no-op;
+  // the real session row is created only when the user sends their first message.
   const create = useCallback(async () => {
+    if (openRef.current.id === null && openRef.current.draft) return null;
+    setOpen((o) => ({ id: null, history: [], startsWith: null, slot: o.slot + 1, draft: true }));
+    return null;
+  }, []);
+
+  const ensurePersisted = useCallback(async () => {
+    if (openRef.current.id) return openRef.current.id;
     try {
       const res = await fetch("/api/chats", {
         method: "POST",
@@ -118,7 +133,7 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
       });
       if (!res.ok) return null;
       const { id } = (await res.json()) as { id: string };
-      setOpen((o) => ({ id, history: [], startsWith: null, slot: o.slot + 1 }));
+      setOpen((o) => ({ ...o, id, draft: false }));
       void reload();
       return id;
     } catch {
@@ -159,7 +174,7 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
 
   const adopt = useCallback(
     (id: string) => {
-      setOpen((o) => (o.id === id ? o : { ...o, id }));
+      setOpen((o) => (o.id === id && !o.draft ? o : { ...o, id, draft: false }));
       void reload();
     },
     [reload],
@@ -181,5 +196,5 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
     await reload();
   }, [loadHistory, reload]);
 
-  return { sessions, open, openChat, create, rename, remove, adopt, refresh, reload };
+  return { sessions, open, openChat, create, ensurePersisted, rename, remove, adopt, refresh, reload };
 }

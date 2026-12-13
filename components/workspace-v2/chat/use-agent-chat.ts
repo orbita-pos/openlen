@@ -339,6 +339,9 @@ export interface AgentChatOptions {
   /** THE CHAT (spec local 2026-11-28-varios-chats-como-claude-code): the `agentChats` id the panel has open; every turn
    *  and every write names it. Null: none yet — the first turn's `turno` event says which one the server used. */
   conversationId?: string | null;
+  /** True when the user explicitly clicked "New chat" and has not sent the first message yet:
+   *  the first turn asks the server to create a fresh session rather than reusing the fallback chat. */
+  newChatDraft?: boolean;
   /** The server said which chat the turn ran in (one that had none, adopted without remounting). */
   onConversation?: (id: string) => void;
 }
@@ -375,11 +378,15 @@ export function useAgentChat({
   onDesignSettled,
   assistantId,
   conversationId = null,
+  newChatDraft = false,
   onConversation,
 }: AgentChatOptions) {
   /** The chat every request names; adopted from the server when the panel had none. */
   const conversationRef = useRef<string | null>(conversationId);
   conversationRef.current ??= conversationId;
+  const newChatDraftRef = useRef<boolean>(newChatDraft);
+  if (conversationRef.current) newChatDraftRef.current = false;
+  else if (newChatDraft) newChatDraftRef.current = true;
   const onConversationRef = useRef(onConversation);
   onConversationRef.current = onConversation;
   const t = useTranslations("panelsChat");
@@ -1637,8 +1644,13 @@ export function useAgentChat({
               ...(getSessionUserLocation() ? { userLocation: getSessionUserLocation() } : {}),
               // THE PERSON'S OWN ASSISTANT: the turn runs as it, in its conversation.
               ...(assistantId ? { assistantId } : {}),
-              // THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code); none yet → the server's fallback.
-              ...(conversationRef.current ? { conversationId: conversationRef.current } : {}),
+              // THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code);
+              // explicit draft → ask server to create a new session on first message; none yet → fallback.
+              ...(conversationRef.current
+                ? { conversationId: conversationRef.current }
+                : newChatDraftRef.current
+                  ? { newChat: true }
+                  : {}),
               // PIEZA 7: la elección del dueño, si tocó la ficha (como el `/plan`
               // de DeepSeek: un evento). Sin elección no viaja nada y el servidor
               // sigue con lo que ya estaba.
@@ -1719,6 +1731,7 @@ export function useAgentChat({
                 const chatDelTurno = strField(payload, "conversationId");
                 if (chatDelTurno && conversationRef.current !== chatDelTurno) {
                   conversationRef.current = chatDelTurno;
+                  newChatDraftRef.current = false;
                   onConversationRef.current?.(chatDelTurno);
                 }
                 if (id) {
