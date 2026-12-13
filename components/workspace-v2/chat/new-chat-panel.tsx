@@ -985,7 +985,7 @@ function AgentChatView({
             style={isMobile ? undefined : { width: CHATS_SIDEBAR_WIDTH, ...(overlayChats ? { maxWidth: "85%" } : {}) }}
             className={
               overlayChats
-                ? `absolute inset-y-0 left-0 z-30 border-r bd bg-side shadow-xl ${isMobile ? "w-[82%] max-w-[300px]" : ""}`
+                ? `absolute inset-y-0 left-0 z-30 border-r bd bg-elev shadow-xl ${isMobile ? "w-[82%] max-w-[300px]" : ""}`
                 : "shrink-0 border-r bd"
             }
           >
