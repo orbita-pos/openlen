@@ -33,7 +33,7 @@ export default async function PrivacyPage({
   return (
     <LegalPage
       title={es ? "Aviso de privacidad" : "Privacy Policy"}
-      updated={es ? "Última actualización: 24 de noviembre de 2026" : "Last updated: November 24, 2026"}
+      updated={es ? "Última actualización: 14 de diciembre de 2026" : "Last updated: December 14, 2026"}
     >
       {es ? (
         <>
@@ -50,8 +50,10 @@ export default async function PrivacyPage({
           </p>
           <p>
             Lo importante primero: no vendemos tus datos, no los compartimos con
-            anunciantes, no recabamos datos sensibles y nuestra analítica es
-            respetuosa y sin cookies.
+            anunciantes, no recabamos categorías especiales de datos personales
+            sensibles (como salud o biometría), protegemos los datos sensibles
+            de cuentas conectadas con cifrado en tránsito y en reposo, y nuestra
+            analítica es respetuosa y sin cookies.
           </p>
 
           <h2>Responsable del tratamiento</h2>
@@ -162,10 +164,14 @@ export default async function PrivacyPage({
             el plan de pago, conforme al artículo 8 de la LFPDPPP.
           </p>
           <p>
-            <strong>No recabamos datos sensibles.</strong> OpenLen no solicita ni
-            trata datos personales sensibles (por ejemplo, origen racial o étnico,
-            estado de salud, creencias religiosas, opiniones políticas, preferencia
-            sexual o datos biométricos).
+            <strong>No recabamos categorías especiales de datos personales sensibles.</strong>{" "}
+            OpenLen no solicita ni trata categorías especiales de datos personales
+            sensibles conforme a la LFPDPPP o al RGPD (por ejemplo, origen racial
+            o étnico, estado de salud, creencias religiosas, opiniones políticas,
+            preferencia sexual o datos biométricos). Cuando conectas servicios de
+            terceros con alcances sensibles (como Google Calendar), esos datos y
+            sus tokens se protegen conforme al apartado{" "}
+            <strong>«Protección de datos y seguridad»</strong>.
           </p>
 
           <h2>Para qué usamos tus datos (finalidades)</h2>
@@ -243,8 +249,13 @@ export default async function PrivacyPage({
             <li>
               El servidor de Calendar de OpenLen no guarda tus eventos: los pide a
               Google en cada llamada y se los pasa a Len. La conexión (tus tokens
-              de Google) se guarda cifrada, y puedes quitarla cuando quieras en
-              Herramientas → Conectores.
+              de acceso y actualización de Google) se guarda cifrada en reposo
+              con <strong>AES-256-GCM</strong> y viaja siempre sobre{" "}
+              <strong>HTTPS/TLS</strong>. Puedes desconectarla cuando quieras en
+              Herramientas → Conectores (lo que revoca el token ante Google y lo
+              borra de inmediato) o desde la configuración de seguridad de tu
+              cuenta de Google. Consulta el detalle completo de salvaguardas en{" "}
+              <strong>«Protección de datos y seguridad»</strong>.
             </li>
             <li>
               Lo que Len leyó de tu calendario se guarda con esa conversación,
@@ -283,6 +294,70 @@ export default async function PrivacyPage({
             Services User Data Policy, including the Limited Use
             requirements.&rdquo;
           </p>
+
+          <h2>Protección de datos y seguridad</h2>
+          <p>
+            Aplicamos medidas de seguridad técnicas, administrativas y operativas
+            para proteger la confidencialidad, integridad y disponibilidad de tus
+            datos personales y de los datos sensibles obtenidos mediante cuentas
+            conectadas y APIs de Google frente a accesos no autorizados,
+            alteración, divulgación o destrucción:
+          </p>
+          <ul>
+            <li>
+              <strong>Cifrado en tránsito (HTTPS/TLS)</strong> — todas las
+              comunicaciones entre tu navegador, los servidores de OpenLen y las
+              APIs externas (incluidos los flujos OAuth y las APIs de Google) se
+              transmiten cifradas mediante HTTPS/TLS con verificación estricta de
+              certificados. Las peticiones de conectores exigen exclusivamente
+              HTTPS, rechazan redirecciones no autorizadas y fijan la dirección IP
+              pública resuelta para prevenir ataques SSRF.
+            </li>
+            <li>
+              <strong>Cifrado en reposo (AES-256-GCM y hashing seguro)</strong> —
+              los tokens OAuth de acceso y actualización (incluidos los de Google
+              Calendar, GitHub y Vercel) y las credenciales de conectores se
+              almacenan cifrados en reposo mediante <strong>AES-256-GCM</strong>{" "}
+              (cifrado autenticado con vector de inicialización y etiqueta únicos
+              por registro y claves derivadas mediante HKDF-SHA256 desde secretos
+              del servidor), nunca en texto plano. Las contraseñas se guardan
+              únicamente como hash salado con <strong>bcrypt</strong> y los tokens
+              de restablecimiento de contraseña solo como hash con vigencia de 1
+              hora.
+            </li>
+            <li>
+              <strong>Controles de acceso y aislamiento por usuario</strong> — el
+              acceso a las rutas autenticadas utiliza cookies de sesión{" "}
+              <code>httpOnly</code> y los flujos OAuth emplean parámetros{" "}
+              <code>state</code> criptográficos de un solo uso con caducidad de 10
+              minutos y verificación del emisor. Tus tokens y datos de Google
+              están estrictamente aislados a tu cuenta autenticada: el agente de
+              IA no dispone de ninguna herramienta para leer ni exportar tokens en
+              bruto, los conectores se desactivan automáticamente en proyectos
+              compartidos con otros miembros y el personal de OpenLen no accede a
+              los datos de APIs de Google salvo por solicitud de soporte del
+              usuario, razones de seguridad o mandato legal.
+            </li>
+            <li>
+              <strong>Minimización, retención limitada y revocación</strong> —
+              solicitamos únicamente los alcances mínimos necesarios para las
+              funciones que activas. El conector de Google Calendar no conserva
+              una base de datos aparte de tus eventos: solo consulta Google bajo
+              demanda cuando tú lo pides. Las conversaciones caducan a los 30 días
+              de inactividad y se eliminan al borrar el proyecto o tu cuenta. Al
+              desconectar un servicio en Herramientas → Conectores, OpenLen
+              solicita la revocación del token al proveedor (RFC 7009) y borra de
+              inmediato los tokens cifrados de nuestra base de datos.
+            </li>
+            <li>
+              <strong>Infraestructura segura y respuesta ante incidentes</strong>{" "}
+              — la aplicación y sus bases de datos operan en servidores con acceso
+              restringido y cuentas de servicio con privilegios mínimos. En caso
+              de detectar un incidente de seguridad que afecte datos sensibles,
+              revocaremos credenciales comprometidas, mitigaremos la causa y te
+              notificaremos conforme a la legislación aplicable (LFPDPPP y RGPD).
+            </li>
+          </ul>
 
           <h2>Analítica</h2>
           <p>
@@ -501,8 +576,10 @@ export default async function PrivacyPage({
 
           <h2>Lo que no hacemos</h2>
           <p>
-            No vendemos tus datos, no los compartimos con anunciantes y no
-            recabamos datos sensibles.
+            No vendemos tus datos, no los compartimos con anunciantes, no usamos
+            datos de APIs de Google para entrenar modelos de IA generalizados y no
+            recabamos categorías especiales de datos personales sensibles (como
+            salud o biometría).
           </p>
 
           <h2>Cambios</h2>
@@ -531,7 +608,9 @@ export default async function PrivacyPage({
           </p>
           <p>
             The headline first: we don&apos;t sell your data, we don&apos;t share
-            it with advertisers, we don&apos;t collect sensitive data, and our
+            it with advertisers, we don&apos;t collect special-category sensitive
+            personal data (such as health or biometric data), we protect sensitive
+            connected-account data with encryption in transit and at rest, and our
             analytics are privacy-first and cookieless.
           </p>
 
@@ -636,10 +715,15 @@ export default async function PrivacyPage({
             paid plan, in accordance with article 8 of the LFPDPPP.
           </p>
           <p>
-            <strong>We do not collect sensitive data.</strong> OpenLen does not
-            request or process sensitive personal data (for example, racial or
-            ethnic origin, health status, religious beliefs, political opinions,
-            sexual preference, or biometric data).
+            <strong>We do not collect special-category sensitive personal data.</strong>{" "}
+            OpenLen does not request or process special categories of personal
+            data under the LFPDPPP or GDPR (for example, racial or ethnic origin,
+            health status, religious beliefs, political opinions, sexual
+            preference, or biometric data). When you connect third-party services
+            with sensitive API scopes (such as Google Calendar), that data and its
+            tokens are protected under the{" "}
+            <strong>&ldquo;Data protection and security&rdquo;</strong> section
+            below.
           </p>
 
           <h2>What we use your data for (purposes)</h2>
@@ -716,8 +800,13 @@ export default async function PrivacyPage({
             <li>
               OpenLen&apos;s Calendar server doesn&apos;t store your events: it
               asks Google for them on each call and hands them to Len. The
-              connection (your Google tokens) is stored encrypted, and you can
-              remove it at any time in Tools → Connectors.
+              connection (your Google OAuth access and refresh tokens) is stored
+              encrypted at rest with <strong>AES-256-GCM</strong> and transmitted
+              exclusively over <strong>HTTPS/TLS</strong>. You can remove it at
+              any time in Tools → Connectors (which revokes the token with Google
+              and immediately deletes it from our database) or from your Google
+              Account security settings. See full safeguards in{" "}
+              <strong>&ldquo;Data protection and security&rdquo;</strong> below.
             </li>
             <li>
               What Len read from your calendar is kept with that conversation,
@@ -751,6 +840,69 @@ export default async function PrivacyPage({
             </a>
             , including the Limited Use requirements.
           </p>
+
+          <h2>Data protection and security</h2>
+          <p>
+            We implement technical, administrative, and operational security
+            mechanisms to protect the confidentiality, integrity, and availability
+            of your personal data and sensitive data accessed through connected
+            accounts and Google APIs against unauthorized access, alteration,
+            disclosure, or destruction:
+          </p>
+          <ul>
+            <li>
+              <strong>Encryption in transit (HTTPS/TLS)</strong> — all
+              communications between your browser, OpenLen&apos;s servers, and
+              external APIs (including Google OAuth flows and Google APIs) are
+              encrypted in transit using HTTPS/TLS with strict certificate
+              validation. Connector requests enforce HTTPS-only transport, reject
+              untrusted redirects, and pin the resolved public IP address to
+              prevent SSRF attacks.
+            </li>
+            <li>
+              <strong>Encryption at rest (AES-256-GCM and secure hashing)</strong>{" "}
+              — OAuth access and refresh tokens (including Google Calendar,
+              GitHub, and Vercel tokens) and connector credentials are encrypted
+              at rest using <strong>AES-256-GCM</strong> authenticated encryption
+              (unique 96-bit IV and authentication tag per record, with keys
+              derived via HKDF-SHA256 from server-side secrets) and are never
+              stored in plaintext. Account passwords are stored only as salted{" "}
+              <strong>bcrypt</strong> hashes, and password-reset tokens are stored
+              only as one-way hashes expiring after 1 hour.
+            </li>
+            <li>
+              <strong>Access controls and per-user isolation</strong> —
+              authenticated sessions use <code>httpOnly</code> cookies, and OAuth
+              connector sign-ins use single-use cryptographic <code>state</code>{" "}
+              tokens expiring after 10 minutes plus issuer verification. Your
+              OAuth tokens and Google user data are strictly isolated to your
+              authenticated account: the AI agent has no tool to read or export
+              raw tokens, connectors are automatically disabled in shared
+              multi-member projects, and OpenLen personnel do not access Google
+              API user data except at your request for support, for security, or
+              as required by law.
+            </li>
+            <li>
+              <strong>Data minimization, limited retention, and revocation</strong>{" "}
+              — we request only the minimum OAuth scopes needed for the features
+              you enable. OpenLen&apos;s Google Calendar connector does not store
+              your events in a separate database: it fetches them on demand only
+              when you ask. Conversations expire after 30 days of inactivity and
+              are deleted when you delete the project or your account. When you
+              disconnect a service in Tools → Connectors, OpenLen sends a
+              best-effort <strong>RFC 7009</strong> token revocation request to
+              the provider and immediately deletes the encrypted tokens from our
+              database.
+            </li>
+            <li>
+              <strong>Secure infrastructure and incident response</strong> — our
+              application and databases run in restricted-access server
+              environments using least-privilege service accounts. If a security
+              incident affecting sensitive user data is detected, we revoke
+              affected credentials, remediate the root cause, and notify affected
+              users in accordance with applicable law (LFPDPPP and GDPR).
+            </li>
+          </ul>
 
           <h2>Analytics</h2>
           <p>
@@ -953,8 +1105,10 @@ export default async function PrivacyPage({
 
           <h2>What we don&apos;t do</h2>
           <p>
-            We don&apos;t sell your data, share it with advertisers, or collect
-            sensitive data.
+            We don&apos;t sell your data, share it with advertisers, use Google
+            API user data to train generalized AI/ML models, or collect
+            special-category sensitive personal data (such as health or biometric
+            data).
           </p>
 
           <h2>Changes</h2>
