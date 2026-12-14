@@ -1096,3 +1096,28 @@ it("the subagent declaration names no custom type, so the tools don't move with 
   expect((d.parameters as any).properties.agent_preset.enum).toBeUndefined();
   expect(String(d.description)).toContain("Custom types are listed in <system-reminder> messages in the conversation.");
 });
+
+describe("turn continuity, question gate, end-to-end verification and Postgres RPC rules", () => {
+  it("guards against stopping after intermediate steps and requires real end-to-end verification", () => {
+    const prompt = buildAgentSystemPrompt({});
+    expect(prompt).toContain("Ending your turn stops all work until the user replies");
+    expect(prompt).toContain("stopping after an intermediate step");
+    expect(prompt).toContain("running mocked unit tests checks the code, not that the feature works end to end");
+  });
+
+  it("restricts ask_user_question to genuinely blocking decisions and publish to user requests", () => {
+    const decls = buildFunctionDeclarations({});
+    const ask = decls.find((d) => d.name === "ask_user_question")!;
+    const pub = decls.find((d) => d.name === "publish")!;
+    expect(String(ask.description)).toContain("only when you are blocked on a decision that is genuinely the user's to make");
+    expect(String(pub.description)).toContain("when the user asks to publish");
+  });
+
+  it("documents Postgres RPC grants, search_path and partial unique indexes for re-booking", () => {
+    const manual = buildManualDeLaPlataforma({});
+    expect(manual).toContain("SELECT ... FOR UPDATE");
+    expect(manual).toContain("grant execute on function ... to authenticated");
+    expect(manual).toContain("set search_path = public");
+    expect(manual).toContain("partial unique index");
+  });
+});

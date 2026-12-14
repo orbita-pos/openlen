@@ -320,7 +320,7 @@ describe("los nombres que usa el modo app", () => {
     // `agent_preset`: the `subagent` tool's parameter (spec local 2026-11-01-subagentes-de-len).
     // `after_seconds`, `every_seconds`: parameters of `schedule_create` (spec local 2026-10-29-tareas-programadas).
     // `doc_id`: a parameter of `artifact_data` (spec local 2026-11-22-artifacts-de-len).
-    const NO_SON_HERRAMIENTAS = new Set(["doc_id", "blocked_reason", "sign_in_as", "postgres_changes", "supabase_realtime", "by_date", "output_mode", "env_vars", "in_progress", "store_domain", "storefront_api", "agent_preset", "after_seconds", "every_seconds", "widget_id", "widget_ids"]);
+    const NO_SON_HERRAMIENTAS = new Set(["doc_id", "blocked_reason", "sign_in_as", "postgres_changes", "supabase_realtime", "search_path", "by_date", "output_mode", "env_vars", "in_progress", "store_domain", "storefront_api", "agent_preset", "after_seconds", "every_seconds", "widget_id", "widget_ids"]);
     // Tools that exist only once the person has a connected MCP server (lib/mcp-connectors/turn.ts): the
     // manual names them for that case (3a69721b5), and a catalog built with no server doesn't declare them.
     // Taken from their source, so a rename there still shows up here.
