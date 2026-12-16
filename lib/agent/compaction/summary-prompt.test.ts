@@ -9,11 +9,19 @@ const ms: Message[] = [
 ];
 
 describe("el resumen con el formato de DeepSeek", () => {
-  it("las 8 secciones de DeepSeek, en orden", () => {
-    const secciones = [...COMPACTION_INSTRUCTION.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-    expect(secciones).toEqual([
-      "Primary Request and Intent", "Key Technical Concepts", "Files and Code", "Errors and Fixes",
-      "Pending Jobs", "Current Work", "Next Step", "Critical Context",
+  // DeepSeek @ 85bd14a72 (30/11): the short handoff instruction, with no
+  // fixed sections, plus its two rules (no tools; merge an earlier summary).
+  it("DeepSeek's handoff instruction, its four points and its two rules", () => {
+    expect(COMPACTION_INSTRUCTION.startsWith("You are performing a CONTEXT CHECKPOINT COMPACTION.")).toBe(true);
+    expect([...COMPACTION_INSTRUCTION.matchAll(/^## /gm)]).toHaveLength(0);
+    const puntos = [...COMPACTION_INSTRUCTION.matchAll(/^- (.+)$/gm)].map((m) => m[1]);
+    expect(puntos).toEqual([
+      "Current progress and key decisions made",
+      "Important context, constraints, or user preferences",
+      "What remains to be done (clear next steps)",
+      "Any critical data, examples, or references needed to continue",
+      "Output only the checkpoint text: do not call any tool.",
+      `If the conversation contains an earlier ${SUMMARY_OPEN_TAG} block, preserve facts that are still true and merge newer information into this summary instead of copying it forward.`,
     ]);
   });
 

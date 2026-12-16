@@ -3784,7 +3784,7 @@ describe("reintentos ante fallos del proveedor (como el arnés de DeepSeek)", ()
         runTool: async () => { throw new Error("must not run"); },
         emit: () => {},
       });
-      const esResumen = (m: Message[]) => m.at(-1)?.content.includes("You are now acting as a compaction engine") === true;
+      const esResumen = (m: Message[]) => m.at(-1)?.content.includes("You are performing a CONTEXT CHECKPOINT COMPACTION") === true;
       expect(esResumen(vistos[0]!)).toBe(true);
       expect(esResumen(vistos[1]!)).toBe(true);
       expect(JSON.stringify(vistos[2])).toContain("<compacted-summary>");
@@ -3855,7 +3855,7 @@ describe("compactación dentro del turno (como el arnés de DeepSeek)", () => {
     { role: "user", content: "ahora haz esto" },
   ];
   const compaction = { policy: { thresholdTokens: 100, retainTokens: 20 }, firstIndex: 2 };
-  const esResumen = (m: Message[]) => m.at(-1)?.content.includes("You are now acting as a compaction engine") === true;
+  const esResumen = (m: Message[]) => m.at(-1)?.content.includes("You are performing a CONTEXT CHECKPOINT COMPACTION") === true;
 
   it("BRAZO DE CONTROL: sin `compaction`, el bucle no resume nada", async () => {
     const vistos: Message[][] = [];
@@ -3882,7 +3882,7 @@ describe("compactación dentro del turno (como el arnés de DeepSeek)", () => {
       runTool: async () => { throw new Error("must not run"); },
       emit: (e) => events.push(e),
     });
-    expect(vistos[0]!.at(-1)!.content).toContain("You are now acting as a compaction engine");
+    expect(vistos[0]!.at(-1)!.content).toContain("You are performing a CONTEXT CHECKPOINT COMPACTION");
     expect(JSON.stringify(vistos[1])).toContain("<compacted-summary>");
     expect(vistos[1]!.at(-1)!.content).toBe("ahora haz esto");
     // El aviso de que empieza va ANTES de la llamada del resumen; el de que acabó, después.
@@ -4360,7 +4360,7 @@ describe("the re-reading reminder: when it does not apply", () => {
       openStream: (m) => { vistos.push(structuredClone(m)); return guion(m); },
     });
     // It did compact between the reads, so the test is about what it claims to be.
-    expect(vistos.some((m) => m.at(-1)?.content.includes("You are now acting as a compaction engine"))).toBe(true);
+    expect(vistos.some((m) => m.at(-1)?.content.includes("You are performing a CONTEXT CHECKPOINT COMPACTION"))).toBe(true);
     expect(reminders(r)).toBe(0);
   });
 

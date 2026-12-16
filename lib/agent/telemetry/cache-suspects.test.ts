@@ -271,7 +271,7 @@ describe("cache suspects, pinned as they are today (A7: closeOut and screenshots
   // it summarized that prompt away, and the working call that followed went out with the base prompt alone —
   // in a mode that only the prompt holds.
   const carriesPlan = (request: readonly Message[]) => request.some((m, i) => i > 0 && m.role === "system" && m.content.includes(PLAN_POLICY));
-  const isSummaryRequest = (request: readonly Message[]) => request.at(-1)!.content.startsWith("You are now acting as a compaction engine");
+  const isSummaryRequest = (request: readonly Message[]) => request.at(-1)!.content.startsWith("You are performing a CONTEXT CHECKPOINT COMPACTION");
   const planTurn = async (compaction: { thresholdTokens: number; retainTokens: number }, overflowAt: number | null) => {
     const requests: Message[][] = [];
     let step = 0;
