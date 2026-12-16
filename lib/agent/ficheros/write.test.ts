@@ -118,6 +118,18 @@ describe("Write", () => {
     const r = planearWrite({ file_path: "/menu.html", content: "x" }, sitio({ "/index.html": "x" }), new Map());
     expect(r).toMatchObject({ ok: true, ruta: "/menu.html", crea: true });
   });
+
+  it("en /ajustes/proyecto.json devuelve aviso accionable indicando editarlo por bash", () => {
+    const r = planearWrite(
+      { file_path: "/ajustes/proyecto.json", content: '{"titulo":"Mi App"}' },
+      sitio({ "/index.html": "x" }),
+      new Map(),
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.resultado.texto).toContain("virtual project settings file");
+    expect(r.resultado.texto).toContain("through bash");
+  });
 });
 
 describe("Write: los nombres de parámetro de otros modelos", () => {

@@ -70,11 +70,14 @@ export function planearWrite(entrada: EntradaWrite, sitio: SitioLegible, leidos:
   const crudo = sitio.contenido(ruta);
 
   if (crudo === null) {
-    // Claude Code crearía cualquier fichero. Aquí, las páginas y la CARPETA del
-    // proyecto (pieza 9 de Len 2.5: los ficheros de texto de `folder.ts`); lo
-    // demás se dice con su motivo, y se sugiere la página que se quiso crear.
-    // La memoria (plans/len-md) tampoco es de la carpeta: una nota nueva de
-    // /.len/memory se crea; quien la guarda decide si vale (`guardarMemoria`).
+    if (ruta === "/ajustes/proyecto.json") {
+      return {
+        ok: false,
+        resultado: fallo(
+          "Cannot write /ajustes/proyecto.json with Write: it is a virtual project settings file. Read and update it through bash instead.",
+        ),
+      };
+    }
     const carpeta = paginaDeRuta(ruta) || memoryLayerOf(ruta) || isUnderSkillsDir(ruta) || isUnderAgentsDir(ruta) || isArtifactSourcePath(ruta) ? null : classifyFolderPath(ruta);
     if (carpeta && !carpeta.ok) {
       const parecida = paginaQueQuisoCrear(ruta);

@@ -281,4 +281,11 @@ describe("bash con la terminal real", () => {
   it("withSandbox encuentra su frase (si no, falla)", () => {
     expect(() => withSandbox("nothing to replace")).toThrow();
   });
+
+  it("con caja real recuerda preferir Read/Edit/Write y no sobrescribir VITE_SUPABASE_* en /.env", () => {
+    const d = String(bashDe(CON_CAJA, null, true).description);
+    expect(d).toContain("Prefer Read, Edit and Write over bash");
+    expect(d).toContain("never overwrite platform-injected VITE_SUPABASE_* values in /.env");
+    expect(d).toContain("never project preview/backend hosts");
+  });
 });

@@ -3335,10 +3335,12 @@ describe("convertir una página en app", () => {
     assert.match(String(r.response.error), /already an app/);
   });
 
-  it("en una app, file_path \"#/menu\" es la pantalla de view_page y use_page; en una página no cambia nada", async () => {
+  it("en una app, file_path \"#/menu\", \"/#/menu\" y \"/\" se normalizan a screen; en una página no cambia nada", async () => {
     const { pantallaPorFilePath } = await import("./tools");
     const APP = { catalogo: "2026-10", entrada: "/src/main.jsx" };
     assert.deepEqual(pantallaPorFilePath({ app: APP }, { file_path: "#/menu", mode: "measure" }), { mode: "measure", screen: "#/menu" });
+    assert.deepEqual(pantallaPorFilePath({ app: APP }, { file_path: "/#/entrar", mode: "screenshot" }), { mode: "screenshot", screen: "#/entrar" });
+    assert.deepEqual(pantallaPorFilePath({ app: APP }, { file_path: "/", mode: "screenshot" }), { mode: "screenshot", screen: "#/" });
     assert.deepEqual(pantallaPorFilePath({ app: APP }, { file_path: "/index.html" }), { file_path: "/index.html" });
     assert.deepEqual(pantallaPorFilePath({}, { file_path: "#/menu" }), { file_path: "#/menu" });
   });

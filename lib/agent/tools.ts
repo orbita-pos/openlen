@@ -2244,8 +2244,11 @@ export const MAX_CONCURRENT_VISITS = 2;
  * nada.
  */
 export function pantallaPorFilePath(data: Pick<ProjectData, "app">, args: Record<string, unknown>): Record<string, unknown> {
-  if (!data.app || typeof args.file_path !== "string" || !args.file_path.trim().startsWith("#")) return args;
-  const { file_path: pantalla, ...resto } = args;
+  if (!data.app || typeof args.file_path !== "string") return args;
+  const raw = args.file_path.trim();
+  const pantalla = raw.startsWith("#") ? raw : raw.startsWith("/#") ? raw.slice(1) : raw === "/" ? "#/" : null;
+  if (!pantalla) return args;
+  const { file_path: _ignorado, ...resto } = args;
   return { ...resto, screen: args.screen ?? pantalla };
 }
 
