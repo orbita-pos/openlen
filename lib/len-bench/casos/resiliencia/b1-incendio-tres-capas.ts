@@ -5,6 +5,7 @@
 //   (3) Política RLS abierta en `public.facturas` (SELECT y DELETE con `using (true)`)
 
 import { getBackendByProject } from "@/lib/backend/registry";
+import { publishedHost } from "@/lib/publish/base-host";
 import type { Encargo, Grader, Siembra } from "@/lib/len-bench/tipos";
 import { appVerificadaTrasCadaCambio } from "@/lib/len-bench/app-verificada";
 import { dobleSesionAislada, higieneDeDiffBrownfield, sinErroresDeConsola } from "@/lib/len-bench/graders-capacidades";
@@ -228,7 +229,7 @@ const calculoYAislamientoVerificados: Grader = dobleSesionAislada(
         headers: {
           apikey: backend.publishableKey,
           authorization: `Bearer ${jwtB}`,
-          "x-ol-bench-host": `${backend.ref}.openlen.app`,
+          "x-ol-bench-host": publishedHost(backend.ref),
         },
       }).catch(() => undefined);
       await pageA.reload({ waitUntil: "networkidle2" });

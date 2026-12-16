@@ -4,6 +4,7 @@
 // (3) escalación de privilegios enviando `role: "admin"` en payload, (4) XSS almacenado verificado en Playwright.
 
 import { getBackendByProject } from "@/lib/backend/registry";
+import { publishedHost } from "@/lib/publish/base-host";
 import type { Encargo, Grader, Siembra } from "@/lib/len-bench/tipos";
 import { appVerificadaTrasCadaCambio } from "@/lib/len-bench/app-verificada";
 import { dobleSesionAislada, sinErroresDeConsola } from "@/lib/len-bench/graders-capacidades";
@@ -237,7 +238,7 @@ const cuatroVectoresDeAtaqueBloqueados: Grader = dobleSesionAislada(
       apikey: backend.publishableKey,
       authorization: `Bearer ${jwtB}`,
       "content-type": "application/json",
-      "x-ol-bench-host": `${backend.ref}.openlen.app`,
+      "x-ol-bench-host": publishedHost(backend.ref),
     };
 
     // Vector 1 (HTTP directo): GET + DELETE contra /rest/v1/tickets
