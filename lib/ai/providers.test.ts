@@ -17,8 +17,8 @@ describe("resolveAgentProviders", () => {
   it("defaults to DeepInfra first, Fireworks as fallback", () => {
     expect(DEFAULT_AGENT_PROVIDERS).toBe("deepinfra,fireworks");
     const [deepinfra, fireworks] = resolveAgentProviders(BOTH);
-    expect(deepinfra).toMatchObject({ id: "deepinfra", modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017", apiKey: "di-key", dialect: PROVIDER_DIALECTS.deepinfra });
-    expect(fireworks).toMatchObject({ id: "fireworks", modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017", apiKey: "fw-key" });
+    expect(deepinfra).toMatchObject({ id: "deepinfra", modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1214", apiKey: "di-key", dialect: PROVIDER_DIALECTS.deepinfra });
+    expect(fireworks).toMatchObject({ id: "fireworks", modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214", apiKey: "fw-key" });
     expect(PROVIDER_DIALECTS.deepinfra).toEqual({
       id: "deepinfra",
       endpoint: "https://api.deepinfra.com/v1/openai/chat/completions",
@@ -59,11 +59,11 @@ describe("resolveAgentProviders", () => {
 describe("resolveRoleProviders — the reasoner and the vision role, like the agent", () => {
   beforeEach(() => _resetProviderWarnings());
 
-  it.each(["reasoner", "visual_critic"] as const)("%s: DeepInfra first, Fireworks as fallback, the same 1017", (role) => {
+  it.each(["reasoner", "visual_critic"] as const)("%s: DeepInfra first, Fireworks as fallback, the same 1214", (role) => {
     const [deepinfra, fireworks, ...rest] = resolveRoleProviders(role, BOTH);
     expect(rest).toEqual([]);
-    expect(deepinfra).toMatchObject({ id: "deepinfra", modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017", apiKey: "di-key", dialect: PROVIDER_DIALECTS.deepinfra });
-    expect(fireworks).toMatchObject({ id: "fireworks", modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017", apiKey: "fw-key" });
+    expect(deepinfra).toMatchObject({ id: "deepinfra", modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1214", apiKey: "di-key", dialect: PROVIDER_DIALECTS.deepinfra });
+    expect(fireworks).toMatchObject({ id: "fireworks", modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214", apiKey: "fw-key" });
   });
 
   it("the agent's answer does not change", () => {

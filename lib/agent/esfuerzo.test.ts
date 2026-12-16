@@ -87,11 +87,13 @@ describe("la capacidad de esfuerzo la dice el modelo", () => {
   // campo sólo pone un TECHO, y con `high` adaptativo (H5) `xhigh` pensaba
   // MENOS que `high` y `max` era `high` con otro nombre. El porqué entero, en
   // `DIAL_MEDIDO`.
-  it("un modelo MEDIDO ofrece hasta su tope comprobado — V4.1 Flash y 1017, hasta `high`", () => {
+  it("un modelo MEDIDO ofrece hasta su tope comprobado — V4.1 Flash, 1017 y 1214, hasta `high`", () => {
     for (const id of [
       MEDIDO,
       "accounts/fireworks/models/deepseek-v4p1-flash-1017",
       "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+      "deepseek-ai/DeepSeek-V4.1-Flash-1214",
     ]) {
       const c = capacidadDeEsfuerzo(id);
       expect(c.medido, id).toBe(true);

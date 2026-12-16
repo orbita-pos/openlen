@@ -10,8 +10,8 @@ import { createRoleStreamClient } from "./role-stream-client";
 const BOTH = { FIREWORKS_API_KEY: "fw-key", DEEPINFRA_API_KEY: "di-key" };
 const DEEPINFRA = "https://api.deepinfra.com/v1/openai/chat/completions";
 const FIREWORKS = "https://api.fireworks.ai/inference/v1/chat/completions";
-const DI_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-const FW_MODEL = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
+const DI_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
+const FW_MODEL = "accounts/fireworks/models/deepseek-v4p1-flash-1214";
 
 const chunk = (delta: Record<string, unknown>, finish: string | null = null) =>
   `data: ${JSON.stringify({ choices: [{ delta, ...(finish ? { finish_reason: finish } : {}) }] })}\n\n`;

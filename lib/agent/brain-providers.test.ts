@@ -9,8 +9,8 @@ import { _resetProviderHealth, coolDown, isCooling } from "./provider-health";
 const TOOLS = [{ name: "Read", parameters: { type: "OBJECT", properties: {} } }];
 const USER: Message = { role: "user", content: "haz el hero azul" };
 const ENV = { DEEPINFRA_API_KEY: "di", FIREWORKS_API_KEY: "fw" };
-const DI_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-const FW_MODEL = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
+const DI_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
+const FW_MODEL = "accounts/fireworks/models/deepseek-v4p1-flash-1214";
 
 type Script = FireworksStreamEvent[] | "hang";
 

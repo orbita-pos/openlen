@@ -6,7 +6,7 @@ import { actualCenticredits, estimateTokens, streamedCenticredits, worstCaseCent
 import { appAiEnabledIn } from "./enabled";
 import { APP_AI_LIMITS, freeDailyCapCenticredits, monthlyCap } from "./limits";
 
-// The reasoner's rate today (lib/ai/tarifas.ts): $0.30 in, $1.20 out, $0.006
+// The reasoner's rate today (lib/ai/tarifas.ts, V4.1 Flash 1214): $0.15 in, $0.60 out, $0.003
 // cached, per million. 1 centicredit = $0.0001.
 const RATE = "deepseek-flash-4p1" as CreditRate;
 
@@ -18,18 +18,18 @@ describe("billing", () => {
   });
 
   it("the worst case: estimated input plus all of max_tokens, no cache", () => {
-    // 500 × 0.30 + 2048 × 1.20 = 2607.6 µ$ → 26.076 → 27 centicredits.
-    expect(worstCaseCenticredits({ inputBytes: 1500, maxTokens: 2048, rate: RATE })).toBe(27);
+    // 500 × 0.15 + 2048 × 0.60 = 1303.8 µ$ → 13.038 → 14 centicredits.
+    expect(worstCaseCenticredits({ inputBytes: 1500, maxTokens: 2048, rate: RATE })).toBe(14);
   });
 
   it("the real cost counts the cache", () => {
-    // 100 × 0.30 + 500 × 0.006 + 80 × 1.20 = 129 µ$ → 1.29 → 2.
-    expect(actualCenticredits({ inputTokens: 600, outputTokens: 80, cachedTokens: 500 }, RATE)).toBe(2);
+    // 100 × 0.15 + 500 × 0.003 + 80 × 0.60 = 64.5 µ$ → 0.645 → 1.
+    expect(actualCenticredits({ inputTokens: 600, outputTokens: 80, cachedTokens: 500 }, RATE)).toBe(1);
   });
 
   it("what was streamed when the usage never came", () => {
-    // 500 × 0.30 + 100 × 1.20 = 270 µ$ → 2.7 → 3.
-    expect(streamedCenticredits({ inputBytes: 1500, outputChars: 300, rate: RATE })).toBe(3);
+    // 500 × 0.15 + 100 × 0.60 = 135 µ$ → 1.35 → 2.
+    expect(streamedCenticredits({ inputBytes: 1500, outputChars: 300, rate: RATE })).toBe(2);
   });
 });
 

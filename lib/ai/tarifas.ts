@@ -57,19 +57,16 @@ export interface TarifaPorMillon {
 const V4_FLASH = { input: 0.22, output: 0.66, cached: 0.007 } as const;
 
 /**
- * DeepSeek V4.1 Flash. Los papeles `visualCritic` y `agent`.
+ * DeepSeek V4.1 Flash (1214 desde el 2026-12-15). Los papeles `reasoner`, `visualCritic` y `agent`.
  *
  * 🔴 TIENE FILA PROPIA, y ése es todo el arreglo. Se cobraba como `V4_FLASH`
- * desde el 2026-09-12 con un comentario afirmando que costaban igual. La regla
- * que ya estaba escrita en `lib/credits.ts` —«el proveedor que corrió el turno
- * es el que tiene que pagar el turno; cobrar Pro a precio de Flash escondería
- * un 6x»— aplica idéntica aquí: esconder un 1,82x de salida es la misma falta,
- * más pequeña.
- *
- * Ojo a la cacheada: es la ÚNICA que baja (0.006 contra 0.007). No es un
- * redondeo, es la tabla del proveedor.
+ * desde el 2026-09-12 con un comentario afirmando que costaban igual (en V4.1
+ * inicial y 1017 estaba a 0.30/0.006/1.20). Con `deepseek-v4p1-flash-1214`
+ * Fireworks rebajó la columna Standard Global a la mitad (`$0.15 / $0.003 / $0.60`,
+ * leído en `docs.fireworks.ai/serverless/pricing.md` el 2026-12-15 y cotejado en
+ * cada pasada por `npm run modelos:comprobar`).
  */
-const V4P1_FLASH = { input: 0.30, output: 1.20, cached: 0.006 } as const;
+const V4P1_FLASH = { input: 0.15, output: 0.60, cached: 0.003 } as const;
 
 /**
  * Qwen3.8 27B en DeepInfra, a PRECIO DE LISTA. El papel `judge` (el juez de Len-Bench, que nunca se le

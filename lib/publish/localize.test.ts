@@ -125,7 +125,7 @@ test("translating: onUsage says DeepInfra served it, with its model id", async (
     assert.deepEqual(urls, ["https://api.deepinfra.com/v1/openai/chat/completions"]);
     assert.equal(usages.length, 1);
     assert.equal(usages[0]?.provider, "deepinfra");
-    assert.equal(usages[0]?.model, "deepseek-ai/DeepSeek-V4.1-Flash-1017");
+    assert.equal(usages[0]?.model, "deepseek-ai/DeepSeek-V4.1-Flash-1214");
     assert.equal(translationLedgerEntry("p1", "en", usages[0]!).uses?.[0]?.provider, "deepinfra");
   } finally {
     globalThis.fetch = before.fetch;

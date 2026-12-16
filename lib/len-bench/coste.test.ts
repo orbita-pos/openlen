@@ -66,6 +66,7 @@ describe("tarifaDelModelo", () => {
   it("a DeepInfra recording is priced at its cost rate", () => {
     expect(tarifaDelModelo("deepseek-ai/DeepSeek-V4.1-Flash")).toEqual({ input: 0.14, cached: 0.004, output: 0.42 });
     expect(tarifaDelModelo("deepseek-ai/DeepSeek-V4.1-Flash-1017")).toEqual({ input: 0.098, cached: 0.003, output: 0.294 });
+    expect(tarifaDelModelo("deepseek-ai/DeepSeek-V4.1-Flash-1214")).toEqual({ input: 0.098, cached: 0.003, output: 0.294 });
   });
 });
 

@@ -57,7 +57,7 @@ describe("callModel — the reasoner on DeepInfra, with Fireworks behind", () =>
     expect(r).toEqual({
       ok: true,
       raw: '{"ok":true}',
-      usage: { inputTokens: 40, outputTokens: 3, provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017" },
+      usage: { inputTokens: 40, outputTokens: 3, provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1214" },
     });
   });
 
@@ -69,6 +69,6 @@ describe("callModel — the reasoner on DeepInfra, with Fireworks behind", () =>
   it("`providers: ['fireworks']` keeps a call on Fireworks", async () => {
     const r = await call({ providers: ["fireworks"] });
     expect(urls).toEqual([FIREWORKS]);
-    expect(r.ok && r.usage).toMatchObject({ provider: "fireworks", model: "accounts/fireworks/models/deepseek-v4p1-flash-1017" });
+    expect(r.ok && r.usage).toMatchObject({ provider: "fireworks", model: "accounts/fireworks/models/deepseek-v4p1-flash-1214" });
   });
 });

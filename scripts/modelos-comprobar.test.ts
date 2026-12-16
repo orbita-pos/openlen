@@ -5,16 +5,16 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const link = "https://app.fireworks.ai/models/fireworks/deepseek-v4p1-flash-1017";
-const label = "DeepSeek V4.1 Flash 1017";
-const row = (name: string, prices = "$0.30 / $0.006 / $1.20") => "| [" + name + "](" + link + ") | " + prices + " | — |";
+const link = "https://app.fireworks.ai/models/fireworks/deepseek-v4p1-flash-1214";
+const label = "DeepSeek V4.1 Flash 1214";
+const row = (name: string, prices = "$0.15 / $0.003 / $0.60") => "| [" + name + "](" + link + ") | " + prices + " | — |";
 
 // DeepInfra's public models list, as the judge's price is read from it (15/11): Qwen3.8 27B at its list price,
 // served by DeepInfra itself (`is_partner: false`).
 const QWEN = { model_name: "Qwen/Qwen3.8-27B", type: "text-generation", is_partner: false, pricing: { type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00025, rate_per_input_token_cached: 0.25 } };
-// The policy's other DeepInfra models (the reasoner/vision/agent's DeepSeek since 15/11, odyssey's Kimi since 25/11),
-// as DeepInfra's list showed them on 2026-12-03, and Kimi's standard row on Fireworks' page of that day.
-const DEEPSEEK = { model_name: "deepseek-ai/DeepSeek-V4.1-Flash-1017", type: "text-generation", is_partner: false, pricing: { discount: 0.51, type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00006, rate_per_input_token_cached: 0.03, rate_per_service_tier_flex: 0.8 } };
+// The policy's other DeepInfra models (the reasoner/vision/agent's DeepSeek 1214 since 15/12, odyssey's Kimi since 25/11),
+// as DeepInfra's list showed them on 2026-12-15, and Kimi's standard row on Fireworks' page.
+const DEEPSEEK = { model_name: "deepseek-ai/DeepSeek-V4.1-Flash-1214", type: "text-generation", is_partner: false, pricing: { discount: 0.51, type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00006, rate_per_input_token_cached: 0.03 } };
 const KIMI = { model_name: "moonshotai/Kimi-K3.1-Pro", type: "text-generation", is_partner: false, pricing: { discount: 0.05, type: "tokens", cents_per_input_token: 0.0002, cents_per_output_token: 0.001, rate_per_input_token_cached: 0.1, rate_per_service_tier_priority: 1.5, rate_per_service_tier_flex: 0.8 } };
 const KIMI_ROW = "| [Kimi K3.1 Pro](https://app.fireworks.ai/models/fireworks/kimi-k3p1-pro) | $2.00 / $0.20 / $10.00 | $3.00 / $0.30 / $15.00 |";
 
@@ -93,7 +93,7 @@ describe("modelos:comprobar checks the vision role's cable on both of its provid
   it("with both keys it asks DeepInfra too and checks the vision role's cable on both", () => {
     const r = check([row(label)]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain("ok    deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1017");
+    expect(r.stdout).toContain("ok    deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214");
     expect(r.stdout).toContain("ok    deepinfra: ve la imagen, contesta JSON, no piensa");
     expect(r.stdout).toContain("ok    fireworks: ve la imagen, contesta JSON, no piensa");
   });
@@ -160,9 +160,9 @@ describe("modelos:comprobar published price selection", () => {
     expect(check([row(label), row(label)]).status).toBe(1);
   });
   it("still rejects price drift in the standard row instead of picking a matching variant", () => {
-    const r = check([row(label, "$0.31 / $0.006 / $1.20"), row(label + " Ultra-fast (Preview)")]);
+    const r = check([row(label, "$0.16 / $0.003 / $0.60"), row(label + " Ultra-fast (Preview)")]);
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain("entrada: nosotros 0.3, ellos 0.31");
+    expect(r.stdout).toContain("entrada: nosotros 0.15, ellos 0.16");
   });
   it("does not treat a regional-only row as standard", () => {
     expect(check([row(label + " (US)")]).status).toBe(1);

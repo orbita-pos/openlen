@@ -42,8 +42,11 @@ export const TOKEN_COST_RATES: Readonly<Record<string, TokenCostRate>> = {
   // the same list price the billing rate uses (`V4P1_FLASH` in tarifas.ts).
   "fireworks/accounts/fireworks/models/deepseek-v4p1-flash": { input: 0.3, cached: 0.006, output: 1.2 },
   // fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1017, read 2026-10-21:
-  // the same list price. Keep the previous id for historical usage.
+  // Keep the previous id for historical usage.
   "fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1017": { input: 0.3, cached: 0.006, output: 1.2 },
+  // docs.fireworks.ai/serverless/pricing.md, Standard Global column, read 2026-12-15:
+  // Fireworks halved V4.1 Flash 1214 list price vs 1017 ($0.15 / $0.003 / $0.60), matching `V4P1_FLASH` in tarifas.ts.
+  "fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1214": { input: 0.15, cached: 0.003, output: 0.6 },
   // deepinfra.com/deepseek-ai/DeepSeek-V4.1-Flash, read 2026-10-16: the price
   // paid TODAY, a 30 % promotion with no end date. Without it, 0.20 / 0.006 /
   // 0.60 — change this row the day the promotion ends.
@@ -52,6 +55,9 @@ export const TOKEN_COST_RATES: Readonly<Record<string, TokenCostRate>> = {
   // Standard, 51 % promotion; cached price rounded as displayed. Without the
   // promotion, 0.20 / 0.006 / 0.60. Keep the previous id for historical usage.
   "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1017": { input: 0.098, cached: 0.003, output: 0.294 },
+  // api.deepinfra.com/models/list (`deepseek-ai/DeepSeek-V4.1-Flash-1214`), read & verified live 2026-12-15:
+  // same 51 % promotion (`discount: 0.51` on $0.20 / $0.006 / $0.60, confirmed via `usage.estimated_cost`).
+  "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214": { input: 0.098, cached: 0.003, output: 0.294 },
   // The Len-Bench judge (role `judge`, 2026-11-15). api.deepinfra.com/models/list, read 2026-11-15:
   // 0.20 / 2.50 per million, cached at 0.25 of the input — list price; the list also shows a 0.25 discount,
   // not subtracted. It replaced Qwen3.8-Flash the same day (a partner's model: see model-policy.ts).

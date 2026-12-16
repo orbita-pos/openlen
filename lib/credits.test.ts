@@ -306,12 +306,19 @@ describe("las tarifas de cobro, contra su fuente", () => {
   //
   // Preguntar a la POLÍTICA en vez de cablear un nombre de tarifa es lo que hizo
   // que funcionara. Se conserva tal cual, con el recargo ahora escrito.
-  it("adjuntar una referencia tiene recargo: el papel con visión cuesta más", () => {
-    const sinReferencia = creditsForUsage(25_000, 6_000, "deepseek-flash");
+  // 🔴 SE PREGUNTA A LA POLÍTICA, y por eso esta prueba sigue el precio real del
+  // papel con visión: en V4.1 inicial y 1017 (0.30/1.20) subió a 147 frente a los
+  // 95 de V4 Flash (0.22/0.66); el 2026-12-15, con `deepseek-v4p1-flash-1214`,
+  // Fireworks rebajó la tarifa Standard a la mitad (0.15/0.003/0.60), dejando
+  // 25k × 0.15 + 6k × 0.60 = 7.350 µ$ → 74 centicréditos (0,74 créditos), igual
+  // que el razonador (que comparte modelo y tarifa).
+  it("el papel con visión cobra la tarifa real de la política (1214 a 0,15/0,60)", () => {
+    const v4Historico = creditsForUsage(25_000, 6_000, "deepseek-flash");
     const conReferencia = creditsForUsage(25_000, 6_000, MODEL_POLICY.visualCritic.creditRate);
-    expect(sinReferencia).toBe(95); // 0,95 créditos
-    expect(conReferencia).toBe(147); // 1,47 créditos — un 55% más
-    expect(conReferencia).toBeGreaterThan(sinReferencia);
+    const sinReferenciaHoy = creditsForUsage(25_000, 6_000, MODEL_POLICY.reasoner.creditRate);
+    expect(v4Historico).toBe(95); // 0,95 créditos (V4 Flash histórico)
+    expect(conReferencia).toBe(74); // 0,74 créditos (V4.1 Flash 1214)
+    expect(conReferencia).toBe(sinReferenciaHoy);
   });
 
   it("un turno pesado del Agente en Pro cuesta 11,09 (se cobraban 12)", () => {

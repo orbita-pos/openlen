@@ -193,9 +193,9 @@ describe("the AI gateway: answering and charging", () => {
       usage: { prompt_tokens: 600, completion_tokens: 80, total_tokens: 680 },
     });
     expect(calls[0]!.request).toMatchObject({ maxTokens: 2_048, temperature: 1, jsonObject: true, model: { operation: "app_ai_fast" } });
-    expect(wallet.balance).toBe(10_000 - 2);
-    expect(await store.monthSpent("u1", "2026-10")).toBe(2);
-    expect(await store.projectMonth("p1", "2026-10")).toEqual({ draft: { centicredits: 2, calls: 1 }, live: { centicredits: 0, calls: 0 } });
+    expect(wallet.balance).toBe(10_000 - 1);
+    expect(await store.monthSpent("u1", "2026-10")).toBe(1);
+    expect(await store.projectMonth("p1", "2026-10")).toEqual({ draft: { centicredits: 1, calls: 1 }, live: { centicredits: 0, calls: 0 } });
   });
 
   it("a call from production is counted as production", async () => {
@@ -237,8 +237,8 @@ describe("the AI gateway: answering and charging", () => {
   });
 
   it("80 %: one alert when the month crosses it", async () => {
-    // 100 × 0.30 + 7000 × 1.20 = 8430 µ$ → 85 centicredits, over a cap of 100.
-    const big = { type: "usage", inputTokens: 100, outputTokens: 7_000, cachedTokens: 0, thinkingTokens: 0 } as const;
+    // 100 × 0.15 + 14500 × 0.60 = 8715 µ$ → 88 centicredits (crosses 80 % of 100, and 88 + WORST(14) > 100).
+    const big = { type: "usage", inputTokens: 100, outputTokens: 14_500, cachedTokens: 0, thinkingTokens: 0 } as const;
     const { deps, store, capAlerts } = mount(() => answer("x", big));
     await store.setExplicitCap("u1", 100);
     expect((await send(deps)).status).toBe(200);
@@ -322,7 +322,7 @@ describe("the AI gateway: streaming", () => {
     expect(parsed.find((p) => p.choices[0]?.finish_reason)?.choices[0].finish_reason).toBe("stop");
     expect(parsed.at(-1).usage).toEqual({ prompt_tokens: 600, completion_tokens: 80, total_tokens: 680 });
     expect(JSON.stringify(parsed)).not.toContain("hmm");
-    expect(wallet.balance).toBe(10_000 - 2);
+    expect(wallet.balance).toBe(10_000 - 1);
   });
 
   it("ledger: the reservation and the settlement share one refId and add up to what was charged", async () => {
@@ -337,15 +337,15 @@ describe("the AI gateway: streaming", () => {
       refId: id,
       uses: [expect.objectContaining({ provider: "fireworks", model: expect.any(String), inputTokens: 600, outputTokens: 80 })],
     });
-    expect(reserve!.centicredits + settle!.centicredits).toBe(2);
+    expect(reserve!.centicredits + settle!.centicredits).toBe(1);
   });
 
   it("ledger: the settlement names who served the call — DeepInfra's row costs DeepInfra's price", async () => {
-    const served = { ...USAGE, provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017" } as const;
+    const served = { ...USAGE, provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1214" } as const;
     const { deps, wallet } = mount(() => answer("hola", served));
     await send(deps, BODY);
     expect(wallet.ledger.at(-1)!.entry.uses).toEqual([
-      expect.objectContaining({ provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", inputTokens: 600, outputTokens: 80 }),
+      expect.objectContaining({ provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1214", inputTokens: 600, outputTokens: 80 }),
     ]);
   });
 

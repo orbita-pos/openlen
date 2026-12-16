@@ -23,12 +23,13 @@ export const MODEL_POLICY = Object.freeze({
   // objetivos. Pasa a V4.1 Flash, que ya llevaban la visión y el agente, con SU
   // tarifa (salida 1,82x la de V4). Jesús lo decidió ese mismo día.
   //
-  // Los tres papeles van en la ACTUALIZACIÓN 1017 desde el 2026-10-21 (Jesús):
-  // mismo modelo base, misma ventana (1.048.576) y misma tarifa en Fireworks
-  // (0,30/0,006/1,20, fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1017,
-  // leído ese día). El agente ya la corría en DeepInfra desde el 17/10.
+  // Los tres papeles pasan a la ACTUALIZACIÓN 1214 el 2026-12-15 (Jesús):
+  // misma ventana (1.048.576), parallel tool calling nativo, servida en ambos
+  // proveedores (`is_partner: false` en DeepInfra a la misma tarifa promocional
+  // $0,098/$0,003/$0,294, y Fireworks Standard rebajada a la mitad:
+  // $0,15/$0,003/$0,60 en docs.fireworks.ai/serverless/pricing.md, leído ese día).
   reasoner: Object.freeze({
-    modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+    modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214",
     creditRate: "deepseek-flash-4p1" as CreditRate,
     // Ver `capturaRuntimeDelPapel` abajo: la capacidad se DECLARA aquí, no se
     // deduce de quién es este papel.
@@ -39,14 +40,14 @@ export const MODEL_POLICY = Object.freeze({
     // el día que cambie el modelo; `model-policy.test.ts` exige que se
     // correspondan.
     displayName: "DeepSeek V4.1 Flash",
-    // LOS MISMOS DOS PROVEEDORES QUE EL AGENTE (15/11): DeepInfra primero, Fireworks de respaldo, la misma 1017.
+    // LOS MISMOS DOS PROVEEDORES QUE EL AGENTE (15/11, subidos a 1214 el 15/12): DeepInfra primero, Fireworks de respaldo.
     // Hasta aquí este papel iba SOLO por Fireworks, al doble de precio de salida, sin respaldo, y nadie lo había
     // decidido: el segundo proveedor (17/10) se cableó sólo en el cerebro de Len. Lo resuelve
     // `createRoleStreamClient` (`lib/ai/role-stream-client.ts`) con la misma palanca, `OPENLEN_AGENT_PROVIDERS`.
     // `modelId` de arriba sigue siendo el de Fireworks: lo leen el esfuerzo de la tabla y el cobro, que no cambian.
     providers: Object.freeze([
-      Object.freeze({ provider: "deepinfra" as ProviderId, modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017" }),
-      Object.freeze({ provider: "fireworks" as ProviderId, modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017" }),
+      Object.freeze({ provider: "deepinfra" as ProviderId, modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1214" }),
+      Object.freeze({ provider: "fireworks" as ProviderId, modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214" }),
     ]),
   }),
   // EL PAPEL CON VISIÓN. Lo piden tres operaciones: `agent_visual_verify`
@@ -102,15 +103,15 @@ export const MODEL_POLICY = Object.freeze({
   // Sigue siendo más barato que `qwen-vision` en salida (1.20 contra 1.60) y
   // sigue teniendo ojos; lo que no es, es gratis.
   visualCritic: Object.freeze({
-    modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+    modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214",
     creditRate: "deepseek-flash-4p1" as CreditRate,
     displayName: "DeepSeek V4.1 Flash",
     capturaRuntime: true,
-    // Como el razonador (15/11). Que DeepInfra VE con este modelo no es una apuesta: los ojos de Len le mandan sus
+    // Como el razonador (15/11, subido a 1214 el 15/12). Que DeepInfra VE con este modelo no es una apuesta: los ojos de Len le mandan sus
     // capturas por ese proveedor desde el 14/10, y `npm run modelos:comprobar` lo pregunta en cada pasada.
     providers: Object.freeze([
-      Object.freeze({ provider: "deepinfra" as ProviderId, modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017" }),
-      Object.freeze({ provider: "fireworks" as ProviderId, modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017" }),
+      Object.freeze({ provider: "deepinfra" as ProviderId, modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1214" }),
+      Object.freeze({ provider: "fireworks" as ProviderId, modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214" }),
     ]),
   }),
   // EL AGENTE TIENE PAPEL PROPIO, y no por capricho de tamaño: su trabajo es el
@@ -177,7 +178,7 @@ export const MODEL_POLICY = Object.freeze({
   // el 26/09, con V4 Flash 0731 y otros cuatro. Un modelo de esta tabla se
   // comprueba preguntándole al proveedor, no leyendo su página de precios.
   agent: Object.freeze({
-    modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+    modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214",
     creditRate: "deepseek-flash-4p1" as CreditRate,
     displayName: "DeepSeek V4.1 Flash",
     capturaRuntime: true,
@@ -198,14 +199,14 @@ export const MODEL_POLICY = Object.freeze({
     // vuelven al papel con visión (`operacionDeLaVuelta`, `lib/agent/brain.ts`).
     veImagenes: true,
     // EL SEGUNDO PROVEEDOR (spec local 2026-10-16-second-provider): DeepInfra
-    // sirve la actualización 1017, con Fireworks de respaldo en la misma 1017
-    // desde el 21/10 (antes, en la V4.1 de septiembre). El
+    // sirve la actualización 1214 desde el 2026-12-15, con Fireworks de respaldo
+    // en la misma 1214. El
     // orden lo manda `OPENLEN_AGENT_PROVIDERS` (lib/ai/providers.ts); `modelId`
     // de arriba sigue siendo el de Fireworks, que es el que leen el esfuerzo y
-    // su interfaz (misma familia y tope). La tarifa de COBRO no cambia.
+    // su interfaz (misma familia y tope). La tarifa de COBRO baja con Fireworks (0,15/0,003/0,60).
     providers: Object.freeze([
-      Object.freeze({ provider: "deepinfra" as ProviderId, modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017" }),
-      Object.freeze({ provider: "fireworks" as ProviderId, modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1017" }),
+      Object.freeze({ provider: "deepinfra" as ProviderId, modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1214" }),
+      Object.freeze({ provider: "fireworks" as ProviderId, modelId: "accounts/fireworks/models/deepseek-v4p1-flash-1214" }),
     ]),
   }),
   // LEN ODYSSEY (`lib/agent/dynamis.ts`), PAPEL PROPIO desde el 2026-11-25 (Jesús).

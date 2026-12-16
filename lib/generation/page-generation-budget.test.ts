@@ -21,25 +21,24 @@ const GLM = "accounts/fireworks/models/glm-5p2";
 // salio del repo el 2026-09-13 (nadie lo corria desde que la vision paso a v4.1
 // Flash), y un modelo muerto como sujeto de prueba es un sujeto que ya no dice
 // nada del sistema. Se nombra el PAPEL, no el proveedor.
-const VISION = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
+const VISION = "accounts/fireworks/models/deepseek-v4p1-flash-1214";
 // El razonador. Era V4 Flash (`accounts/fireworks/models/deepseek-v4-flash-0731`), fuera de serverless desde el 2026-09-26.
-const DEEPSEEK = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
+const DEEPSEEK = "accounts/fireworks/models/deepseek-v4p1-flash-1214";
 
 describe("page generation budget", () => {
   it("exposes the conservative multi-model and image rate card", () => {
-    // 🔴 V4.1 YA NO CUESTA LO QUE V4. Esta prueba afirmaba .22/.007/.66 para
-    // los dos y estuvo verde ocho dias con el cobro mal: la tarifa real de
-    // `deepseek-v4p1-flash` es .30/.006/1.20 (salida 1,82x). Comprobado contra
-    // la tabla en vivo del proveedor el 2026-09-20.
+    // 🔴 En `deepseek-v4p1-flash-1214` (2026-12-15) Fireworks rebajo su columna
+    // Standard Global a la mitad (.15/.003/.60 frente a .30/.006/1.20 en 1017).
     expect(FABLE_PRODUCTION_RATES).toEqual({
       "accounts/fireworks/models/glm-5p2": { input: 1.40, cached: .26, output: 4.40 },
-      "accounts/fireworks/models/deepseek-v4p1-flash-1017": { input: .30, cached: .006, output: 1.20 },
+      "accounts/fireworks/models/deepseek-v4p1-flash-1214": { input: .15, cached: .003, output: .60 },
+      "accounts/fireworks/models/kimi-k3p1-pro": { input: 2.0, cached: .20, output: 10.0 },
       // El juez de Len-Bench (papel `judge`, 15/11): un papel nuevo entra en la tarjeta solo.
       "Qwen/Qwen3.8-27B": { input: .20, cached: .05, output: 2.50 },
       "gemini-2.5-flash-image": { image: .039 },
     });
     expect(FABLE_PRIORITY_RATES).toEqual({
-      "accounts/fireworks/models/deepseek-v4p1-flash-1017": { input: .375, cached: .0075, output: 1.5 },
+      "accounts/fireworks/models/deepseek-v4p1-flash-1214": { input: .1875, cached: .00375, output: .75 },
     });
   });
 
@@ -53,9 +52,8 @@ describe("page generation budget", () => {
       maxOutputTokens: 2_000,
     });
     expect(lease.ok).toBe(true);
-    // 10.000 x .375 + 2.000 x 1.5 = 0,00675 USD; x20 MXN/USD = 135.000 micromxn.
-    // Eran 88.000 con V4 Flash, antes del 2026-09-26.
-    expect(budget.snapshot().reservedMicromxn).toBe(135_000);
+    // 10.000 x .1875 + 2.000 x .75 = 0,003375 USD; x20 MXN/USD = 67.500 micromxn.
+    expect(budget.snapshot().reservedMicromxn).toBe(67_500);
     if (!lease.ok) throw new Error("expected lease");
     budget.complete(lease.leaseId, { inputTokens: 8_000, cachedTokens: 2_000, outputTokens: 1_000, thinkingTokens: 400 });
     expect(budget.snapshot().modelUsage).toEqual([{
@@ -65,9 +63,9 @@ describe("page generation budget", () => {
       cachedTokens: 2_000,
       outputTokens: 1_000,
       thinkingTokens: 400,
-      // (8.000-2.000) x .375 + 2.000 x .0075 + 1.000 x 1.5 = 0,003765 USD;
-      // x20 = 75.300 micromxn. Eran 49.850 con V4 Flash.
-      costMicromxn: 75_300,
+      // (8.000-2.000) x .1875 + 2.000 x .00375 + 1.000 x .75 = 0,0018825 USD;
+      // x20 = 37.650 micromxn.
+      costMicromxn: 37_650,
     }]);
   });
 
@@ -132,14 +130,8 @@ describe("page generation budget", () => {
     const lease = budget.reserve({ kind: "model", modelId: VISION, maxInputTokens: 100_000, maxOutputTokens: 10_000 });
     if (!lease.ok) throw new Error("expected lease");
     expect(() => budget.complete(lease.leaseId, { inputTokens: 2 } as never)).toThrow("complete model usage");
-    // 🔴 ESTA CIFRA SUBIO AL CORREGIR LA TARIFA, y es la prueba de que el
-    // defecto era real. `VISION` es `deepseek-v4p1-flash`: se tarificaba a
-    // .22/.66 (el precio de V4 Flash) y su precio de verdad es .30/1.20.
-    //   antes:  100.000 x .22 + 10.000 x .66 = 0,0286 USD -> 572.000 micromxn
-    //   ahora:  100.000 x .30 + 10.000 x 1.20 = 0,042 USD -> 840.000 micromxn
-    // El guardia de presupuesto estaba reservando un 32% de menos para cada
-    // llamada del papel con vision.
-    expect(budget.snapshot()).toMatchObject({ actualMicromxn: 840_000, reservedMicromxn: 0 });
+    // Con 1214 (.15/.60): 100.000 x .15 + 10.000 x .60 = 0,021 USD -> 420.000 micromxn.
+    expect(budget.snapshot()).toMatchObject({ actualMicromxn: 420_000, reservedMicromxn: 0 });
   });
 
   // 🔴 SE RESERVA HASTA QUE EL GUARDIA DIGA QUE NO, en vez de clavar «dos».
@@ -328,7 +320,7 @@ describe("la tarjeta se deriva de la politica, no se escribe", () => {
   // el factor, que sigue siendo un numero elegido: lo que ya no puede pasar es
   // que la base se mueva y esta no.
   it("priority es exactamente 1,25x la estandar del mismo modelo", () => {
-    const M = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
+    const M = "accounts/fireworks/models/deepseek-v4p1-flash-1214";
     const e = FABLE_PRODUCTION_RATES[M as keyof typeof FABLE_PRODUCTION_RATES] as {
       input: number;
       cached: number;
