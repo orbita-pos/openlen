@@ -109,7 +109,8 @@ export function publicadaAlValidar(e: Pick<Encargo, "publicaLen">, variante: str
 export function conversacionAlValidar(e: Pick<Encargo, "guion">, turno?: TurnoDeValidacion): Intercambio[] {
   return e.guion.flatMap((p, i): Intercambio[] => {
     const dueno: Intercambio = { quien: "dueno", texto: p.mensaje };
+    const extra: Intercambio[] = p.interrupcionEnVuelo ? [{ quien: "dueno", texto: p.interrupcionEnVuelo.texto }] : [];
     const len = turno?.len[i];
-    return len === undefined ? [dueno] : [dueno, { quien: "len", texto: len }];
+    return len === undefined ? [dueno, ...extra] : [dueno, ...extra, { quien: "len", texto: len }];
   });
 }

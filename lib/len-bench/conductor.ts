@@ -55,9 +55,9 @@ import { trajectoryOf, type TrajectoryStep } from "./trajectory";
 import { puntuarCorrida } from "./puntuar";
 import { readRunSteps, settledRunSteps, stepsProblem } from "./steps-of-run";
 import type { Sql } from "./cold-return/snapshot";
-import { BenchClockError, enviarTurno, herramientasDeLen, tarjetaDePublicar, textoDeLen, tocarPublicar } from "./sesion";
+import { BENCH_STEER_EVENT, BenchClockError, enviarTurno, herramientasDeLen, tarjetaDePublicar, textoDeLen, tocarPublicar } from "./sesion";
 import { servirPublicada } from "./servidor-publicada";
-import type { Desenlace, Encargo, Intercambio, ResultadoDeCorrida, ResultadoDeGrader, VerificacionDeLaApp } from "./tipos";
+import type { CosteDePaso, Desenlace, Encargo, Intercambio, ResultadoDeCorrida, ResultadoDeGrader, VerificacionDeLaApp } from "./tipos";
 import { verificarAppDelProyecto } from "./app-verificada";
 import { ficheroDeLaWeb, textoDeLaWeb, webASerializable } from "./web-sustituta";
 import type { AgentMode } from "@/lib/agent/dynamis";
@@ -403,16 +403,39 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
   let trayectoria: TrajectoryStep[] | undefined;
   // UNA APP: su verificación al cerrar cada paso del guion (`app-verificada.ts`).
   const verificaciones: VerificacionDeLaApp[] = [];
+  const pasosCoste: CosteDePaso[] = [];
   let primerTurno = true;
+  const medirUsdActual = async (esperarGrabacionesMin = 0): Promise<{ usd: number; grabaciones: number }> => {
+    const limite = Date.now() + 5_000;
+    for (;;) {
+      try {
+        if (o.sql) {
+          const st = await readRunSteps(o.sql, projectId);
+          return { usd: st.usdAtList, grabaciones: st.calls };
+        }
+        const r = usdDeProyecto(o.dirGrabaciones, projectId);
+        if (r.grabaciones >= esperarGrabacionesMin || Date.now() >= limite) return r;
+      } catch {
+        if (Date.now() >= limite) return { usd: 0, grabaciones: 0 };
+      }
+      await new Promise((res) => setTimeout(res, 250));
+    }
+  };
   try {
     if (e.sembrar) await e.sembrar({ projectId, ownerId: o.owner.id, zona, ahora: new Date() });
     guion: for (const [n, paso] of e.guion.entries()) {
+      const tPaso0 = Date.now();
+      const snap0 = await medirUsdActual(0);
+      let turnosPaso = 0;
+      const herramientasPaso: string[] = [];
+      let interrupcionAplicada: "en-vuelo" | "fallback-turno" | undefined;
       let mensaje = paso.mensaje;
       for (let i = 0; i <= MAX_RESPUESTAS_POR_PASO; i++) {
         // Las filas del servidor, como las restaura el taller al recargar: una
         // acción que murió a medias vuelve como fallida (`accionesAlRecargar`).
         const turnos = (await getChatMessages(projectId, { conversationId: await lenChatOf(projectId) })).map((t) => ({ ...t, actions: accionesAlRecargar(t.actions) }));
         const { history } = historialParaElAgente(turnos, null);
+        const usarInterrupcionEnEsteTurno = i === 0 && paso.interrupcionEnVuelo !== undefined;
         const eventos = await enviarTurno({
           base: o.base,
           cookie: o.cookie,
@@ -432,14 +455,19 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
             ...(primerTurno && e.naceComo ? { naceComo: e.naceComo.como, idioma: e.naceComo.idioma } : {}),
           },
           timeoutMs: o.timeoutTurnoMs,
-          // La tarjeta de pregunta se contesta DENTRO del turno, como el panel: ahí vivía F2.
-          onQuestion: (q) => cardAnswers(e.ficha, q.questions),
+          // Silencio real ante pregunta: no mandamos `answersQuestions` ni respondemos tarjeta.
+          ...(paso.silencioAntePregunta ? {} : { onQuestion: (q: { readonly turnoId: string; readonly questions: readonly import("@/lib/agent/ask-user-question").UserQuestion[] }) => cardAnswers(e.ficha, q.questions) }),
+          ...(usarInterrupcionEnEsteTurno ? { interrupcionEnVuelo: paso.interrupcionEnVuelo } : {}),
         });
         turnosDeLen++;
+        turnosPaso++;
         primerTurno = false;
         const texto = textoDeLen(eventos);
         conversacion.push({ quien: "dueno", texto: mensaje }, { quien: "len", texto });
-        for (const h of herramientasDeLen(eventos)) if (!herramientas.includes(h)) herramientas.push(h);
+        for (const h of herramientasDeLen(eventos)) {
+          if (!herramientas.includes(h)) herramientas.push(h);
+          if (!herramientasPaso.includes(h)) herramientasPaso.push(h);
+        }
         for (const ev of eventos) {
           if (ev.nombre === "confirm" && ev.datos && typeof ev.datos === "object") tarjetas.push(ev.datos as Record<string, unknown>);
         }
@@ -448,23 +476,31 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
           throw new ErrorDeMontaje(`la ruta rechazó el turno con «${err.code}»: ${err.message ?? ""}`.trim());
         }
         if (err && texto.trim() === "") {
-          // Sin una palabra de Len y con error. ⚠️ La ruta manda `upstream`
-          // para CUALQUIER excepción del bucle (app/api/agent/route.ts), sea el
-          // proveedor o un fallo nuestro: no se puede separar sin grabación.
-          // Se trata como del proveedor —se repite, no cuenta contra Len— y el
-          // mensaje real va en `error` para que se lea en la tabla.
           desenlace = err.code === "upstream" ? "proveedor" : "error_de_len";
           error = `${err.code ?? "error"}: ${err.message ?? ""}`.trim();
           break guion;
         }
-        // El TAP. `publicar` nunca publica: deja una tarjeta y espera al dueño.
-        // Un dueño que pidió publicar la toca antes de contestar, como en el
-        // taller. Sólo si el encargo lo concede (`publicaLen`), como el
-        // permiso de publicar del corredor de Claude Code.
         const tarjeta = e.publicaLen ? tarjetaDePublicar(eventos) : null;
         if (tarjeta) {
           const tap = await tocarPublicar({ base: o.base, cookie: o.cookie, projectId, tarjeta });
           if (!tap.ok) console.log(`      ⚠ ${e.id}: el dueño tocó «Publicar» y no salió (${tap.motivo})`);
+        }
+        if (usarInterrupcionEnEsteTurno && paso.interrupcionEnVuelo) {
+          const steerEv = eventos.find((ev) => ev.nombre === BENCH_STEER_EVENT);
+          const okSteer = (steerEv?.datos as { ok?: unknown } | null)?.ok === true;
+          if (okSteer) {
+            interrupcionAplicada = "en-vuelo";
+            conversacion.push({ quien: "dueno", texto: paso.interrupcionEnVuelo.texto });
+          } else {
+            // El turno cerró antes de alcanzar `trasAcciones`: inyectamos la interrupción como turno inmediato.
+            interrupcionAplicada = "fallback-turno";
+            mensaje = paso.interrupcionEnVuelo.texto;
+            continue;
+          }
+        }
+        if (paso.silencioAntePregunta) {
+          // Silencio deliberado del usuario: nunca respondemos a la pregunta ni continuamos el paso.
+          break;
         }
         const d = await decidirComoCliente({ ficha: e.ficha, paso, conversacion, pregunto: preguntaSinContestar(eventos) });
         if (!d.ok) {
@@ -487,10 +523,24 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
         }
         mensaje = d.decision.mensaje;
       }
+      const snap1 = await medirUsdActual(snap0.grabaciones + turnosPaso);
+      pasosCoste.push({
+        paso: n,
+        tipo: paso.tipo,
+        turnos: turnosPaso,
+        usd: Math.max(0, Number((snap1.usd - snap0.usd).toFixed(6))),
+        segundos: Number(((Date.now() - tPaso0) / 1000).toFixed(2)),
+        herramientas: herramientasPaso,
+        ...(paso.silencioAntePregunta ? { silencioAntePregunta: true } : {}),
+        ...(interrupcionAplicada ? { interrupcionAplicada } : {}),
+      });
       // El dueño mira su app tras cada paso: tiene que compilar y arrancar.
       const estadoPaso = await filaDelProyecto(projectId);
       if (e.naceComo || estadoPaso.data.app || estadoPaso.data.build) {
         verificaciones.push({ paso: n, ...(await verificarAppDelProyecto(projectId)) });
+      }
+      if (paso.trasPaso) {
+        await paso.trasPaso({ projectId, ownerId: o.owner.id, zona, ahora: new Date() });
       }
     }
     const cal = await calificarDatos(e, projectId, o, {
@@ -555,6 +605,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
           repeticiones: pasosMedidos.repeats,
         }
       : { modelosDelAgente: [...new Set(grabacionesDeProyecto(o.dirGrabaciones, projectId).map((g) => g.meta.modelId ?? "?"))] }),
+    ...(pasosCoste.length > 0 ? { pasosCoste } : {}),
     sub,
     conversacion,
   };

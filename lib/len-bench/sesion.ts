@@ -11,10 +11,14 @@ import type { Entorno } from "./entorno";
 import { crearLectorSse, type EventoSse } from "./sse";
 import { currentToolName } from "@/lib/agent/tool-renames";
 import type { QuestionAnswer, UserQuestion } from "@/lib/agent/ask-user-question";
+import type { InterrupcionEnVuelo } from "./tipos";
 
 /** El evento que ESCRIBE EL BANCO (no la ruta) tras contestar una pregunta dentro del turno: si
  *  `POST /api/agent/responder` la aceptó y con qué código. Lo lee `preguntaSinContestar`. */
 export const BENCH_ANSWER_EVENT = "bench_answer";
+
+/** Evento que escribe el banco tras disparar una interrupción real en vuelo contra `/api/agent/dirigir`. */
+export const BENCH_STEER_EVENT = "bench_steer";
 
 /** Lo que el banco contesta a una tarjeta de pregunta, o `null` para no contestarla. */
 export type OnQuestion = (q: { readonly turnoId: string; readonly questions: readonly UserQuestion[] }) => readonly QuestionAnswer[] | null;
@@ -117,6 +121,8 @@ export async function enviarTurno(o: {
    * viejo de Len-Bench nunca ejercitaba (spec local 2026-11-12-len-3-1-ruta, §11).
    */
   readonly onQuestion?: OnQuestion;
+  /** Interrupción real en vuelo contra `/api/agent/dirigir` tras `trasAcciones` herramientas completadas. */
+  readonly interrupcionEnVuelo?: InterrupcionEnVuelo;
 }): Promise<EventoSse[]> {
   const abort = new AbortController();
   /** El id que la ruta manda en el primer evento: con él se pide parar. */
@@ -149,6 +155,8 @@ export async function enviarTurno(o: {
     const eventos: EventoSse[] = [];
     const dec = new TextDecoder();
     const reader = r.body.getReader();
+    let accionesCompletadas = 0;
+    let interrupcionEnviada = false;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -157,6 +165,30 @@ export async function enviarTurno(o: {
         eventos.push(e);
         const id = (e.datos as { turnoId?: unknown } | null)?.turnoId;
         if (e.nombre === "turno" && typeof id === "string") turnoId = id;
+        const statusAccion = (e.datos as { status?: unknown } | null)?.status;
+        if (e.nombre === "action" && statusAccion === "done") {
+          accionesCompletadas++;
+          if (
+            o.interrupcionEnVuelo &&
+            !interrupcionEnviada &&
+            turnoId &&
+            accionesCompletadas >= o.interrupcionEnVuelo.trasAcciones
+          ) {
+            interrupcionEnviada = true;
+            const st = await fetch(`${o.base}/api/agent/dirigir`, {
+              method: "POST",
+              headers: { "content-type": "application/json", cookie: o.cookie },
+              body: JSON.stringify({ turnoId, texto: o.interrupcionEnVuelo.texto }),
+              signal: abort.signal,
+            })
+              .then((res) => res.status)
+              .catch(() => 0);
+            eventos.push({
+              nombre: BENCH_STEER_EVENT,
+              datos: { ok: st === 200, status: st, trasAcciones: accionesCompletadas },
+            });
+          }
+        }
         const questions = (e.datos as { questions?: unknown } | null)?.questions;
         if (e.nombre === "question" && o.onQuestion && turnoId && Array.isArray(questions)) {
           const answers = o.onQuestion({ turnoId, questions: questions as UserQuestion[] });

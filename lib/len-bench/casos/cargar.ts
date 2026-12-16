@@ -8,7 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Encargo } from "../tipos";
 
-export type Juego = "dev" | "pendientes" | "sellado" | "resultados" | "agente" | "hard" | "clientes" | "capacidades";
+export type Juego = "dev" | "pendientes" | "sellado" | "resultados" | "agente" | "hard" | "clientes" | "capacidades" | "resiliencia";
 
 export async function cargarEncargos(juego: Juego, raiz = process.cwd()): Promise<Encargo[]> {
   if (juego === "dev") return (await import("./dev")).ENCARGOS;
@@ -23,6 +23,8 @@ export async function cargarEncargos(juego: Juego, raiz = process.cwd()): Promis
   if (juego === "clientes") return (await import("./clientes")).loadCustomerCases(raiz);
   // OpenLen Lab «Más allá del HTML» (plans/len-lab-capacidades/spec.md): 17 tareas multi-lenguaje, full-stack y brownfield.
   if (juego === "capacidades") return [...(await import("./capacidades")).ENCARGOS];
+  // OpenLen Lab v2 «Resiliencia, Criterio y Economía de Recuperación» (plans/len-lab-resiliencia/spec.md): 10 tareas.
+  if (juego === "resiliencia") return [...(await import("./resiliencia")).ENCARGOS];
   const ruta = path.resolve(raiz, "plans", "len-2", juego, "index.ts");
   try {
     return ((await import(pathToFileURL(ruta).href)) as { ENCARGOS: Encargo[] }).ENCARGOS;

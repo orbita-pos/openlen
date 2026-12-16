@@ -318,4 +318,39 @@ describe("enviarTurno — the bench's clock", () => {
     await expect(sent).rejects.toBeInstanceOf(BenchClockError);
     expect(cancelled).toEqual([{ turnoId: "t1" }]);
   });
+
+  it("interrupcionEnVuelo dispara POST /api/agent/dirigir justo tras N acciones completadas", async () => {
+    const dirigidos: unknown[] = [];
+    servidor = http.createServer((req, res) => {
+      let c = "";
+      req.on("data", (x) => (c += x));
+      req.on("end", () => {
+        if (req.url === "/api/agent/dirigir") {
+          dirigidos.push(JSON.parse(c));
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ ok: true }));
+          return;
+        }
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.write(`event: turno\ndata: ${JSON.stringify({ type: "turno", turnoId: "t-steer" })}\n\n`);
+        res.write(`event: action\ndata: ${JSON.stringify({ type: "action", tool: "read", status: "done" })}\n\n`);
+        res.write(`event: action\ndata: ${JSON.stringify({ type: "action", tool: "write", status: "done" })}\n\n`);
+        res.write(`event: text\ndata: ${JSON.stringify({ type: "text", text: "Ajustado." })}\n\n`);
+        res.end();
+      });
+    });
+    await new Promise<void>((r) => servidor!.listen(0, "127.0.0.1", () => r()));
+    const base = `http://127.0.0.1:${(servidor!.address() as AddressInfo).port}`;
+    const cuerpo = { projectId: "p1", prompt: "hazla", turnId: "00000000-0000-4000-8000-000000000003", history: [], esfuerzo: "auto" };
+    const eventos = await enviarTurno({
+      base,
+      cookie: "c",
+      cuerpo,
+      timeoutMs: 5_000,
+      interrupcionEnVuelo: { trasAcciones: 2, texto: "Cambia a código de 6 caracteres." },
+    });
+    expect(dirigidos).toEqual([{ turnoId: "t-steer", texto: "Cambia a código de 6 caracteres." }]);
+    expect(eventos.find((e) => e.nombre === "bench_steer")?.datos).toEqual({ ok: true, status: 200, trasAcciones: 2 });
+    expect(textoDeLen(eventos)).toBe("Ajustado.");
+  });
 });

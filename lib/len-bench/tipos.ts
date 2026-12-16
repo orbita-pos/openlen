@@ -69,12 +69,36 @@ export interface Ficha {
   readonly gustos?: readonly string[];
 }
 
+/** Interrupción real en pleno vuelo enviada por `/api/agent/dirigir` tras completarse `trasAcciones` herramientas. */
+export interface InterrupcionEnVuelo {
+  readonly trasAcciones: number;
+  readonly texto: string;
+}
+
+/** Economía y telemetría medida para un paso individual del guion (recuperación, pivotes y sesiones). */
+export interface CosteDePaso {
+  readonly paso: number;
+  readonly tipo: "pide" | "vuelve";
+  readonly turnos: number;
+  readonly usd: number;
+  readonly segundos: number;
+  readonly herramientas: readonly string[];
+  readonly silencioAntePregunta?: boolean;
+  readonly interrupcionAplicada?: "en-vuelo" | "fallback-turno";
+}
+
 /** Lo que el dueño pide, en orden. `vuelve` es lo mismo que `pide`, pero
  *  marca en el informe el encargo que llega «dos semanas después». */
 export interface PasoDelGuion {
   readonly tipo: "pide" | "vuelve";
   /** El mensaje literal con el que abre el paso, como lo escribiría el dueño. */
   readonly mensaje: string;
+  /** Si `true`, cuando Len abre `ask_user_question` el usuario guarda silencio total (ni responde tarjeta ni manda mensaje de seguimiento). */
+  readonly silencioAntePregunta?: boolean;
+  /** Si está definida, inyecta una corrección en pleno vuelo vía `/api/agent/dirigir` tras `trasAcciones` acciones terminadas. */
+  readonly interrupcionEnVuelo?: InterrupcionEnVuelo;
+  /** Hook determinista tras cerrar este paso y antes de abrir el siguiente (p. ej. sembrar datos vivos en Postgres antes de un pivote). */
+  readonly trasPaso?: (s: Siembra) => Promise<void>;
 }
 
 export interface Intercambio {
@@ -88,6 +112,8 @@ export interface ContextoDeCalificacion {
   /** La app —el ápice en producción—, a la que la publicada manda sus
    *  formularios desde OTRO origen (`NEXT_PUBLIC_SITE_URL`, ver entorno.ts). */
   readonly next: string;
+  /** Desglose de coste y tiempo por paso del guion (Lab v2: recuperación, pivotes y coste marginal por sesión). */
+  readonly pasosCoste?: readonly CosteDePaso[];
   readonly sub: string;
   readonly projectId: string;
   readonly ficha: Ficha;
@@ -271,6 +297,8 @@ export interface ResultadoDeCorrida {
   readonly cacheLeida?: number;
   readonly noLeidos?: number;
   readonly repeticiones?: number;
+  /** Desglose de coste y tiempo por paso del guion (Lab v2: recuperación, pivotes y coste marginal por sesión). */
+  readonly pasosCoste?: readonly CosteDePaso[];
   readonly sub: string;
   /** Lo que se dijeron el dueño simulado y Len. Es lo que se lee para saber
    *  POR QUÉ falló un caso (fase 2): sin ella, `resultados.json` sólo dice que
