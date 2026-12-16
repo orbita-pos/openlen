@@ -479,7 +479,8 @@ describe("buildAgentSystemPrompt", () => {
   });
 
   it("declares present with DeepSeek's text, only with skills on", () => {
-    const present = buildFunctionDeclarations({}).find((d) => d.name === "present");
+    // With the terminal computer: DeepSeek's text. Without it, only screenshots (Len 3.2, G1; declaracion.test.ts).
+    const present = buildFunctionDeclarations({}, { realTerminal: true }).find((d) => d.name === "present");
     expect(String(present?.description)).toMatch(/^Declare existing files as final deliverables for the user\./);
     expect(String(present?.description)).toContain("The user gets a copy of each file as it is when you call it.");
     expect(JSON.stringify(present?.parameters)).toContain("at most 4 per call");

@@ -51,7 +51,39 @@ export const DECLARACION_PRESENT = {
   },
 } as const;
 
-const EXTRA_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", txt: "text/plain", md: "text/markdown", json: "application/json", zip: "application/zip" };
+/**
+ * `present` in a turn WITHOUT the terminal computer (the owner has no box: lib/agent/sandbox/config.ts). Only the
+ * screenshots view_page and use_page kept can be delivered then, and the declaration says so — as bash's description
+ * changes with the box (`bashWithSandbox`). Len 3.2, G1: on customers' turns Len wrote a file and called `present`,
+ * and got «no terminal box ran in this turn» six times. Fixed per plan, so the cached prefix moves only with the plan.
+ */
+export function presentWithoutBox(declaration: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...declaration,
+    description:
+      "Declare screenshots as final deliverables for the user. This turn has no terminal computer, so the only files it can deliver are the screenshots view_page and use_page kept in this turn (their `screenshots`); a file written with Write, Edit or bash cannot be delivered — share the page or explain instead. Hosts may show presented files only after your turn ends, so call it once they are final.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        files: {
+          type: "ARRAY",
+          description: "Usually the 1-2 most important deliverables; at most 4 per call.",
+          items: {
+            type: "OBJECT",
+            properties: {
+              path: { type: "STRING", description: "Path of a screenshot this turn kept (the `screenshots` of view_page and use_page)." },
+              description: { type: "STRING", description: "Brief description for the user." },
+            },
+            required: ["path"],
+          },
+        },
+      },
+      required: ["files"],
+    },
+  };
+}
+
+const EXTRA_TYPES: Record<string, string> ={ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", txt: "text/plain", md: "text/markdown", json: "application/json", zip: "application/zip" };
 
 export function contentTypeOf(name: string): string {
   const kind = kindFromName(name);

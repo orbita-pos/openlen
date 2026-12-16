@@ -84,7 +84,7 @@ import { assistantsEnabled } from "@/lib/assistants/enabled";
 import { themesEnabled } from "@/lib/themes/enabled";
 import { SET_THEME, SET_THEME_DECLARATION } from "@/lib/agent/theme-tools";
 import { DECLARACION_SKILL, SKILL_TOOL } from "@/lib/agent/skills/tool";
-import { DECLARACION_PRESENT, PRESENT_TOOL } from "@/lib/agent/skills/present";
+import { DECLARACION_PRESENT, PRESENT_TOOL, presentWithoutBox } from "@/lib/agent/skills/present";
 import { lenArtifactsEnabled } from "@/lib/len-artifacts/enabled";
 import { ARTIFACT_DATA, ARTIFACT_DATA_DECLARATION, PUBLISH_ARTIFACT, PUBLISH_ARTIFACT_DECLARATION } from "@/lib/len-artifacts/tools";
 import { skillsEnabled } from "@/lib/agent/skills/enabled";
@@ -210,7 +210,10 @@ export function buildFunctionDeclarations(
       : withArtifacts;
   // THE REAL TERMINAL (spec local 2026-10-21-real-terminal-e2b, §11): last, over the page's or the app's bash.
   const real = capacidades.realTerminal ?? realTerminalFor(null, _env);
-  const withBox = real ? forTheProject.map((d) => (d.name === NOMBRE_BASH ? bashWithSandbox(d) : d)) : forTheProject;
+  // Without it, `present` can only deliver the turn's screenshots, and says so (Len 3.2, G1).
+  const withBox = real
+    ? forTheProject.map((d) => (d.name === NOMBRE_BASH ? bashWithSandbox(d) : d))
+    : forTheProject.map((d) => (d.name === PRESENT_TOOL ? presentWithoutBox(d) : d));
   // WITH A REMOTE: Claude Code's push and pull request protocol, over whichever bash this turn has.
   if (!capacidades.gitRemote || !gitEnabled(_env)) return withBox;
   return withBox.map((d) => (d.name === NOMBRE_BASH && typeof d.description === "string" ? { ...d, description: withGitRemote(d.description) } : d));

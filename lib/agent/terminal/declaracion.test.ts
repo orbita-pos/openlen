@@ -5,6 +5,7 @@ import { buildAgentSystemPrompt, buildFunctionDeclarations } from "@/lib/agent/c
 import { buildManualDeLaPlataforma } from "@/lib/agent/manual-de-la-plataforma";
 import type { AgentMode } from "@/lib/agent/dynamis";
 import { COMMITTING_WITH_GIT, DECLARACION_BASH, NOMBRE_BASH, PARA_LA_TERMINAL, terminalEncendida, withGit, withGitRemote, withSandbox } from "./declaracion";
+import { DECLARACION_PRESENT } from "@/lib/agent/skills/present";
 
 const CON = { OPENLEN_TERMINAL: "1" };
 const SIN = { OPENLEN_TERMINAL: "0" };
@@ -287,5 +288,20 @@ describe("bash con la terminal real", () => {
     expect(d).toContain("Prefer Read, Edit and Write over bash");
     expect(d).toContain("never overwrite platform-injected VITE_SUPABASE_* values in /.env");
     expect(d).toContain("never project preview/backend hosts");
+  });
+});
+
+describe("present without the box (Len 3.2, G1: customers' turns called it and got «no terminal box ran»)", () => {
+  const present = (caps: Parameters<typeof buildFunctionDeclarations>[1]) =>
+    buildFunctionDeclarations({ OPENLEN_TERMINAL: "1" }, caps).find((d) => d.name === "present");
+
+  it("with the box, present is today's declaration byte for byte", () => {
+    expect(JSON.stringify(present({ realTerminal: true }))).toBe(JSON.stringify(DECLARACION_PRESENT));
+  });
+
+  it("🔴 without it, present says it only delivers this turn's screenshots", () => {
+    const d = JSON.stringify(present({ realTerminal: false }));
+    expect(d).toContain("This turn has no terminal computer");
+    expect(d).not.toContain("existing regular file in the terminal");
   });
 });
