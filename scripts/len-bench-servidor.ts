@@ -40,6 +40,29 @@ function main(): void {
     shell: true,
   });
   hijo.on("exit", (c) => process.exit(c ?? 0));
+  if (!modoProd) void calentar();
+}
+
+// `next dev` compiles each route the first time it is called. The first form
+// a run submits paid for /api/f/[sub]: 14.3 s on 16/12, while
+// `formulario-llega` waits ~15 s, so `lista-de-espera` failed on a page that
+// passed 3 of 3 once the route was warm. A GET compiles a POST-only route and
+// answers 405 without running it: nothing is written.
+const RUTAS_A_CALENTAR = ["/api/agent", "/api/f/len-bench-calentar", "/c/len-bench-calentar"];
+
+async function calentar(): Promise<void> {
+  const base = `http://localhost:${PUERTO_LEN_BENCH}`;
+  for (let i = 0; i < 120; i++) {
+    const vivo = await fetch(base, { redirect: "manual" }).then(() => true, () => false);
+    if (vivo) break;
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+  for (const ruta of RUTAS_A_CALENTAR) {
+    const t = Date.now();
+    const estado = await fetch(base + ruta, { redirect: "manual" }).then((r) => String(r.status), (e: unknown) => `error: ${String(e)}`);
+    console.log(`[len-bench] calentada ${ruta} → ${estado} en ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  }
+  console.log("[len-bench] rutas calientes: ya se puede correr");
 }
 
 main();
