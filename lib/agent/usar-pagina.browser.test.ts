@@ -976,4 +976,14 @@ describe("use_page — the frame strip (wait + frames, 16/12)", () => {
     expect(m3 - m0).toBeGreaterThan(100);
     expect(Math.abs(q3 - q0)).toBeLessThan(3);
   }, 90_000);
+
+  it("🔴 a plain wait with a canvas in view doesn't say «nothing changed»: it points to frames; without a canvas, as before", async () => {
+    const conCanvas = await visitar(marco('<canvas id="c" width="300" height="200"></canvas><script>var x=document.getElementById("c").getContext("2d"),t0=performance.now();(function f(){x.clearRect(0,0,300,200);x.fillRect((performance.now()-t0)/10%280,80,20,20);requestAnimationFrame(f);})();</script>'), [{ wait: 1 }]);
+    const sinCanvas = await visitar(marco("<p>Hola</p>"), [{ wait: 1 }]);
+    expect(conCanvas).toContain("a canvas is in view");
+    expect(conCanvas).toContain("give this wait its frames");
+    expect(conCanvas).not.toContain("nothing on the page changed while waiting");
+    expect(sinCanvas).toContain("nothing on the page changed while waiting");
+    expect(sinCanvas).not.toContain("canvas");
+  }, 90_000);
 });

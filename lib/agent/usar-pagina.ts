@@ -763,8 +763,16 @@ async function esperarPaso(page: Page, segundos: number, plazo: number, strip?: 
     const cambios = contarCambios(antes, despues, new Set());
     return [tira, ...(cambios.length === 0 ? ["no text on the page changed while waiting."] : cambios.map((c) => c.texto))];
   }
-  const cambios = contarCambios(antes, despues, new Set());
-  return cambios.length === 0 ? ["nothing on the page changed while waiting."] : cambios.map((c) => c.texto);
+  // A canvas or a video in view (16/12, a real turn on a juggling canvas): the text can't say «nothing changed», as after
+  // any other step; and `wait` is where motion is looked at, so it says how to see it.
+  const quietos = contarCambios(antes, despues, new Set());
+  if (quietos.length === 0) {
+    const lienzos = await lienzosALaVista(page);
+    if (lienzos.length > 0) {
+      return [`no text on the page changed while waiting. ${avisoDeLienzos(lienzos)} To see it move, give this wait its frames (2 to 8): one image of the moments.`];
+    }
+  }
+  return quietos.length === 0 ? ["nothing on the page changed while waiting."] : quietos.map((c) => c.texto);
 }
 
 /** One frame of a strip; bounded like the recording's, so a busy page doesn't hold the wait. */
