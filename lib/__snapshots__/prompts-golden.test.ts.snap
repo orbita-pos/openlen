@@ -720,6 +720,10 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
           "type": "BOOLEAN",
           "description": "Optional: true opens a clean tab with empty storage."
         },
+        "record": {
+          "type": "BOOLEAN",
+          "description": "Optional: true puts an animated GIF of the visit in the chat for the user, clicks and drags marked; you don't see it. Use it when the user asks to see how something works."
+        },
         "url": {
           "type": "STRING",
           "description": "Optional https:// URL of another site to visit (take its look, never its text)."
@@ -1094,7 +1098,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
   },
   {
     "name": "present",
-    "description": "Declare existing files as final deliverables for the user. Hosts may show presented files only after your turn ends, so call it once the files are final. If the user needs to review files earlier, such as before a tool call that waits for their answer, link them in your message instead. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user gets a copy of each file as it is when you call it.",
+    "description": "Declare screenshots as final deliverables for the user. This turn has no terminal computer, so the only files it can deliver are the screenshots view_page and use_page kept in this turn (their \`screenshots\`); a file written with Write, Edit or bash cannot be delivered — share the page or explain instead. Hosts may show presented files only after your turn ends, so call it once they are final.",
     "parameters": {
       "type": "OBJECT",
       "properties": {
@@ -1106,7 +1110,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
             "properties": {
               "path": {
                 "type": "STRING",
-                "description": "Path of an existing regular file in the terminal, or of a screenshot this turn kept (the \`screenshots\` of view_page and use_page). Relative paths start at /."
+                "description": "Path of a screenshot this turn kept (the \`screenshots\` of view_page and use_page)."
               },
               "description": {
                 "type": "STRING",
@@ -2607,6 +2611,10 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
           "type": "BOOLEAN",
           "description": "Optional: true opens a clean tab with empty storage."
         },
+        "record": {
+          "type": "BOOLEAN",
+          "description": "Optional: true puts an animated GIF of the visit in the chat for the user, clicks and drags marked; you don't see it. Use it when the user asks to see how something works."
+        },
         "url": {
           "type": "STRING",
           "description": "Optional https:// URL of another site to visit (take its look, never its text)."
@@ -2981,7 +2989,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
   },
   {
     "name": "present",
-    "description": "Declare existing files as final deliverables for the user. Hosts may show presented files only after your turn ends, so call it once the files are final. If the user needs to review files earlier, such as before a tool call that waits for their answer, link them in your message instead. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user gets a copy of each file as it is when you call it.",
+    "description": "Declare screenshots as final deliverables for the user. This turn has no terminal computer, so the only files it can deliver are the screenshots view_page and use_page kept in this turn (their \`screenshots\`); a file written with Write, Edit or bash cannot be delivered — share the page or explain instead. Hosts may show presented files only after your turn ends, so call it once they are final.",
     "parameters": {
       "type": "OBJECT",
       "properties": {
@@ -2993,7 +3001,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
             "properties": {
               "path": {
                 "type": "STRING",
-                "description": "Path of an existing regular file in the terminal, or of a screenshot this turn kept (the \`screenshots\` of view_page and use_page). Relative paths start at /."
+                "description": "Path of a screenshot this turn kept (the \`screenshots\` of view_page and use_page)."
               },
               "description": {
                 "type": "STRING",
@@ -4473,6 +4481,10 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
           "type": "BOOLEAN",
           "description": "Optional: true opens a clean tab with empty storage."
         },
+        "record": {
+          "type": "BOOLEAN",
+          "description": "Optional: true puts an animated GIF of the visit in the chat for the user, clicks and drags marked; you don't see it. Use it when the user asks to see how something works."
+        },
         "url": {
           "type": "STRING",
           "description": "Optional https:// URL of another site to visit (take its look, never its text)."
@@ -4847,7 +4859,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
   },
   {
     "name": "present",
-    "description": "Declare existing files as final deliverables for the user. Hosts may show presented files only after your turn ends, so call it once the files are final. If the user needs to review files earlier, such as before a tool call that waits for their answer, link them in your message instead. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user gets a copy of each file as it is when you call it.",
+    "description": "Declare screenshots as final deliverables for the user. This turn has no terminal computer, so the only files it can deliver are the screenshots view_page and use_page kept in this turn (their \`screenshots\`); a file written with Write, Edit or bash cannot be delivered — share the page or explain instead. Hosts may show presented files only after your turn ends, so call it once they are final.",
     "parameters": {
       "type": "OBJECT",
       "properties": {
@@ -4859,7 +4871,7 @@ exports[`golden de los prompts de producción > las declaraciones de herramienta
             "properties": {
               "path": {
                 "type": "STRING",
-                "description": "Path of an existing regular file in the terminal, or of a screenshot this turn kept (the \`screenshots\` of view_page and use_page). Relative paths start at /."
+                "description": "Path of a screenshot this turn kept (the \`screenshots\` of view_page and use_page)."
               },
               "description": {
                 "type": "STRING",

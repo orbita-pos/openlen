@@ -57,7 +57,7 @@ import { todosFrom } from "@/lib/agent/todo-list";
 import { SHOW_WIDGET, widgetFrom } from "@/lib/agent/visuals/widget";
 import { cleanVisualContext, VISUAL_STATES_MAX, visualStatesPayload } from "@/lib/agent/visuals/model-context";
 import { deliveredFrom } from "@/lib/agent/skills/present";
-import { screenshotsFrom } from "@/lib/agent/step-screenshots";
+import { recordingFrom, screenshotsFrom } from "@/lib/agent/step-screenshots";
 import { sourcesFrom } from "@/lib/agent/web/sources";
 import { createWidgetOffsets } from "@/lib/visuals/widget-offsets";
 import { fusionarConversacion } from "@/lib/chat/fusionar-conversacion";
@@ -1953,6 +1953,8 @@ export function useAgentChat({
                 const sources = sourcesFrom((payload as { sources?: unknown } | null)?.sources);
                 // Lo que vio Len: las capturas del paso, limpias.
                 const screenshots = screenshotsFrom((payload as { screenshots?: unknown } | null)?.screenshots);
+                // The visit's recording (`use_page record: true`), cleaned.
+                const recording = recordingFrom((payload as { recording?: unknown } | null)?.recording);
                 // The run a `subagent` call started: its card follows it (spec local 2026-11-01-subagentes-de-len).
                 const subagent = subagentRefFrom((payload as { subagent?: unknown } | null)?.subagent);
                 // LOS VISUALES: el visual de `show_widget`, limpio, en el punto
@@ -2000,6 +2002,7 @@ export function useAgentChat({
                     ...(sources ? { sources } : {}),
                     ...(subagent ? { subagent } : {}),
                     ...(screenshots ? { screenshots } : {}),
+                    ...(recording ? { recording } : {}),
                     ...(widget && textOffset !== null ? { widget, textOffset } : {}),
                     ...(typeof valores === "string" && valores.trim()
                       ? { valores: valores.slice(0, 200) }

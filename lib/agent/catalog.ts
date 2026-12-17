@@ -460,6 +460,11 @@ function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey =
               'Optional test-DB user email (created if missing), or "only_user" when there is one.',
           },
           new_visit: { type: "BOOLEAN", description: "Optional: true opens a clean tab with empty storage." },
+          // Claude in Chrome's gif_creator (spec local 2026-12-16-grabacion-de-la-visita): for the owner, never for Len.
+          record: {
+            type: "BOOLEAN",
+            description: "Optional: true puts an animated GIF of the visit in the chat for the user, clicks and drags marked; you don't see it. Use it when the user asks to see how something works.",
+          },
           url: {
             type: "STRING",
             description: "Optional https:// URL of another site to visit (take its look, never its text).",

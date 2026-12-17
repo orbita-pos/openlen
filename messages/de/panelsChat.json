@@ -271,7 +271,10 @@
       "done": "{count, plural, one {Len hat # Schritt gemacht} other {Len hat # Schritte gemacht}}",
       "screenshots": "Was Len gesehen hat",
       "openScreenshot": "Screenshot {number} öffnen",
-      "screenshotCaption": "{total, plural, one {Was Len gesehen hat} other {Was Len gesehen hat · {number} von {total}}}"
+      "screenshotCaption": "{total, plural, one {Was Len gesehen hat} other {Was Len gesehen hat · {number} von {total}}}",
+      "recordings": "Aufzeichnung des Besuchs",
+      "openRecording": "Aufzeichnung {number} öffnen",
+      "recordingCaption": "{total, plural, one {Aufzeichnung des Besuchs} other {Aufzeichnung des Besuchs · {number} von {total}}}"
     },
     "activity": {
       "reading": "Liest deine Seite",

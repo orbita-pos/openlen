@@ -557,7 +557,9 @@ export interface AgentDeps {
     releaseBinaries?: Readonly<Record<string, Uint8Array>>;
     /** `installed: true`: the installed tool's private host. */
     installedUrl?: string;
-  }): Promise<{ informe: string; images?: readonly InlineImage[]; noChange?: boolean }>;
+    /** `use_page record: true`: a GIF of the visit for the owner (Claude in Chrome's `gif_creator`). */
+    record?: boolean;
+  }): Promise<{ informe: string; images?: readonly InlineImage[]; noChange?: boolean; recording?: InlineImage }>;
   /** Loads one of this turn's maker's published artifacts for `view_page` / `use_page` with `artifact` (spec local
    *  2026-11-22-artifacts-de-len, §7). Absent → loads from Postgres + toolReleases. */
   loadLenArtifactForEyes?(scope: import("@/lib/len-artifacts/store").LenArtifactScope, slug: string): Promise<{
@@ -1567,6 +1569,10 @@ export interface ToolOutcome {
    *  IMÁGENES —él las mira, sin nadie que se las describa—. El bucle las pone
    *  en el mensaje que sigue a los resultados de la tanda. */
   images?: readonly InlineImage[];
+  /** `use_page record: true` (spec local 2026-12-16-grabacion-de-la-visita): the visit as a GIF with the clicks marked,
+   *  like Claude in Chrome's `gif_creator`. For the OWNER: the loop stores it for the step's card in the chat and
+   *  never puts it in what the model sees. */
+  recording?: InlineImage;
   /** Pieza 8 · el `deferContext` de DeepSeek: un texto que el modelo lee en su
    *  paso siguiente, detrás de los resultados de la tanda (el cierre de un
    *  encargo). Lo añade el bucle al mensaje que lleva las respuestas. */
@@ -2552,6 +2558,13 @@ async function toolUsarPagina(
   // La entrada se comprueba ANTES de abrir nada, como el ejecutor de Claude Code.
   const v = validarPasos(args.steps);
   if (!v.ok) return { response: { ok: false, error: v.error } };
+  if (args.record !== undefined && typeof args.record !== "boolean") {
+    return { response: { ok: false, error: '"record" is true or false.' } };
+  }
+  if (args.record === true && args.url !== undefined) {
+    return { response: { ok: false, error: '"record" is for this project\'s pages, not with "url".' } };
+  }
+  const record = args.record === true;
   if (args.artifact !== undefined) {
     if (args.url !== undefined) return { response: { ok: false, error: '"artifact" and "url" can\'t be used together.' } };
     if (args.sign_in_as !== undefined) {
@@ -2582,6 +2595,7 @@ async function toolUsarPagina(
         signedInAs: null,
         tab,
         ...(newVisit ? { newVisit } : {}),
+        ...(record ? { record } : {}),
         toolBridge: lenArtifact.toolBridge,
         releaseFiles: lenArtifact.releaseFiles,
         releaseBinaries: lenArtifact.releaseBinaries,
@@ -2603,6 +2617,7 @@ async function toolUsarPagina(
         ...(visto.noChange ? { no_change: true } : {}),
       },
       ...(visto.images?.length ? { images: visto.images } : {}),
+      ...(visto.recording ? { recording: visto.recording } : {}),
     };
   }
   if (args.url !== undefined) return stepsOnAnotherSite(session, deps, args, v.pasos);
@@ -2684,7 +2699,7 @@ async function toolUsarPagina(
   const ojos = await toolEyesOf(session, args);
   if ("error" in ojos) return { response: { ok: false, error: ojos.error } };
   const abrir = (nueva: boolean) =>
-    visitar(() => usarPagina({ html, pasos: v.pasos, ruta, vista, signedInAs, tab, ...(nueva ? { newVisit: true } : {}), ...ojos })).catch(() => null);
+    visitar(() => usarPagina({ html, pasos: v.pasos, ruta, vista, signedInAs, tab, ...(nueva ? { newVisit: true } : {}), ...(record ? { record } : {}), ...ojos })).catch(() => null);
   // The tab kept between visits can die with its browser; every later visit then failed the same way until
   // the model asked for `new_visit` itself (Len vs Opus, 04/12: four calls lost in one run). One retry in a
   // fresh tab first; the visit's own text then says it is a new visitor, so nothing is hidden.
@@ -2712,6 +2727,7 @@ async function toolUsarPagina(
       ...(visto.noChange && !llamadas ? { no_change: true } : {}),
     },
     ...(visto.images?.length ? { images: visto.images } : {}),
+    ...(visto.recording ? { recording: visto.recording } : {}),
   };
 }
 

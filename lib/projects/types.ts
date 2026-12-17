@@ -627,6 +627,8 @@ export interface StoredChatTurn {
     lenRequest?: { readonly filaId: string; readonly projectId: string };
     /** Lo que vio Len: las URLs de las capturas del paso (`storeStepScreenshots`), las mismas que recibió el modelo. */
     screenshots?: readonly string[];
+    /** `use_page record: true`: the visit's GIF with the clicks marked, for the owner only (never sent to the model). */
+    recording?: string;
     /** QUÉ cambió, resuelto en el servidor mientras los `data-op-id` valían.
      *  Va aquí y no en el turno porque `actions` es la ÚNICA parte del turno
      *  que se guarda como JSON — `appendChatMessage` escribe columnas

@@ -4560,6 +4560,34 @@ describe("el encargo en el bucle", () => {
     expect(events.find((e) => e.type === "action" && e.status === "done")).not.toHaveProperty("screenshots");
   });
 
+  // THE RECORDING (spec local 2026-12-16-grabacion-de-la-visita), like Claude in Chrome's gif_creator: for the owner.
+  it("🔴 use_page's recording reaches its card as a stored URL and never what the model sees", async () => {
+    const vistos: Message[][] = [];
+    const events: AgentStreamEvent[] = [];
+    const gif = { mimeType: "image/gif", dataBase64: "GIF89a" };
+    const guardadas: (readonly unknown[])[] = [];
+    const stream = scripted(
+      [{ type: "function_call", name: "use_page", args: { steps: [{ click: "Buy" }], record: true } }, done],
+      [{ type: "text_delta", text: "Done." }, done],
+    );
+    await runAgentLoop({
+      messages: [{ role: "user", content: "show me" }], tools: [],
+      openStream: (m) => { vistos.push([...m]); return stream(m); },
+      runTool: async () => ({ response: { ok: true, visit: "1. click «Buy»" }, recording: gif }),
+      storeScreenshots: async (images) => {
+        guardadas.push(images);
+        return ["https://cdn.test/uploads/p/screenshot-1.gif"];
+      },
+      emit: (e) => events.push(e),
+    });
+    expect(guardadas).toEqual([[gif]]);
+    const tarjeta = events.find((e) => e.type === "action" && e.status === "done");
+    expect(tarjeta).toMatchObject({ tool: "use_page", recording: "https://cdn.test/uploads/p/screenshot-1.gif" });
+    expect(tarjeta).not.toHaveProperty("screenshots");
+    expect(vistos[1]!.at(-1)!.images).toBeUndefined();
+    expect(JSON.stringify(vistos[1])).not.toContain("GIF89a");
+  });
+
   it("get_goal, create_goal y update_goal no gastan presupuesto de acciones", async () => {
     const r = await runAgentLoop({
       messages: [{ role: "user", content: "x" }], tools: [], maxToolCalls: 1,

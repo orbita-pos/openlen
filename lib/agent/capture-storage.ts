@@ -9,7 +9,7 @@ import type { StorageAdapter } from "@/lib/storage/types";
 
 export type CaptureKind = "design" | "screenshot";
 
-const EXTENSION: Readonly<Record<string, string>> = { "image/jpeg": "jpg", "image/webp": "webp" };
+const EXTENSION: Readonly<Record<string, string>> = { "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 
 export async function storeCaptures(
   projectId: string,

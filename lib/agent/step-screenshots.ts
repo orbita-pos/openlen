@@ -16,3 +16,12 @@ export function screenshotsFrom(v: unknown): string[] | null {
     .slice(0, MAX_STEP_SCREENSHOTS);
   return out.length ? out : null;
 }
+
+/** `use_page record: true`: the visit's GIF, stored like the screenshots (spec local 2026-12-16-grabacion-de-la-visita). */
+const STEP_RECORDING_URL =
+  /^(?:https?:\/\/[^\s"'<>\\]+|\/[^\s"'<>\\]*)?\/uploads\/[A-Za-z0-9_-]{1,64}\/screenshot-[0-9a-f]{32}\.gif$/;
+
+/** The recording a saved card may carry; anything else is dropped. */
+export function recordingFrom(v: unknown): string | null {
+  return typeof v === "string" && v.length <= 500 && STEP_RECORDING_URL.test(v) ? v : null;
+}

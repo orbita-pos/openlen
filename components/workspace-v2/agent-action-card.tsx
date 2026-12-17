@@ -118,6 +118,8 @@ export interface AgentAction {
   subagent?: SubagentRef;
   /** Lo que vio Len: las URLs de las capturas del paso (`screenshotsFrom`), que la tarjeta de pasos enseña siempre. */
   screenshots?: readonly string[];
+  /** `use_page record: true`: the visit's GIF (`recordingFrom`), for the owner. */
+  recording?: string;
   /** En qué punto del texto de Len va ese visual (`StoredChatTurn`). */
   textOffset?: number;
   /** Cuántas ediciones aplicó esta llamada. */

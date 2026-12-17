@@ -271,7 +271,10 @@
       "done": "{count, plural, one {Len deed # stap} other {Len deed # stappen}}",
       "screenshots": "Wat Len zag",
       "openScreenshot": "Screenshot {number} openen",
-      "screenshotCaption": "{total, plural, one {Wat Len zag} other {Wat Len zag · {number} van {total}}}"
+      "screenshotCaption": "{total, plural, one {Wat Len zag} other {Wat Len zag · {number} van {total}}}",
+      "recordings": "Opname van het bezoek",
+      "openRecording": "Opname {number} openen",
+      "recordingCaption": "{total, plural, one {Opname van het bezoek} other {Opname van het bezoek · {number} van {total}}}"
     },
     "activity": {
       "reading": "Leest je pagina",

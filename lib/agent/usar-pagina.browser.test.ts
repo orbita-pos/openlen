@@ -922,3 +922,24 @@ describe("use_page — un canvas a la vista", () => {
     expect(informe).not.toMatch(AVISO);
   }, 90_000);
 });
+
+describe("use_page — the recording for the owner (Claude in Chrome's gif_creator, 16/12)", () => {
+  const pagina = marco(`<p id="msg">Sin aplicar</p><button id="aplicar">Aplicar</button>
+    <script>document.getElementById("aplicar").addEventListener("click", function () { document.getElementById("msg").textContent = "Aplicado"; });</script>`);
+  const pasos: PasoDeUso[] = [{ click: "Aplicar" }, { read: "Aplicado" }, { left_click: [40, 40] }];
+
+  it("🔴 with record, a GIF with a frame per step and the clicks marked; without it, the same report and no GIF", async () => {
+    const { default: sharp } = await import("sharp");
+    const sin = await usarPagina({ html: pagina, pasos, ruta: "/index.html" });
+    const con = await usarPagina({ html: pagina, pasos, ruta: "/index.html", record: true });
+    expect(sin.recording).toBeUndefined();
+    expect(con.recording?.mimeType).toBe("image/gif");
+    const meta = await sharp(Buffer.from(con.recording!.dataBase64, "base64"), { animated: true }).metadata();
+    // Start + the click + the left_click; `read` changes nothing on screen.
+    expect(meta.pages).toBe(3);
+    expect(con.informe).toContain("a recording of this visit, 3 frames with your clicks marked, was put in the chat for the owner");
+    // What the model reads is otherwise the same, byte for byte.
+    expect(con.informe.split("\n").filter((l) => !l.includes("recording of this visit"))).toEqual(sin.informe.split("\n"));
+    expect(con.images).toBeUndefined();
+  }, 90_000);
+});

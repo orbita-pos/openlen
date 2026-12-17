@@ -199,6 +199,8 @@ export type AgentStreamEvent =
       lenRequest?: { readonly filaId: string; readonly projectId: string };
       /** What Len saw: the URLs of this step's screenshots, the same images the model got (`storeScreenshots`). */
       screenshots?: readonly string[];
+      /** `use_page record: true`: the URL of the visit's GIF, for the owner only (spec local 2026-12-16-grabacion-de-la-visita). */
+      recording?: string;
     }
   // F4 Task 4 — the ONLY SSE protocol change this task makes: `html` gains
   // `page` (the slot this document belongs to — null for home). Needed
@@ -2293,6 +2295,9 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
         // Lo que vio Len, guardado para su tarjeta. Un fallo al guardar no toca el turno.
         const screenshots =
           outcome.images?.length && args.storeScreenshots ? await args.storeScreenshots(outcome.images).catch(() => []) : [];
+        // The visit's recording, stored the same way: for the card only, never in what the model sees.
+        const recording =
+          outcome.recording && args.storeScreenshots ? ((await args.storeScreenshots([outcome.recording]).catch(() => []))[0] ?? null) : null;
         args.emit({
           type: "action",
           tool: call.name,
@@ -2331,6 +2336,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
           ...(outcome.lenRequest ? { lenRequest: outcome.lenRequest } : {}),
           // Y lo que vio: sin esto la captura sólo la ve el modelo.
           ...(screenshots.length ? { screenshots } : {}),
+          ...(recording ? { recording } : {}),
         });
         if (outcome.terminal) args.emit({ type: "terminal", ...outcome.terminal });
 

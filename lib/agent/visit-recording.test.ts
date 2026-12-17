@@ -1,0 +1,82 @@
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+
+import { frameOverlay, recordingGif, watchMouse, type RecordedFrame } from "./visit-recording";
+
+function fakeMouse() {
+  const calls: string[] = [];
+  return {
+    calls,
+    mouse: {
+      move: async (x: number, y: number) => void calls.push(`move ${x},${y}`),
+      down: async () => void calls.push("down"),
+      up: async () => void calls.push("up"),
+    },
+  };
+}
+
+describe("watchMouse", () => {
+  it("tells a click from a drag, and still drives the real mouse", async () => {
+    const { mouse, calls } = fakeMouse();
+    const w = watchMouse(mouse as never);
+    await mouse.move(100, 50);
+    await mouse.down();
+    await mouse.up();
+    await mouse.move(10, 10);
+    await mouse.down();
+    await mouse.move(200, 120);
+    await mouse.up();
+    expect(w.take()).toEqual({ clicks: [{ x: 100, y: 50 }], drags: [{ from: { x: 10, y: 10 }, to: { x: 200, y: 120 } }] });
+    expect(calls).toEqual(["move 100,50", "down", "up", "move 10,10", "down", "move 200,120", "up"]);
+    // Taken once: the next frame starts empty.
+    expect(w.take()).toEqual({ clicks: [], drags: [] });
+  });
+
+  it("stop puts the mouse back", async () => {
+    const { mouse } = fakeMouse();
+    const original = mouse.move;
+    const w = watchMouse(mouse as never);
+    expect(mouse.move).not.toBe(original);
+    w.stop();
+    expect(mouse.move).toBe(original);
+  });
+});
+
+describe("frameOverlay", () => {
+  it("draws Claude's marks: an orange circle per click, a red arrow per drag, the label and the progress bar", () => {
+    const svg = frameOverlay(
+      { label: 'click «Buy <now>»', clicks: [{ x: 100, y: 50 }], drags: [{ from: { x: 0, y: 0 }, to: { x: 40, y: 0 } }] },
+      1,
+      4,
+      { width: 640, height: 450 },
+      0.5,
+    );
+    expect(svg).toContain('<circle cx="50.0" cy="25.0" r="16"');
+    expect(svg).toContain('x2="20.0" y2="0.0" stroke="#EF4444"');
+    expect(svg).toContain("click «Buy &lt;now&gt;»");
+    expect(svg).toContain('width="320.0" height="5" fill="#F97316"');
+  });
+});
+
+describe("recordingGif", () => {
+  const frame = async (r: number, label: string): Promise<RecordedFrame> => ({
+    jpeg: await sharp({ create: { width: 1280, height: 900, channels: 3, background: { r, g: 120, b: 200 } } }).jpeg().toBuffer(),
+    label,
+    clicks: [{ x: 640, y: 450 }],
+    drags: [],
+  });
+
+  it("joins the frames into an animated GIF the size of a chat card", async () => {
+    const gif = await recordingGif([await frame(10, "start"), await frame(200, "click «Buy»")], { width: 1280, height: 900 });
+    expect(gif).not.toBeNull();
+    const meta = await sharp(gif!, { animated: true }).metadata();
+    expect(meta.format).toBe("gif");
+    expect(meta.pages).toBe(2);
+    expect(meta.width).toBe(720);
+    expect(meta.delay).toEqual([1200, 2500]);
+  });
+
+  it("one frame is no recording", async () => {
+    expect(await recordingGif([await frame(10, "start")], { width: 1280, height: 900 })).toBeNull();
+  });
+});

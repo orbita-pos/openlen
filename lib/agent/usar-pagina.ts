@@ -47,6 +47,7 @@ import { installSubresourceSsrfGuard } from "@/lib/security/render-ssrf-guard";
 import { parseKey, type BrowserTabHolder, type PasoDeUso } from "@/lib/agent/pasos-de-uso";
 
 export type { PasoDeUso } from "@/lib/agent/pasos-de-uso";
+import { recordingGif, startRecording } from "@/lib/agent/visit-recording";
 
 /** Lo que se espera tras cada acción. Sin ventana, el 100 % de las
  *  comprobaciones de algo con tiempo dentro fallaban (medido el 2026-08-23 con
@@ -859,6 +860,8 @@ const BROWSER_FACTS: Record<string, string> = {
 export interface VisitaParams {
   readonly html: string;
   readonly pasos: readonly PasoDeUso[];
+  /** A GIF of the visit for the owner, with the clicks marked, like Claude in Chrome's `gif_creator`. Never to the model. */
+  readonly record?: boolean;
   /** El fichero, para el informe (`/index.html`). */
   readonly ruta: string;
   /** El contexto con el que se hornea: la página que el dueño ve en el lienzo. */
@@ -1395,7 +1398,7 @@ async function loadVersion(tab: OpenTab, html: string, opciones: OpenTab["opcion
  * servidor de desarrollo— y se dice. Sin `tab` (y con `signedInAs`, que abre y
  * cierra su sesión del backend), cada visita abre y cierra la suya.
  */
-export async function usarPagina(p: VisitaParams, internals: VisitaInternals = {}): Promise<{ informe: string; images?: InlineImage[]; noChange?: boolean }> {
+export async function usarPagina(p: VisitaParams, internals: VisitaInternals = {}): Promise<{ informe: string; images?: InlineImage[]; noChange?: boolean; recording?: InlineImage }> {
   // AN INSTALLED TOOL (spec local 2026-11-04-herramientas-hechas-por-len, §4.8 step 6): its own host, as the person
   // sees it, with the bridge in installed mode — its own data is real; `update` is refused.
   if (p.installedUrl && p.toolBridge) {
@@ -1408,8 +1411,8 @@ export async function usarPagina(p: VisitaParams, internals: VisitaInternals = {
   if (!p.tab || p.signedInAs) {
     const tab = await openTab(internals, p.signedInAs);
     try {
-      const { informe, images, noChange } = await visitTab(tab, p, internals, { persistent: false, recovered: false });
-      return { informe, ...(images ? { images } : {}), ...(noChange ? { noChange } : {}) };
+      const { informe, images, noChange, recording } = await visitTab(tab, p, internals, { persistent: false, recovered: false });
+      return { informe, ...(images ? { images } : {}), ...(noChange ? { noChange } : {}), ...(recording ? { recording } : {}) };
     } finally {
       await closeOpenTab(tab);
     }
@@ -1423,7 +1426,7 @@ export async function usarPagina(p: VisitaParams, internals: VisitaInternals = {
   return turn;
 }
 
-async function visitInHolder(holder: BrowserTabHolder, p: VisitaParams, internals: VisitaInternals): Promise<{ informe: string; images?: InlineImage[]; noChange?: boolean }> {
+async function visitInHolder(holder: BrowserTabHolder, p: VisitaParams, internals: VisitaInternals): Promise<{ informe: string; images?: InlineImage[]; noChange?: boolean; recording?: InlineImage }> {
   if (holder.timer) clearTimeout(holder.timer);
   holder.timer = null;
   let tab = holder.current as OpenTab | null;
@@ -1447,7 +1450,7 @@ async function visitInHolder(holder: BrowserTabHolder, p: VisitaParams, internal
       holder.current = null;
       await closeOpenTab(tab);
     }
-    return { informe: r.informe, ...(r.images ? { images: r.images } : {}), ...(r.noChange ? { noChange: r.noChange } : {}) };
+    return { informe: r.informe, ...(r.images ? { images: r.images } : {}), ...(r.noChange ? { noChange: r.noChange } : {}), ...(r.recording ? { recording: r.recording } : {}) };
   } catch (e) {
     // No se pudo abrir o cargar: la pestaña no queda a medias para la siguiente.
     holder.current = null;
@@ -1625,7 +1628,7 @@ async function visitTab(
   p: VisitaParams,
   internals: VisitaInternals,
   o: { readonly persistent: boolean; readonly recovered: boolean; readonly closedIdle?: boolean },
-): Promise<{ informe: string; images?: InlineImage[]; stuck: boolean; noChange?: boolean }> {
+): Promise<{ informe: string; images?: InlineImage[]; stuck: boolean; noChange?: boolean; recording?: InlineImage }> {
   // A TOOL (spec local 2026-11-04-herramientas-hechas-por-len, §4.4; or an agent's tool, §5): `window.openlen` first in
   // its <head>, served by the platform under /openlen/, and answered in Node — never writing real data.
   const lenArtifact = p.toolBridge?.mode === "lenArtifact";
@@ -1738,13 +1741,21 @@ async function visitTab(
   let hechos = 0;
   let interactiveSteps = 0;
   let anyObservedChange = false;
+  // THE RECORDING (spec local 2026-12-16-grabacion-de-la-visita): a frame now and one after each step that can change
+  // the screen, taken when the next step starts (or the visit ends), with what the mouse did in it.
+  const rec = p.record ? startRecording(page) : null;
+  let frameDue: string | null = null;
+  if (rec) await rec.frame(`Start: ${p.ruta}`);
   for (const [i, paso] of p.pasos.entries()) {
+    if (rec && frameDue !== null) await rec.frame(frameDue);
+    frameDue = null;
     const encabezado = `${i + 1}. ${describirPaso(paso)}`;
     hechos = i + 1;
     if (Date.now() > plazo) {
       lineas.push(`${encabezado} → not done: the visit went over ${Math.round(plazoMs / 1000)} s and was cut here.`);
       break;
     }
+    if (!("read" in paso) && !("zoom" in paso)) frameDue = encabezado;
     if ("read" in paso) {
       lineas.push(`${encabezado} → ${await leerPaso(page, paso.read)}`);
       continue;
@@ -1867,6 +1878,18 @@ async function visitTab(
     lineas.push(`${encabezado} → ${accion.hecho}`);
     for (const c of [...cambios.map((x) => x.texto), ...detalle]) lineas.push(`   · ${c}`);
   }
+  let recording: InlineImage | undefined;
+  if (rec) {
+    if (frameDue !== null && !stuck) await rec.frame(frameDue);
+    rec.stop();
+    const gif = await recordingGif(rec.frames, viewport);
+    if (gif) recording = { mimeType: "image/gif", dataBase64: gif.toString("base64") };
+    notas.add(
+      gif
+        ? `(note: a recording of this visit, ${rec.frames.length} frames with your clicks marked, was put in the chat for the owner. You don't see it.)`
+        : "(note: the recording of this visit couldn't be made this time.)",
+    );
+  }
   if (hechos < p.pasos.length) {
     const faltan = p.pasos.slice(hechos).map((_, k) => String(hechos + k + 1));
     lineas.push(`${faltan.length === 1 ? "Step" : "Steps"} ${faltan.join(", ")} ${faltan.length === 1 ? "wasn't" : "weren't"} done.`);
@@ -1890,5 +1913,5 @@ async function visitTab(
   );
   lineas.push(...notas);
   const noChange = interactiveSteps > 0 && !anyObservedChange;
-  return { informe: lineas.join("\n"), ...(images.length > 0 ? { images } : {}), stuck, ...(noChange ? { noChange } : {}) };
+  return { informe: lineas.join("\n"), ...(images.length > 0 ? { images } : {}), stuck, ...(noChange ? { noChange } : {}), ...(recording ? { recording } : {}) };
 }

@@ -11,7 +11,7 @@ import { MAX_PHOTOS_PER_MESSAGE } from "@/lib/projects/chat-photos";
 import { todosFrom } from "@/lib/agent/todo-list";
 import { deliveredFrom } from "@/lib/agent/skills/present";
 import { subagentRefFrom } from "@/lib/agent/subagents/card";
-import { screenshotsFrom } from "@/lib/agent/step-screenshots";
+import { recordingFrom, screenshotsFrom } from "@/lib/agent/step-screenshots";
 import { sourcesFrom } from "@/lib/agent/web/sources";
 import { placesMapFrom } from "@/lib/places/card";
 import { widgetFrom } from "@/lib/agent/visuals/widget";
@@ -180,6 +180,11 @@ const ActionSchema = z.object({
   screenshots: z
     .unknown()
     .transform((v) => screenshotsFrom(v) ?? undefined)
+    .optional(),
+  /** `use_page record: true`: the visit's GIF for the owner. Cleaned (`recordingFrom`). */
+  recording: z
+    .unknown()
+    .transform((v) => recordingFrom(v) ?? undefined)
     .optional(),
   /** The pages `web_search` or `web_fetch` looked at: cleaned, like the others. */
   sources: z.unknown().transform(sourcesFrom).optional(),

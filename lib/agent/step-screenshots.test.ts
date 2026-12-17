@@ -31,3 +31,14 @@ describe("screenshotsFrom", () => {
     expect(screenshotsFrom("https://uploads.openlen.com/uploads/p1/screenshot-0.jpg")).toBeNull();
   });
 });
+
+describe("recordingFrom", () => {
+  it("keeps our stored GIF and drops anything else", async () => {
+    const { recordingFrom } = await import("./step-screenshots");
+    const gif = `https://uploads.openlen.com/uploads/p1/screenshot-${"a".repeat(32)}.gif`;
+    expect(recordingFrom(gif)).toBe(gif);
+    expect(recordingFrom(gif.replace(".gif", ".jpg"))).toBeNull();
+    expect(recordingFrom("https://evil.test/x.gif")).toBeNull();
+    expect(recordingFrom([gif])).toBeNull();
+  });
+});

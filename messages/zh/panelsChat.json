@@ -271,7 +271,10 @@
       "done": "{count, plural, other {Len 完成了 # 个步骤}}",
       "screenshots": "Len 看到的画面",
       "openScreenshot": "打开截图 {number}",
-      "screenshotCaption": "{total, plural, =1 {Len 看到的画面} other {Len 看到的画面 · {number}/{total}}}"
+      "screenshotCaption": "{total, plural, =1 {Len 看到的画面} other {Len 看到的画面 · {number}/{total}}}",
+      "recordings": "访问录屏",
+      "openRecording": "打开录屏 {number}",
+      "recordingCaption": "{total, plural, one {访问录屏} other {访问录屏 · 第 {number} 个，共 {total} 个}}"
     },
     "activity": {
       "reading": "正在阅读你的页面",

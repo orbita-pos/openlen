@@ -202,6 +202,7 @@ export function StepsCard({
         </div>
       </div>
       <StepScreenshots urls={steps.flatMap((a) => a.screenshots ?? [])} {...(speakerName ? { speakerName } : {})} />
+      <StepRecordings urls={steps.flatMap((a) => (a.recording ? [a.recording] : []))} />
     </div>
   );
 }
@@ -246,6 +247,48 @@ function StepScreenshots({ urls, speakerName }: { urls: readonly string[]; speak
             draggable={false}
             className="block h-[72px] w-auto max-w-[160px] object-cover object-top transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
+        </button>
+      ))}
+      {open !== null && (
+        <Lightbox
+          photos={photos}
+          index={open}
+          onIndex={setOpen}
+          withCredit={false}
+          onClose={() => {
+            setOpen(null);
+            queueMicrotask(() => opener.current?.focus());
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** THE RECORDING OF A VISIT (`use_page record: true`, spec local 2026-12-16-grabacion-de-la-visita): the GIF with
+ *  the clicks marked that Claude in Chrome's `gif_creator` makes for the person. Shown playing, outside the fold:
+ *  it is made for the owner to watch (Len never sees it); a click opens it large. */
+function StepRecordings({ urls }: { urls: readonly string[] }) {
+  const t = useTranslations("panelsChat");
+  const [open, setOpen] = useState<number | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  if (urls.length === 0) return null;
+  const photos: GalleryPhoto[] = urls.map((url, i) => ({ url, alt: t("newChat.steps.recordingCaption", { number: i + 1, total: urls.length }) }));
+  return (
+    <div data-step-recordings="" role="group" aria-label={t("newChat.steps.recordings")} className="mt-1.5 flex flex-wrap gap-2">
+      {photos.map((p, i) => (
+        <button
+          key={`${p.url}-${i}`}
+          type="button"
+          aria-label={t("newChat.steps.openRecording", { number: i + 1 })}
+          onClick={(e) => {
+            opener.current = e.currentTarget;
+            setOpen(i);
+          }}
+          className="overflow-hidden rounded-[12px] bg-app ring-1 ring-[color:var(--nc-line)]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={p.url} alt={p.alt} loading="lazy" decoding="async" draggable={false} className="block h-auto w-full max-w-[360px]" />
         </button>
       ))}
       {open !== null && (
