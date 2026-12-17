@@ -1023,10 +1023,10 @@ describe("use_page", () => {
     const { deps } = makeDeps();
     const visitas: Record<string, unknown>[] = [];
     const out = await runAgentTool(makeSession(), conNavegador(deps, visitas), "use_page", {
-      steps: [{ click: "Agregar", read: "Total" }],
+      steps: [{ click: "Agregar", reload: true }],
     });
     assert.equal(out.response.ok, false);
-    assert.match(String(out.response.error), /each step does ONE thing/);
+    assert.match(String(out.response.error), /does at most ONE thing to the page/);
     assert.equal(visitas.length, 0);
   });
 

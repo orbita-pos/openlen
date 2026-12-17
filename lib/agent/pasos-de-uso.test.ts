@@ -37,9 +37,28 @@ describe("validarPasos", () => {
     expect(error(Array.from({ length: MAX_PASOS + 1 }, () => ({ read: "x" })))).toContain("Split it into two visits");
   });
 
-  it("un paso hace UNA cosa, y lo dice por su número", () => {
-    expect(error([{ read: "Total" }, { click: "A", read: "B" }])).toContain("Step 2 carries `click` and `read`");
+  it("un paso hace a lo sumo UNA cosa a la página, y lo dice por su número", () => {
+    expect(error([{ read: "Total" }, { click: "A", reload: true }])).toContain("Step 2 carries `click` and `reload`");
     expect(error([{}])).toContain("doesn't say what to do");
+  });
+
+  it("🔴 una acción con una espera y lo que mira se parte en pasos: la acción, la espera y lo que mira, en su orden (producción, 17/12)", () => {
+    const r = validarPasos([
+      { wait: 1.2, screenshot: "screen" },
+      { eval: "location.hash", click: "La escuela", within: "nav", wait: 1.2, screenshot: "screen" },
+    ]);
+    expect(r).toEqual({
+      ok: true,
+      pasos: [
+        { wait: 1.2 }, { screenshot: "screen" },
+        { click: "La escuela", within: "nav" }, { wait: 1.2 }, { eval: "location.hash" }, { screenshot: "screen" },
+      ],
+    });
+  });
+
+  it("un error de un paso partido lleva el número con que se escribió", () => {
+    expect(error([{ read: "Total" }, { click: "A", wait: 99 }])).toContain("Step 2: `wait` is seconds");
+    expect(error([{ read: "Total" }, { click: "A", wait: 1, coordinate: [1, 2] }])).toContain("Step 2: `coordinate` only goes with");
   });
 
   it("un parámetro inesperado se nombra (como Claude Code)", () => {

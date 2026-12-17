@@ -118,19 +118,53 @@ export function parseKey(text: string): { readonly ok: true; readonly combos: st
 const coordenadas = (v: unknown, n: 2 | 4): number[] | null =>
   Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0) ? (v as number[]) : null;
 
+/** What the page DOES (at most one per step); `wait` and what only looks come after it. */
+const ACTING = new Set<string>(["click", "type", "choose", "reload", "key", "left_click", "hover", "left_click_drag"]);
+/** The keys that go with each verb. */
+const WITH: Record<string, readonly string[]> = { click: ["within"], choose: ["within"], type: ["into"], key: ["repeat"], left_click_drag: ["coordinate"], wait: ["frames"] };
+
+/**
+ * A step that carries one action and also a `wait` or something that only looks (read, eval, screenshot, zoom) is
+ * run as several steps: the action, then the wait, then the looks in the order they were written. Seen in production
+ * on 17/12: Len wrote {"wait":1.2,"screenshot":"screen"} after each click, was told to split it, and the second try
+ * packed an eval in too — two calls lost before the visit ran. Two actions in one step stay refused: there the order
+ * changes what happens, and nothing tells it.
+ */
+function splitSteps(bruto: unknown[]): { readonly step: unknown; readonly written: number }[] {
+  return bruto.flatMap((p, written) => {
+    if (!p || typeof p !== "object" || Array.isArray(p)) return [{ step: p, written }];
+    const o = p as Record<string, unknown>;
+    const verbs = Object.keys(o).filter((k) => (VERBOS as readonly string[]).includes(k) && o[k] !== undefined);
+    if (verbs.length < 2 || verbs.filter((v) => ACTING.has(v)).length > 1 || Object.keys(o).some((k) => !CLAVES.has(k))) return [{ step: p, written }];
+    const ordered = [...verbs.filter((v) => ACTING.has(v)), ...verbs.filter((v) => v === "wait"), ...verbs.filter((v) => !ACTING.has(v) && v !== "wait")];
+    const claimed = new Set(ordered.flatMap((v) => [v, ...(WITH[v] ?? [])]));
+    // A modifier without its verb (`within` with a wait) stays on the first step, so its error names it as before.
+    const loose = Object.keys(o).filter((k) => !claimed.has(k));
+    return ordered.map((v, i) => {
+      const step: Record<string, unknown> = { [v]: o[v] };
+      for (const k of WITH[v] ?? []) if (o[k] !== undefined) step[k] = o[k];
+      if (i === 0) for (const k of loose) step[k] = o[k];
+      return { step, written };
+    });
+  });
+}
+
 /**
  * La entrada, comprobada ANTES de abrir nada — el orden del ejecutor de Claude
  * Code: forma, esquema y validación, y sólo entonces se ejecuta. Una llamada que
  * no valida no corre ni un paso.
  */
 export function validarPasos(
-  bruto: unknown,
+  entrada: unknown,
 ): { readonly ok: true; readonly pasos: PasoDeUso[] } | { readonly ok: false; readonly error: string } {
-  if (!Array.isArray(bruto) || bruto.length === 0) {
+  if (!Array.isArray(entrada) || entrada.length === 0) {
     return { ok: false, error: '"steps" has to be a list with at least one step, e.g. [{"click":"Add"},{"read":"Total"}].' };
   }
+  const split = splitSteps(entrada);
+  // Errors name the step as it was written, not as it was split.
+  const bruto = split.map((x) => x.step);
   if (bruto.length > MAX_PASOS) {
-    return { ok: false, error: `A visit carries at most ${MAX_PASOS} steps and this one brings ${bruto.length}. Split it into two visits.` };
+    return { ok: false, error: `A visit carries at most ${MAX_PASOS} steps and this one brings ${bruto.length}${bruto.length > entrada.length ? ` once each step does one thing` : ""}. Split it into two visits.` };
   }
   const screenshots = bruto.filter(
     (p) => p && typeof p === "object" && ((p as Record<string, unknown>).screenshot !== undefined || (p as Record<string, unknown>).zoom !== undefined || (p as Record<string, unknown>).frames !== undefined),
@@ -140,7 +174,7 @@ export function validarPasos(
   }
   const pasos: PasoDeUso[] = [];
   for (const [i, p] of bruto.entries()) {
-    const n = i + 1;
+    const n = split[i]!.written + 1;
     if (!p || typeof p !== "object" || Array.isArray(p)) {
       return {
         ok: false,
@@ -162,7 +196,7 @@ export function validarPasos(
         error:
           verbos.length === 0
             ? `Step ${n} doesn't say what to do: it carries one of click, type, choose, reload, read, screenshot, eval, key, wait, left_click, hover, left_click_drag or zoom.`
-            : `Step ${n} carries ${verbos.map((v) => `\`${v}\``).join(" and ")}: each step does ONE thing. Split it into several steps.`,
+            : `Step ${n} carries ${verbos.map((v) => `\`${v}\``).join(" and ")}: a step does at most ONE thing to the page (a wait or a look can go with it). Split it into several steps.`,
       };
     }
     const verbo = verbos[0]!;
