@@ -48,6 +48,7 @@ import { parseKey, type BrowserTabHolder, type PasoDeUso } from "@/lib/agent/pas
 
 export type { PasoDeUso } from "@/lib/agent/pasos-de-uso";
 import { recordingGif, startRecording } from "@/lib/agent/visit-recording";
+import { frameStrip, type StripFrame } from "@/lib/agent/frame-strip";
 
 /** Lo que se espera tras cada acción. Sin ventana, el 100 % de las
  *  comprobaciones de algo con tiempo dentro fallaban (medido el 2026-08-23 con
@@ -721,7 +722,7 @@ function describirPaso(p: PasoDeUso): string {
   if ("screenshot" in p) return isScreen(p.screenshot) ? "screenshot of the screen" : `screenshot of ${q(p.screenshot)}`;
   if ("eval" in p) return "eval";
   if ("key" in p) return `key ${q(p.key)}${p.repeat && p.repeat > 1 ? ` ×${p.repeat}` : ""}`;
-  if ("wait" in p) return `wait ${p.wait} s`;
+  if ("wait" in p) return p.frames ? `wait ${p.wait} s, ${p.frames} frames` : `wait ${p.wait} s`;
   if ("left_click" in p) return `left_click (${p.left_click[0]}, ${p.left_click[1]})`;
   if ("hover" in p) return `hover (${p.hover[0]}, ${p.hover[1]})`;
   if ("left_click_drag" in p) return `left_click_drag (${p.left_click_drag[0]}, ${p.left_click_drag[1]}) → (${p.coordinate[0]}, ${p.coordinate[1]})`;
@@ -753,12 +754,49 @@ async function takeZoom(page: Page, z: readonly [number, number, number, number]
  * anterior, y apuntarlo hacía que el mismo efecto, la vez siguiente, no contara (revisión del 05/11).
  * Nunca más allá del plazo.
  */
-async function esperarPaso(page: Page, segundos: number, plazo: number): Promise<string[]> {
+async function esperarPaso(page: Page, segundos: number, plazo: number, strip?: { readonly frames: number; readonly images: InlineImage[] }): Promise<string[]> {
   const antes = await foto(page);
-  await dormir(Math.max(0, Math.min(segundos * 1000, plazo - Date.now())));
+  const ms = Math.max(0, Math.min(segundos * 1000, plazo - Date.now()));
+  const tira = strip ? await framesWhileWaiting(page, ms, strip.frames, strip.images) : (await dormir(ms), null);
   const despues = await foto(page);
+  if (tira) {
+    const cambios = contarCambios(antes, despues, new Set());
+    return [tira, ...(cambios.length === 0 ? ["no text on the page changed while waiting."] : cambios.map((c) => c.texto))];
+  }
   const cambios = contarCambios(antes, despues, new Set());
   return cambios.length === 0 ? ["nothing on the page changed while waiting."] : cambios.map((c) => c.texto);
+}
+
+/** One frame of a strip; bounded like the recording's, so a busy page doesn't hold the wait. */
+async function stripFrame(page: Page): Promise<Buffer | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const shot = await Promise.race([
+    page.screenshot({ type: "jpeg", quality: 70 }).catch(() => null),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 3_000);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  return shot ? Buffer.from(shot as Uint8Array) : null;
+}
+
+/** `wait` + `frames` (spec local 2026-12-16-tira-de-fotogramas-en-use-page): N screenshots spread over the wait, the first
+ *  at its start and the last at its end, joined in one grid for the model. Real time, measured: never the asked spacing. */
+async function framesWhileWaiting(page: Page, ms: number, n: number, images: InlineImage[]): Promise<string> {
+  const start = Date.now();
+  const frames: StripFrame[] = [];
+  for (let i = 0; i < n; i++) {
+    const due = start + (ms * i) / (n - 1);
+    if (Date.now() < due) await dormir(due - Date.now());
+    const jpeg = await stripFrame(page);
+    if (jpeg) frames.push({ jpeg, ms: Date.now() - start });
+  }
+  if (Date.now() < start + ms) await dormir(start + ms - Date.now());
+  if (frames.length < 2) return "the frames couldn't be taken this time.";
+  const sheet = await frameStrip(frames, page.viewport() ?? { width: 1280, height: 900 }).catch(() => null);
+  if (!sheet) return "the frames couldn't be taken this time.";
+  images.push({ mimeType: "image/jpeg", dataBase64: sheet.toString("base64") });
+  const missing = n - frames.length;
+  return `${frames.length} frames over ${Math.round((Date.now() - start) / 100) / 10} s, attached below as image ${images.length}: a grid read left to right, top to bottom, each cell labelled with its number and the ms since the wait began${missing ? ` (${missing} couldn't be taken)` : ""}.`;
 }
 
 const isScreen = (target: string) => target.trim().toLowerCase() === "screen";
@@ -1552,7 +1590,7 @@ export async function visitAnotherSite(
       }
       if ("wait" in paso) {
         lineas.push(`${encabezado} → I waited ${paso.wait} s.`);
-        for (const c of await esperarPaso(page, paso.wait, plazo)) lineas.push(`   · ${c}`);
+        for (const c of await esperarPaso(page, paso.wait, plazo, paso.frames ? { frames: paso.frames, images } : undefined)) lineas.push(`   · ${c}`);
         continue;
       }
       const before = page.url();
@@ -1779,7 +1817,7 @@ async function visitTab(
     }
     if ("wait" in paso) {
       lineas.push(`${encabezado} → I waited ${paso.wait} s.`);
-      for (const c of await esperarPaso(page, paso.wait, plazo)) lineas.push(`   · ${c}`);
+      for (const c of await esperarPaso(page, paso.wait, plazo, paso.frames ? { frames: paso.frames, images } : undefined)) lineas.push(`   · ${c}`);
       continue;
     }
     interactiveSteps += 1;

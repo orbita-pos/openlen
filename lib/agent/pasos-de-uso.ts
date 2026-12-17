@@ -21,7 +21,8 @@ export type PasoDeUso =
   // la herramienta `computer` de su navegador, con sus nombres. Coordenadas = píxeles CSS de la
   // pestaña, los de una captura de la pantalla. `key` PULSA (como el suyo), no mantiene.
   | { readonly key: string; readonly repeat?: number }
-  | { readonly wait: number }
+  // `frames` (spec local 2026-12-16-tira-de-fotogramas-en-use-page): N screenshots spread over the wait, as ONE image.
+  | { readonly wait: number; readonly frames?: number }
   | { readonly left_click: readonly [number, number] }
   | { readonly hover: readonly [number, number] }
   | { readonly left_click_drag: readonly [number, number]; readonly coordinate: readonly [number, number] }
@@ -42,13 +43,16 @@ export const MAX_EVAL_CHARS = 4_000;
 // `pulsa`, `escribe` + `en`, `elige`, `recarga`, `lee` y `dentro_de`
 // (lo guardado se traduce al leer, `tool-renames.ts`).
 const VERBOS = ["click", "type", "choose", "reload", "read", "screenshot", "eval", "key", "wait", "left_click", "hover", "left_click_drag", "zoom"] as const;
-const CLAVES = new Set<string>([...VERBOS, "into", "within", "repeat", "coordinate"]);
+const CLAVES = new Set<string>([...VERBOS, "into", "within", "repeat", "coordinate", "frames"]);
+/** `wait` + `frames`: from 2 to 8 screenshots in one grid (the box's `contact_sheet.py`, for every plan). */
+export const MIN_FRAMES = 2;
+export const MAX_FRAMES = 8;
 /** El `wait` de Claude Code: «Maximum 10 seconds». */
 export const MAX_WAIT_S = 10;
 /** El `repeat` de Claude Code: de 1 a 100. */
 const MAX_REPEAT = 100;
 const LISTA_DE_PASOS =
-  '{"click": "…"}, {"type": "…", "into": "…"}, {"choose": "…"}, {"reload": true}, {"read": "…"}, {"screenshot": "screen"}, {"eval": "…"}, {"key": "Enter"}, {"wait": 2}, {"left_click": [x, y]}, {"hover": [x, y]}, {"left_click_drag": [x, y], "coordinate": [x, y]} or {"zoom": [x0, y0, x1, y1]}';
+  '{"click": "…"}, {"type": "…", "into": "…"}, {"choose": "…"}, {"reload": true}, {"read": "…"}, {"screenshot": "screen"}, {"eval": "…"}, {"key": "Enter"}, {"wait": 2} (+ "frames": 6 for a strip), {"left_click": [x, y]}, {"hover": [x, y]}, {"left_click_drag": [x, y], "coordinate": [x, y]} or {"zoom": [x0, y0, x1, y1]}';
 
 const MODIFICADORES: Record<string, string> = { ctrl: "Control", control: "Control", shift: "Shift", alt: "Alt", option: "Alt", cmd: "Meta", command: "Meta", meta: "Meta", win: "Meta", super: "Meta" };
 const TECLAS: Record<string, string> = {
@@ -129,10 +133,10 @@ export function validarPasos(
     return { ok: false, error: `A visit carries at most ${MAX_PASOS} steps and this one brings ${bruto.length}. Split it into two visits.` };
   }
   const screenshots = bruto.filter(
-    (p) => p && typeof p === "object" && ((p as Record<string, unknown>).screenshot !== undefined || (p as Record<string, unknown>).zoom !== undefined),
+    (p) => p && typeof p === "object" && ((p as Record<string, unknown>).screenshot !== undefined || (p as Record<string, unknown>).zoom !== undefined || (p as Record<string, unknown>).frames !== undefined),
   ).length;
   if (screenshots > MAX_SCREENSHOTS_PER_VISIT) {
-    return { ok: false, error: `A visit takes at most ${MAX_SCREENSHOTS_PER_VISIT} screenshots and this one asks for ${screenshots}. Keep the ones that show what you need to see.` };
+    return { ok: false, error: `A visit takes at most ${MAX_SCREENSHOTS_PER_VISIT} screenshots (a strip of frames counts as one) and this one asks for ${screenshots}. Keep the ones that show what you need to see.` };
   }
   const pasos: PasoDeUso[] = [];
   for (const [i, p] of bruto.entries()) {
@@ -148,7 +152,7 @@ export function validarPasos(
     if (extra) {
       return {
         ok: false,
-        error: `Step ${n} brings an unexpected parameter \`${extra}\`. The ones there are: click, type + into, choose, reload, read, screenshot, eval, key (+ repeat), wait, left_click, hover, left_click_drag + coordinate, zoom, and within with click or choose.`,
+        error: `Step ${n} brings an unexpected parameter \`${extra}\`. The ones there are: click, type + into, choose, reload, read, screenshot, eval, key (+ repeat), wait (+ frames), left_click, hover, left_click_drag + coordinate, zoom, and within with click or choose.`,
       };
     }
     const verbos = VERBOS.filter((v) => o[v] !== undefined);
@@ -165,6 +169,7 @@ export function validarPasos(
     if (o.coordinate !== undefined && verbo !== "left_click_drag") {
       return { ok: false, error: `Step ${n}: \`coordinate\` only goes with \`left_click_drag\` (where the drag ends).` };
     }
+    if (o.frames !== undefined && verbo !== "wait") return { ok: false, error: `Step ${n}: \`frames\` only goes with \`wait\` (how many screenshots to take while waiting).` };
     if (o.repeat !== undefined && verbo !== "key") return { ok: false, error: `Step ${n}: \`repeat\` only goes with \`key\` (how many times to press it).` };
     const enPixeles = "pixels of the tab, as in a screenshot of the screen (1280×900 on a desktop)";
     if (verbo === "key") {
@@ -179,6 +184,13 @@ export function validarPasos(
     if (verbo === "wait") {
       if (typeof o.wait !== "number" || !Number.isFinite(o.wait) || o.wait <= 0 || o.wait > MAX_WAIT_S) {
         return { ok: false, error: `Step ${n}: \`wait\` is seconds, more than 0 and up to ${MAX_WAIT_S}.` };
+      }
+      if (o.frames !== undefined) {
+        if (typeof o.frames !== "number" || !Number.isInteger(o.frames) || o.frames < MIN_FRAMES || o.frames > MAX_FRAMES) {
+          return { ok: false, error: `Step ${n}: \`frames\` is how many screenshots to take while waiting, from ${MIN_FRAMES} to ${MAX_FRAMES}.` };
+        }
+        pasos.push({ wait: o.wait, frames: o.frames });
+        continue;
       }
       pasos.push({ wait: o.wait });
       continue;

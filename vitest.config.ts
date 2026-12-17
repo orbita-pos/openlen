@@ -467,6 +467,8 @@ export default defineConfig({
       "lib/agent/usar-pagina.browser.test.ts",
       // The recording of a visit, like Claude in Chrome's gif_creator (16/12). LISTA BLANCA.
       "lib/agent/visit-recording.test.ts",
+      // The frame strip of use_page (wait + frames, 16/12). LISTA BLANCA.
+      "lib/agent/frame-strip.test.ts",
       // A PDF's pages drawn by pdf.js in the eyes' Chromium (26/10).
       "lib/agent/pdf-pages.browser.test.ts",
       "lib/agent/attachment-bytes.test.ts",

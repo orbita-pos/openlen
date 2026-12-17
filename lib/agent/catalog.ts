@@ -432,6 +432,11 @@ function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey =
                   type: "NUMBER",
                   description: "Seconds to let the live page run (up to 10); reports autonomous changes.",
                 },
+                // The box's contact_sheet.py, in use_page (spec local 2026-12-16-tira-de-fotogramas-en-use-page).
+                frames: {
+                  type: "NUMBER",
+                  description: "With wait: 2 to 8 screenshots spread over the wait, returned as one labelled grid image (counts as one screenshot).",
+                },
                 left_click: {
                   type: "ARRAY",
                   items: { type: "NUMBER" },

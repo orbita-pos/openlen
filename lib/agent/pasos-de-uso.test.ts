@@ -150,3 +150,16 @@ describe("validarPasos — los pasos de Claude Code", () => {
     );
   });
 });
+
+describe("wait + frames (spec local 2026-12-16-tira-de-fotogramas-en-use-page)", () => {
+  it("takes 2 to 8 frames, only with wait, and a strip counts as one screenshot", async () => {
+    const { validarPasos } = await import("./pasos-de-uso");
+    expect(validarPasos([{ wait: 2, frames: 6 }])).toEqual({ ok: true, pasos: [{ wait: 2, frames: 6 }] });
+    expect(validarPasos([{ wait: 2, frames: 1 }]).ok).toBe(false);
+    expect(validarPasos([{ wait: 2, frames: 9 }]).ok).toBe(false);
+    expect(validarPasos([{ wait: 2, frames: 2.5 }]).ok).toBe(false);
+    expect(validarPasos([{ key: "Enter", frames: 4 }])).toMatchObject({ ok: false, error: expect.stringContaining("`frames` only goes with `wait`") });
+    expect(validarPasos([{ wait: 1, frames: 4 }, { screenshot: "screen" }, { screenshot: "screen" }]).ok).toBe(true);
+    expect(validarPasos([{ wait: 1, frames: 4 }, { screenshot: "screen" }, { screenshot: "screen" }, { zoom: [0, 0, 10, 10] }]).ok).toBe(false);
+  });
+});

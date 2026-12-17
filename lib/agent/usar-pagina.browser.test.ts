@@ -943,3 +943,37 @@ describe("use_page — the recording for the owner (Claude in Chrome's gif_creat
     expect(con.images).toBeUndefined();
   }, 90_000);
 });
+
+describe("use_page — the frame strip (wait + frames, 16/12)", () => {
+  const caja = (seMueve: boolean) =>
+    marco(`<div id="c" style="position:absolute;left:0;top:200px;width:120px;height:120px;background:#e11d48"></div>
+    <script>${seMueve ? "var t0 = performance.now(); (function f(){ document.getElementById('c').style.left = ((performance.now() - t0) / 3) + 'px'; requestAnimationFrame(f); })();" : ""}</script>`);
+
+  it("🔴 one image whose frames differ when the page moves, and match when it is still", async () => {
+    const { default: sharp } = await import("sharp");
+    const pasos: PasoDeUso[] = [{ wait: 2, frames: 4 }];
+    const mueve = await usarPagina({ html: caja(true), pasos, ruta: "/index.html" });
+    const quieta = await usarPagina({ html: caja(false), pasos, ruta: "/index.html" });
+    for (const r of [mueve, quieta]) {
+      expect(r.images).toHaveLength(1);
+      expect(r.informe).toMatch(/4 frames over \d+(\.\d)? s, attached below as image 1/);
+    }
+    // Where the red box is in the first and last cells (2 × 2 grid, label strip on top of each cell).
+    const redX = async (img: string, cell: number) => {
+      const { data, info } = await sharp(Buffer.from(img, "base64")).raw().toBuffer({ resolveWithObject: true });
+      const cellW = Math.floor((1708 - 4) / 2) > 1280 ? 1280 : Math.floor((1708 - 4) / 2);
+      const cellH = Math.round((900 * cellW) / 1280);
+      const x0 = (cell % 2) * (cellW + 4);
+      const y = Math.floor(cell / 2) * (cellH + 26 + 4) + 26 + Math.round((260 * cellW) / 1280);
+      for (let x = x0; x < x0 + cellW; x++) {
+        const i = (y * info.width + x) * info.channels;
+        if (data[i]! > 180 && data[i + 1]! < 90 && data[i + 2]! < 120) return x - x0;
+      }
+      return -1;
+    };
+    const [m0, m3] = [await redX(mueve.images![0]!.dataBase64, 0), await redX(mueve.images![0]!.dataBase64, 3)];
+    const [q0, q3] = [await redX(quieta.images![0]!.dataBase64, 0), await redX(quieta.images![0]!.dataBase64, 3)];
+    expect(m3 - m0).toBeGreaterThan(100);
+    expect(Math.abs(q3 - q0)).toBeLessThan(3);
+  }, 90_000);
+});
