@@ -137,7 +137,8 @@ const mocks = vi.hoisted(() => {
   cargarFicherosDeLaTerminal: vi.fn(async (): Promise<Record<string, string>> => ({})),
   // LA CARPETA (pieza 9 de Len 2.5): los ficheros del proyecto que los ojos
   // cargan. Por defecto `undefined` (sin carpeta), como un proyecto de hoy.
-  projectFiles: vi.fn(),
+  // A project with no folder files by default: the route awaits it on every turn of the unified project (`.catch` on its promise).
+  projectFiles: vi.fn(async () => ({})),
   // N42: el cobro que la ruta le pasa a `realDeps` — el que usan las
   // herramientas que cobran aparte del modelo (búsquedas, editar una imagen).
   cobroDeLasHerramientas: undefined as undefined | ((userId: string, centicreditos: number, use: LedgerUse) => Promise<unknown>),
@@ -3167,6 +3168,23 @@ describe("POST /api/agent — H4: el historial sale de la base, no del navegador
       expect(guardada.transcript?.sentText).toMatch(/<skill_content name="office-docx">/);
       // As state, like Claude Code: the row records that this turn loaded it.
       expect(guardada.transcript?.skillsLoaded).toEqual(["office-docx"]);
+    });
+
+    it("🔴 a message longer than the row's userText keeps what was sent as sentText (Len 3.2, G6: the next turn rebuilt it cut at 4000 and broke the cache)", async () => {
+      turno();
+      mocks.turnosParaElHistorial.mockResolvedValue([TRANSCRITO]);
+      const long = `haz una landing ${"x".repeat(5000)}`;
+      await readEvents(await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: long }) })));
+      const guardada = (mocks.registrarTurnoDelServidor.mock.calls.at(-1) as unknown as [string, { transcript: { sentText?: string } | null }])[1];
+      expect(guardada.transcript?.sentText).toBe(long);
+    });
+
+    it("a short message the row keeps whole carries no sentText (the saved transcript doesn't grow)", async () => {
+      turno();
+      mocks.turnosParaElHistorial.mockResolvedValue([TRANSCRITO]);
+      await readEvents(await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "hazme una carta" }) })));
+      const guardada = (mocks.registrarTurnoDelServidor.mock.calls.at(-1) as unknown as [string, { transcript: { sentText?: string } | null }])[1];
+      expect(guardada.transcript?.sentText).toBeUndefined();
     });
 
     it("a skill the history already recorded is not recorded again", async () => {

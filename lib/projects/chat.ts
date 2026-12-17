@@ -5,6 +5,7 @@
 // project interleave instead of overwriting a shared blob. Callers verify
 // project ownership before invoking append/update — see the chat route.
 
+import { ROW_USER_TEXT_MAX } from "./chat-limits";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { isChatPeerOrigin, type StoredChatTurn, type StoredPeerMessage, type TurnOrigin } from "@/lib/projects/types";
@@ -603,7 +604,7 @@ export async function appendChatMessage(
       projectId,
       // Only on insert: a row the turn already opened keeps its chat.
       conversation: conversationId,
-      userText: turn.userText.slice(0, 4000),
+      userText: turn.userText.slice(0, ROW_USER_TEXT_MAX),
       attachedImage: fotosDelTurno(turn),
       assistantReasoning: turn.assistantReasoning.slice(0, 20_000),
       page: turn.page ?? null,
@@ -624,7 +625,7 @@ export async function appendChatMessage(
     .onConflictDoUpdate({
       target: schema.projectChatMessages.id,
       set: {
-        userText: turn.userText.slice(0, 4000),
+        userText: turn.userText.slice(0, ROW_USER_TEXT_MAX),
         attachedImage: fotosDelTurno(turn),
         assistantReasoning: turn.assistantReasoning.slice(0, 20_000),
         page: turn.page ?? null,
@@ -693,7 +694,7 @@ export async function registrarTurnoDelServidor(
   const cerradas = await db
     .update(schema.projectChatMessages)
     .set({
-      userText: turn.userText.slice(0, 4000),
+      userText: turn.userText.slice(0, ROW_USER_TEXT_MAX),
       assistantReasoning: turn.assistantReasoning.slice(0, 20_000),
       actions: turn.actions ?? null,
       noDocChange: turn.noDocChange ?? null,
@@ -720,7 +721,7 @@ export async function registrarTurnoDelServidor(
       id: turn.id,
       projectId,
       conversation: charla,
-      userText: turn.userText.slice(0, 4000),
+      userText: turn.userText.slice(0, ROW_USER_TEXT_MAX),
       attachedImage: fotosDelTurno(turn),
       assistantReasoning: turn.assistantReasoning.slice(0, 20_000),
       page: turn.page ?? null,
@@ -777,7 +778,7 @@ export async function abrirFilaDelTurno(
       id: turn.id,
       projectId,
       conversation: charla,
-      userText: turn.userText.slice(0, 4000),
+      userText: turn.userText.slice(0, ROW_USER_TEXT_MAX),
       attachedImage: turn.attachedImage ?? null,
       attachedFiles: turn.attachedFiles?.length ? [...turn.attachedFiles] : null,
       autorId: turn.autorId ?? null,
@@ -808,7 +809,7 @@ export async function avanceDelTurno(
   await db
     .update(schema.projectChatMessages)
     .set({
-      userText: avance.userText.slice(0, 4000),
+      userText: avance.userText.slice(0, ROW_USER_TEXT_MAX),
       assistantReasoning: avance.assistantReasoning.slice(0, 20_000),
       actions: avance.actions ?? null,
       ...(avance.transcript ? { transcript: avance.transcript } : {}),

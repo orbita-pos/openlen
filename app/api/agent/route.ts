@@ -117,6 +117,7 @@ import {
 } from "@/lib/agent/transcripcion";
 import { conseguirFotos, fotosQueCaben, photoAddress } from "@/lib/agent/fotos-de-la-conversacion";
 import { readProjectFileBytes } from "@/lib/backend/files";
+import { ROW_USER_TEXT_MAX } from "@/lib/projects/chat-limits";
 import { clearPendingIdleSummaries, filasParaElHistorialConEquipo, guardarMarcaDelTurno, lastTurnOfTheConversation, latestTodoListForChat, promoteIdleSummary, turnosParaElHistorial, widgetsOfConversation } from "@/lib/projects/chat";
 import { COLD_TRIM_MARK, isColdReturn, type ColdTrimMark } from "@/lib/agent/cold-return";
 import { armIdleSummary, cancelIdleSummary, idleSummaryDeadlineMs, idleSummaryDelayMs, idleSummaryEnabled, idleSummaryMinTokens } from "@/lib/agent/idle-summary";
@@ -2197,7 +2198,8 @@ async function correrTurno(
         // Y tu mensaje como se mandó, si no es lo que guarda la fila:
         // una corrección «↳» es su propio mensaje en la transcripción, y
         // el mensaje que abrió el turno no se reescribe (DeepSeek, `steering/message`).
-        ...(textoEnviado !== textoDelUsuario() ? { sentText: textoEnviado } : {}),
+        // And when the row cuts it (`ROW_USER_TEXT_MAX`): the next turn would rebuild it cut (Len 3.2, G6).
+        ...(textoEnviado !== textoDelUsuario().slice(0, ROW_USER_TEXT_MAX) ? { sentText: textoEnviado } : {}),
       });
       /** Qué copia de lo visto tiene ya la fila: el latido corre cada 2 s mientras
        *  Len habla, y reescribir la transcripción entera sin que haya cambiado
