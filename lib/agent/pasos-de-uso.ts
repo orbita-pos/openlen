@@ -200,6 +200,13 @@ export function validarPasos(
       };
     }
     const verbo = verbos[0]!;
+    // Checked here, before any verb returns: until 18/12 these came after the branches of key, wait, hover,
+    // left_click, left_click_drag and zoom, so {"wait":1,"within":"nav"} ran as a bare wait and the within was
+    // dropped without a word.
+    if (o.into !== undefined && verbo !== "type") return { ok: false, error: `Step ${n}: \`into\` only goes with \`type\` (the field where it is typed).` };
+    if (o.within !== undefined && verbo !== "click" && verbo !== "choose") {
+      return { ok: false, error: `Step ${n}: \`within\` only goes with \`click\` or \`choose\`, to choose between identical controls.` };
+    }
     if (o.coordinate !== undefined && verbo !== "left_click_drag") {
       return { ok: false, error: `Step ${n}: \`coordinate\` only goes with \`left_click_drag\` (where the drag ends).` };
     }
@@ -256,10 +263,6 @@ export function validarPasos(
       const v = o[k];
       return typeof v === "string" && v.trim() !== "" && v.length <= MAX_TEXTO ? v.trim() : null;
     };
-    if (o.into !== undefined && verbo !== "type") return { ok: false, error: `Step ${n}: \`into\` only goes with \`type\` (the field where it is typed).` };
-    if (o.within !== undefined && verbo !== "click" && verbo !== "choose") {
-      return { ok: false, error: `Step ${n}: \`within\` only goes with \`click\` or \`choose\`, to choose between identical controls.` };
-    }
     const dentro = o.within === undefined ? undefined : texto("within");
     if (o.within !== undefined && !dentro) return { ok: false, error: `Step ${n}: \`within\` has to be a text of up to ${MAX_TEXTO} characters.` };
     if (verbo === "eval") {

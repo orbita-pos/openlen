@@ -56,6 +56,15 @@ describe("validarPasos", () => {
     });
   });
 
+  it("🔴 within e into fuera de su verbo se dicen con cualquier verbo, no sólo con los que llegaban a su comprobación (18/12)", () => {
+    expect(error([{ wait: 1, within: "nav" }])).toContain("Step 1: `within` only goes with `click` or `choose`");
+    expect(error([{ key: "Enter", within: "nav" }])).toContain("`within` only goes with");
+    expect(error([{ zoom: [0, 0, 10, 10], within: "nav" }])).toContain("`within` only goes with");
+    expect(error([{ hover: [1, 1], into: "Nombre" }])).toContain("`into` only goes with `type`");
+    // Control: where they belong they still go through.
+    expect(validarPasos([{ click: "Contacto", within: "nav" }, { type: "Ana", into: "Nombre" }]).ok).toBe(true);
+  });
+
   it("un error de un paso partido lleva el número con que se escribió", () => {
     expect(error([{ read: "Total" }, { click: "A", wait: 99 }])).toContain("Step 2: `wait` is seconds");
     expect(error([{ read: "Total" }, { click: "A", wait: 1, coordinate: [1, 2] }])).toContain("Step 2: `coordinate` only goes with");
