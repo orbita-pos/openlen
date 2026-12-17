@@ -69,6 +69,16 @@ export function AppBirthMinimalGrid({ view, finished, appName }: AppBirthWorksho
           font-family: var(--ab-note), ui-monospace, Menlo, Consolas, monospace;
           overflow: hidden;
         }
+        /* With a theme on, this wait wears the theme: it is OpenLen's own screen while nothing of the app exists
+           yet, not the client's page, so the rule that keeps --bg-preview untouched doesn't apply to it. Its paper
+           is the theme's glass tint (the colour of the panels beside it), over the canvas's opaque base like the
+           other canvas surfaces (tokens.css), so the app shell under it never shows through. Seen by Jesús on
+           18/12: black under a blue theme. */
+        :is(.workspace-v2[data-theme-layer], html[data-theme-prepaint] .workspace-v2) .ab-mg-root {
+          --m-paper: var(--glass-tint, var(--bg));
+          background-color: var(--bg-preview-base);
+          background-image: linear-gradient(var(--m-paper), var(--m-paper));
+        }
         .ab-mg-root .mg-grid {
           position: absolute;
           inset: 28px;
