@@ -943,6 +943,27 @@ describe("use_page — the recording for the owner (Claude in Chrome's gif_creat
     expect(con.informe.split("\n").filter((l) => !l.includes("recording of this visit"))).toEqual(sin.informe.split("\n"));
     expect(con.images).toBeUndefined();
   }, 90_000);
+
+  it("🔴 a visit that stops at a failed step leaves no recording in the chat, and Len reads why", async () => {
+    const r = await usarPagina({ html: pagina, pasos: [{ click: "Aplicar" }, { click: "Un botón que no existe" }, { click: "Aplicar" }], ruta: "/index.html", record: true });
+    expect(r.recording).toBeUndefined();
+    expect(r.informe).toMatch(/stopped before its last step, so its recording wasn't put in the chat/);
+    // Control: the same visit without the missing button goes through and keeps its recording.
+    const ok = await usarPagina({ html: pagina, pasos: [{ click: "Aplicar" }], ruta: "/index.html", record: true });
+    expect(ok.recording?.mimeType).toBe("image/gif");
+  }, 90_000);
+
+  it("🔴 a wait or an eval that changes nothing on screen adds no frame; an eval that paints the page keeps its frame", async () => {
+    const { default: sharp } = await import("sharp");
+    const frames = async (pasos: PasoDeUso[]) => {
+      const r = await usarPagina({ html: pagina, pasos, ruta: "/index.html", record: true });
+      return (await sharp(Buffer.from(r.recording!.dataBase64, "base64"), { animated: true }).metadata()).pages;
+    };
+    // Start, before the click, after it: the wait and the eval in between show the same page.
+    expect(await frames([{ wait: 0.2 }, { eval: "1 + 1" }, { click: "Aplicar" }])).toBe(3);
+    // Control: the same eval count, but this one turns the page dark: its frame stays.
+    expect(await frames([{ wait: 0.2 }, { eval: "document.body.style.background = '#111'" }, { click: "Aplicar" }])).toBe(4);
+  }, 90_000);
 });
 
 describe("use_page — the frame strip (wait + frames, 16/12)", () => {

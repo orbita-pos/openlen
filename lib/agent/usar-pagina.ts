@@ -1783,6 +1783,8 @@ async function visitTab(
   const cambiantes = tab.cambiantes;
   const sinHash = (u: string) => u.split("#")[0];
   let stuck = false;
+  // The visit stopped before its last step (a step failed, the page got stuck, the time ran out).
+  let cutShort = false;
 
   let hechos = 0;
   let interactiveSteps = 0;
@@ -1791,17 +1793,21 @@ async function visitTab(
   // the screen, taken when the next step starts (or the visit ends), with what the mouse did in it.
   const rec = p.record ? startRecording(page) : null;
   let frameDue: string | null = null;
+  // The step whose frame is due didn't act (wait, eval, screenshot): a frame like the last one is left out.
+  let frameQuiet = false;
   if (rec) await rec.frame(`Start: ${p.ruta}`);
   for (const [i, paso] of p.pasos.entries()) {
-    if (rec && frameDue !== null) await rec.frame(frameDue);
+    if (rec && frameDue !== null) await rec.frame(frameDue, { quiet: frameQuiet });
     frameDue = null;
     const encabezado = `${i + 1}. ${describirPaso(paso)}`;
     hechos = i + 1;
     if (Date.now() > plazo) {
       lineas.push(`${encabezado} → not done: the visit went over ${Math.round(plazoMs / 1000)} s and was cut here.`);
+      cutShort = true;
       break;
     }
     if (!("read" in paso) && !("zoom" in paso)) frameDue = encabezado;
+    frameQuiet = "wait" in paso || "eval" in paso || "screenshot" in paso;
     rec?.nextStep(encabezado);
     if ("read" in paso) {
       lineas.push(`${encabezado} → ${await leerPaso(page, paso.read)}`);
@@ -1816,6 +1822,7 @@ async function visitTab(
       lineas.push(`${encabezado} → ${r.text}`);
       if (r.stuck) {
         stuck = true;
+        cutShort = true;
         break;
       }
       continue;
@@ -1833,6 +1840,7 @@ async function visitTab(
     const accion = await actuar(page, paso, cambiantes);
     if (!accion.ok) {
       lineas.push(`${encabezado} → ${accion.hecho}`);
+      cutShort = true;
       break;
     }
     await dormir(VENTANA_MS);
@@ -1926,8 +1934,14 @@ async function visitTab(
     for (const c of [...cambios.map((x) => x.texto), ...detalle]) lineas.push(`   · ${c}`);
   }
   let recording: InlineImage | undefined;
-  if (rec) {
-    if (frameDue !== null && !stuck) await rec.frame(frameDue);
+  if (rec && cutShort) {
+    // A visit that stopped halfway isn't put in the chat: seen in production on 17/12, Len's first try failed at its
+    // second step and the owner got a 3-frame GIF above the good one. Len tries again; the visit that goes through is
+    // the one the owner sees.
+    rec.stop();
+    notas.add("(note: this visit stopped before its last step, so its recording wasn't put in the chat. Record the visit again once it goes through.)");
+  } else if (rec) {
+    if (frameDue !== null && !stuck) await rec.frame(frameDue, { quiet: frameQuiet });
     rec.stop();
     const gif = await recordingGif(rec.frames, viewport);
     if (gif) recording = { mimeType: "image/gif", dataBase64: gif.toString("base64") };

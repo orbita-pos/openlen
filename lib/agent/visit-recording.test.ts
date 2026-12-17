@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { frameOverlay, recordingGif, watchMouse, type RecordedFrame } from "./visit-recording";
+import { frameOverlay, looksAlike, recordingGif, watchMouse, type RecordedFrame } from "./visit-recording";
 
 function fakeMouse() {
   const calls: string[] = [];
@@ -48,6 +48,24 @@ describe("watchMouse", () => {
     expect(mouse.move).not.toBe(original);
     w.stop();
     expect(mouse.move).toBe(original);
+  });
+});
+
+describe("looksAlike", () => {
+  const grey = (w: number, h: number, paint: (x: number, y: number) => number) =>
+    Buffer.from(Array.from({ length: w * h }, (_, i) => paint(i % w, Math.floor(i / w))));
+  const page = (dotX: number, shift = 0) =>
+    grey(96, 72, (x, y) => (Math.abs(x - dotX) < 2 && Math.abs(y - 10) < 2 ? 0 : (y + shift) % 24 < 12 ? 240 : 200));
+
+  it("a small dot that moved (a canvas animating) still looks alike; the page scrolled does not", () => {
+    expect(looksAlike(page(20), page(20))).toBe(true);
+    expect(looksAlike(page(20), page(60))).toBe(true);
+    expect(looksAlike(page(20), page(20, 12))).toBe(false);
+  });
+
+  it("different sizes, or nothing to compare, never look alike", () => {
+    expect(looksAlike(page(20), grey(10, 10, () => 0))).toBe(false);
+    expect(looksAlike(Buffer.alloc(0), Buffer.alloc(0))).toBe(false);
   });
 });
 

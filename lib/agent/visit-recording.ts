@@ -6,6 +6,8 @@
 // step, drawn with those marks, joined into a GIF that goes to the step's card in the chat — never to the model.
 // Claude's prompt asks to «capture extra frames before and after taking actions» (Claude Code 2.1.347), so a step that
 // presses the mouse also gets a frame right BEFORE the press: the page already scrolled to the target, the circle on it.
+// A step that doesn't act (a wait, an eval, a screenshot) whose frame looks like the one before adds nothing to watch,
+// so it is left out (seen in production on 17/12: half of a 17-frame GIF was waits and evals repeating the last image).
 //
 // What the mouse did is read by wrapping `page.mouse` for the visit (Puppeteer presses an element with
 // `page.mouse.click` too): nothing is injected into the page, so what the visit measures does not change.
@@ -26,8 +28,11 @@ export interface RecordedFrame {
 }
 
 export interface VisitRecorder {
-  /** Captures the tab now, with the mouse's marks since the last frame. Never throws: a failed capture is skipped. */
-  frame(label: string): Promise<void>;
+  /**
+   * Captures the tab now, with the mouse's marks since the last frame. Never throws: a failed capture is skipped.
+   * `quiet`: the step didn't act (wait, eval, screenshot); its frame is left out if it looks like the previous one.
+   */
+  frame(label: string, options?: { readonly quiet?: boolean }): Promise<void>;
   /** The step about to run: its first press of the mouse is captured BEFORE it lands, with this label. */
   nextStep(label: string): void;
   /** Puts `page.mouse` back as it was. */
@@ -41,6 +46,24 @@ export const MAX_RECORDED_FRAMES = 41;
 const DRAG_MIN_PX = 6;
 /** One frame's capture; past this it is left out. */
 const FRAME_TIMEOUT_MS = 3_000;
+/** Frames are compared on a grey thumbnail this wide: a moving canvas changes a few of its pixels, a scroll most of them. */
+const THUMB_WIDTH = 96;
+/** A thumbnail pixel that moved more than this (0–255) changed… */
+const PIXEL_CHANGED = 24;
+/** …and a frame with fewer than this share of changed pixels looks like the one before. */
+const SAME_FRAME_SHARE = 0.01;
+
+async function thumbnail(jpeg: Buffer): Promise<Buffer> {
+  return sharp(jpeg).resize(THUMB_WIDTH, Math.round(THUMB_WIDTH * 0.75), { fit: "fill" }).greyscale().raw().toBuffer();
+}
+
+/** Whether two thumbnails of the same size look alike (fewer than `SAME_FRAME_SHARE` of their pixels changed). Pure. */
+export function looksAlike(a: Buffer, b: Buffer): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  let changed = 0;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i]! - b[i]!) > PIXEL_CHANGED) changed++;
+  return changed / a.length < SAME_FRAME_SHARE;
+}
 
 type MouseLike = Pick<Page["mouse"], "move" | "down" | "up">;
 
@@ -100,7 +123,9 @@ export function startRecording(page: Page): VisitRecorder {
     pressDue = null;
     await capture(label, { clicks: [at], drags: [] });
   });
-  async function capture(label: string, marks: Pick<RecordedFrame, "clicks" | "drags">): Promise<void> {
+  // The thumbnail of the last frame kept, to tell whether a quiet step's frame shows anything new.
+  let lastThumb: Buffer | null = null;
+  async function capture(label: string, marks: Pick<RecordedFrame, "clicks" | "drags">, quiet = false): Promise<void> {
     if (frames.length >= MAX_RECORDED_FRAMES) return;
     try {
       // Bounded: a page with its thread busy doesn't hold the visit here.
@@ -111,14 +136,20 @@ export function startRecording(page: Page): VisitRecorder {
           timer = setTimeout(() => resolve(null), FRAME_TIMEOUT_MS);
         }),
       ]).finally(() => clearTimeout(timer));
-      if (shot) frames.push({ jpeg: Buffer.from(shot as Uint8Array), label, ...marks });
+      if (!shot) return;
+      const jpeg = Buffer.from(shot as Uint8Array);
+      const thumb = await thumbnail(jpeg).catch(() => null);
+      const nothingNew = quiet && marks.clicks.length === 0 && marks.drags.length === 0 && thumb && lastThumb && looksAlike(thumb, lastThumb);
+      if (nothingNew) return;
+      frames.push({ jpeg, label, ...marks });
+      lastThumb = thumb;
     } catch {
       // A frame that can't be taken (the page went away mid-step) is left out; the rest still makes the GIF.
     }
   }
   return {
     frames,
-    frame: (label) => capture(label, watcher.take()),
+    frame: (label, options) => capture(label, watcher.take(), options?.quiet === true),
     nextStep(label) {
       pressDue = label;
     },
