@@ -393,6 +393,7 @@ function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey =
         "Interacts with the page in a real browser, step by step (free), stopping at the first failed step. "
         + "The tab persists across calls in this turn and reloads automatically if you edited files since the last call. "
         + "Forms don't email the owner, external links aren't opened (their target is reported), and Supabase calls hit the TEST database, never production. "
+        + "When the user asks to see how something works, set record: the visit reaches them as a GIF with the clicks marked; a screenshot shows one moment, not how it works. "
         + "With url, the visit is to another site instead (fresh visit each call; links followed, forms never sent).",
       parameters: {
         type: "OBJECT",
