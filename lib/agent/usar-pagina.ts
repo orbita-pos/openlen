@@ -1802,6 +1802,7 @@ async function visitTab(
       break;
     }
     if (!("read" in paso) && !("zoom" in paso)) frameDue = encabezado;
+    rec?.nextStep(encabezado);
     if ("read" in paso) {
       lineas.push(`${encabezado} → ${await leerPaso(page, paso.read)}`);
       continue;

@@ -935,9 +935,10 @@ describe("use_page — the recording for the owner (Claude in Chrome's gif_creat
     expect(sin.recording).toBeUndefined();
     expect(con.recording?.mimeType).toBe("image/gif");
     const meta = await sharp(Buffer.from(con.recording!.dataBase64, "base64"), { animated: true }).metadata();
-    // Start + the click + the left_click; `read` changes nothing on screen.
-    expect(meta.pages).toBe(3);
-    expect(con.informe).toContain("a recording of this visit, 3 frames with your clicks marked, was put in the chat for the owner");
+    // Start, then the click and the left_click with a frame BEFORE each press and one after (Claude's «extra frames
+    // before and after taking actions»); `read` presses nothing and changes nothing on screen.
+    expect(meta.pages).toBe(5);
+    expect(con.informe).toContain("a recording of this visit, 5 frames with your clicks marked, was put in the chat for the owner");
     // What the model reads is otherwise the same, byte for byte.
     expect(con.informe.split("\n").filter((l) => !l.includes("recording of this visit"))).toEqual(sin.informe.split("\n"));
     expect(con.images).toBeUndefined();

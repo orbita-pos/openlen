@@ -32,6 +32,15 @@ describe("watchMouse", () => {
     expect(w.take()).toEqual({ clicks: [], drags: [] });
   });
 
+  it("beforePress runs where the press lands and BEFORE it reaches the page (Claude's frame before the action)", async () => {
+    const { mouse, calls } = fakeMouse();
+    watchMouse(mouse as never, async (at) => void calls.push(`before ${at.x},${at.y}`));
+    await mouse.move(100, 50);
+    await mouse.down();
+    await mouse.up();
+    expect(calls).toEqual(["move 100,50", "before 100,50", "down", "up"]);
+  });
+
   it("stop puts the mouse back", async () => {
     const { mouse } = fakeMouse();
     const original = mouse.move;

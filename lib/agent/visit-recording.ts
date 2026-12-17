@@ -4,6 +4,8 @@
 // it clicked, red arrows for drags, a black label per action and an orange progress bar; the screenshots the model
 // looks at stay clean. `use_page` with `record: true` does the same: a frame when the visit starts and one after each
 // step, drawn with those marks, joined into a GIF that goes to the step's card in the chat — never to the model.
+// Claude's prompt asks to «capture extra frames before and after taking actions» (Claude Code 2.1.347), so a step that
+// presses the mouse also gets a frame right BEFORE the press: the page already scrolled to the target, the circle on it.
 //
 // What the mouse did is read by wrapping `page.mouse` for the visit (Puppeteer presses an element with
 // `page.mouse.click` too): nothing is injected into the page, so what the visit measures does not change.
@@ -26,13 +28,15 @@ export interface RecordedFrame {
 export interface VisitRecorder {
   /** Captures the tab now, with the mouse's marks since the last frame. Never throws: a failed capture is skipped. */
   frame(label: string): Promise<void>;
+  /** The step about to run: its first press of the mouse is captured BEFORE it lands, with this label. */
+  nextStep(label: string): void;
   /** Puts `page.mouse` back as it was. */
   stop(): void;
   readonly frames: readonly RecordedFrame[];
 }
 
-/** The visit's steps plus the frame it starts with (`MAX_PASOS` + 1). */
-export const MAX_RECORDED_FRAMES = 21;
+/** The visit's steps, each with a frame before its press, plus the frame it starts with (2 × `MAX_PASOS` + 1). */
+export const MAX_RECORDED_FRAMES = 41;
 /** A press that moves less than this is a click; more, a drag. */
 const DRAG_MIN_PX = 6;
 /** One frame's capture; past this it is left out. */
@@ -40,8 +44,14 @@ const FRAME_TIMEOUT_MS = 3_000;
 
 type MouseLike = Pick<Page["mouse"], "move" | "down" | "up">;
 
-/** Watches a mouse: where it pressed and where it dragged. `take` hands over what it saw and starts again. */
-export function watchMouse(mouse: MouseLike): { take(): Pick<RecordedFrame, "clicks" | "drags">; stop(): void } {
+/**
+ * Watches a mouse: where it pressed and where it dragged. `take` hands over what it saw and starts again.
+ * `beforePress`, if given, runs when a press is about to land, with where (and before the press itself).
+ */
+export function watchMouse(
+  mouse: MouseLike,
+  beforePress?: (at: Point) => Promise<void>,
+): { take(): Pick<RecordedFrame, "clicks" | "drags">; stop(): void } {
   const original = { move: mouse.move, down: mouse.down, up: mouse.up };
   let at: Point = { x: 0, y: 0 };
   let pressedAt: Point | null = null;
@@ -53,6 +63,7 @@ export function watchMouse(mouse: MouseLike): { take(): Pick<RecordedFrame, "cli
   };
   mouse.down = async (options) => {
     pressedAt = at;
+    if (beforePress) await beforePress(at);
     return original.down.call(mouse, options);
   };
   mouse.up = async (options) => {
@@ -80,26 +91,36 @@ export function watchMouse(mouse: MouseLike): { take(): Pick<RecordedFrame, "cli
 }
 
 export function startRecording(page: Page): VisitRecorder {
-  const watcher = watchMouse(page.mouse);
   const frames: RecordedFrame[] = [];
+  // The label of the step whose first press hasn't been captured yet; null once it was (a double click gives one).
+  let pressDue: string | null = null;
+  const watcher = watchMouse(page.mouse, async (at) => {
+    if (pressDue === null) return;
+    const label = pressDue;
+    pressDue = null;
+    await capture(label, { clicks: [at], drags: [] });
+  });
+  async function capture(label: string, marks: Pick<RecordedFrame, "clicks" | "drags">): Promise<void> {
+    if (frames.length >= MAX_RECORDED_FRAMES) return;
+    try {
+      // Bounded: a page with its thread busy doesn't hold the visit here.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const shot = await Promise.race([
+        page.screenshot({ type: "jpeg", quality: 75 }),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), FRAME_TIMEOUT_MS);
+        }),
+      ]).finally(() => clearTimeout(timer));
+      if (shot) frames.push({ jpeg: Buffer.from(shot as Uint8Array), label, ...marks });
+    } catch {
+      // A frame that can't be taken (the page went away mid-step) is left out; the rest still makes the GIF.
+    }
+  }
   return {
     frames,
-    async frame(label) {
-      const marks = watcher.take();
-      if (frames.length >= MAX_RECORDED_FRAMES) return;
-      try {
-        // Bounded: a page with its thread busy doesn't hold the visit here.
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const shot = await Promise.race([
-          page.screenshot({ type: "jpeg", quality: 75 }),
-          new Promise<null>((resolve) => {
-            timer = setTimeout(() => resolve(null), FRAME_TIMEOUT_MS);
-          }),
-        ]).finally(() => clearTimeout(timer));
-        if (shot) frames.push({ jpeg: Buffer.from(shot as Uint8Array), label, ...marks });
-      } catch {
-        // A frame that can't be taken (the page went away mid-step) is left out; the rest still makes the GIF.
-      }
+    frame: (label) => capture(label, watcher.take()),
+    nextStep(label) {
+      pressDue = label;
     },
     stop: () => watcher.stop(),
   };
