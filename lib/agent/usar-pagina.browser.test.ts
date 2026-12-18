@@ -1009,3 +1009,57 @@ describe("use_page — the frame strip (wait + frames, 16/12)", () => {
     expect(sinCanvas).not.toContain("canvas");
   }, 90_000);
 });
+
+// THE NAME A CONTROL OR A BLOCK HAS FOR A SCREEN READER (18/12, production since 26/10: six steps failed for it, four
+// of them that week). Len named a till's card by its aria-label («Agregar Café americano 12 oz») and a menu by its
+// aria-label («Principal») or its tag («nav»); the visit only read visible text, and each refusal cost Len a call.
+// Claude in Chrome's `find` matches role / name / text. What is READ still wins: a name is heard only when no visible
+// text says it.
+describe("use_page — the accessible name of a control or of a block", () => {
+  const pulsa = `<p id="t">Nada</p>
+    <script>document.querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { document.getElementById("t").textContent = "Pulsado " + b.id; }); });</script>`;
+
+  it("🔴 a control is found by its aria-label when its visible text says something else; CONTROL: without the aria-label, not found", async () => {
+    const caja = (conNombre: boolean) =>
+      marco(`<button id="cafe"${conNombre ? ' aria-label="Agregar Café americano 12 oz"' : ""}>CA Café americano 12 oz $30</button>
+        <button id="agua">AP Agua purificada 1 L $12</button>${pulsa}`);
+    const conNombre = await visitar(caja(true), [{ click: "Agregar Café americano 12 oz" }]);
+    const sinNombre = await visitar(caja(false), [{ click: "Agregar Café americano 12 oz" }]);
+    expect(conNombre).toContain("«Nada» → «Pulsado cafe»");
+    expect(sinNombre).toContain("there is no visible control that says «Agregar Café americano 12 oz»");
+  }, 90_000);
+
+  it("🔴 what is read wins over a name: a visible «Café americano» is pressed, not a button only named so", async () => {
+    const html = marco(`<button id="tarjeta">Café americano 12 oz</button>
+      <button id="mas" aria-label="Agregar Café americano 12 oz">+</button>${pulsa}`);
+    expect(await visitar(html, [{ click: "Café americano 12 oz" }])).toContain("«Nada» → «Pulsado tarjeta»");
+  }, 90_000);
+
+  const menu = (nav: string) =>
+    marco(`${nav}<button id="arriba">La escuela</button></${nav.match(/^<(\w+)/)![1]}>
+      <footer><button id="abajo">La escuela</button></footer>${pulsa}`);
+
+  it("🔴 within finds a block by its aria-label; CONTROL: without the aria-label, no block says it", async () => {
+    const conNombre = await visitar(menu('<div aria-label="Principal">'), [{ click: "La escuela", within: "Principal" }]);
+    const sinNombre = await visitar(menu("<div>"), [{ click: "La escuela", within: "Principal" }]);
+    expect(conNombre).toContain("«Nada» → «Pulsado arriba»");
+    expect(sinNombre).toContain("there is no control «La escuela» inside a block that says «Principal»");
+  }, 90_000);
+
+  it("🔴 within finds a block by its tag or its role («nav», «navigation», «contentinfo»); CONTROL: a plain div is neither", async () => {
+    const porEtiqueta = await visitar(menu("<nav>"), [{ click: "La escuela", within: "nav" }]);
+    const porRol = await visitar(menu("<nav>"), [{ click: "La escuela", within: "navigation" }]);
+    const elPie = await visitar(menu("<nav>"), [{ click: "La escuela", within: "contentinfo" }]);
+    const div = await visitar(menu("<div>"), [{ click: "La escuela", within: "nav" }]);
+    expect(porEtiqueta).toContain("«Nada» → «Pulsado arriba»");
+    expect(porRol).toContain("«Nada» → «Pulsado arriba»");
+    expect(elPie).toContain("«Nada» → «Pulsado abajo»");
+    expect(div).toContain("there is no control «La escuela» inside a block that says «nav»");
+  }, 90_000);
+
+  it("🔴 a block's text still wins over a name: within «Principal» picks the block that READS it", async () => {
+    const html = marco(`<div aria-label="Principal"><button id="arriba">Ver</button></div>
+      <section><h2>Principal</h2><button id="abajo">Ver</button></section>${pulsa}`);
+    expect(await visitar(html, [{ click: "Ver", within: "Principal" }])).toContain("«Nada» → «Pulsado abajo»");
+  }, 90_000);
+});

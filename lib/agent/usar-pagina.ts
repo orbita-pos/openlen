@@ -258,20 +258,51 @@ export const PRELUDIO_DE_USO = `
     var ex = lista.filter(function (el) { return norm(textoDe(el)) === q; });
     return ex.length > 0 ? ex : lista;
   }
-  // El bloque MÁS PEQUEÑO que contiene el control y dice «dentro»: así «Agregar»
+  // THE NAME A SCREEN READER HEARS (18/12): its aria-label, or the text of what its
+  // aria-labelledby points at. In production Len named a till's card «Agregar Café
+  // americano 12 oz» and a menu «Principal» by it, and the visit only read visible text.
+  function nombreDe(el) {
+    var partes = [];
+    var lb = el.getAttribute("aria-labelledby");
+    if (lb) lb.split(/\\s+/).forEach(function (id) { var x = document.getElementById(id); if (x) partes.push(x.textContent); });
+    partes.push(el.getAttribute("aria-label"));
+    return norm(partes.filter(Boolean).join(" "));
+  }
+  // The role a tag has without saying so (HTML-AAM), so «navigation» finds a <nav>; a
+  // header or footer inside a section is no banner or contentinfo.
+  function rolDe(a) {
+    var dicho = a.getAttribute("role");
+    if (dicho) return norm(dicho);
+    var tag = a.tagName.toLowerCase();
+    var suelto = !a.closest("article, aside, main, nav, section");
+    return ({ nav: "navigation", main: "main", aside: "complementary", form: "form", section: "region", dialog: "dialog",
+      header: suelto ? "banner" : "", footer: suelto ? "contentinfo" : "" })[tag] || "";
+  }
+  // El bloque MÁS PEQUEÑO que contiene el control y cumple «es»: así «Agregar»
   // dentro de «Taza» es el de la tarjeta de la taza y no el de toda la tienda.
-  function dentroDe(lista, dentro) {
-    if (!dentro) return lista;
-    var d = norm(dentro), mejores = [], tam = Infinity;
+  function dentroPor(lista, es) {
+    var mejores = [], tam = Infinity;
     lista.forEach(function (el) {
       for (var a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-        var t = norm(a.innerText);
-        if (t.indexOf(d) < 0) continue;
-        if (t.length < tam) { tam = t.length; mejores = [el]; } else if (t.length === tam) mejores.push(el);
+        if (!es(a)) continue;
+        var t = norm(a.innerText).length;
+        if (t < tam) { tam = t; mejores = [el]; } else if (t === tam) mejores.push(el);
         break;
       }
     });
     return mejores;
+  }
+  // The block that READS «dentro»; only when none does, the one named so for a screen
+  // reader or whose tag or role it is («nav», «navigation»): Claude in Chrome's find
+  // matches role / name / text, and what is read still wins, as with a control.
+  function dentroDe(lista, dentro) {
+    if (!dentro) return lista;
+    var d = norm(dentro);
+    var leido = dentroPor(lista, function (a) { return norm(a.innerText).indexOf(d) >= 0; });
+    if (leido.length > 0) return leido;
+    return dentroPor(lista, function (a) {
+      return nombreDe(a).indexOf(d) >= 0 || a.tagName.toLowerCase() === d || rolDe(a) === d;
+    });
   }
   function pista(el) {
     var propio = norm(textoDe(el));
@@ -324,6 +355,13 @@ export const PRELUDIO_DE_USO = `
       if (sueltos.length > 0) {
         var r = elegir(sueltos, q, dentro, "texto");
         if (r.n !== 0) return r;
+      }
+      // No visible text says it: a control a screen reader hears by that name
+      // (aria-label «Agregar Café americano 12 oz» on a card that reads «CA Café…»).
+      var nombrados = pulsables(false).filter(function (el) { return nombreDe(el).indexOf(q) >= 0; });
+      if (nombrados.length > 0) {
+        var rn = elegir(nombrados, q, dentro, "control");
+        if (rn.n !== 0) return rn;
       }
       var ocultos = pulsables(true).filter(function (el) { return !visible(el) && norm(textoDe(el)).indexOf(q) >= 0; }).length;
       var hay = [];
