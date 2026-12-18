@@ -301,6 +301,19 @@ function AgentChatView({
     () => null,
   );
   const tSidebar = useTranslations("wsChrome");
+  // An app is born in the PROJECT's first turn, not in each chat's: a new chat (✎) of a project that already has
+  // another chat continues the app that is there, and the canvas keeps showing it instead of the birth workshop.
+  const otherChats = chats.open.slot > 0 || (chats.sessions?.some((s) => s.id !== chats.open.id) ?? false);
+  const otherChatsRef = useRef(otherChats);
+  otherChatsRef.current = otherChats;
+  const latestTurnOfProject = useMemo(
+    () =>
+      onLatestTurnChange
+        ? (turn: LatestTurn | null) =>
+            onLatestTurnChange(turn && turn.isFirst && otherChatsRef.current ? { ...turn, isFirst: false } : turn)
+        : undefined,
+    [onLatestTurnChange],
+  );
   const chat = useAgentChat({
     page: flatProjectPage,
     projectId,
@@ -309,7 +322,7 @@ function AgentChatView({
     initialChat: flatProjectChat,
     onChatChange,
     onRedesigningChange,
-    onLatestTurnChange,
+    onLatestTurnChange: latestTurnOfProject,
     onDesignSettled,
     pendingDraft,
     pendingDraftAutoSend,
