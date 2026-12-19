@@ -53,6 +53,8 @@ import {
   creditRate,
   formatCredits,
   creditRefillAt,
+  creditsAtCost,
+  creditsForTurnMode,
   creditsForUsage,
   getCreditState,
   noCreditsMessage,
@@ -710,5 +712,84 @@ describe("🔴 the credits for a confirmed email", () => {
     expect((await getCreditState("u1")).balance).toBe(30 * c);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// A LEN MINI TURN IS PRICED AT WHAT OPENLEN PAYS (spec 2026-12-18-len-mini §5).
+//
+// «El proveedor que corrió el turno es el que lo paga»: the list rate
+// (`creditsForUsage`) is what Len and Odyssey charge; mini charges the real
+// cost of whichever provider served the turn, and when more than one could have
+// (a fallback), the dearest of them — the person never pays less than what we
+// might have paid. 1 credit = 100 centicredits = $0.01, so one centicredit is
+// 100 micro-USD.
+describe("a Len mini turn is priced at what OpenLen pays", () => {
+  // A Tuesday 10:00 UTC: no peak band can move these figures.
+  const AT = new Date("2026-12-15T10:00:00.000Z");
+  const DEEPINFRA = { provider: "deepinfra", model: "deepseek-ai/DeepSeek-V4.1-Flash-1214" } as const;
+  const FIREWORKS = {
+    provider: "fireworks",
+    model: "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+  } as const;
+  const UNKNOWN = { provider: "deepinfra", model: "nobody/Not-A-Model" } as const;
+  // cost-rates.ts on 18/12: DeepInfra 1214 at 0.098 / 0.003 / 0.294 per M,
+  // Fireworks 1214 at 0.15 / 0.003 / 0.60.
+  const USAGE = { inputTokens: 100_000, cachedTokens: 90_000, outputTokens: 10_000 };
+
+  it("DeepInfra: 10k fresh + 90k cached + 10k out = 4.190 micro-USD = 42 centicredits", () => {
+    // 10.000 × 0,098 + 90.000 × 0,003 + 10.000 × 0,294 = 980 + 270 + 2.940.
+    expect(creditsAtCost(USAGE, [DEEPINFRA], AT)).toBe(42);
+  });
+
+  it("served by two providers it costs the dearest one (Fireworks): 7.770 micro-USD = 78", () => {
+    // 10.000 × 0,15 + 90.000 × 0,003 + 10.000 × 0,60 = 1.500 + 270 + 6.000.
+    expect(creditsAtCost(USAGE, [DEEPINFRA, FIREWORKS], AT)).toBe(78);
+    // The order of servedBy makes no difference.
+    expect(creditsAtCost(USAGE, [FIREWORKS, DEEPINFRA], AT)).toBe(78);
+  });
+
+  it("an unknown model has no cost: null, and mini falls back to the list rate", () => {
+    expect(creditsAtCost(USAGE, [UNKNOWN], AT)).toBeNull();
+    // One unknown among known ones is still unknown: no guessing at the others.
+    expect(creditsAtCost(USAGE, [DEEPINFRA, UNKNOWN], AT)).toBeNull();
+    expect(creditsForTurnMode("mini", USAGE, "deepseek-flash-4p1", [UNKNOWN], AT)).toBe(
+      creditsForUsage(100_000, 10_000, "deepseek-flash-4p1", 90_000),
+    );
+  });
+
+  it("no provider recorded is a list, not a zero: null, and mini falls back", () => {
+    expect(creditsAtCost(USAGE, [], AT)).toBeNull();
+    expect(creditsForTurnMode("mini", USAGE, "deepseek-flash-4p1", [], AT)).toBe(
+      creditsForUsage(100_000, 10_000, "deepseek-flash-4p1", 90_000),
+    );
+  });
+
+  it("len and dynamis keep the list rate exactly, whoever served them", () => {
+    const list = creditsForUsage(100_000, 10_000, "deepseek-flash-4p1", 90_000);
+    for (const mode of ["len", "dynamis"] as const) {
+      expect(creditsForTurnMode(mode, USAGE, "deepseek-flash-4p1", [DEEPINFRA], AT)).toBe(list);
+      expect(creditsForTurnMode(mode, USAGE, "deepseek-flash-4p1", [], AT)).toBe(list);
+    }
+  });
+
+  it("mini with a known provider charges the cost, not the list rate", () => {
+    expect(creditsForTurnMode("mini", USAGE, "deepseek-flash-4p1", [DEEPINFRA], AT)).toBe(42);
+    expect(creditsForTurnMode("mini", USAGE, "deepseek-flash-4p1", [DEEPINFRA, FIREWORKS], AT)).toBe(78);
+  });
+
+  it("a single token is the floor of 1 centicredit, never 0", () => {
+    expect(creditsAtCost({ inputTokens: 1, cachedTokens: 0, outputTokens: 0 }, [DEEPINFRA], AT)).toBe(1);
+    expect(creditsAtCost({ inputTokens: 0, cachedTokens: 0, outputTokens: 1 }, [FIREWORKS], AT)).toBe(1);
+  });
+
+  it("an impossible cachedTokens is not a discount (same guard as the list rate)", () => {
+    const sinCache = { inputTokens: 100_000, cachedTokens: 0, outputTokens: 10_000 };
+    const todoCacheado = { inputTokens: 100_000, cachedTokens: 100_000, outputTokens: 10_000 };
+    for (const cachedTokens of [-5_000, 999_999, Number.NaN]) {
+      const raro = creditsAtCost({ ...sinCache, cachedTokens }, [DEEPINFRA], AT) as number;
+      expect(raro).toBeGreaterThanOrEqual(creditsAtCost(todoCacheado, [DEEPINFRA], AT) as number);
+      expect(raro).toBeLessThanOrEqual(creditsAtCost(sinCache, [DEEPINFRA], AT) as number);
+    }
   });
 });

@@ -1,5 +1,7 @@
 import { and, eq, isNull, sql as sqlOp } from "drizzle-orm";
+import { tokenCostMicroUsd, type CostProvider } from "@/lib/ai/cost-rates";
 import { TARIFAS_POR_MILLON, tarifaDe, type CreditRate } from "@/lib/ai/tarifas";
+import type { AgentMode } from "@/lib/agent/dynamis";
 import { db, schema } from "@/lib/db";
 import {
   serverErrorCode,
@@ -615,6 +617,85 @@ export function creditsForUsage(
 function clampCached(cached: number, prompt: number): number {
   if (!Number.isFinite(cached) || cached <= 0) return 0;
   return Math.min(Math.floor(cached), Math.max(0, prompt));
+}
+
+/** What one turn consumed, as the provider reported it. `cachedTokens` is a SUBSET of `inputTokens`. */
+export interface TurnUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+}
+
+/** A provider and the model id it was called with: the key of `TOKEN_COST_RATES`. */
+export interface ServedBy {
+  provider: CostProvider;
+  model: string;
+}
+
+// 1 centicredit = $0.0001 = 100 micro-USD. Derived from the unit constants, so a
+// change of the credit's value moves it too; rounded because the product of two
+// decimals is not an exact integer in floating point.
+const MICRO_USD_PER_CENTICREDIT = Math.round((USD_PER_CREDIT * 1_000_000) / CENTICREDITOS_POR_CREDITO);
+
+/**
+ * A Len mini turn priced at what OpenLen PAYS (spec local
+ * `2026-12-18-len-mini` §5), not at the list rate of `creditsForUsage`.
+ *
+ * 🔴 THE PROVIDER THAT RAN THE TURN IS THE ONE THAT PAYS IT: the cost comes from
+ * the row of `TOKEN_COST_RATES` of each provider/model in `servedBy`, never from
+ * the model the policy names. When more than one served the turn (a fallback
+ * took over midway, and the usage does not say which tokens went where), the
+ * WHOLE usage is priced under each one and the dearest wins: the person is never
+ * charged less than what the turn may have cost us.
+ *
+ * `null` when there is nothing to price it by — no provider recorded, or one
+ * whose cost is unknown. Never 0: the caller falls back to the list rate
+ * (`creditsForTurnMode`), as a cost of 0 would read as "free".
+ *
+ * In CENTICREDITS, rounded up, min 1: the same floor as `creditsForUsage`.
+ * `at` is the time the turn ran, for a provider's peak band.
+ */
+export function creditsAtCost(
+  usage: TurnUsage,
+  servedBy: readonly ServedBy[],
+  at: Date = new Date(),
+): number | null {
+  if (servedBy.length === 0) return null;
+  let dearest = 0;
+  for (const served of servedBy) {
+    const micro = tokenCostMicroUsd({
+      provider: served.provider,
+      model: served.model,
+      inputTokens: usage.inputTokens,
+      cachedTokens: usage.cachedTokens,
+      outputTokens: usage.outputTokens,
+      at,
+    });
+    // An unknown cost, or one that came out as NaN, makes the whole thing unknown.
+    if (micro === null || !Number.isFinite(micro)) return null;
+    dearest = Math.max(dearest, micro);
+  }
+  return Math.max(1, Math.ceil(dearest / MICRO_USD_PER_CENTICREDIT));
+}
+
+/**
+ * The charge of a turn, by the mode it ran in. Len and Odyssey charge the list
+ * rate (`creditsForUsage`) — exactly as before this existed. Mini charges what
+ * OpenLen pays (`creditsAtCost`) and, when that cannot be known, the list rate:
+ * never 0.
+ */
+export function creditsForTurnMode(
+  mode: AgentMode,
+  usage: TurnUsage,
+  rate: CreditRate,
+  servedBy: readonly ServedBy[],
+  at: Date = new Date(),
+): number {
+  if (mode === "mini") {
+    const atCost = creditsAtCost(usage, servedBy, at);
+    if (atCost !== null) return atCost;
+  }
+  return creditsForUsage(usage.inputTokens, usage.outputTokens, rate, usage.cachedTokens);
 }
 
 /**
