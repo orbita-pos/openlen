@@ -16,6 +16,7 @@ import { MODEL_POLICY, esfuerzoDisponible, modelIdForRole } from "@/lib/generati
 import type { CreditRate } from "@/lib/credits";
 import { esfuerzoEfectivo, operatorEffort } from "./esfuerzo-efectivo";
 import { caparEsfuerzo, capacidadDeEsfuerzo, type EsfuerzoAgente } from "./esfuerzo";
+import { MINI_EFFORT } from "./len-mini";
 import { coolDown, isCooling } from "./provider-health";
 import { isRetryable, providerWait } from "./retry-policy";
 import {
@@ -280,10 +281,17 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
 
   // LA POSTURA SE RESUELVE UNA SOLA VEZ para todo el turno — incluido su
   // cierre por tope (`closeOut`) — y se recorta a lo que ofrece el modelo de ESTE papel.
+  //
+  // LEN MINI (`lib/agent/len-mini.ts`) is the TURN's posture: `low`, which `esfuerzoEfectivo` ranks above what
+  // the user saved and below the operator (`OPENLEN_AGENT_EFFORT` still wins). The role stays `agent` — same
+  // model, same rate — and the one-step unlock to `high` (P4b, below) still applies. Unlike Odyssey it sends no
+  // word of its own: on DeepInfra the level already goes out as a WORD («el nivel va como PALABRA»,
+  // `fireworks-stream-client.ts`), derived from `esfuerzo`. Measured 17/10: `low` ~2,900 thinking tokens against
+  // ~4,900 at `high`.
   const esfuerzoPedido = caparEsfuerzo(
     esfuerzoEfectivo({
       env: env.OPENLEN_AGENT_EFFORT,
-      delTurno: options.esfuerzoDelTurno,
+      delTurno: options.mode === "mini" ? MINI_EFFORT : options.esfuerzoDelTurno,
       delUsuario: options.esfuerzoDelUsuario,
     }),
     capacidadDeEsfuerzo(papel.modelId),
