@@ -5,8 +5,15 @@
 // beside `len` and `dynamis` (Len Odyssey, `./dynamis.ts`); the mode is sanitized on the server by `modeOfTurn`,
 // never trusted from the body.
 //
-// This file is the FIRST PIECE of the Len mini spec: only the mode and who gets it. Nothing consumes `mini`
-// yet — pricing, the composer picker and the effort wiring come in the next pieces.
+// Who consumes `mini` (spec local 2026-12-18-len-mini):
+//   - the brain (`brain.ts`) thinks at `MINI_EFFORT`, so the turn's subagents and its idle summary, whose brains
+//     get the mode, do too;
+//   - the route (`app/api/agent/route.ts`) compacts the turn and its subagents by `MINI_COMPACTION_POLICY`;
+//   - the turn (`app/api/agent/route.ts`), its subagents (`subagents/run.ts`) and its idle summary
+//     (`idle-summary-job.ts`) are charged what OpenLen paid (`creditsForTurnMode`, `lib/credits.ts`, priced by
+//     `servedByOf`), and the ledger keeps what they were worth at the list rate (`listCenticredits`);
+//   - its step rows (`telemetry/step-recorder.ts`) and its recordings (`grabacion.ts`) say `mini`.
+// Len and Odyssey go on exactly as before: same compaction, same charge.
 //
 // 🔴 IT IS BORN OFF. Unlike Odyssey it is NOT tied to a plan (it is the cheap one: it must not look like a
 // paid feature) and NOT tied to the terminal; it is tied to the deployment alone:
@@ -19,10 +26,39 @@
 //   - anything else / unset           → off.
 //
 // This module imports nothing from `./dynamis` on purpose: `dynamis.ts` imports it, and a cycle there
-// would make `AGENT_MODES` order-dependent.
+// would make `AGENT_MODES` order-dependent. (`./compaction/policy` imports nothing; the rest is types.)
 
-/** The reasoning effort a Len mini turn runs at. Used by the next pieces; the word, not a budget. */
+import type { CostProvider } from "@/lib/ai/cost-rates";
+import type { ServedBy } from "@/lib/credits";
+import { claudeCodeCompaction, MINI_WINDOW_TOKENS, type CompactionPolicy } from "./compaction/policy";
+
+/** The reasoning effort a Len mini turn runs at — the word, not a budget. `createAgentBrain` puts it in place of
+ *  the turn's pin (`brain.ts`), so a mini turn's subagents and idle summary, whose brains get the mode, run at it too. */
 export const MINI_EFFORT = "low" as const;
+
+// The output its compaction is worked out for: what a Len call asks for (32,768), as the spec fixes it. Not the
+// route's `MAX_LOOP_OUTPUT_TOKENS` (65,536, Odyssey's), which stays the loop's real cap: with it the literal
+// tail would be 21,514 instead of 26,757.
+const MINI_COMPACTION_OUTPUT_TOKENS = 32_768;
+
+/** When a Len mini turn compacts: Claude Code's threshold for a 200k window (`claudeCodeCompaction`) — at
+ *  167,000 tokens, keeping a literal tail of 26,757. Len and Odyssey keep the route's policy over the model's
+ *  real 1M window. The turn and its subagents both use it. */
+export const MINI_COMPACTION_POLICY: CompactionPolicy = claudeCodeCompaction({
+  windowTokens: MINI_WINDOW_TOKENS,
+  maxOutputTokens: MINI_COMPACTION_OUTPUT_TOKENS,
+});
+
+/** Who served a turn, for its price at cost (`creditsForTurnMode`): each provider that ran, with its model; when
+ *  the brain recorded none, its last provider with its model. */
+export function servedByOf(brain: {
+  providersUsed(): readonly { readonly provider: CostProvider; readonly model: string }[];
+  lastProvider(): CostProvider;
+  readonly modelId: string;
+}): ServedBy[] {
+  const ran = brain.providersUsed().map((u) => ({ provider: u.provider, model: u.model }));
+  return ran.length > 0 ? ran : [{ provider: brain.lastProvider(), model: brain.modelId }];
+}
 
 function listedForMini(
   userId: string | null | undefined,

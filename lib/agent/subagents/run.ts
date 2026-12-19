@@ -22,7 +22,7 @@ import { runSubagent } from "@/lib/agent/subagente";
 import type { CompactionMark } from "@/lib/agent/compaction/mark";
 import type { AgentDeps, AgentSession, ToolOutcome } from "@/lib/agent/tools";
 import type { LedgerUse } from "@/lib/credit-ledger";
-import { creditsForUsage, type CreditRate } from "@/lib/credits";
+import { creditsForTurnMode, creditsForUsage, type CreditRate } from "@/lib/credits";
 import { creditRateForRole, roleForOperation } from "@/lib/generation/model-policy";
 import type { AppDeProyecto } from "@/lib/projects/types";
 import type { NivelEsfuerzo } from "@/lib/agent/esfuerzo";
@@ -549,7 +549,13 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
           : turnLimitReached ? "turn_limit" : "completed";
     if (status === "error") diagnostic ??= result?.errorCode ?? "error";
     const usage = result?.usage ?? NO_USAGE;
-    const charged = centicreditsOf(usage, brain?.creditRate?.() ?? defaultRate);
+    const rate = brain?.creditRate?.() ?? defaultRate;
+    // What it was worth at the list rate, which the ledger keeps; the owner pays the same, but in Len mini, what its
+    // provider charged OpenLen (`creditsForTurnMode`, spec local 2026-12-18-len-mini §5). Its spend while it ran
+    // (`excedePresupuesto`) is still counted at the list rate; once settled, the turn's cap counts what it paid.
+    const list = centicreditsOf(usage, rate);
+    const charged =
+      list > 0 && brain ? Math.max(1, creditsForTurnMode(ctx.mode, usage, rate, [{ provider: brain.lastProvider(), model: brain.modelId }])) : list;
     ctx.spend.settle(id, charged);
     if (charged > 0) {
       await io
@@ -559,7 +565,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
           projectId: ctx.projectId,
           refId: id,
           centicredits: charged,
-          listCenticredits: charged,
+          listCenticredits: list,
           uses: [
             {
               provider: brain!.lastProvider(),

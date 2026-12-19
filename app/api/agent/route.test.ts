@@ -32,8 +32,15 @@ const mocks = vi.hoisted(() => {
     lastProvider: () => "fireworks",
     ...over,
   });
+  const creditsForUsage = vi.fn();
+  // LEN MINI (spec local 2026-12-18-len-mini §5): the charge by the turn's mode. Len's and Odyssey's are the
+  // list rate exactly, as the real `creditsForTurnMode` gives them; a test of mini says what its cost is.
+  const turnModeAtListRate = (_mode: string, u: { inputTokens: number; outputTokens: number; cachedTokens: number }, rate: unknown): number =>
+    creditsForUsage(u.inputTokens, u.outputTokens, rate, u.cachedTokens) as number;
   return {
   brainStub,
+  turnModeAtListRate,
+  creditsForTurnMode: vi.fn(turnModeAtListRate),
   // LEN.md (plans/len-md): las notas de /.len/memory que lee la ruta para el índice.
   memoryNotes: { list: vi.fn(async (): Promise<unknown[]> => []), upsert: vi.fn(), remove: vi.fn() },
   // Skills (spec local 2026-10-26-len-skills): the project's and the person's.
@@ -58,7 +65,7 @@ const mocks = vi.hoisted(() => {
   runAgentTool: vi.fn(),
   chargeCredits: vi.fn(async () => 0),
   recordUncharged: vi.fn(async () => {}),
-  creditsForUsage: vi.fn(),
+  creditsForUsage,
   // Len 2.1: el techo del turno. Por defecto, uno que ninguna prueba alcanza.
   techoDelTurno: vi.fn(() => 1_000_000),
   loadProject: vi.fn(),
@@ -210,6 +217,7 @@ vi.mock("@/lib/credits", () => ({
   chargeCredits: mocks.chargeCredits,
   recordUncharged: mocks.recordUncharged,
   creditsForUsage: mocks.creditsForUsage,
+  creditsForTurnMode: mocks.creditsForTurnMode,
   techoDelTurno: mocks.techoDelTurno,
 }));
 vi.mock("@/lib/agent/brain", () => ({
@@ -5146,6 +5154,155 @@ describe("POST /api/agent — el segundo proveedor", () => {
     expect(isCooling("deepinfra", Date.now())).toBe(false);
     await pedir();
     expect(isCooling("deepinfra", Date.now())).toBe(true);
+  });
+});
+
+// LEN MINI (spec local 2026-12-18-len-mini): a mini turn compacts as Claude Code does for a 200k window and is
+// charged what its provider charged OpenLen, its subagents too; with the switch off the same body is Len's turn,
+// charged and compacted as it always was.
+describe("POST /api/agent — Len mini", () => {
+  const DI_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
+  const USED = { inputTokens: 1_000, outputTokens: 100, cachedTokens: 300, thinkingTokens: 0 };
+  // What OpenLen paid for this mini turn in these tests: a figure the list rate (800 here) never gives.
+  const AT_COST = 7;
+  const cierre = (over: Record<string, unknown> = {}) => ({
+    finalText: "Listo.", turns: 1, toolCalls: 0, usage: USED,
+    terminalError: false, topeAlcanzado: null, errorCode: null, mutoDurable: false,
+    transcripcion: [{ role: "assistant", content: "Listo." }],
+    ...over,
+  });
+  const pedir = async () =>
+    readEvents(
+      await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "cambia el título", mode: "mini" }) })),
+    );
+  const modeOfTheBrain = () => (mocks.createAgentBrain.mock.calls.at(-1) as unknown as [{ mode?: string }])[0].mode;
+  const loopArgs = () => (mocks.runAgentLoop.mock.calls.at(-1) as unknown as [AgentLoopArgs])[0];
+  const launcherArgs = () =>
+    mocks.createSubagentLauncher.mock.calls.at(-1) as unknown as [{ mode: string }, import("@/lib/agent/subagents/run").RunnerIO];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetProviderHealth();
+    vi.stubEnv("OPENLEN_AGENT", "1");
+    vi.stubEnv("FIREWORKS_API_KEY", "k");
+    vi.stubEnv("OPENLEN_SUBAGENTS", "");
+    vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "");
+    mocks.auth.mockResolvedValue({ user: { id: "u1", email: "owner@example.com" } });
+    mocks.loadProject.mockResolvedValue({
+      title: "Página", subdomain: null, publishedAt: null, userBrief: "", brief: null,
+      data: { html: "<html><body><h1>hola</h1></body></html>" },
+    });
+    mocks.loadBusinessProfile.mockResolvedValue(null);
+    mocks.getUserMemoryBounded.mockResolvedValue(null);
+    mocks.getEsfuerzoGuardado.mockResolvedValue(null);
+    mocks.listVersions.mockResolvedValue([]);
+    mocks.getCreditState.mockResolvedValue({ plan: "pro", balance: 5_000, allotment: 15_000, refillsAt: null });
+    // The list rate: the cached input free, the rest at 1 → 1000 − 300 + 100 = 800.
+    mocks.creditsForUsage.mockImplementation((i: number, o: number, _r: unknown, c = 0) => i - c + o);
+    mocks.creditsForTurnMode.mockImplementation((mode: string, u: { inputTokens: number; outputTokens: number; cachedTokens: number }, rate: unknown) =>
+      mode === "mini" ? AT_COST : mocks.turnModeAtListRate(mode, u, rate),
+    );
+    mocks.createAgentBrain.mockReturnValue(
+      mocks.brainStub({
+        modelId: DI_MODEL,
+        firstProvider: () => "deepinfra",
+        lastProvider: () => "deepinfra",
+        providersUsed: () => [{ provider: "deepinfra", model: DI_MODEL, ...USED }],
+      }),
+    );
+    mocks.turnosParaElHistorial.mockResolvedValue([]);
+    mocks.runAgentLoop.mockImplementation(async () => cierre());
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    mocks.creditsForTurnMode.mockImplementation(mocks.turnModeAtListRate);
+    mocks.techoDelTurno.mockReturnValue(1_000_000);
+    mocks.createAgentBrain.mockReturnValue(mocks.brainStub());
+    mocks.turnosParaElHistorial.mockResolvedValue([]);
+  });
+
+  it("switched on: the turn runs mini, compacts at 167,000 and charges what it cost, the ledger keeping its list value", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    await pedir();
+    expect(modeOfTheBrain()).toBe("mini");
+    expect(loopArgs().compaction?.policy).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
+    // Priced by who served it: the providers that ran, each with its model.
+    expect(mocks.creditsForTurnMode).toHaveBeenLastCalledWith(
+      "mini",
+      expect.objectContaining({ inputTokens: 1_000, outputTokens: 100, cachedTokens: 300 }),
+      "deepseek-flash",
+      [{ provider: "deepinfra", model: DI_MODEL }],
+    );
+    expect(mocks.chargeCredits).toHaveBeenCalledTimes(1);
+    expect(mocks.chargeCredits).toHaveBeenCalledWith("u1", AT_COST, expect.objectContaining({ surface: "agent_turn", outcome: "ok", listCenticredits: 800 }));
+  });
+
+  it("switched off, the same body is Len's turn: his compaction and the list rate", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "");
+    await pedir();
+    expect(modeOfTheBrain()).toBe("len");
+    expect(loopArgs().compaction?.policy).toEqual({ thresholdTokens: 838_860, retainTokens: 157_286 });
+    expect(mocks.creditsForTurnMode.mock.calls.every(([mode]) => mode === "len")).toBe(true);
+    expect(mocks.chargeCredits).toHaveBeenCalledTimes(1);
+    expect(mocks.chargeCredits).toHaveBeenCalledWith("u1", 800, expect.objectContaining({ surface: "agent_turn", outcome: "ok", listCenticredits: 800 }));
+  });
+
+  it("the turn's ceiling counts what a mini turn costs, and a mini turn stopped at it is charged that, up to it", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    mocks.techoDelTurno.mockReturnValue(10);
+    let over: boolean | undefined;
+    mocks.runAgentLoop.mockImplementation(async (args: AgentLoopArgs) => {
+      // 7 under a ceiling of 10, where Len's 800 would be far over it.
+      over = args.excedePresupuesto?.(USED);
+      return cierre({ terminalError: true, topeAlcanzado: "budget_limit" });
+    });
+    await pedir();
+    expect(over).toBe(false);
+    expect(mocks.chargeCredits).toHaveBeenCalledWith("u1", AT_COST, expect.objectContaining({ outcome: "budget_limit", listCenticredits: 800 }));
+  });
+
+  it("its subagents compact as mini, think as mini and say so in their step rows; Len's keep his policy", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    await pedir();
+    const [ctx, io] = launcherArgs();
+    expect(ctx.mode).toBe("mini");
+    expect(io.loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
+    stepDb.upsert.mockClear();
+    io.brain([], "run-1", new AbortController().signal);
+    const childBrain = (mocks.createAgentBrain.mock.calls.at(-1) as unknown as [{ mode?: string; onCall?: (c: unknown) => void }])[0];
+    expect(childBrain.mode).toBe("mini");
+    childBrain.onCall?.({
+      kind: "loop", provider: "deepinfra", model: DI_MODEL, effort: "low", startedAt: 0, durationMs: 5,
+      usage: { inputTokens: 10, cachedTokens: 0, outputTokens: 1, thinkingTokens: 0 }, stop: "end_turn",
+      wire: { model: DI_MODEL, messages: [{ role: "system", content: "S" }, { role: "user", content: "hola" }] },
+    });
+    await vi.waitFor(() => expect(stepDb.upsert).toHaveBeenCalled());
+    const rows = stepDb.upsert.mock.calls.flatMap(([r]) => r as { subagentId: string | null; mode: string | null }[]);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.subagentId === "run-1" && r.mode === "mini")).toBe(true);
+
+    vi.stubEnv("OPENLEN_LEN_MINI", "");
+    await pedir();
+    expect(launcherArgs()[1].loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 838_860, retainTokens: 157_286 });
+  });
+
+  it("the main turn's step rows say mini", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    stepDb.upsert.mockClear();
+    mocks.runAgentLoop.mockImplementation(async () => {
+      const { onCall } = (mocks.createAgentBrain.mock.calls.at(-1) as unknown as [{ onCall: (c: unknown) => void }])[0];
+      onCall({
+        kind: "loop", provider: "deepinfra", model: DI_MODEL, effort: "low", startedAt: 0, durationMs: 5,
+        usage: { inputTokens: 10, cachedTokens: 0, outputTokens: 1, thinkingTokens: 0 }, stop: "end_turn",
+        wire: { model: DI_MODEL, messages: [{ role: "system", content: "S" }, { role: "user", content: "hola" }] },
+      });
+      return cierre();
+    });
+    await pedir();
+    await vi.waitFor(() => expect(stepDb.upsert).toHaveBeenCalled());
+    const rows = stepDb.upsert.mock.calls.flatMap(([r]) => r as { subagentId: string | null; mode: string | null }[]);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.subagentId === null && r.mode === "mini")).toBe(true);
   });
 });
 

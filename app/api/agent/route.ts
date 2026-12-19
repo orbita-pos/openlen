@@ -61,6 +61,7 @@ import {
   chargeCredits,
   recordUncharged,
   creditsForUsage,
+  creditsForTurnMode,
   techoDelTurno,
   NEAR_TURN_CAP_RATIO,
 } from "@/lib/credits";
@@ -135,8 +136,9 @@ import { readAttachmentBytes } from "@/lib/agent/attachment-bytes";
 import { renderPdfPages } from "@/lib/agent/pdf-pages";
 import type { Message } from "@/lib/ai-gateway";
 import { ESFUERZOS } from "@/lib/agent/esfuerzo";
-import { DYNAMIS_MAX_OUTPUT_TOKENS, modeOfTurn } from "@/lib/agent/dynamis";
-import { resolveCompaction } from "@/lib/agent/compaction/policy";
+import { DYNAMIS_MAX_OUTPUT_TOKENS, modeOfTurn, type AgentMode } from "@/lib/agent/dynamis";
+import { resolveCompaction, type CompactionPolicy } from "@/lib/agent/compaction/policy";
+import { MINI_COMPACTION_POLICY, servedByOf } from "@/lib/agent/len-mini";
 import { parseCompactCommand } from "@/lib/agent/compaction/manual";
 import type { CompactionMark } from "@/lib/agent/compaction/mark";
 import { POST_COMPACT_MAX_FILES, restoredFilesMessage } from "@/lib/agent/compaction/restore-files";
@@ -327,6 +329,9 @@ const COMPACTION_POLICY = resolveCompaction({
   windowTokens: MODEL_WINDOW_TOKENS,
   maxOutputTokens: MAX_LOOP_OUTPUT_TOKENS,
 });
+// LEN MINI (`lib/agent/len-mini.ts`): a mini turn and its subagents compact as Claude Code does for a 200k
+// window (167,000); Len and Odyssey, by the policy above, unchanged.
+const compactionPolicyFor = (mode: AgentMode): CompactionPolicy => (mode === "mini" ? MINI_COMPACTION_POLICY : COMPACTION_POLICY);
 
 // F2 Task 8 — attached image + scope, validated with the SAME limits/posture
 // as app/api/templates/ai-design/route.ts (read that file first if editing
@@ -2015,6 +2020,7 @@ async function correrTurno(
           hasHistory: filasDelHistorial.length > 0,
           store: stepStore(),
           log: console.warn,
+          mode,
         });
   // THE COLD RETURN: this turn's first call reads little from the cache on purpose; the telemetry says why.
   if (coldMark) stepRecorder?.onColdTrim();
@@ -2042,7 +2048,9 @@ async function correrTurno(
   const creditosCobrables = (g: Uso, perdonadoPorElBucle?: Uso): number => {
     const ajuste = brain.billingAdjustment();
     const b = billedUsage(g, { ...ajuste, minus: withForgiven(ajuste.minus, perdonadoPorElBucle) });
-    return creditsForUsage(b.inputTokens, b.outputTokens, brain.creditRate(), b.cachedTokens);
+    // Len and Odyssey: the list rate, exactly as `creditsForUsage` gave it. Len mini: what the providers that
+    // served it charged OpenLen (spec local 2026-12-18-len-mini §5). The ledger's `listCenticredits` stays the list.
+    return creditsForTurnMode(mode, b, brain.creditRate(), servedByOf(brain));
   };
 
   // HER FILE'S FIRST MESSAGE GOES ONCE (spec local 2026-11-19-agentes-para-todos, §6.4): her place on the web and the
@@ -2642,7 +2650,7 @@ async function correrTurno(
             const recorder =
               process.env.OPENLEN_STEP_TELEMETRY === "0"
                 ? null
-                : createStepRecorder({ projectId, turnId: turnIdDelCliente ?? turnoId, hasHistory: false, store: stepStore(), log: console.warn, subagentId: runId });
+                : createStepRecorder({ projectId, turnId: turnIdDelCliente ?? turnoId, hasHistory: false, store: stepStore(), log: console.warn, subagentId: runId, mode });
             const b = createAgentBrain({
               ...(recorder ? { onCall: recorder.onCall } : {}),
               tools: childTools,
@@ -2694,7 +2702,7 @@ async function correrTurno(
           addTurnChanges: async (pid, rowId, before, after) => {
             await addChangesToTurn(pid, rowId, cambiosDelTurnoParaDeshacer(before, after));
           },
-          loopExtras: (session) => ({ compaction: { policy: COMPACTION_POLICY, firstIndex: 2 }, lateDiagnostics: () => takeTypesAndLint(session) }),
+          loopExtras: (session) => ({ compaction: { policy: compactionPolicyFor(mode), firstIndex: 2 }, lateDiagnostics: () => takeTypesAndLint(session) }),
           flushOnExit,
           now: Date.now,
           newId: randomUUID,
@@ -2960,7 +2968,7 @@ async function correrTurno(
           ...(compactCommand ? { manualCompaction: compactCommand } : {}),
           // LA COMPACTACIÓN DENTRO DEL TURNO, como DeepSeek (`lib/agent/compaction/`).
           compaction: {
-            policy: COMPACTION_POLICY,
+            policy: compactionPolicyFor(mode),
             // `buildAgentMessages` arma [sistema, manual (/AGENTS.md), …historial,
             // petición]: lo resumible empieza en el historial.
             firstIndex: 2,
@@ -3669,7 +3677,7 @@ async function correrTurno(
               ...grabadora.resultado({
                 modelId: brain.modelId,
                 requestId: projectId,
-                ...(mode === "dynamis" ? { mode } : {}),
+                ...(mode !== "len" ? { mode } : {}),
               }),
             };
             const { writeFile, mkdir } = await import("node:fs/promises");

@@ -8,11 +8,12 @@
 import type { Message } from "@/lib/ai-gateway";
 import { createAgentBrain, type AgentBrain, type AgentBrainOptions } from "@/lib/agent/brain";
 import { IDLE_SUMMARY_OUTPUT_ESTIMATE, collectSummary, type IdleSummaryJob } from "@/lib/agent/idle-summary";
+import { servedByOf } from "@/lib/agent/len-mini";
 import { planInHistoryEnabled, withPlanSection } from "@/lib/agent/plan-mode";
 import { compactionMarkForStorage } from "@/lib/agent/transcripcion";
 import type { ProviderId } from "@/lib/ai/providers";
 import type { CreditRate } from "@/lib/ai/tarifas";
-import { chargeCredits, creditsForUsage, getCreditState } from "@/lib/credits";
+import { chargeCredits, creditsForTurnMode, creditsForUsage, getCreditState } from "@/lib/credits";
 import type { LedgerUse } from "@/lib/credit-ledger";
 import { isLastModelTurn, savePendingIdleSummary } from "@/lib/projects/chat";
 import { sumarGasto } from "@/lib/projects/miembros";
@@ -68,12 +69,21 @@ export function idleSummaryJobFor(input: IdleSummaryJobInput): IdleSummaryJob {
     // Nobody asked for this call: the owner pays it at the WARM price whatever the provider read from its
     // cache (DeepInfra does not say how long it keeps one). What it really was stays in the ledger row — its
     // list price and its cost —, and the production photo counts the misses.
+    // After a Len mini turn it is priced, at that same warm price, at what its provider charged OpenLen
+    // (`creditsForTurnMode`, spec local 2026-12-18-len-mini §5); after Len's or Odyssey's, at the list rate, as always.
     charge: async (u) => {
-      const centicredits = creditsForUsage(u.inputTokens, u.outputTokens, rate, u.inputTokens);
+      const at = new Date();
+      const servedBy = asked ? servedByOf(asked) : [{ provider: input.provider, model: input.model }];
+      const centicredits = creditsForTurnMode(
+        input.brain.mode ?? "len",
+        { inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedTokens: u.inputTokens },
+        rate,
+        servedBy,
+        at,
+      );
       // Who answered and with which model, as the turn's own row says it: one use per provider that ran —
       // two when the fallback answered, each with its own model.
       const ran = asked?.providersUsed() ?? [];
-      const at = new Date();
       const uses: LedgerUse[] =
         ran.length > 1
           ? ran.map((r) => ({ provider: r.provider, model: r.model, inputTokens: r.inputTokens, cachedTokens: r.cachedTokens, outputTokens: r.outputTokens, reasoningTokens: r.thinkingTokens, at }))

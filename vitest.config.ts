@@ -515,6 +515,8 @@ export default defineConfig({
       // The idle summary (same spec, piece B): a long conversation left idle is summarized while still cached.
       "lib/agent/idle-summary.test.ts",
       "lib/agent/idle-summary-capture.test.ts",
+      // What the idle summary charges: Len's at the list rate, Len mini's at what it cost (spec local 2026-12-18-len-mini).
+      "lib/agent/idle-summary-job.test.ts",
       "lib/agent/equipo.test.ts",
       "lib/agent/plegar-equipo.test.ts",
       // A · las fotos de la conversación (del almacén en dev, de internet si

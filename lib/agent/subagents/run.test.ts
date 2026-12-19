@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Message, StreamEvent } from "@/lib/ai-gateway";
 import type { BuildAgentMessagesArgs } from "@/lib/agent/context";
 import type { AgentDeps, AgentSession, ToolOutcome } from "@/lib/agent/tools";
+import { creditsForUsage } from "@/lib/credits";
+import { creditRateForRole, roleForOperation } from "@/lib/generation/model-policy";
 
 import { isolationLine, settlementNotice, type WorktreeOutcome } from "./notice";
 import { withPlanSection } from "@/lib/agent/plan-mode";
@@ -252,6 +254,38 @@ describe("the launcher of Len's subagents", () => {
     const odysseyCharged = (odysseySetup.charges[0] as { centicredits: number }).centicredits;
 
     expect(odysseyCharged).toBeGreaterThan(lenCharged * 5);
+  });
+
+  // LEN MINI (spec local 2026-12-18-len-mini §5): a mini turn's child is charged what its provider charged OpenLen, and
+  // the ledger keeps what it was worth at the list rate. A Len child is charged the list rate, as it always was.
+  it("charges a Len mini (mode=mini) subagent at cost with the list value in the ledger; a Len one at the list rate", async () => {
+    const DEEPINFRA_1214 = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
+    // cost-rates.ts: DeepInfra 1214 at 0.098 / 0.003 / 0.294 per M, with no peak band.
+    // 10,000 fresh × 0.098 + 90,000 cached × 0.003 + 10,000 out × 0.294 = 4,190 micro-USD = 42 centicredits.
+    const used: StreamEvent = { type: "usage", inputTokens: 100_000, outputTokens: 10_000, cachedTokens: 90_000, thinkingTokens: 0 };
+    const list = creditsForUsage(100_000, 10_000, creditRateForRole(roleForOperation("subagent")), 90_000);
+    const childOf = async (mode: "len" | "mini") => {
+      forgetAllSubagents();
+      const s = setup({ scripts: [[{ type: "text_delta", text: "ok" }, used, done]] });
+      const io: RunnerIO = { ...s.io, brain: (...a: Parameters<RunnerIO["brain"]>) => ({ ...s.io.brain(...a), modelId: DEEPINFRA_1214 }) };
+      await createSubagentLauncher({ ...s.ctx, mode }, io).launch({ description: "child", prompt: "Do it", preset: "Explore" });
+      const row = await s.settled("r1");
+      return { charge: s.charges[0] as { centicredits: number; listCenticredits: number; uses: unknown[] }, children: s.ctx.spend.children(), row };
+    };
+
+    const mini = await childOf("mini");
+    expect(list).toBeGreaterThan(42);
+    expect(mini.charge.centicredits).toBe(42);
+    expect(mini.charge.listCenticredits).toBe(list);
+    expect(mini.charge.uses).toEqual([expect.objectContaining({ provider: "deepinfra", model: DEEPINFRA_1214, inputTokens: 100_000, cachedTokens: 90_000, outputTokens: 10_000 })]);
+    // What the turn's cap and the run's row count is what the owner really paid.
+    expect(mini.children).toBe(42);
+    expect(mini.row.chargedCenticredits).toBe(42);
+
+    const len = await childOf("len");
+    expect(len.charge.centicredits).toBe(list);
+    expect(len.charge.listCenticredits).toBe(list);
+    expect(len.children).toBe(list);
   });
 
   // DeepSeek's Creator activation (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): an output schema declares
