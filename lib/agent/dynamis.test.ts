@@ -48,6 +48,25 @@ describe("el modo del turno, saneado en la ruta", () => {
     expect(modeOfTurn("dynamis", vipEnv, { plan: "free", userId: "u-vip" })).toBe("dynamis");
     expect(modeOfTurn("dynamis", vipEnv, { plan: "free", userId: "u-other" })).toBe("len");
   });
+
+  // Len mini (lib/agent/len-mini.ts): a third mode, off unless switched on or listed. It never looks at the plan.
+  it("mini: only the literal \"mini\", and only where the deployment gives it to this account", () => {
+    expect(modeOfTurn("mini", { OPENLEN_LEN_MINI: "1" }, { userId: "u1" })).toBe("mini");
+    expect(modeOfTurn("mini", { OPENLEN_LEN_MINI: "1" })).toBe("mini");
+    expect(modeOfTurn("mini", {}, { userId: "u1" })).toBe("len");
+    expect(modeOfTurn("mini", { OPENLEN_LEN_MINI: "0" }, { userId: "u1" })).toBe("len");
+    expect(modeOfTurn("mini", { OPENLEN_LEN_MINI_ONLY_USERS: "u1" }, { userId: "u1", plan: "free" })).toBe("mini");
+    expect(modeOfTurn("mini", { OPENLEN_LEN_MINI_ONLY_USERS: "u1" }, { userId: "u2", plan: "ultra" })).toBe("len");
+    for (const raro of [undefined, null, "", "Mini", " mini", "len", "dynamis", 1, true, { mode: "mini" }]) {
+      expect(modeOfTurn(raro, { OPENLEN_LEN_MINI: "1" }, { userId: "u1" })).toBe("len");
+    }
+  });
+
+  it("mini does not need the terminal or OPENLEN_DYNAMIS, and does not open Odyssey", () => {
+    expect(modeOfTurn("mini", { OPENLEN_LEN_MINI: "1", OPENLEN_TERMINAL: "0" }, { userId: "u1" })).toBe("mini");
+    expect(modeOfTurn("dynamis", { OPENLEN_LEN_MINI: "1" }, { userId: "u1", plan: "ultra" })).toBe("len");
+    expect(modeOfTurn("dynamis", CON, { userId: "u1", plan: "ultra" })).toBe("dynamis");
+  });
 });
 
 // Lo que de verdad sale hacia el modelo: el prompt de sistema y el manual que

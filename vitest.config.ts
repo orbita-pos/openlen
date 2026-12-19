@@ -579,6 +579,8 @@ export default defineConfig({
       // Len Dynamis (lib/agent/dynamis.ts): del cuerpo del turno a lo que lee el
       // modelo. `include` es LISTA BLANCA: sin esta línea no correría nunca.
       "lib/agent/dynamis.test.ts",
+      // Len mini (lib/agent/len-mini.ts): quién lo tiene. LISTA BLANCA.
+      "lib/agent/len-mini.test.ts",
       // El arnes multiturno dice cablear el bucle «como en produccion»; esto
       // lo comprueba contra app/api/agent/route.ts. `include` es LISTA
       // BLANCA: sin esta linea la guarda existiria y no correria.

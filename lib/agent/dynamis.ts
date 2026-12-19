@@ -20,9 +20,10 @@
 // de pago.
 
 import { PLAN_RANK, type Plan } from "@/lib/plan";
+import { miniAvailable } from "./len-mini";
 import { terminalEncendida } from "./terminal/declaracion";
 
-export const AGENT_MODES = ["len", "dynamis"] as const;
+export const AGENT_MODES = ["len", "dynamis", "mini"] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
 
 /** Plan mínimo que incluye Len Odyssey (Jesús, 25/11/2026: desde Max — Max y Ultra). */
@@ -59,13 +60,16 @@ export function dynamisAvailable(env: Readonly<Record<string, string | undefined
   return env.OPENLEN_DYNAMIS?.trim() === "1" && terminalEncendida(env);
 }
 
-/** El modo de ESTE turno, saneado en el servidor: requiere `OPENLEN_DYNAMIS=1`, terminal activa
- *  y (cuando se pasa `access`) plan Max/Ultra o cuenta autorizada. Si no cumple, cae a Len. */
+/** El modo de ESTE turno, saneado en el servidor: `dynamis` requiere `OPENLEN_DYNAMIS=1`, terminal activa
+ *  y (cuando se pasa `access`) plan Max/Ultra o cuenta autorizada; `mini` requiere `miniAvailable` (el
+ *  despliegue lo enciende o lista la cuenta; no mira el plan). Si no cumple, cae a Len. */
 export function modeOfTurn(
   raw: unknown,
   env: Readonly<Record<string, string | undefined>> = process.env,
   access?: { readonly plan?: Plan | null; readonly userId?: string | null },
 ): AgentMode {
+  // Len mini: its own gate (`len-mini.ts`) — no plan, no terminal, no `OPENLEN_DYNAMIS`.
+  if (raw === "mini") return miniAvailable({ userId: access?.userId }, env) ? "mini" : "len";
   if (raw !== "dynamis" || !dynamisAvailable(env)) return "len";
   if (access !== undefined && !odysseyUserAllowed(access, env)) return "len";
   return "dynamis";
