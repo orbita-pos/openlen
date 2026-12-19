@@ -39,7 +39,7 @@ beforeEach(async () => {
       "inputTokens" integer, "cachedTokens" integer, "outputTokens" integer, "reasoningTokens" integer,
       "systemHash" text, "toolsHash" text, "prefixHash" text not null, "messageCount" integer not null,
       "turnFirstMessageCount" integer, "messageHashes" jsonb, "tools" jsonb, "repeats" jsonb, "cacheBreak" jsonb,
-      "endReason" text, "createdAt" timestamp not null default now());
+      "endReason" text, "mode" text, "createdAt" timestamp not null default now());
   `);
   // And what scripts/subagents-migrate.ts adds.
   for (const statement of ALTER_AGENT_REQUEST_STEPS) await pg.exec(statement);
@@ -109,5 +109,19 @@ describe("layer 0 rows as the turn goes, in Postgres", () => {
     const ids = (await pg.query<{ subagentId: string | null }>(`select "subagentId" from "agentRequestSteps" order by "createdAt", "step"`)).rows;
     expect(ids.map((r) => r.subagentId)).toEqual([null, "r1"]);
     expect(await store.loadBaseline("P", "loop")).toMatchObject({ turnId: "T", cachedTokens: 1000 });
+  });
+
+  it("a Len mini row stores its mode, and Len's own stays null", async () => {
+    const store = createStepStore(drizzleStepStoreDb, { log: () => {} });
+    const len = createStepRecorder({ projectId: "P", turnId: "L", hasHistory: false, store, log: () => {} });
+    len.onCall(call(["a"], 1000));
+    len.finish({ endReason: "completed" });
+    await len.flush();
+    const mini = createStepRecorder({ projectId: "P", turnId: "M", hasHistory: false, store, log: () => {}, mode: "mini" });
+    mini.onCall(call(["a"], 1000));
+    mini.finish({ endReason: "completed" });
+    await mini.flush();
+    const modes = (await pg.query<{ turnId: string; mode: string | null }>(`select "turnId", "mode" from "agentRequestSteps" order by "turnId"`)).rows;
+    expect(modes).toEqual([{ turnId: "L", mode: null }, { turnId: "M", mode: "mini" }]);
   });
 });

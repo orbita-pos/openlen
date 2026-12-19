@@ -31,6 +31,7 @@ function row(over: Partial<StepRow> = {}): StepRow {
     cacheBreak: null,
     endReason: null,
     subagentId: null,
+    mode: null,
     ...over,
   };
 }

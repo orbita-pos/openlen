@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrainCall } from "@/lib/agent/brain";
+import type { AgentMode } from "@/lib/agent/dynamis";
 import type { WireBody } from "@/lib/ai/fireworks-stream-client";
 import type { CallSnapshot } from "./cache-break";
 import { fingerprintWire } from "./request-fingerprint";
@@ -77,6 +78,24 @@ describe("createStepRecorder", () => {
     await flush();
     expect(child.rows[0]!.subagentId).toBe("r1");
     expect(len.rows[0]!.subagentId).toBeNull();
+  });
+
+  it("Len mini's rows carry its mode, Odyssey's carry theirs; Len's (no mode, or \"len\") carry null as they always did", async () => {
+    const rowOf = async (mode?: AgentMode) => {
+      const f = fakeStore(null);
+      const rec = createStepRecorder({ projectId: "P", turnId: "U", hasHistory: false, store: f.store, log: () => {}, ...(mode ? { mode } : {}) });
+      rec.onCall(call(["a"], 0));
+      rec.onStepTools([{ name: "Read", argsHash: "r1", ok: true }]);
+      rec.finish({ endReason: "completed" });
+      await flush();
+      return f.rows;
+    };
+    const mini = await rowOf("mini");
+    expect(mini).toHaveLength(1);
+    expect(mini[0]!.mode).toBe("mini");
+    expect((await rowOf("dynamis"))[0]!.mode).toBe("dynamis");
+    expect((await rowOf("len"))[0]!.mode).toBeNull();
+    expect((await rowOf())[0]!.mode).toBeNull();
   });
 
   it("hasHistory false: no baseline is loaded and the first call never breaks", async () => {

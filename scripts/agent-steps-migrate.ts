@@ -39,12 +39,15 @@ async function main() {
       "repeats" jsonb,
       "cacheBreak" jsonb,
       "endReason" text,
+      "mode" text,
       "createdAt" timestamp NOT NULL DEFAULT now()
     );
   `);
   // Para una base que ya tuviera la tabla sin estas dos (25/10).
   await db.execute(sql`ALTER TABLE "agentRequestSteps" ADD COLUMN IF NOT EXISTS "firstByteMs" integer;`);
   await db.execute(sql`ALTER TABLE "agentRequestSteps" ADD COLUMN IF NOT EXISTS "longestGapMs" integer;`);
+  // Len mini (18/12): «mini» / «dynamis» for a call of that mode, null for Len's own.
+  await db.execute(sql`ALTER TABLE "agentRequestSteps" ADD COLUMN IF NOT EXISTS "mode" text;`);
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS "agentRequestSteps_projectId_kind_createdAt_idx"
       ON "agentRequestSteps" ("projectId", "kind", "createdAt");

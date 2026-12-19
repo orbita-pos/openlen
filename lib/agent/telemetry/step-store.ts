@@ -38,6 +38,8 @@ export interface StepRow {
   readonly endReason: string | null;
   /** A subagent's call (spec local 2026-11-01-subagentes-de-len): its run's id; null for Len's. */
   readonly subagentId: string | null;
+  /** Len mini's or Odyssey's call (`"mini"` / `"dynamis"`); null for Len's own, as every row was before. */
+  readonly mode: string | null;
 }
 
 export interface StepStoreDb {

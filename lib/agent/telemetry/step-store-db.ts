@@ -39,6 +39,7 @@ function fromDb(r: DbRow): StepRow {
     cacheBreak: (r.cacheBreak as StepRow["cacheBreak"]) ?? null,
     endReason: r.endReason,
     subagentId: r.subagentId,
+    mode: r.mode,
   };
 }
 

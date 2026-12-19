@@ -11,6 +11,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { BrainCall } from "@/lib/agent/brain";
+import type { AgentMode } from "@/lib/agent/dynamis";
 import { detectCacheBreak, DEFAULT_PROVIDER_CACHE_TTL_MS, type CacheBreak, type CallKind, type CallSnapshot } from "./cache-break";
 import { fingerprintWire, type RequestFingerprint } from "./request-fingerprint";
 import { repeatSignals, type RepeatSignals, type ToolOutcomeSummary } from "./step-signals";
@@ -54,6 +55,8 @@ export function createStepRecorder(o: {
   readonly ttlMs?: number;
   /** A subagent's recorder (spec local 2026-11-01-subagentes-de-len): every row carries its run's id. */
   readonly subagentId?: string;
+  /** The turn's mode: «mini» and «dynamis» are stored as they are, Len's own («len», or none) as null, as every row was before. */
+  readonly mode?: AgentMode;
 }): StepRecorder {
   const ttlMs = o.ttlMs ?? DEFAULT_PROVIDER_CACHE_TTL_MS;
   const prev = new Map<CallKind, CallSnapshot | null>();
@@ -115,6 +118,7 @@ export function createStepRecorder(o: {
       cacheBreak: p.cacheBreak,
       endReason: i === pending.length - 1 ? endReason : null,
       subagentId: o.subagentId ?? null,
+      mode: o.mode && o.mode !== "len" ? o.mode : null,
     }));
   };
 

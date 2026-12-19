@@ -3359,6 +3359,8 @@ export const agentRequestSteps = pgTable(
     /** A subagent's call (spec local 2026-11-01-subagentes-de-len): its run's id; the person's own assistant with a
      *  visitor: `assistant-visitor:<assistantId>`; null for Len's. Len's baseline reads only the nulls. */
     subagentId: text("subagentId"),
+    /** Len mini's or Odyssey's call (`"mini"` / `"dynamis"`); null for Len's own. */
+    mode: text("mode"),
     createdAt: timestamp("createdAt", { mode: "date" }).notNull().defaultNow(),
   },
   (t) => [
