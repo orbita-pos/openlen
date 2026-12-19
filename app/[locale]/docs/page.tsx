@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import { LegalPage } from "@/components/legal-page";
-import { MAX_CREDITS, MAX_PRICE, PRO_CREDITS, PRO_PRICE, ULTRA_CREDITS, ULTRA_PRICE } from "@/lib/marketing/plan-price";
+import { FREE_CREDITS, MAX_CREDITS, MAX_PRICE, PRO_CREDITS, PRO_PRICE, ULTRA_CREDITS, ULTRA_PRICE } from "@/lib/marketing/plan-price";
 import { PUBLISHED_BASE_HOST } from "@/lib/publish/base-host";
 import { Link } from "@/i18n/navigation";
 
@@ -191,7 +191,7 @@ export default async function DocsPage({
           </p>
           <ul>
             <li>
-              <strong>Plan gratis</strong> — 20 créditos al mes.
+              <strong>Plan gratis</strong> — {FREE_CREDITS} créditos al mes.
             </li>
             <li>
               <strong>Plan Pro</strong> — US${PRO_PRICE} al mes con {PRO_CREDITS}{" "}
@@ -392,7 +392,7 @@ export default async function DocsPage({
           </p>
           <ul>
             <li>
-              <strong>Free plan</strong> — 20 credits per month.
+              <strong>Free plan</strong> — {FREE_CREDITS} credits per month.
             </li>
             <li>
               <strong>Pro plan</strong> — US${PRO_PRICE} per month with{" "}

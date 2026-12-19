@@ -10,8 +10,8 @@ describe("sandboxConfig", () => {
     expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_TERMINAL: "0" })).toBeNull();
   });
 
-  it("is on with a key, and the daily cap defaults to 5", () => {
-    expect(sandboxConfig({ E2B_API_KEY: "k" })).toEqual({ apiKey: "k", template: SANDBOX_TEMPLATE, dailyUsd: 5, onlyUsers: null });
+  it("is on with a key; the daily cap defaults to 5, and the Free plan's own to 2", () => {
+    expect(sandboxConfig({ E2B_API_KEY: "k" })).toEqual({ apiKey: "k", template: SANDBOX_TEMPLATE, dailyUsd: 5, freeDailyUsd: 2 });
   });
 
   it("an unreadable cap falls back to 5; 0 means no sandbox today", () => {
@@ -21,35 +21,26 @@ describe("sandboxConfig", () => {
     expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_SANDBOX_DAILY_USD: "12.5" })?.dailyUsd).toBe(12.5);
   });
 
-  it("can be limited to some accounts", () => {
-    expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_SANDBOX_ONLY_USERS: "u1, u2" })?.onlyUsers).toEqual(["u1", "u2"]);
-    expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_SANDBOX_ONLY_USERS: " , " })?.onlyUsers).toBeNull();
+  it("the Free plan's cap reads like the other: unreadable falls back to 2, 0 means no box for Free today", () => {
+    expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_SANDBOX_FREE_DAILY_USD: "x" })?.freeDailyUsd).toBe(2);
+    expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_SANDBOX_FREE_DAILY_USD: "0" })?.freeDailyUsd).toBe(0);
+    expect(sandboxConfig({ E2B_API_KEY: "k", OPENLEN_SANDBOX_FREE_DAILY_USD: "3.5" })?.freeDailyUsd).toBe(3.5);
   });
 });
 
-// What Len is told about its terminal follows the same decision as terminalForTurn. Jesús, 05/11 (spec local
-// 2026-11-05-modo-juego-design, §11): the box is for the OWNER's paid plan — the owner pays it — and the list
-// still adds accounts (test ones, even on Free). Free and off the list: today's terminal, told as such.
+// What Len is told about its terminal follows the same decision as terminalForTurn. Jesús, 18/12/2026
+// («dejemos E2B para todos»): every owner's turns get the box, on every plan, charged to their credits. From
+// 05/11 until then only a paid plan or OPENLEN_SANDBOX_ONLY_USERS did, and a Free owner got today's terminal.
 describe("🔴 realTerminalFor: whose turns get the box", () => {
   const BOX = { E2B_API_KEY: "k" };
-  const LIST = { ...BOX, OPENLEN_SANDBOX_ONLY_USERS: "u1, u2" };
 
-  it("a paid owner gets it, on the list or not", () => {
-    expect(realTerminalFor("u3", BOX, true)).toBe(true);
-    expect(realTerminalFor("u3", LIST, true)).toBe(true);
-  });
-
-  it("a Free owner only on the list — and with no list, not at all", () => {
-    expect(realTerminalFor("u1", LIST, false)).toBe(true);
-    expect(realTerminalFor("u3", LIST, false)).toBe(false);
-    expect(realTerminalFor("u3", BOX, false)).toBe(false);
-    expect(realTerminalFor("u3", BOX)).toBe(false);
+  it("every person's turns, on any plan", () => {
+    expect(realTerminalFor("u3", BOX)).toBe(true);
   });
 
   it("without a person, nobody; with the box off, nobody", () => {
-    expect(realTerminalFor(null, BOX, true)).toBe(false);
-    expect(realTerminalFor(null, LIST)).toBe(false);
-    expect(realTerminalFor("u1", { ...LIST, OPENLEN_SANDBOX: "0" }, true)).toBe(false);
-    expect(realTerminalFor("u1", {}, true)).toBe(false);
+    expect(realTerminalFor(null, BOX)).toBe(false);
+    expect(realTerminalFor("u1", { ...BOX, OPENLEN_SANDBOX: "0" })).toBe(false);
+    expect(realTerminalFor("u1", {})).toBe(false);
   });
 });

@@ -83,7 +83,7 @@ export async function startToolJob(
   if ((await d.plan(caller.personId)) === "free") return refuse("plan_required");
   if ((await d.balance(caller.personId)) < jobMostCentis(job.maxMinutes)) return refuse("no_credits");
   const config = d.sandbox();
-  if (!config || (config.onlyUsers && !config.onlyUsers.includes(caller.personId))) return refuse("sandbox_off");
+  if (!config) return refuse("sandbox_off");
   if (!(await d.budgetOk(config))) return refuse("budget");
   const toolProjectId = toolProjectOf(caller);
   if (await d.busy(toolProjectId)) return refuse("busy");

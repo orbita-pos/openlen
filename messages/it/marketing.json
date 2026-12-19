@@ -174,7 +174,7 @@
   "pricing": {
     "lenSays": "Costo meno di un’ora di agenzia.",
     "title": "Inizia gratis. <muted>Quando lo usi sul serio, ${price} al mese.</muted>",
-    "subtitle": "Un’agenzia ti chiede migliaia e settimane di attesa. Len parte gratis con 20 crediti al mese, senza carta, e disdici quando vuoi.",
+    "subtitle": "Un’agenzia ti chiede migliaia e settimane di attesa. Len parte gratis con {credits, number} crediti al mese, senza carta, e disdici quando vuoi.",
     "comingSoon": "In arrivo",
     "mostPopular": "Più popolare",
     "footnote": "Prezzi in dollari USA (USD). I piani a pagamento aggiungono crediti e comodità: tutto OpenLen è open source con licenza AGPLv3.",
@@ -188,7 +188,7 @@
       "blurb": "Per provare Len su una pagina vera.",
       "cta": "Inizia gratis",
       "features": {
-        "0": "20 crediti al mese",
+        "0": "{credits, number} crediti al mese",
         "1": "{count} design fatti a mano",
         "2": "Pubblica su tuo-nome.openlen.app",
         "3": "Statistiche senza cookie e clic per link",

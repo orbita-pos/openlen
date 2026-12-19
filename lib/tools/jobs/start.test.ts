@@ -49,7 +49,7 @@ function makeDeps() {
     uploadsOf: vi.fn<Deps["uploadsOf"]>(async (_p, ids) => ids.filter((id) => id.startsWith("up-mine")).map((id) => ({ id, name: `${id}.jpg`, size: 3 }))),
     plan: vi.fn<Deps["plan"]>(async () => "pro"),
     balance: vi.fn<Deps["balance"]>(async () => 100_000),
-    sandbox: vi.fn<Deps["sandbox"]>(() => ({ apiKey: "k", template: "t", dailyUsd: 5, onlyUsers: null })),
+    sandbox: vi.fn<Deps["sandbox"]>(() => ({ apiKey: "k", template: "t", dailyUsd: 5, freeDailyUsd: 2 })),
     budgetOk: vi.fn<Deps["budgetOk"]>(async () => true),
     busy: vi.fn<Deps["busy"]>(async () => false),
     insert: vi.fn<Deps["insert"]>(async (row) => {
@@ -121,11 +121,6 @@ describe("startToolJob", () => {
     deps.balance.mockResolvedValue(0);
     expect(await start({ name: "nope" })).toEqual({ ok: false, reason: "unknown_job" });
     expect(await start()).toEqual({ ok: false, reason: "plan_required" });
-  });
-
-  it("a rollout that leaves the person out is the box being off for them", async () => {
-    deps.sandbox.mockReturnValue({ apiKey: "k", template: "t", dailyUsd: 5, onlyUsers: ["someone-else"] });
-    expect(await start()).toEqual({ ok: false, reason: "sandbox_off" });
   });
 
   it("a declared job whose script is not in the version is unknown", async () => {

@@ -36,7 +36,7 @@ function fakeSdk() {
   return { sdk, box };
 }
 
-const config = { apiKey: "k", template: "openlen-terminal-v1", dailyUsd: 5, onlyUsers: null };
+const config = { apiKey: "k", template: "openlen-terminal-v1", dailyUsd: 5, freeDailyUsd: 2 };
 
 describe("e2bDriver", () => {
   it("pauses a box by its id, with the key, without connecting to it (the boot, for a turn that died)", async () => {

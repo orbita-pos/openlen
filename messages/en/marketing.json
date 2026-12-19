@@ -174,7 +174,7 @@
   "pricing": {
     "lenSays": "I cost less than an hour of agency time.",
     "title": "Start free. <muted>When you use it for real, ${price} a month.</muted>",
-    "subtitle": "An agency quotes you thousands and weeks of waiting. Len starts free with 20 credits a month, no card, and you cancel whenever you want.",
+    "subtitle": "An agency quotes you thousands and weeks of waiting. Len starts free with {credits, number} credits a month, no card, and you cancel whenever you want.",
     "comingSoon": "Coming soon",
     "mostPopular": "Most popular",
     "footnote": "Prices in US dollars (USD). Paid plans add credits and convenience: all of OpenLen is open source under AGPLv3.",
@@ -188,7 +188,7 @@
       "blurb": "To try Len on a real page.",
       "cta": "Start free",
       "features": {
-        "0": "20 credits a month",
+        "0": "{credits, number} credits a month",
         "1": "{count} hand-made designs",
         "2": "Publish at your-name.openlen.app",
         "3": "Cookieless analytics and per-link clicks",

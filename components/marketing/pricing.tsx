@@ -16,6 +16,7 @@ import { dynamisAvailable } from "@/lib/agent/dynamis";
 import { AGENT_LIMITS, type Plan } from "@/lib/limits";
 import { MAX_SUBDOMAINS_PER_PLAN } from "@/lib/subdomain/limits";
 import {
+  FREE_CREDITS,
   MAX_CREDITS,
   MAX_PRICE,
   PRO_CREDITS,
@@ -72,7 +73,7 @@ export async function Pricing() {
       blurb: t("pricing.free.blurb"),
       cta: { label: t("pricing.free.cta"), variant: "outline", icon: Sparkles, href: "/register" },
       features: [
-        t("pricing.free.features.0"),
+        t("pricing.free.features.0", { credits: FREE_CREDITS }),
         t("pricing.free.features.1", { count: templateCount }),
         t("pricing.free.features.2"),
         t("pricing.free.features.3"),
@@ -148,7 +149,7 @@ export async function Pricing() {
             })}
           </h2>
           <p className="mt-4 text-zinc-500 dark:text-zinc-400">
-            {t("pricing.subtitle")}
+            {t("pricing.subtitle", { credits: FREE_CREDITS })}
           </p>
         </div>
 

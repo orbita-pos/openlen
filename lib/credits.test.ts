@@ -58,6 +58,7 @@ import {
   noCreditsMessage,
   returnCredits,
   techoDelTurno,
+  VERIFICATION_BONUS,
   type CreditState,
 } from "./credits";
 import { MODEL_POLICY } from "@/lib/generation/model-policy";
@@ -521,6 +522,14 @@ describe("los créditos de los planes de pago, contra la portada", () => {
     expect((CREDITS_BY_PLAN as Record<string, number>).ultra).toBe(ULTRA_CREDITS * CENTICREDITOS_POR_CREDITO);
   });
 
+  // Jesús, 18/12/2026: «yo prefiero 50 para todos, siento que si te alcanza para algo». With 20, an
+  // ambitious first project ran out halfway (4 of the 16 real people who tried Len).
+  it("🔴 the free plan gives 50, from the same file as the front page", async () => {
+    const { FREE_CREDITS } = await import("@/lib/marketing/plan-price");
+    expect(FREE_CREDITS).toBe(50);
+    expect(CREDITS_BY_PLAN.free).toBe(FREE_CREDITS * CENTICREDITOS_POR_CREDITO);
+  });
+
   // Jesús, 17/10/2026: con el ahorro de DeepInfra (spec local
   // 2026-10-16-second-provider) los planes dan ~60 % más al mismo precio.
   it("🔴 Pro 500, Max 1.300, Ultra 8.000", async () => {
@@ -606,5 +615,100 @@ describe("sin techo por turno (06/11, como Claude Code y DeepSeek)", () => {
   });
   it("un saldo negativo no da un techo negativo", () => {
     expect(techoDelTurno({ plan: "pro", balance: -5 })).toBe(0);
+  });
+});
+
+// THE 25 CREDITS FOR A CONFIRMED EMAIL (Jesús, 18/12/2026: «si verifica su correo le das 25 créditos»).
+describe("🔴 the credits for a confirmed email", () => {
+  const now = new Date("2026-12-18T12:00:00.000Z");
+  const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const c = CENTICREDITOS_POR_CREDITO;
+  const row = (over: Record<string, unknown>) => ({
+    plan: "free",
+    credits: 30 * c,
+    refreshedAt: lastWeek,
+    emailVerified: null,
+    hasPassword: true,
+    verificationBonusAt: null,
+    ...over,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is 25 credits", () => {
+    expect(VERIFICATION_BONUS).toBe(25 * c);
+  });
+
+  it("an account whose link was opened gets them on its next balance read, and this month counts them", async () => {
+    mocks.selectLimit.mockResolvedValue([row({ emailVerified: lastWeek })]);
+    mocks.execute.mockResolvedValue([{ centicredits: -25 * c, balanceAfter: 55 * c }]);
+    await expect(getCreditState("u1")).resolves.toEqual({
+      plan: "free",
+      balance: 55 * c,
+      allotment: CREDITS_BY_PLAN.free + VERIFICATION_BONUS,
+      refillsAt: creditRefillAt(lastWeek),
+    });
+    expect(mocks.execute).toHaveBeenCalledOnce();
+  });
+
+  it("an account with no password signed up with Google, which proved the address", async () => {
+    mocks.selectLimit.mockResolvedValue([row({ hasPassword: false })]);
+    mocks.execute.mockResolvedValue([{ centicredits: -25 * c, balanceAfter: 55 * c }]);
+    expect((await getCreditState("u1")).balance).toBe(55 * c);
+  });
+
+  it("a brand-new confirmed account starts its month with the plan's credits plus the 25", async () => {
+    mocks.selectLimit.mockResolvedValue([row({ hasPassword: false, credits: 0, refreshedAt: null })]);
+    mocks.updateReturning.mockResolvedValue([{ plan: "free", credits: CREDITS_BY_PLAN.free, refreshedAt: now }]);
+    mocks.execute.mockResolvedValue([{ centicredits: -25 * c, balanceAfter: CREDITS_BY_PLAN.free + VERIFICATION_BONUS }]);
+    const st = await getCreditState("u1");
+    expect(st.balance).toBe(CREDITS_BY_PLAN.free + VERIFICATION_BONUS);
+    expect(st.allotment).toBe(CREDITS_BY_PLAN.free + VERIFICATION_BONUS);
+  });
+
+  it("an account with a password that hasn't opened its link gets nothing yet", async () => {
+    mocks.selectLimit.mockResolvedValue([row({})]);
+    const st = await getCreditState("u1");
+    expect(st.balance).toBe(30 * c);
+    expect(st.allotment).toBe(CREDITS_BY_PLAN.free);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it("given this month: never twice, and the month's allotment still counts them", async () => {
+    mocks.selectLimit.mockResolvedValue([row({ emailVerified: lastWeek, verificationBonusAt: new Date(lastWeek.getTime() + 1) })]);
+    const st = await getCreditState("u1");
+    expect(st.allotment).toBe(CREDITS_BY_PLAN.free + VERIFICATION_BONUS);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it("given before the last refill: they went with it, the allotment is the plan's again", async () => {
+    mocks.selectLimit.mockResolvedValue([row({ emailVerified: lastWeek, verificationBonusAt: new Date(lastWeek.getTime() - 1) })]);
+    expect((await getCreditState("u1")).allotment).toBe(CREDITS_BY_PLAN.free);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it("another read gave them first: nothing moves here", async () => {
+    mocks.selectLimit.mockResolvedValue([row({ emailVerified: lastWeek })]);
+    mocks.execute.mockResolvedValue([]);
+    const st = await getCreditState("u1");
+    expect(st.balance).toBe(30 * c);
+    expect(st.allotment).toBe(CREDITS_BY_PLAN.free);
+  });
+
+  it("if giving them fails, the balance read still answers (the next read tries again)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.selectLimit.mockResolvedValue([row({ emailVerified: lastWeek })]);
+    mocks.execute.mockRejectedValue(new Error("connection reset"));
+    expect((await getCreditState("u1")).balance).toBe(30 * c);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });

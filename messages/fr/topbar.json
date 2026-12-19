@@ -73,7 +73,7 @@
     "signOut": "Se déconnecter",
     "profile": "Votre profil",
     "connectedApps": "Applications connectées",
-    "emailPending": "E-mail non confirmé",
+    "emailPending": "Confirmez-le : +{credits, number} crédits",
     "resend": "Renvoyer",
     "resendSent": "Envoyé : vérifiez vos e-mails",
     "resendFailed": "Envoi impossible"

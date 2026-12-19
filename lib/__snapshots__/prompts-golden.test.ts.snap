@@ -6909,7 +6909,7 @@ Use this lane when the user asks for Vue, Svelte, SvelteKit (static), Astro, Sol
 
 ## Workflow
 
-1. Check \`real_terminal\` in PROJECT STATE. If \`false\`, tell the user honestly in one sentence that compiling this stack requires the paid sandbox, and offer either writing the files for GitHub/download or building in HTML/React+TS for instant live preview.
+1. Check \`real_terminal\` in PROJECT STATE. If \`false\`, tell the user honestly in one sentence that compiling this stack needs the real terminal, which this turn doesn't have, and offer either writing the files for GitHub/download or building in HTML/React+TS for instant live preview.
 2. Write \`package.json\`, config, and source files, then run \`npm install && npm run build\` in \`bash\`.
 3. Rebuild (\`npm run build\`) after every source edit so \`/dist\` stays in sync with the canvas.
 4. Verify the built app with \`view_page\` / \`use_page\` before finishing, and run real tests (\`npm test\` / \`npx playwright test\`) when appropriate.
@@ -6945,7 +6945,7 @@ Use this lane when the user asks for Vue, Svelte, SvelteKit (static), Astro, Sol
 
 ## Workflow
 
-1. Check \`real_terminal\` in PROJECT STATE. If \`false\`, tell the user honestly in one sentence that compiling this stack requires the paid sandbox, and offer either writing the files for GitHub/download or building in HTML/React+TS for instant live preview.
+1. Check \`real_terminal\` in PROJECT STATE. If \`false\`, tell the user honestly in one sentence that compiling this stack needs the real terminal, which this turn doesn't have, and offer either writing the files for GitHub/download or building in HTML/React+TS for instant live preview.
 2. Write \`package.json\`, config, and source files, then run \`npm install && npm run build\` in \`bash\`.
 3. Rebuild (\`npm run build\`) after every source edit so \`/dist\` stays in sync with the canvas.
 4. Verify the built app with \`view_page\` / \`use_page\` before finishing, and run real tests (\`npm test\` / \`npx playwright test\`) when appropriate.

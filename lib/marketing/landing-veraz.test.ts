@@ -166,6 +166,10 @@ describe("las cifras de los planes no se contradicen con el cobro", () => {
     expect(pricing.pro.features?.["1"], `${locale}: Pro`).toContain("{credits");
     expect(pricing.max.features?.["1"], `${locale}: Max`).toContain("{credits");
     expect(pricing.ultra?.features?.["1"], `${locale}: Ultra`).toContain("{credits");
+    // 18/12: the free plan went from 20 to 50 (Jesús: «50 para todos»), and its figure was written by
+    // hand in two strings per language. Now it comes from FREE_CREDITS too.
+    expect(pricing.free.features?.["0"], `${locale}: Free`).toContain("{credits");
+    expect((pricing as unknown as { subtitle: string }).subtitle, `${locale}: subtitle`).toContain("{credits");
     const todo = JSON.stringify(pricing);
     for (const viejo of ["150", "3.99", "3,99", "200 ", "500 "]) {
       expect(todo, `${locale}: los precios dicen «${viejo}»`).not.toContain(viejo);

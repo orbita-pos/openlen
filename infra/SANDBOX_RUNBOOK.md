@@ -18,7 +18,8 @@ sin ella, o si la caja falla, en la terminal de siempre (interpreta, no ejecuta)
 | `E2B_API_KEY` | La enciende. Sin ella, todo turno usa la terminal de siempre, sin decir nada. |
 | `OPENLEN_SANDBOX=0` | La apaga aunque haya clave. El reaper y el borrado de proyectos siguen matando cajas con la clave. |
 | `OPENLEN_SANDBOX_DAILY_USD` | Tope de OpenLen para TODO el gasto de E2B por día UTC (5 por defecto). Pasado, la terminal de siempre con su aviso. |
-| `OPENLEN_SANDBOX_ONLY_USERS` | Ids de usuario separados por comas: sólo ellos tienen caja. Para los primeros días. |
+| `OPENLEN_SANDBOX_FREE_DAILY_USD` | Tope para lo que gastan en un día UTC las cajas de dueños con plan Gratis (2 por defecto), dentro del de arriba: así los gratis nunca dejan sin caja a los que pagan. Pasado, el turno de un dueño Gratis usa la terminal de siempre con su aviso (`reason=budget_free` en el registro); `0` = hoy sin caja para Gratis. |
+| `OPENLEN_SANDBOX_ONLY_USERS` | Ya no reparte la caja: desde el 2026-12-18 la tiene el dueño de cualquier plan (cobrada en créditos). Sólo sigue sumando cuentas de prueba a Len Odyssey (`lib/agent/dynamis.ts`). |
 
 Cambiar una: `systemctl restart openlen-app`.
 
@@ -28,7 +29,7 @@ Cambiar una: `systemctl restart openlen-app`.
 2. El paquete `e2b`, a versión exacta, y `loadE2bSdk` (`lib/agent/sandbox/e2b-driver.ts`) pasado a `import("e2b")`
    literal, para que el empaquetado lo lleve.
 3. La plantilla (§6).
-4. En `/etc/openlen/openlen.env`: `E2B_API_KEY=…` y `OPENLEN_SANDBOX_ONLY_USERS=<tu id>`; `systemctl restart openlen-app`.
+4. En `/etc/openlen/openlen.env`: `E2B_API_KEY=…`; `systemctl restart openlen-app`. Desde ese momento la tiene el dueño de cualquier plan: para probar a solas, `OPENLEN_SANDBOX_DAILY_USD` bajo.
 5. El temporizador (§7).
 6. Un turno de Len que corra `python3 -c "print(2+2)"`, y mirar el registro:
 

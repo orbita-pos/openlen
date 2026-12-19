@@ -6,6 +6,7 @@ import type { TerminalBackend } from "@/lib/agent/terminal/backend";
 import type { SalidaDeUnComando } from "@/lib/agent/terminal/terminal";
 
 import { BOX_STOPPED_NOTICE, LIMITED_TERMINAL_NOTICE, TurnSandbox, closeTurnTerminal, settleTurnTerminal, startFromTheBox, terminalForTurn, type SandboxStore } from "./choose";
+import { SANDBOX_TEMPLATE } from "./config";
 import { fakeDriver } from "./fake-driver";
 import { forgetAllBoxes, lockBox } from "./project-lease";
 import { BASE_ENV_FILE, SandboxTerminal } from "./sandbox-terminal";
@@ -87,23 +88,26 @@ describe("terminalForTurn", () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  // Jesús, 05/11 (spec local 2026-11-05-modo-juego-design, §11): the box is for the owner's paid plan, or the list.
-  it("🔴 a Free owner outside OPENLEN_SANDBOX_ONLY_USERS gets today's terminal without a notice", async () => {
-    for (const env of [ENV, { ...ENV, OPENLEN_SANDBOX_ONLY_USERS: "jesus" }]) {
-      const { s, local, o, log } = setup({ env }, { ownerPaid: false });
-      expect(await terminalForTurn(s, o)).toBe(local);
-      expect(s.sandboxNotice).toBeUndefined();
-      expect(log).toHaveBeenCalledWith(expect.stringContaining("reason=plan"));
-      forgetAllBoxes();
-    }
+  // Jesús, 18/12/2026: «dejemos E2B para todos». From 05/11 until then a Free owner got today's terminal.
+  it("🔴 a Free owner gets the box too", async () => {
+    const { s, local, o } = setup({}, { ownerPaid: false });
+    expect(await terminalForTurn(s, o)).not.toBe(local);
+    forgetAllBoxes();
   });
 
-  it("a Free owner on the list, and a paid owner off it, get the box", async () => {
-    const free = setup({ env: { ...ENV, OPENLEN_SANDBOX_ONLY_USERS: "owner" } }, { ownerPaid: false });
-    expect(await terminalForTurn(free.s, free.o)).not.toBe(free.local);
+  // The Free plan's own daily cap (OPENLEN_SANDBOX_FREE_DAILY_USD): so Free owners never leave paying ones without
+  // the box. Over it, a Free owner's turn gets today's terminal and Len reads that it's limited; a paid owner doesn't.
+  it("🔴 over the Free plan's cap, a Free owner gets today's terminal with the notice, and a paid one still the box", async () => {
+    const free = setup({ freeBudgetOk: async () => false }, { ownerPaid: false });
+    expect(await terminalForTurn(free.s, free.o)).toBe(free.local);
+    expect(free.s.sandboxNotice).toBe(LIMITED_TERMINAL_NOTICE);
+    expect(free.log).toHaveBeenCalledWith(expect.stringContaining("reason=budget_free"));
     forgetAllBoxes();
-    const paid = setup({ env: { ...ENV, OPENLEN_SANDBOX_ONLY_USERS: "jesus" } });
+    let asked = false;
+    const paid = setup({ freeBudgetOk: async () => ((asked = true), false) });
     expect(await terminalForTurn(paid.s, paid.o)).not.toBe(paid.local);
+    expect(asked).toBe(false);
+    forgetAllBoxes();
   });
 
   it("a project with a system-named folder uses today's terminal with the notice", async () => {
@@ -139,7 +143,7 @@ describe("terminalForTurn", () => {
     const { s, o, store } = setup();
     const t = await terminalForTurn(s, o);
     expect(t).not.toBeInstanceOf(LocalTerminal);
-    expect(store.rows.p).toMatchObject({ state: "running", template: "openlen-terminal-v5", heldBy: "turn-1" });
+    expect(store.rows.p).toMatchObject({ state: "running", template: SANDBOX_TEMPLATE, heldBy: "turn-1" });
     expect(s.fotoDeLaTerminal).toEqual({ "/index.html": "a" });
     expect((await t.ejecutar("true")).ficheros).toEqual({ "/index.html": "a" });
   });

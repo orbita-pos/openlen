@@ -934,12 +934,12 @@ async function correrTurno(
   // EDGE FUNCTIONS (fase 2): sin motor no hay dónde guardar un secreto.
   // LA TERMINAL REAL: lo que bash y el manual dicen de la terminal sigue a la caja del dueño (en un
   // despliegue por fases, quien no está en la lista tiene la de siempre: terminalForTurn).
-  // THE BOX IS FOR THE OWNER'S PAID PLAN (Jesús, 05/11; spec local 2026-11-05-modo-juego-design, §11), AND LEN ODYSSEY
-  // IS FOR MAX/ULTRA (Jesús, 25/11): read the owner's plan once here for both. A failed read falls back to Free.
+  // THE OWNER'S PLAN, read once here: Len Odyssey is for Max/Ultra (Jesús, 25/11), and a Free owner's box also fits
+  // the Free plan's own daily cap (18/12/2026; every plan gets the box since then). A failed read falls back to Free.
   const ownerPlan = await getUserPlan(userId).catch(() => "free" as const);
   const ownerPaid = ownerPlan !== "free";
   const mode = modeOfTurn(body?.mode, process.env, { plan: ownerPlan, userId });
-  const realTerminal = realTerminalFor(userId, process.env, ownerPaid);
+  const realTerminal = realTerminalFor(userId, process.env);
   // GITHUB (spec local 2026-10-28-ficheros-al-nivel-de-claude-code, §8): with a remote, bash carries Claude Code's push
   // and pull request protocol; without one it stays byte for byte as before.
   const gitRemote = gitEnabled() && deps.gitHasRemote ? await deps.gitHasRemote(projectId).catch(() => false) : false;

@@ -73,7 +73,7 @@
     "signOut": "退出登录",
     "profile": "我的个人资料",
     "connectedApps": "已连接的应用",
-    "emailPending": "邮箱未确认",
+    "emailPending": "确认后 +{credits, number} 个额度",
     "resend": "重新发送",
     "resendSent": "已发送，请查收邮件",
     "resendFailed": "发送失败"

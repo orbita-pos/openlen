@@ -4417,7 +4417,7 @@ describe("la retención de resultados grandes (spill-policy de DeepSeek)", () =>
   });
 
   // Invariant 5 (found by the review of the assistant's phase 4E, 10/11): a spilled result is a FILE in the terminal —
-  // the E2B box on a paid plan — and what visitors wrote never enters the box. It stays whole inline, as with no terminal.
+  // the E2B box — and what visitors wrote never enters the box. It stays whole inline, as with no terminal.
   it("🔴 what visitors wrote never goes to /tmp/spill: list_messages and list_form_submissions stay whole inline", async () => {
     for (const tool of ["list_messages", "list_form_submissions"]) {
       const { ficheros, vista } = await correr(tool, true);

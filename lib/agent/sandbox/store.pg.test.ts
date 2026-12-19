@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { exigirBaseLocal } from "@/lib/len-bench/entorno";
 
-import { spentTodayMicroUsd } from "./budget";
+import { freeSpentTodayMicroUsd, spentTodayMicroUsd } from "./budget";
 import { SANDBOX_USD_PER_SECOND } from "./size";
 import {
   forgetProjectSandbox,
@@ -146,6 +146,47 @@ describe("spentTodayMicroUsd", () => {
     await holdProjectSandbox(OTHER, "dead-turn");
     await db.execute(sql`update "projectSandboxes" set "updatedAt" = now() - interval '3 hours' where "projectId" = ${OTHER}`);
     const spent = (await spentTodayMicroUsd(from)) - ledgerOnly;
+    expect(spent).toBeGreaterThanOrEqual(Math.floor(100 * SANDBOX_USD_PER_SECOND * 1e6));
+    expect(spent).toBeLessThan(Math.ceil(110 * SANDBOX_USD_PER_SECOND * 1e6));
+  });
+});
+
+// The Free plan's own daily cap (18/12/2026, every plan gets the box): only what Free owners' boxes spent counts.
+describe("freeSpentTodayMicroUsd", () => {
+  const PAID_OWNER = "test-sandbox-paid-owner";
+
+  beforeAll(async () => {
+    await db.execute(sql`update "users" set "plan" = 'free' where "id" = ${OWNER}`);
+    await db.execute(sql`insert into "users" ("id", "email", "name", "plan") values (${PAID_OWNER}, ${`${PAID_OWNER}@example.invalid`}, ${"Paid"}, 'pro') on conflict ("id") do update set "plan" = 'pro'`);
+  });
+  afterAll(async () => {
+    await db.execute(sql`delete from "projects" where "userId" = ${PAID_OWNER}`);
+    await db.execute(sql`delete from "creditLedger" where "userId" = ${PAID_OWNER}`);
+    await db.execute(sql`delete from "users" where "id" = ${PAID_OWNER}`);
+  });
+
+  it("sums today's sandbox rows charged on the Free plan, and nothing else", async () => {
+    const from = new Date(Date.UTC(2031, 0, 1));
+    await db.execute(sql`insert into "creditLedger" ("id","userId","plan","surface","centicredits","costMicroUsd","createdAt") values
+      ('test-free-l1', ${OWNER}, 'free', 'sandbox', 28, 1000, ${new Date(Date.UTC(2031, 0, 1, 5))}),
+      ('test-free-l2', ${PAID_OWNER}, 'pro', 'sandbox', 28, 5000, ${new Date(Date.UTC(2031, 0, 1, 6))}),
+      ('test-free-l3', ${OWNER}, 'free', 'sandbox', 28, 700, ${new Date(Date.UTC(2030, 11, 31, 23))}),
+      ('test-free-l4', ${OWNER}, 'free', 'agent_turn', 300, 9000, ${new Date(Date.UTC(2031, 0, 1, 7))})`);
+    expect(await freeSpentTodayMicroUsd(from)).toBe(1000);
+    // The cap of all the boxes still counts both plans.
+    expect(await spentTodayMicroUsd(from)).toBe(6000);
+  });
+
+  it("adds the boxes running now in Free owners' projects, not in paying owners'", async () => {
+    const from = new Date(Date.now() - 3_600_000);
+    await db.execute(sql`update "projects" set "userId" = ${PAID_OWNER} where "id" = ${OTHER}`);
+    const before = await freeSpentTodayMicroUsd(from);
+    for (const p of [PROJECT, OTHER]) {
+      await saveProjectSandbox(row(p, { state: "running", pausedAt: null }));
+      await holdProjectSandbox(p, `turn-${p}`);
+      await db.execute(sql`update "projectSandboxes" set "updatedAt" = now() - interval '100 seconds' where "projectId" = ${p}`);
+    }
+    const spent = (await freeSpentTodayMicroUsd(from)) - before;
     expect(spent).toBeGreaterThanOrEqual(Math.floor(100 * SANDBOX_USD_PER_SECOND * 1e6));
     expect(spent).toBeLessThan(Math.ceil(110 * SANDBOX_USD_PER_SECOND * 1e6));
   });

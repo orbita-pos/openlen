@@ -11,6 +11,9 @@ import { NextIntlClientProvider } from "next-intl";
 import projects from "@/messages/es/projects.json";
 import topbar from "@/messages/es/topbar.json";
 
+// As people read it: the 25 credits a confirmed email gives (lib/credits.ts, 18/12/2026).
+const pendingLine = "Confírmalo: +25 créditos";
+
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={String(href)} {...rest}>
@@ -77,7 +80,7 @@ const button = (host: HTMLElement, text: string) =>
 describe("🔴 the account menu and the email still to confirm", () => {
   it("says the email is not confirmed and resends the link on request", async () => {
     const host = await openMenu();
-    expect(host.textContent).toContain(topbar.account.emailPending);
+    expect(host.textContent).toContain(pendingLine);
     await act(async () => {
       button(host, topbar.account.resend)!.click();
     });
@@ -89,7 +92,7 @@ describe("🔴 the account menu and the email still to confirm", () => {
   it("with the email confirmed (or a Google account), there is nothing to resend", async () => {
     pending = false;
     const host = await openMenu();
-    expect(host.textContent).not.toContain(topbar.account.emailPending);
+    expect(host.textContent).not.toContain(pendingLine);
     expect(button(host, topbar.account.resend)).toBeUndefined();
   });
 

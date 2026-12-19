@@ -5,10 +5,11 @@ import {
   serverErrorCode,
   writeLedgerMovement,
   writeLedgerUncharged,
+  writeVerificationBonus,
   type LedgerEntry,
 } from "@/lib/credit-ledger";
 import { planFromDb, type Plan } from "@/lib/plan";
-import { MAX_CREDITS, PRO_CREDITS, ULTRA_CREDITS } from "@/lib/marketing/plan-price";
+import { FREE_CREDITS, MAX_CREDITS, PRO_CREDITS, ULTRA_CREDITS, VERIFICATION_BONUS_CREDITS } from "@/lib/marketing/plan-price";
 // La unidad y su formateo viven en el módulo CLIENT-SAFE: los pintan
 // componentes de cliente (la píldora de créditos), y este fichero importa la
 // base de datos. Mismo criterio que `lib/templates/families.ts`.
@@ -30,8 +31,8 @@ export { CENTICREDITOS_POR_CREDITO, USD_PER_CREDIT, formatCredits, usdDeCenticre
 // PRICE embeds the markup: Pro is $9.99/mo for 500 credits (≈$5 at the list
 // rate if fully spent), Max $19.99 for 1,300 (≈$13) and Ultra $99.99 for 8,000
 // (≈$80) — the figures live in
-// lib/marketing/plan-price.ts; a free user is capped at 20
-// credits (~$0.20) — about 10 pages, the "try-it" funnel before the upgrade.
+// lib/marketing/plan-price.ts; a free user is capped at 50
+// credits (~$0.50, 20 until 18/12) — the "try-it" funnel before the upgrade.
 //
 // 🔴 EL MARGEN, CON LA COMISIÓN REAL DE POLAR (Starter: 5% + 50¢, y +1.5% si
 // la tarjeta no es de EE.UU., que es el caso normal aquí). Rehecho el
@@ -71,7 +72,7 @@ export { CENTICREDITOS_POR_CREDITO, USD_PER_CREDIT, formatCredits, usdDeCenticre
  *  pinta la portada (lib/marketing/plan-price.ts): hasta el 04/10 eran dos
  *  números, la portada decía 200 y el cobro daba 150. */
 export const CREDITS_BY_PLAN: Record<Plan, number> = {
-  free: 20 * CENTICREDITOS_POR_CREDITO,
+  free: FREE_CREDITS * CENTICREDITOS_POR_CREDITO,
   pro: PRO_CREDITS * CENTICREDITOS_POR_CREDITO,
   max: MAX_CREDITS * CENTICREDITOS_POR_CREDITO,
   ultra: ULTRA_CREDITS * CENTICREDITOS_POR_CREDITO,
@@ -262,7 +263,7 @@ export function creditRefillAt(refreshedAt: Date): Date {
 export interface CreditState {
   plan: Plan;
   balance: number;
-  /** The plan's monthly allotment. */
+  /** The month's allotment: the plan's, plus the credits for a confirmed email when given this month. */
   allotment: number;
   /** Exact instant when the current rolling 30-day window renews. */
   refillsAt: Date | null;
@@ -302,16 +303,66 @@ export function noCreditsMessage(
 }
 
 /**
+ * THE CREDITS FOR A CONFIRMED EMAIL (Jesús, 18/12/2026: «si verifica su correo le das 25 créditos»), once
+ * per account and whatever its plan. Given lazily, like the monthly refill, on the first balance read after
+ * the address is proven — the emailed link, Google's sign-up, Google taking over an unconfirmed account —
+ * so none of those three roads has to give them itself, and accounts confirmed before today get them too.
+ * They join the month's balance and go with it at the next refill: v1 has no rollover.
+ */
+export const VERIFICATION_BONUS = VERIFICATION_BONUS_CREDITS * CENTICREDITOS_POR_CREDITO;
+
+interface CreditRow {
+  readonly plan: string;
+  readonly credits: number;
+  readonly refreshedAt: Date | null;
+  readonly emailVerified?: Date | null;
+  readonly hasPassword?: boolean | null;
+  readonly verificationBonusAt?: Date | null;
+}
+
+/** Proven as lib/auth/verify-email.ts decides whether to offer «Resend»: the link was opened, or there is no
+ *  password (a Google account, proven by Google). */
+function verificationBonusDue(row: CreditRow): boolean {
+  return row.verificationBonusAt === null && (row.emailVerified instanceof Date || row.hasPassword === false);
+}
+
+/** The allotment of the month that started at `refreshedAt`: the plan's, plus the bonus if it came in it. */
+function monthAllotment(plan: Plan, row: CreditRow, refreshedAt: Date): number {
+  const bonusAt = row.verificationBonusAt;
+  const bonusThisMonth = bonusAt instanceof Date && bonusAt.getTime() >= refreshedAt.getTime();
+  return CREDITS_BY_PLAN[plan] + (bonusThisMonth ? VERIFICATION_BONUS : 0);
+}
+
+/**
  * Read the user's credit balance, lazily resetting it to the plan allotment
- * when a month has elapsed (or on the very first read of a fresh account).
+ * when a month has elapsed (or on the very first read of a fresh account),
+ * and giving the credits for a confirmed email when they are due.
  * Returns the post-refill state.
  */
 export async function getCreditState(userId: string): Promise<CreditState> {
-  const rows = await db
+  const read = await readCreditState(userId);
+  if (!read.bonusDue) return read.state;
+  let given: { readonly balanceAfter: number } | null;
+  try {
+    given = await writeVerificationBonus(userId, VERIFICATION_BONUS, new Date());
+  } catch (err) {
+    // Never a balance read that fails because of a gift: the column is still null, the next read tries again.
+    console.error(`[credits] the credits for a confirmed email were not given to user=${userId} — ${err instanceof Error ? err.message : String(err)}`);
+    return read.state;
+  }
+  if (!given) return read.state;
+  return { ...read.state, balance: given.balanceAfter, allotment: read.state.allotment + VERIFICATION_BONUS };
+}
+
+async function readCreditState(userId: string): Promise<{ readonly state: CreditState; readonly bonusDue: boolean }> {
+  const rows: CreditRow[] = await db
     .select({
       plan: schema.users.plan,
       credits: schema.users.credits,
       refreshedAt: schema.users.creditsRefreshedAt,
+      emailVerified: schema.users.emailVerified,
+      hasPassword: sqlOp<boolean>`${schema.users.passwordHash} IS NOT NULL`,
+      verificationBonusAt: schema.users.verificationBonusAt,
     })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
@@ -319,7 +370,8 @@ export async function getCreditState(userId: string): Promise<CreditState> {
   const row = rows[0];
   const plan: Plan = planFromDb(row?.plan);
   const allotment = CREDITS_BY_PLAN[plan];
-  if (!row) return { plan, balance: 0, allotment, refillsAt: null };
+  if (!row) return { state: { plan, balance: 0, allotment, refillsAt: null }, bonusDue: false };
+  const bonusDue = verificationBonusDue(row);
 
   const now = new Date();
   const refreshedAt = row.refreshedAt;
@@ -350,21 +402,27 @@ export async function getCreditState(userId: string): Promise<CreditState> {
     if (!refilled) {
       // A concurrent refill (or plan change) won. Read its post-change state;
       // never manufacture the allotment from our stale snapshot.
-      return getCreditState(userId);
+      return readCreditState(userId);
     }
     const refilledPlan: Plan = planFromDb(refilled.plan);
     return {
-      plan: refilledPlan,
-      balance: refilled.credits,
-      allotment: CREDITS_BY_PLAN[refilledPlan],
-      refillsAt: creditRefillAt(refilled.refreshedAt ?? now),
+      state: {
+        plan: refilledPlan,
+        balance: refilled.credits,
+        allotment: CREDITS_BY_PLAN[refilledPlan],
+        refillsAt: creditRefillAt(refilled.refreshedAt ?? now),
+      },
+      bonusDue,
     };
   }
   return {
-    plan,
-    balance: row.credits,
-    allotment,
-    refillsAt: creditRefillAt(refreshedAt),
+    state: {
+      plan,
+      balance: row.credits,
+      allotment: monthAllotment(plan, row, refreshedAt),
+      refillsAt: creditRefillAt(refreshedAt),
+    },
+    bonusDue,
   };
 }
 

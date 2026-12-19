@@ -49,9 +49,11 @@ export type LedgerSurface =
   | "assistant_visitor"
   | "publish_translation"
   /** Emails past the month's allowance (spec local 2026-10-22-email-integration, 6.6). */
-  | "project_email";
+  | "project_email"
+  /** The credits for a confirmed email, once per account (lib/credits.ts, 18/12): a negative row, outcome `grant`. */
+  | "verification_bonus";
 
-export type LedgerOutcome = "ok" | "budget_limit" | "cancelled" | "error" | "refund" | "reserve" | "settle";
+export type LedgerOutcome = "ok" | "budget_limit" | "cancelled" | "error" | "refund" | "reserve" | "settle" | "grant";
 
 /** One paid use behind a row: a model call (tokens) or a unit-priced service. */
 export interface LedgerUse {
@@ -216,6 +218,47 @@ export async function writeLedgerMovement(
   const [row] = rows(result);
   if (!row) return null;
   return { moved: Number(row.centicredits), balanceAfter: Number(row.balanceAfter) };
+}
+
+/**
+ * The credits for a confirmed email (lib/credits.ts), in ONE statement: the balance, the account's
+ * `verificationBonusAt` and the row (negative, like a return). Only while the account hasn't had them and
+ * its address is proven — the emailed link set `emailVerified`, or it has no password: it signed up with
+ * Google, which proved it (lib/auth/verify-email.ts offers «Resend» by the same rule). `FOR UPDATE` makes a
+ * second read wait for the first and then find the column set, so two reads never give them twice. Null
+ * when nothing moved.
+ */
+export async function writeVerificationBonus(
+  userId: string,
+  centicredits: number,
+  now: Date,
+): Promise<{ readonly balanceAfter: number } | null> {
+  const v = rowValues(userId, { surface: "verification_bonus", outcome: "grant" });
+  const amount = sql`${centicredits}::integer`;
+  const result = await db.execute(sql`
+    WITH prev AS (
+      SELECT "credits", "plan" FROM "users"
+      WHERE "id" = ${v.userId} AND "verificationBonusAt" IS NULL
+        AND ("emailVerified" IS NOT NULL OR "passwordHash" IS NULL)
+      FOR UPDATE
+    ), upd AS (
+      UPDATE "users" SET "credits" = "users"."credits" + ${amount}, "verificationBonusAt" = ${now.toISOString()}::timestamp
+      FROM prev WHERE "users"."id" = ${v.userId}
+      RETURNING "users"."credits" AS after
+    )
+    INSERT INTO "creditLedger" (
+      "id", "userId", "plan", "actorId", "projectId", "surface", "refId",
+      "centicredits", "listCenticredits", "costMicroUsd", "provider", "model",
+      "inputTokens", "cachedTokens", "outputTokens", "reasoningTokens", "balanceAfter", "outcome"
+    )
+    SELECT ${v.id}, ${v.userId}, prev."plan", ${v.actorId}, ${v.projectId}, ${v.surface}, ${v.refId},
+      prev."credits" - upd.after, ${v.listCenticredits}, ${v.costMicroUsd}, ${v.provider}, ${v.model},
+      ${v.inputTokens}, ${v.cachedTokens}, ${v.outputTokens}, ${v.reasoningTokens}, upd.after, ${v.outcome}
+    FROM prev, upd
+    RETURNING "balanceAfter"
+  `);
+  const [row] = rows(result);
+  return row ? { balanceAfter: Number(row.balanceAfter) } : null;
 }
 
 /** A row for work that did not move the balance (charged 0), with its cost. */

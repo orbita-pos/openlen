@@ -174,7 +174,7 @@
   "pricing": {
     "lenSays": "Ich koste weniger als eine Agenturstunde.",
     "title": "Starte kostenlos. <muted>Wenn du es richtig nutzt, {price} $ im Monat.</muted>",
-    "subtitle": "Eine Agentur nennt dir Tausende und Wochen Wartezeit. Len startet kostenlos mit 20 Credits im Monat, ohne Karte, und du kündigst, wann du willst.",
+    "subtitle": "Eine Agentur nennt dir Tausende und Wochen Wartezeit. Len startet kostenlos mit {credits, number} Credits im Monat, ohne Karte, und du kündigst, wann du willst.",
     "comingSoon": "Demnächst",
     "mostPopular": "Am beliebtesten",
     "footnote": "Preise in US-Dollar (USD). Bezahlte Pläne bringen mehr Credits und Komfort: Ganz OpenLen ist Open Source unter AGPLv3.",
@@ -188,7 +188,7 @@
       "blurb": "Um Len an einer echten Seite auszuprobieren.",
       "cta": "Kostenlos starten",
       "features": {
-        "0": "20 Credits im Monat",
+        "0": "{credits, number} Credits im Monat",
         "1": "{count} handgemachte Designs",
         "2": "Veröffentliche unter dein-name.openlen.app",
         "3": "Cookielose Analytics und Klicks pro Link",

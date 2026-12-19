@@ -449,10 +449,8 @@ describe("/tests de una página con la caja", () => {
   });
 
   it("🔴 sin la caja del turno, como hoy; con ella, la caja — y sin persona, nadie la tiene", () => {
-    const FASES = { ...CAJA, OPENLEN_SANDBOX_ONLY_USERS: "u1" };
-    expect(buildManualDeLaPlataforma(FASES, "len", null, false)).toBe(buildManualDeLaPlataforma({}));
-    expect(buildManualDeLaPlataforma(FASES, "len", null, true)).toBe(buildManualDeLaPlataforma(CAJA, "len", null, true));
-    expect(buildManualDeLaPlataforma(FASES)).toBe(buildManualDeLaPlataforma({}));
+    expect(buildManualDeLaPlataforma(CAJA, "len", null, false)).toBe(buildManualDeLaPlataforma({}));
+    expect(buildManualDeLaPlataforma(CAJA, "len", null, true)).not.toBe(buildManualDeLaPlataforma({}));
     expect(buildManualDeLaPlataforma(CAJA)).toBe(buildManualDeLaPlataforma({}));
     expect(textoDeLaPlataforma(RUTA_MANUAL, "len", null, false)).toBe(buildManualDeLaPlataforma(process.env, "len", null, false));
   });

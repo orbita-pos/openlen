@@ -39,7 +39,7 @@ const short = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 220);
 async function main() {
   const apiKey = process.env.E2B_API_KEY?.trim();
   if (!apiKey) throw new Error("E2B_API_KEY is not set");
-  const driver = e2bDriver({ apiKey, template: SANDBOX_TEMPLATE, dailyUsd: 0, onlyUsers: null });
+  const driver = e2bDriver({ apiKey, template: SANDBOX_TEMPLATE, dailyUsd: 0, freeDailyUsd: 0 });
   const t0 = Date.now();
   const handle = await driver.create({ template: SANDBOX_TEMPLATE, metadata: { acceptance: "playwright" }, network: { hosts: [ECHO], headers: { [BOX_MARKER_HEADER]: MARK } } });
   let readOnly: Record<string, string> = { "/.openlen/versiones/v1/index.html": "v1", "/.openlen/versiones/v1/sobre/index.html": "v1" };

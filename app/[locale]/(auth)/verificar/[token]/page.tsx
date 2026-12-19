@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Card } from "@/components/auth/card";
 import { verificarCorreo } from "@/lib/auth/verify-email";
+import { VERIFICATION_BONUS_CREDITS } from "@/lib/marketing/plan-price";
 
 // The link in the email sent at sign-up (lib/auth/verify-email.ts). Opening it spends the token and marks
 // the address verified; the account already worked before, so either way it leads on to the workspace.
@@ -31,7 +32,7 @@ export default async function VerifyPage({
     return false;
   });
   return (
-    <Card title={ok ? t("verify.ok") : t("verify.invalid")} subtitle={ok ? t("verify.okBody") : t("verify.invalidBody")}>
+    <Card title={ok ? t("verify.ok") : t("verify.invalid")} subtitle={ok ? t("verify.okBody", { credits: VERIFICATION_BONUS_CREDITS }) : t("verify.invalidBody")}>
       <Link
         href="/"
         className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-coral-500 px-4 text-sm font-medium text-white hover:bg-coral-600 active:bg-coral-700 btn-coral-shadow"

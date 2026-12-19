@@ -26,6 +26,7 @@ import { Link } from "@/i18n/navigation";
 import { ICONO_BARRA, Moon, Sun, Volume2, VolumeX } from "./icons";
 import { Tooltip } from "./ui";
 import { useForcedThemeWindow } from "./theme/use-forced-theme-window";
+import { VERIFICATION_BONUS_CREDITS } from "@/lib/marketing/plan-price";
 
 interface AccountMenuProps {
   dark: boolean;
@@ -197,7 +198,7 @@ export function AccountMenu({
                 ) : (
                   <>
                     <span className="fg-muted truncate">
-                      {resend === "failed" ? t("account.resendFailed") : t("account.emailPending")}
+                      {resend === "failed" ? t("account.resendFailed") : t("account.emailPending", { credits: VERIFICATION_BONUS_CREDITS })}
                     </span>
                     <button
                       type="button"

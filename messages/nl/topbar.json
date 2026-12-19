@@ -73,7 +73,7 @@
     "signOut": "Afmelden",
     "profile": "Je profiel",
     "connectedApps": "Gekoppelde apps",
-    "emailPending": "E-mail niet bevestigd",
+    "emailPending": "Bevestig: +{credits, number} credits",
     "resend": "Opnieuw sturen",
     "resendSent": "Verstuurd: kijk in je inbox",
     "resendFailed": "Versturen mislukt"

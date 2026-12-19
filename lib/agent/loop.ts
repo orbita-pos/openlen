@@ -2450,7 +2450,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
         // en `maxInlineTokens` se queda con su principio y su final, y el entero
         // en /tmp/spill. `Read` no (tampoco el `read` de DeepSeek): ya trae sus
         // propios topes y una ruta que releer.
-        // Invariant 5: what visitors wrote never goes into that file (the E2B box on a paid plan): whole inline instead,
+        // Invariant 5: what visitors wrote never goes into that file (the E2B box): whole inline instead,
         // as with no terminal (./visitor-data.ts).
         const spill = args.spill;
         const retenido = spill && call.name !== "Read"

@@ -73,7 +73,7 @@
     "signOut": "Esci",
     "profile": "Il tuo profilo",
     "connectedApps": "App collegate",
-    "emailPending": "Email non confermata",
+    "emailPending": "Confermala: +{credits, number} crediti",
     "resend": "Reinvia",
     "resendSent": "Inviato: controlla la tua email",
     "resendFailed": "Invio non riuscito"

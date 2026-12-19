@@ -258,6 +258,9 @@ const targets = [
   // each scheduled/event task and agent message was born in, and the backfill of every existing chat. Last: it reads
   // scheduledTasks, eventTasks and agentLenMessages. 🔴 MANDATORY before the code: every turn resolves its chat there.
   "agent-chats-migrate",
+  // THE CREDITS FOR A CONFIRMED EMAIL (lib/credits.ts, 18/12/2026): users.verificationBonusAt. New, with IF NOT
+  // EXISTS. 🔴 MANDATORY before the code: every balance read selects it.
+  "verification-bonus-migrate",
 ];
 
 // LO SIMÉTRICO, y es el agujero que faltaba: un script de migración que EXISTE

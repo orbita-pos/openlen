@@ -201,8 +201,8 @@ describe("Claude Code's git protocol when the project has a remote (spec local 2
 // que corre de verdad, dónde llega su red, que lo de los visitantes se lee con sus herramientas y
 // que hay segundo plano. Apagada, la descripción es la de hoy, byte a byte.
 describe("bash con la terminal real", () => {
-  // `realTerminal`: whose turn has the box (since 05/11 the owner's plan decides, spec local 2026-11-05-modo-juego-
-  // design, §11; without a person nobody has it). The «on» cases say so, as the route does.
+  // `realTerminal`: whose turn has the box (every owner's since 18/12/2026; from 05/11 until then, a paid owner's;
+  // without a person nobody has it). The «on» cases say so, as the route does.
   const bashDe = (env: Record<string, string>, app: { catalogo: string; entrada: string } | null = null, realTerminal?: boolean) =>
     buildFunctionDeclarations(env, realTerminal === undefined ? {} : { realTerminal }, "len", app as never).find((d) => d.name === NOMBRE_BASH)!;
   const SIN_CAJA = { OPENLEN_GIT: "0" };
@@ -214,15 +214,15 @@ describe("bash con la terminal real", () => {
     expect(JSON.stringify(bashDe(SIN_CAJA))).not.toContain("run_in_background");
   });
 
-  // 🔴 Durante el despliegue por fases (OPENLEN_SANDBOX_ONLY_USERS), quien no está en la lista tiene la
-  // terminal de siempre (terminalForTurn, sin aviso): bash tiene que decir ésa, no la caja.
-  it("🔴 en un despliegue por fases, la de hoy para quien no está en la lista; la caja para quien sí", () => {
-    const FASES = { ...CON_CAJA, OPENLEN_SANDBOX_ONLY_USERS: "u1" };
-    const bashPara = (realTerminal: boolean) => buildFunctionDeclarations(FASES, { realTerminal }, "len", null).find((d) => d.name === NOMBRE_BASH)!;
+  // 🔴 bash dice la terminal que el turno tiene de verdad: la de siempre cuando la ruta dice que no hay caja (la caja
+  // encendida pero sin persona, o un turno que no la tiene), la caja cuando sí. Desde el 18/12/2026 la tiene el dueño
+  // de cualquier plan; antes, el de pago o el de OPENLEN_SANDBOX_ONLY_USERS.
+  it("🔴 con la caja encendida, bash dice la de hoy si el turno no la tiene; la caja si la tiene", () => {
+    const bashPara = (realTerminal: boolean) => buildFunctionDeclarations(CON_CAJA, { realTerminal }, "len", null).find((d) => d.name === NOMBRE_BASH)!;
     expect(bashPara(false)).toEqual(bashDe(SIN_CAJA));
     expect(JSON.stringify(bashPara(true))).toContain("run_in_background");
-    // Sin persona (scripts, Len-Bench), como quien no está en la lista.
-    expect(bashDe(FASES)).toEqual(bashDe(SIN_CAJA));
+    // Sin persona (scripts, Len-Bench), nadie la tiene.
+    expect(bashDe(CON_CAJA)).toEqual(bashDe(SIN_CAJA));
   });
 
   it("encendida, dice que corre de verdad y hasta dónde llega su red", () => {

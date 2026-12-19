@@ -1301,8 +1301,8 @@ export interface AgentSession {
   /** Len in the person's SPACE (spec local 2026-11-19-agentes-para-todos, §6.3): `create_assistant` hands a card that
    *  makes an agent living there, with no page. Absent elsewhere and in an agent's own turn. */
   space?: true;
-  /** The project OWNER is on a paid plan (spec local 2026-11-05-modo-juego-design, §11): their turns get the box.
-   *  Read once per turn by the route; absent = only `OPENLEN_SANDBOX_ONLY_USERS` decides. */
+  /** The project OWNER is on a paid plan. Read once per turn by the route. Every plan gets the box (18/12/2026);
+   *  absent or false, the box also fits the Free plan's own daily cap (lib/agent/sandbox/choose.ts). */
   ownerPaid?: boolean;
   // ⚰️ Aquí vivían `taggedHtml` (el documento activo con ids, contra el que se
   // aplicaban las ops) y `baseHtml` (contra qué comparar si otro escribió). Len

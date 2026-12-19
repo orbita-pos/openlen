@@ -13,42 +13,42 @@ export const SANDBOX_TEMPLATE = "openlen-terminal-v6";
 
 /** OpenLen's daily cap on all E2B spend, in dollars, unless the box sets another. */
 export const DEFAULT_SANDBOX_DAILY_USD = 5;
+/** The Free plan's own daily cap inside that one (18/12/2026): Free owners never take the whole day's box from
+ *  paying ones. */
+export const DEFAULT_SANDBOX_FREE_DAILY_USD = 2;
 
 export interface SandboxConfig {
   readonly apiKey: string;
   readonly template: string;
   readonly dailyUsd: number;
-  /** Accounts that get the box whatever their plan (`OPENLEN_SANDBOX_ONLY_USERS`, test ones); `null` = none. */
-  readonly onlyUsers: readonly string[] | null;
+  /** What Free owners' boxes may spend in a day (`OPENLEN_SANDBOX_FREE_DAILY_USD`), within `dailyUsd`. */
+  readonly freeDailyUsd: number;
+}
+
+function dollars(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return raw !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
 export function sandboxConfig(env: Readonly<Record<string, string | undefined>> = process.env): SandboxConfig | null {
   if (env.OPENLEN_SANDBOX === "0" || !terminalEncendida(env)) return null;
   const apiKey = env.E2B_API_KEY?.trim();
   if (!apiKey) return null;
-  const cap = Number(env.OPENLEN_SANDBOX_DAILY_USD);
-  const dailyUsd = env.OPENLEN_SANDBOX_DAILY_USD !== undefined && Number.isFinite(cap) && cap >= 0 ? cap : DEFAULT_SANDBOX_DAILY_USD;
-  const users = (env.OPENLEN_SANDBOX_ONLY_USERS ?? "").split(",").map((u) => u.trim()).filter(Boolean);
+  const dailyUsd = dollars(env.OPENLEN_SANDBOX_DAILY_USD, DEFAULT_SANDBOX_DAILY_USD);
+  const freeDailyUsd = dollars(env.OPENLEN_SANDBOX_FREE_DAILY_USD, DEFAULT_SANDBOX_FREE_DAILY_USD);
   const template = env.OPENLEN_SANDBOX_TEMPLATE?.trim() || SANDBOX_TEMPLATE;
-  return { apiKey, template, dailyUsd, onlyUsers: users.length > 0 ? users : null };
-}
-
-/** Whether an owner gets the box: on a paid plan (Jesús, 05/11, spec local 2026-11-05-modo-juego-design, §11:
- *  the owner pays it per second; Free credits would be OpenLen's), or on `OPENLEN_SANDBOX_ONLY_USERS`. */
-export function ownerGetsTheBox(config: SandboxConfig, userId: string, ownerPaid: boolean): boolean {
-  return ownerPaid || config.onlyUsers?.includes(userId) === true;
+  return { apiKey, template, dailyUsd, freeDailyUsd };
 }
 
 /** Whether the turns of the project's owner `userId` get the box (as terminalForTurn decides, ./choose.ts):
- *  the box on, and `ownerGetsTheBox`. What Len is told about its terminal —bash's description, the manual—
- *  follows this. Without a person (scripts, Len-Bench, the MCP docs), nobody. */
+ *  whenever the box is on, on every plan (Jesús, 18/12/2026: «dejemos E2B para todos»; it is charged per second
+ *  to the owner's credits, Free ones included). From 05/11 until then only a paid plan or
+ *  `OPENLEN_SANDBOX_ONLY_USERS` got it (spec local 2026-11-05-modo-juego-design, §11). What Len is told about
+ *  its terminal —bash's description, the manual— follows this. Without a person (scripts, Len-Bench, the MCP
+ *  docs), nobody. */
 export function realTerminalFor(
   userId: string | null | undefined,
   env: Readonly<Record<string, string | undefined>> = process.env,
-  /** The project OWNER's plan is paid (the route reads it once per turn). */
-  ownerPaid = false,
 ): boolean {
-  const config = sandboxConfig(env);
-  if (!config || typeof userId !== "string") return false;
-  return ownerGetsTheBox(config, userId, ownerPaid);
+  return sandboxConfig(env) !== null && typeof userId === "string";
 }

@@ -73,7 +73,7 @@
     "signOut": "Sign out",
     "profile": "Your profile",
     "connectedApps": "Connected apps",
-    "emailPending": "Email not confirmed",
+    "emailPending": "Confirm it: +{credits, number} credits",
     "resend": "Resend",
     "resendSent": "Sent — check your inbox",
     "resendFailed": "Couldn't send it"

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import { LegalPage } from "@/components/legal-page";
-import { MAX_CREDITS, MAX_PRICE, PRO_CREDITS, PRO_PRICE, ULTRA_CREDITS, ULTRA_PRICE } from "@/lib/marketing/plan-price";
+import { FREE_CREDITS, MAX_CREDITS, MAX_PRICE, PRO_CREDITS, PRO_PRICE, ULTRA_CREDITS, ULTRA_PRICE } from "@/lib/marketing/plan-price";
 import { Link } from "@/i18n/navigation";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://openlen.com";
@@ -63,7 +63,7 @@ export default async function RefundPage({
           </p>
           <ul>
             <li>
-              <strong>Plan gratuito:</strong> 20 créditos al mes, sin costo.
+              <strong>Plan gratuito:</strong> {FREE_CREDITS} créditos al mes, sin costo.
             </li>
             <li>
               <strong>Plan Pro:</strong> US${PRO_PRICE} al mes por {PRO_CREDITS}{" "}
@@ -225,7 +225,7 @@ export default async function RefundPage({
           </p>
           <ul>
             <li>
-              <strong>Free plan:</strong> 20 credits per month, at no cost.
+              <strong>Free plan:</strong> {FREE_CREDITS} credits per month, at no cost.
             </li>
             <li>
               <strong>Pro plan:</strong> US${PRO_PRICE} per month for {PRO_CREDITS}{" "}

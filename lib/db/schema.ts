@@ -103,6 +103,9 @@ export const users = pgTable("users", {
   // on the first balance read.
   credits: integer("credits").notNull().default(0),
   creditsRefreshedAt: timestamp("creditsRefreshedAt", { mode: "date" }),
+  // When the account got its credits for a confirmed email (lib/credits.ts, 18/12/2026). Null = not yet:
+  // the first balance read after the address is proven gives them, once. `npm run verification-bonus:migrate`.
+  verificationBonusAt: timestamp("verificationBonusAt", { mode: "date" }),
   // LA IA DE LAS APPS (lib/app-ai, spec local 2026-10-15): el tope al mes que
   // el dueño pone a lo que gastan sus apps, en centicréditos. Nulo = el 25 %
   // de su plan. `npm run app-ai:migrate`.

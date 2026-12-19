@@ -196,6 +196,7 @@
     "generation:page-engine:gate": "vitest run lib/style-match/autofill/decorative-ops.test.ts lib/html-gate/document-gate.test.ts lib/html-gate/no-bypass.test.ts lib/html-engine.sanitize-counters.test.ts lib/page-engine/prepare.test.ts lib/ai/extract-document.test.ts lib/ai/authoring-rules.test.ts lib/ai/today-line.test.ts lib/ai/sse.test.ts lib/ai/provider-switch.test.ts lib/contract/lint.test.ts lib/prompts-superficies.test.ts",
     "user-memory:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/user-memory-migrate.ts",
     "agent-effort:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/agent-effort-migrate.ts",
+    "verification-bonus:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/verification-bonus-migrate.ts",
     "usage-events:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/usage-events-migrate.ts",
     "crear-writer:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/crear-writer-migrate.ts",
     "perfil:drop-migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/perfil-drop-migrate.ts",

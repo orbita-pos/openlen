@@ -73,7 +73,7 @@
     "signOut": "Cerrar sesión",
     "profile": "Tu perfil",
     "connectedApps": "Aplicaciones conectadas",
-    "emailPending": "Correo sin confirmar",
+    "emailPending": "Confírmalo: +{credits, number} créditos",
     "resend": "Reenviar",
     "resendSent": "Enviado: revisa tu correo",
     "resendFailed": "No se pudo enviar"

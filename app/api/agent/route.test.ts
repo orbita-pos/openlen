@@ -784,9 +784,10 @@ describe("POST /api/agent credit gate", () => {
     });
   });
 
-  // THE BOX IS FOR THE OWNER'S PAID PLAN (Jesús, 05/11; spec local 2026-11-05-modo-juego-design, §11).
-  describe("🔴 the box follows the owner's plan", () => {
-    const BOX = { E2B_API_KEY: "k", OPENLEN_SANDBOX: "", OPENLEN_TERMINAL: "", OPENLEN_SANDBOX_ONLY_USERS: "" };
+  // EVERY OWNER GETS THE BOX (Jesús, 18/12/2026: «dejemos E2B para todos»). From 05/11 until then only a paid plan did,
+  // and a Free owner's turn had today's terminal. The plan is still read: Odyssey and the Free plan's own daily cap use it.
+  describe("🔴 the box, whatever the owner's plan", () => {
+    const BOX = { E2B_API_KEY: "k", OPENLEN_SANDBOX: "", OPENLEN_TERMINAL: "" };
     const turn = async (plan: string) => {
       for (const [k, v] of Object.entries(BOX)) vi.stubEnv(k, v);
       mocks.getUserPlan.mockResolvedValueOnce(plan);
@@ -794,10 +795,12 @@ describe("POST /api/agent credit gate", () => {
       vi.unstubAllEnvs();
     };
 
-    it("a Free owner's turn has today's terminal, and Len is told so", async () => {
+    it("a Free owner's turn has the box, and Len is told so", async () => {
       await turn("free");
       expect(mocks.getUserPlan).toHaveBeenCalledWith("u1");
-      expect(mocks.buildAgentMessages).toHaveBeenLastCalledWith(expect.objectContaining({ realTerminal: false }));
+      expect(mocks.buildAgentMessages).toHaveBeenLastCalledWith(expect.objectContaining({ realTerminal: true }));
+      // bash's description says the same as the manual
+      expect((mocks.buildFunctionDeclarations.mock.calls.at(-1) as unknown as [unknown, { realTerminal?: boolean }])[1].realTerminal).toBe(true);
     });
 
     it("a paid owner's turn has the box", async () => {
@@ -805,9 +808,17 @@ describe("POST /api/agent credit gate", () => {
       expect(mocks.buildAgentMessages).toHaveBeenLastCalledWith(expect.objectContaining({ realTerminal: true }));
     });
 
-    it("a plan that can't be read counts as Free", async () => {
+    it("a plan that can't be read doesn't take the box away", async () => {
       for (const [k, v] of Object.entries(BOX)) vi.stubEnv(k, v);
       mocks.getUserPlan.mockRejectedValueOnce(new Error("la base no contesta"));
+      await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "hola" }) }));
+      vi.unstubAllEnvs();
+      expect(mocks.buildAgentMessages).toHaveBeenLastCalledWith(expect.objectContaining({ realTerminal: true }));
+    });
+
+    it("with the box off, nobody's turn has it", async () => {
+      for (const [k, v] of Object.entries({ ...BOX, OPENLEN_SANDBOX: "0" })) vi.stubEnv(k, v);
+      mocks.getUserPlan.mockResolvedValueOnce("pro");
       await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "hola" }) }));
       vi.unstubAllEnvs();
       expect(mocks.buildAgentMessages).toHaveBeenLastCalledWith(expect.objectContaining({ realTerminal: false }));
@@ -2003,45 +2014,6 @@ describe("POST /api/agent — el turno entra SIN topes de vueltas", () => {
   it("ni vueltas ni llamadas, sea cual sea el plan", async () => {
     expect(await topesDelTurno("pro")).toEqual({ maxTurns: undefined, maxToolCalls: undefined });
     expect(await topesDelTurno("free")).toEqual({ maxTurns: undefined, maxToolCalls: undefined });
-  });
-});
-
-// LA TERMINAL REAL en un despliegue por fases (OPENLEN_SANDBOX_ONLY_USERS): quien no está en la lista
-// tiene la terminal de siempre (terminalForTurn), y la descripción de bash y el manual tienen que decir ésa.
-describe("POST /api/agent — la terminal real en un despliegue por fases", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  async function loQueSeLeDiceALen() {
-    mocks.getCreditState.mockResolvedValue({ plan: "pro", balance: 50, allotment: 20, refillsAt: null });
-    await readEvents(
-      await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "prueba la página" }) })),
-    );
-    const capacidades = (mocks.buildFunctionDeclarations.mock.calls.at(-1) as unknown as [unknown, { realTerminal?: boolean }])[1];
-    const mensajes = (mocks.buildAgentMessages.mock.calls.at(-1) as unknown as [{ realTerminal?: boolean }])[0];
-    return { bash: capacidades.realTerminal, manual: mensajes.realTerminal };
-  }
-
-  // Jesús, 05/11 (spec local 2026-11-05-modo-juego-design, §11): the box is for the owner's paid plan; the list
-  // still adds accounts (test ones, even on Free).
-  it("🔴 un dueño Free fuera de la lista: ni bash ni el manual hablan de la caja", async () => {
-    vi.stubEnv("E2B_API_KEY", "k");
-    vi.stubEnv("OPENLEN_SANDBOX_ONLY_USERS", "otra-persona");
-    mocks.getUserPlan.mockResolvedValueOnce("free");
-    expect(await loQueSeLeDiceALen()).toEqual({ bash: false, manual: false });
-  });
-
-  it("un dueño Free en la lista: los dos, la caja", async () => {
-    vi.stubEnv("E2B_API_KEY", "k");
-    vi.stubEnv("OPENLEN_SANDBOX_ONLY_USERS", "u1");
-    mocks.getUserPlan.mockResolvedValueOnce("free");
-    expect(await loQueSeLeDiceALen()).toEqual({ bash: true, manual: true });
-  });
-
-  it("un dueño de pago fuera de la lista: los dos, la caja", async () => {
-    vi.stubEnv("E2B_API_KEY", "k");
-    vi.stubEnv("OPENLEN_SANDBOX_ONLY_USERS", "otra-persona");
-    mocks.getUserPlan.mockResolvedValueOnce("pro");
-    expect(await loQueSeLeDiceALen()).toEqual({ bash: true, manual: true });
   });
 });
 

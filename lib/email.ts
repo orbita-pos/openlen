@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Resend } from "resend";
+import { VERIFICATION_BONUS_CREDITS } from "@/lib/marketing/plan-price";
 import {
   agentNoteEmail,
   correoDeInvitacion,
@@ -564,7 +565,7 @@ function buildVerificationText({ verifyUrl }: VerificationEmail): string {
   return [
     "Hi,",
     "",
-    "Confirm this is your email for OpenLen. Your account already works; this just proves the address is yours. The link expires in 24 hours.",
+    `Confirm this is your email for OpenLen and we'll add ${VERIFICATION_BONUS_CREDITS} credits to your account. Your account already works; this just proves the address is yours. The link expires in 24 hours.`,
     "",
     verifyUrl,
     "",
@@ -586,7 +587,7 @@ function buildVerificationHtml({ verifyUrl }: VerificationEmail): string {
       </div>
       <h1 style="font-size:22px; margin:0 0 12px; letter-spacing:-0.02em;">Confirm your email</h1>
       <p style="font-size:14px; line-height:1.5; color:#525252; margin:0 0 24px;">
-        Your account already works. This just proves the address is yours. The link expires in 24 hours.
+        Confirm it and we'll add ${VERIFICATION_BONUS_CREDITS} credits to your account. Your account already works; this just proves the address is yours. The link expires in 24 hours.
       </p>
       <p style="margin:0 0 24px;">
         <a href="${escape(verifyUrl)}" style="display:inline-block; background:#FF5A36; color:#fff; padding:11px 18px; border-radius:8px; text-decoration:none; font-weight:500; font-size:14px;">Confirm email</a>

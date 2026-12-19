@@ -468,19 +468,19 @@ describe("Len 2.0 — el sitio como ficheros, contra el proyecto", () => {
     assert.match(texto(out), /THE BACKEND \(Supabase\)/);
   });
 
-  // LA TERMINAL REAL en un despliegue por fases: el manual que lee Len sigue a la caja del dueño (como
-  // terminalForTurn); quien no está en la lista tiene la terminal de siempre, sin Playwright.
-  it("🔴 en un despliegue por fases, /AGENTS.md habla de la caja sólo si el dueño está en la lista", async () => {
-    const antes = { key: process.env.E2B_API_KEY, users: process.env.OPENLEN_SANDBOX_ONLY_USERS };
+  // LA TERMINAL REAL: el manual que lee Len sigue a la caja del dueño (como terminalForTurn). Desde el 18/12/2026
+  // la tiene el dueño de cualquier plan; sin la caja encendida, la terminal de siempre, sin Playwright.
+  it("🔴 /AGENTS.md habla de la caja cuando está encendida, sea cual sea el plan del dueño", async () => {
+    const antes = { key: process.env.E2B_API_KEY, off: process.env.OPENLEN_SANDBOX };
     const leer = async () => texto(await runAgentTool(makeSession(), makeDeps({ html: HOME }).deps, "Read", { file_path: "/AGENTS.md" }));
     try {
       process.env.E2B_API_KEY = "k";
-      process.env.OPENLEN_SANDBOX_ONLY_USERS = "otra-persona";
+      process.env.OPENLEN_SANDBOX = "0";
       assert.match(await leer(), /there is no Playwright in the terminal/);
-      process.env.OPENLEN_SANDBOX_ONLY_USERS = "u1";
+      delete process.env.OPENLEN_SANDBOX;
       assert.match(await leer(), /`npx playwright test` runs them/);
     } finally {
-      for (const [k, v] of [["E2B_API_KEY", antes.key], ["OPENLEN_SANDBOX_ONLY_USERS", antes.users]] as const) {
+      for (const [k, v] of [["E2B_API_KEY", antes.key], ["OPENLEN_SANDBOX", antes.off]] as const) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
       }

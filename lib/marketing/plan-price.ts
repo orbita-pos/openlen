@@ -31,6 +31,13 @@
 // que no gana menos ni sin promoción (450 / 1.200 / 7.500): «vende más». El
 // crédito sigue bajando en cada plan (2¢ → 1,5¢ → 1,25¢), y aun quemado entero
 // y todo en Fireworks ninguno pierde dinero (lib/credits.ts).
+// 18/12: the free plan, 20 → 50 credits a month (Jesús: «yo prefiero 50 para todos, siento que si te
+// alcanza para algo»). With 20, an ambitious first project ran out halfway: 4 of the 16 real people who
+// tried Len, measured that day. Burnt whole it is ~$0.50 at the list rate, OpenLen's.
+export const FREE_CREDITS = 50;
+// 18/12, the same day: «si verifica su correo le das 25 créditos». Once per account (lib/credits.ts).
+export const VERIFICATION_BONUS_CREDITS = 25;
+
 export const PRO_PRICE = 9.99;
 export const PRO_CREDITS = 500;
 

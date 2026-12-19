@@ -150,7 +150,6 @@ async function buildFallbackPrefix(opts: {
   if (!project) return jsonError(404, "project not found");
 
   const ownerPlan = await getUserPlan(opts.ownerId).catch(() => "free" as const);
-  const ownerPaid = ownerPlan !== "free";
   const rawMode = modeOfTurn(opts.requestedMode);
   const mode = rawMode === "dynamis" && (ownerPlan === "max" || ownerPlan === "ultra") ? "dynamis" : "len";
 
@@ -159,7 +158,7 @@ async function buildFallbackPrefix(opts: {
   const gameDelTurno = Boolean(appDelTurno && project.data?.game && gamesEnabled() && !toolDelTurno);
   const themeDelTurno = Boolean(!appDelTurno && project.data?.theme && themesEnabled());
   const espacioDelTurno = isSpaceData(project.data);
-  const realTerminal = !opts.assistant && realTerminalFor(opts.ownerId, process.env, ownerPaid);
+  const realTerminal = !opts.assistant && realTerminalFor(opts.ownerId, process.env);
   const artifactKinds = artifactsEnabled() ? availableArtifactKinds() : [];
 
   const relatedAgents =

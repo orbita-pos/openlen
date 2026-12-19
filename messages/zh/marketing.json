@@ -174,7 +174,7 @@
   "pricing": {
     "lenSays": "我比外包公司一小时的费用还便宜。",
     "title": "免费开始。<muted>真正用起来时，每月 ${price}。</muted>",
-    "subtitle": "找外包公司，报价动辄上千，还要等好几周。Len 免费起步，每月 20 个额度，无需绑卡，随时取消。",
+    "subtitle": "找外包公司，报价动辄上千，还要等好几周。Len 免费起步，每月 {credits, number} 个额度，无需绑卡，随时取消。",
     "comingSoon": "即将推出",
     "mostPopular": "最受欢迎",
     "footnote": "价格以美元（USD）计。付费方案增加的是额度和便利：OpenLen 全部基于 AGPLv3 开源。",
@@ -188,7 +188,7 @@
       "blurb": "用一个真实的页面试试 Len。",
       "cta": "免费开始",
       "features": {
-        "0": "每月 20 个额度",
+        "0": "每月 {credits, number} 个额度",
         "1": "{count} 套手工设计",
         "2": "发布到 your-name.openlen.app",
         "3": "无 Cookie 数据分析与按链接统计点击",

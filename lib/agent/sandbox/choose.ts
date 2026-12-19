@@ -17,8 +17,8 @@ import type { AgentSession } from "@/lib/agent/tools";
 import { chargeSandbox } from "./billing";
 import type { BoxNetwork } from "./box-network";
 import type { BridgeHandlers } from "./bridge";
-import { sandboxBudgetOk, spentTodayMicroUsd } from "./budget";
-import { ownerGetsTheBox, sandboxConfig } from "./config";
+import { freeSpentTodayMicroUsd, sandboxBudgetOk, spentTodayMicroUsd } from "./budget";
+import { sandboxConfig } from "./config";
 import type { SandboxDriver, SandboxHandle } from "./driver";
 import { e2bDriver } from "./e2b-driver";
 import type { Manifest } from "./manifest";
@@ -67,6 +67,8 @@ export interface TurnTerminalOptions {
   readonly driver?: SandboxDriver;
   readonly store?: SandboxStore;
   readonly budgetOk?: () => Promise<boolean>;
+  /** The Free plan's own daily cap, asked only for a Free owner (./budget.ts). */
+  readonly freeBudgetOk?: () => Promise<boolean>;
   readonly now?: () => number;
   readonly log?: (line: string) => void;
 }
@@ -241,9 +243,6 @@ export async function terminalForTurn(session: AgentSession, o: TurnTerminalOpti
     if (notice) session.sandboxNotice = LIMITED_TERMINAL_NOTICE;
     return o.local();
   };
-  // The box is for the owner's paid plan, or the list (spec local 2026-11-05-modo-juego-design, §11).
-  if (!ownerGetsTheBox(config, session.userId, session.ownerPaid === true)) return fallback("plan", false);
-
   const projectFiles = await o.projectFiles();
   if (conflictingTopLevel(Object.keys(projectFiles)).length > 0) return fallback("conflict");
 
@@ -298,6 +297,15 @@ async function openTheBox(
     if (!(await budgetOk())) {
       await store.release(session.projectId, turnId);
       return fallback("budget");
+    }
+    // A Free owner's box also fits the Free plan's own cap (18/12/2026), so paying owners always have the rest.
+    if (session.ownerPaid !== true) {
+      const freeBudgetOk =
+        o.freeBudgetOk ?? (() => sandboxBudgetOk({ now: new Date(now()), dailyUsd: config.freeDailyUsd, spentTodayMicroUsd: freeSpentTodayMicroUsd }));
+      if (!(await freeBudgetOk())) {
+        await store.release(session.projectId, turnId);
+        return fallback("budget_free");
+      }
     }
     const driver = o.driver ?? e2bDriver(config);
     const row = await store.get(session.projectId);

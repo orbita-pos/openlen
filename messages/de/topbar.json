@@ -73,7 +73,7 @@
     "signOut": "Abmelden",
     "profile": "Dein Profil",
     "connectedApps": "Verbundene Apps",
-    "emailPending": "E-Mail nicht bestätigt",
+    "emailPending": "Bestätigen: +{credits, number} Credits",
     "resend": "Erneut senden",
     "resendSent": "Gesendet – schau in dein Postfach",
     "resendFailed": "Senden fehlgeschlagen"

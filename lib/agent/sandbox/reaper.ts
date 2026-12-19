@@ -34,7 +34,7 @@ const postgresStore: ReaperStore = {
 /** A driver to kill with: the key is enough. `null` without one. */
 export function sandboxCleanupDriver(env: Readonly<Record<string, string | undefined>> = process.env): SandboxDriver | null {
   const apiKey = env.E2B_API_KEY?.trim();
-  return apiKey ? e2bDriver({ apiKey, template: SANDBOX_TEMPLATE, dailyUsd: 0, onlyUsers: null }) : null;
+  return apiKey ? e2bDriver({ apiKey, template: SANDBOX_TEMPLATE, dailyUsd: 0, freeDailyUsd: 0 }) : null;
 }
 
 /** E2B answers that it doesn't have the box (killed, reclaimed): there is nothing left to kill. */
