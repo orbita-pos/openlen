@@ -908,7 +908,7 @@ function AgentChatView({
             effortResolvesTo={chat.esfuerzoResuelveA}
             onEffortChange={chat.changeEsfuerzo}
             mode={chat.mode}
-            {...(chat.modeOffered ? { onModeChange: chat.setMode } : {})}
+            {...(chat.modeOffered ? { onModeChange: chat.setMode, modes: chat.modesOffered } : {})}
             {...(chat.modeOffered && chat.dynamisUpgradeHref ? { dynamisUpgradeHref: chat.dynamisUpgradeHref } : {})}
             planMode={chat.planMode}
             {...(chat.planOffered ? { onTogglePlan: chat.togglePlan } : {})}

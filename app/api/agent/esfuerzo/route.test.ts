@@ -122,4 +122,39 @@ describe("GET /api/agent/esfuerzo", () => {
     expect(await (await GET()).json()).toMatchObject({ dynamis: false });
     vi.unstubAllEnvs();
   });
+
+  // Len mini is born off (`lib/agent/len-mini.ts`): the picker may list it only where the server would
+  // run it, so this answer and `modeOfTurn` read the same `miniAvailable`.
+  describe("Len mini", () => {
+    it("is offered to the account the deployment lists, and to nobody else", async () => {
+      vi.stubEnv("OPENLEN_LEN_MINI", "");
+      vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "u0, u1");
+      expect(await (await GET()).json()).toMatchObject({ mini: true });
+      mocks.auth.mockResolvedValue({ user: { id: "u2" } });
+      expect(await (await GET()).json()).toMatchObject({ mini: false });
+      vi.unstubAllEnvs();
+    });
+
+    it("is not offered when the deployment has not switched it on", async () => {
+      vi.stubEnv("OPENLEN_LEN_MINI", "");
+      vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "");
+      expect(await (await GET()).json()).toMatchObject({ mini: false });
+      vi.unstubAllEnvs();
+    });
+
+    it("is offered to every account with OPENLEN_LEN_MINI=1, whatever the plan", async () => {
+      vi.stubEnv("OPENLEN_LEN_MINI", "1");
+      vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "");
+      mocks.plan.mockResolvedValueOnce("free");
+      expect(await (await GET()).json()).toMatchObject({ mini: true });
+      vi.unstubAllEnvs();
+    });
+
+    it("OPENLEN_LEN_MINI=0 is off for everyone, the list included", async () => {
+      vi.stubEnv("OPENLEN_LEN_MINI", "0");
+      vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "u1");
+      expect(await (await GET()).json()).toMatchObject({ mini: false });
+      vi.unstubAllEnvs();
+    });
+  });
 });

@@ -40,7 +40,7 @@ import { AgentReplyCard, type EtiquetasDeRespuesta } from "../agent-reply-card";
 import { mismaPagina, ofreceDeshacer, planDeUndo, textoDelFallo } from "./undo-turn";
 import { avisoDelTurno } from "./turno-cerrado";
 import { MandoEsfuerzo } from "./mando-esfuerzo";
-import { ModePicker } from "./mode-picker";
+import { DEFAULT_MODES, ModePicker } from "./mode-picker";
 import type { AgentMode } from "@/lib/agent/dynamis";
 import {
   NIVEL_POR_DEFECTO,
@@ -324,6 +324,7 @@ function AIDesignChat({
     mode,
     setMode,
     modeOffered,
+    modesOffered,
     dynamisUpgradeHref,
     agentModeUI,
     submit,
@@ -397,7 +398,7 @@ function AIDesignChat({
         mode={mode}
         // Sin la terminal en el servidor, Dynamis no existe y no se ofrece; y
         // el chat clásico (`ai-design`, la vía de escape) no sabe de modos.
-        {...(modeOffered ? { onModeChange: setMode } : {})}
+        {...(modeOffered ? { onModeChange: setMode, modes: modesOffered } : {})}
         {...(modeOffered && dynamisUpgradeHref ? { dynamisUpgradeHref } : {})}
         agentMode={agentModeUI}
       />
@@ -876,6 +877,7 @@ export function Composer({
   esfuerzoResuelveA = NIVEL_POR_DEFECTO,
   onEsfuerzoChange,
   mode = "len",
+  modes = DEFAULT_MODES,
   onModeChange,
   dynamisUpgradeHref,
   agentMode = false,
@@ -915,6 +917,8 @@ export function Composer({
    *  pinta (el servidor no lo ofrece). En Dynamis el mando de esfuerzo se
    *  bloquea: ese modo piensa siempre al máximo. */
   mode?: AgentMode;
+  /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
+  modes?: readonly AgentMode[];
   onModeChange?: (m: AgentMode) => void;
   dynamisUpgradeHref?: string;
   /** Modo Agente. Aqui decia ademas que "esconde el ModelPicker": ese selector
@@ -1036,6 +1040,7 @@ export function Composer({
             {onModeChange && (
               <ModePicker
                 mode={mode}
+                modes={modes}
                 onChange={onModeChange}
                 {...(dynamisUpgradeHref ? { dynamisUpgradeHref } : {})}
                 abierto={modeOpen}
@@ -1046,7 +1051,8 @@ export function Composer({
                 t={t}
               />
             )}
-            {onEsfuerzoChange && (
+            {/* Len mini thinks at one fixed low effort (the server sets it): there is nothing to choose, so no control. */}
+            {onEsfuerzoChange && !(onModeChange !== undefined && mode === "mini") && (
               <MandoEsfuerzo
                 esfuerzo={esfuerzo}
                 niveles={esfuerzoNiveles}

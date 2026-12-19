@@ -16,7 +16,7 @@ import { useSkillSlash, type MenuSkill } from "./skill-menu";
 import { ArrowUp, Box, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, ListChecks, Loader, MessageSquare, Plus, Quote, Square, X } from "lucide-react";
 
 import { MandoEsfuerzo } from "../panels/mando-esfuerzo";
-import { ModePicker } from "../panels/mode-picker";
+import { DEFAULT_MODES, ModePicker } from "../panels/mode-picker";
 import { useMandoDesplegable } from "../use-mando-desplegable";
 import type { AgentMode } from "@/lib/agent/dynamis";
 import { parseBtwCommand } from "@/lib/agent/side-question";
@@ -71,6 +71,7 @@ export function ChatComposer({
   effortResolvesTo,
   onEffortChange,
   mode,
+  modes = DEFAULT_MODES,
   onModeChange,
   dynamisUpgradeHref,
   planMode = false,
@@ -131,6 +132,8 @@ export function ChatComposer({
   effortResolvesTo: NivelEsfuerzo;
   onEffortChange: (e: EsfuerzoAgente) => void;
   mode: AgentMode;
+  /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
+  modes?: readonly AgentMode[];
   /** Sin él no se ofrece Len Dynamis (el servidor no lo ofrece). */
   onModeChange?: (m: AgentMode) => void;
   /** En Gratis y Pro, enlace para subir al plan Max desde la opción «Len Odyssey». */
@@ -531,6 +534,7 @@ export function ChatComposer({
             {onModeChange && (
               <ModePicker
                 mode={mode}
+                modes={modes}
                 onChange={onModeChange}
                 {...(dynamisUpgradeHref ? { dynamisUpgradeHref } : {})}
                 abierto={modeOpen}
@@ -542,21 +546,24 @@ export function ChatComposer({
                 t={tr}
               />
             )}
-            <MandoEsfuerzo
-              esfuerzo={effort}
-              niveles={effortLevels}
-              resuelveA={effortResolvesTo}
-              onChange={onEffortChange}
-              abierto={effortOpen}
-              onAbrir={(v) => {
-                setEffortOpen(v);
-                if (v) setModeOpen(false);
-              }}
-              locked={onModeChange !== undefined && mode === "dynamis"}
-              {...(effortLabel ? { label: effortLabel } : {})}
-              variant="pill"
-              t={tr}
-            />
+            {/* Len mini thinks at one fixed low effort (the server sets it): there is nothing to choose, so no control. */}
+            {!(onModeChange !== undefined && mode === "mini") && (
+              <MandoEsfuerzo
+                esfuerzo={effort}
+                niveles={effortLevels}
+                resuelveA={effortResolvesTo}
+                onChange={onEffortChange}
+                abierto={effortOpen}
+                onAbrir={(v) => {
+                  setEffortOpen(v);
+                  if (v) setModeOpen(false);
+                }}
+                locked={onModeChange !== undefined && mode === "dynamis"}
+                {...(effortLabel ? { label: effortLabel } : {})}
+                variant="pill"
+                t={tr}
+              />
+            )}
           </div>
           {/* EL BOTÓN SIGUE A LA CAJA: vacía y corriendo = ■; con texto y
               corriendo = «Dirigir», que corrige sin parar (salvo `/btw` o un

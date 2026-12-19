@@ -1,6 +1,11 @@
 "use client";
 
-// components/workspace-v2/panels/mode-picker.tsx — QUÉ LEN TRABAJA: Len o Len Odyssey.
+// components/workspace-v2/panels/mode-picker.tsx — QUÉ LEN TRABAJA: Len, Len mini o Len Odyssey.
+//
+// Len mini (`lib/agent/len-mini.ts`) is the cheap Len: the same Len thinking at a low effort, for small changes.
+// It is offered only where the deployment switches it on, so the picker has no fixed list: it draws the modes the
+// server says (`modes`, always in the order Len, Len mini, Len Odyssey). With more than one, Len carries a
+// «Recommended» tag: it is the one that runs when nothing is chosen.
 //
 // Len Odyssey (por dentro, `dynamis`: ver la cabecera de lib/agent/dynamis.ts) es un MODO aparte (`lib/agent/dynamis.ts`), como el Minimal de
 // DeepSeek junto a su Standard: para encargos grandes, más lento y más caro. Se
@@ -20,13 +25,19 @@ import type { AgentMode } from "@/lib/agent/dynamis";
 import { ChevronDown } from "../icons";
 import { useMandoDesplegable } from "../use-mando-desplegable";
 
+/** The picker lists its modes in THIS order, whatever order `modes` comes in. */
 const OPTIONS: readonly { readonly mode: AgentMode; readonly label: string; readonly desc: string }[] = [
   { mode: "len", label: "composer.modeLen", desc: "composer.modeLenDesc" },
+  { mode: "mini", label: "composer.modeMini", desc: "composer.modeMiniDesc" },
   { mode: "dynamis", label: "composer.modeDynamis", desc: "composer.modeDynamisDesc" },
 ];
 
+/** What the picker offered before Len mini existed: for a caller that has a picker and has not been told the modes. */
+export const DEFAULT_MODES: readonly AgentMode[] = ["len", "dynamis"];
+
 export function ModePicker({
   mode,
+  modes,
   onChange,
   abierto,
   onAbrir,
@@ -35,6 +46,8 @@ export function ModePicker({
   t,
 }: {
   mode: AgentMode;
+  /** The modes the server offers this person (`modeOffered` / `modesOffered` of `use-agent-chat.ts`). */
+  modes: readonly AgentMode[];
   onChange: (m: AgentMode) => void;
   abierto: boolean;
   onAbrir: (v: boolean) => void;
@@ -57,6 +70,9 @@ export function ModePicker({
     onChange(m);
     onAbrir(false);
   };
+  const offered = OPTIONS.filter((o) => modes.includes(o.mode));
+  // Len is the recommended one only when there is a choice to make.
+  const recommendLen = offered.length > 1;
 
   return (
     <div className={variant === "pill" ? "" : "relative"} ref={refContenedor} onKeyDown={alPulsarTecla}>
@@ -72,18 +88,18 @@ export function ModePicker({
         className={
           variant === "pill"
             ? `inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[13px] transition ${
-                mode === "dynamis"
+                mode !== "len"
                   ? "fg font-medium hover:bg-hover"
                   : "fg-muted hover:fg hover:bg-hover"
               }`
             : `inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[11px] font-medium transition ${
-                abierto || mode === "dynamis"
+                abierto || mode !== "len"
                   ? "bg-[var(--accent-strong)] text-white shadow-coral"
                   : "fg-faint hover:fg hover:bg-hover"
               }`
         }
       >
-        {t(mode === "dynamis" ? "composer.modeDynamis" : "composer.modeLen")}
+        {t(OPTIONS.find((o) => o.mode === mode)?.label ?? "composer.modeLen")}
         <ChevronDown size={11} />
       </button>
       {abierto && (
@@ -92,7 +108,7 @@ export function ModePicker({
           aria-label={t("composer.mode")}
           className={`absolute bottom-full z-20 mb-1.5 ${variant === "pill" ? "nc-pop nc-choices nc-card-in right-0 w-[270px]" : "left-0 w-64 overflow-hidden rounded-md bg-card ring-1 ring-[color:var(--border)] shadow-lg fade-in"}`}
         >
-          {OPTIONS.map((o) =>
+          {offered.map((o) =>
             o.mode === "dynamis" && dynamisUpgradeHref ? (
               <a
                 key={o.mode}
@@ -120,7 +136,16 @@ export function ModePicker({
                   mode === o.mode ? "bg-accent-soft" : ""
                 }`}
               >
-                <span className={`text-[11px] font-medium ${mode === o.mode ? "text-accent" : ""}`}>{t(o.label)}</span>
+                <span
+                  className={`flex w-full items-center justify-between gap-2 text-[11px] font-medium ${mode === o.mode ? "text-accent" : ""}`}
+                >
+                  <span>{t(o.label)}</span>
+                  {o.mode === "len" && recommendLen && (
+                    <span className="rounded-full bg-hover px-1.5 py-0.5 text-[9.5px] font-medium fg-muted">
+                      {t("composer.modeLenRecommended")}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] leading-tight fg-faint">{t(o.desc)}</span>
               </button>
             ),

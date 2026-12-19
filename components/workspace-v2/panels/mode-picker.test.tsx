@@ -16,7 +16,9 @@ function montar(props: Partial<Parameters<typeof ModePicker>[0]> = {}) {
   const root = createRoot(host);
   roots.push(root);
   act(() => {
-    root.render(<ModePicker mode="len" onChange={() => undefined} abierto onAbrir={() => undefined} t={t} {...props} />);
+    root.render(
+      <ModePicker mode="len" modes={["len", "dynamis"]} onChange={() => undefined} abierto onAbrir={() => undefined} t={t} {...props} />,
+    );
   });
   return host;
 }
@@ -90,5 +92,72 @@ describe("el selector «Len» / «Len Dynamis»", () => {
     expect(enlace?.textContent).toContain("composer.modeDynamis");
     expect(enlace?.textContent).toContain("composer.modeDynamisPlanBadge");
     expect(enlace?.textContent).toContain("composer.modeDynamisUpgradeDesc");
+  });
+});
+
+// LEN MINI (spec local 2026-12-18-len-mini): the picker lists only the modes the server offers this
+// person, in the order Len, Len mini, Len Odyssey, and recommends Len whenever there is a choice.
+describe("el selector con Len mini", () => {
+  it("con Len y Len mini ofrece dos opciones: Len, «Recomendado», y Len mini, cada una con lo que hace", () => {
+    const textos = opciones(montar({ modes: ["len", "mini"] })).map((b) => b.textContent ?? "");
+    expect(textos).toHaveLength(2);
+    expect(textos[0]).toContain("composer.modeLen");
+    expect(textos[0]).toContain("composer.modeLenRecommended");
+    expect(textos[0]).toContain("composer.modeLenDesc");
+    expect(textos[1]).toContain("composer.modeMini");
+    expect(textos[1]).toContain("composer.modeMiniDesc");
+    expect(textos[1]).not.toContain("composer.modeLenRecommended");
+  });
+
+  it("con los tres, el orden es Len, Len mini, Len Odyssey", () => {
+    const textos = opciones(montar({ modes: ["len", "mini", "dynamis"] })).map((b) => b.textContent ?? "");
+    expect(textos).toHaveLength(3);
+    expect(textos[0]).toContain("composer.modeLenDesc");
+    expect(textos[1]).toContain("composer.modeMiniDesc");
+    expect(textos[2]).toContain("composer.modeDynamisDesc");
+  });
+
+  it("«Recomendado» sólo va junto a Len, y sólo cuando hay algo entre lo que elegir", () => {
+    const con = montar({ modes: ["len", "dynamis"] });
+    expect(con.textContent).toContain("composer.modeLenRecommended");
+    const solo = montar({ modes: ["len"] });
+    expect(opciones(solo)).toHaveLength(1);
+    expect(solo.textContent).not.toContain("composer.modeLenRecommended");
+  });
+
+  it("el botón dice Len mini cuando es el elegido, y el menú lo marca", () => {
+    const host = montar({ mode: "mini", modes: ["len", "mini"] });
+    expect(disparador(host).textContent).toContain("composer.modeMini");
+    expect(disparador(host).textContent).not.toContain("composer.modeLen");
+    const marcados = opciones(host).filter((b) => b.getAttribute("aria-checked") === "true");
+    expect(marcados).toHaveLength(1);
+    expect(marcados[0]?.textContent).toContain("composer.modeMiniDesc");
+  });
+
+  it("el botón se resalta con cualquier modo que no sea Len, y no con Len", () => {
+    const resaltado = (host: HTMLElement) => disparador(host).className.includes("fg font-medium");
+    expect(resaltado(montar({ mode: "len", modes: ["len", "mini"], variant: "pill", abierto: false }))).toBe(false);
+    expect(resaltado(montar({ mode: "mini", modes: ["len", "mini"], variant: "pill", abierto: false }))).toBe(true);
+    expect(resaltado(montar({ mode: "dynamis", modes: ["len", "mini", "dynamis"], variant: "pill", abierto: false }))).toBe(true);
+  });
+
+  it("elegir Len mini avisa de «mini» y cierra el menú", () => {
+    const onChange = vi.fn();
+    const onAbrir = vi.fn();
+    const host = montar({ modes: ["len", "mini"], onChange, onAbrir });
+    act(() => {
+      opciones(host)[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenCalledWith("mini");
+    expect(onAbrir).toHaveBeenCalledWith(false);
+  });
+
+  it("con Odyssey bloqueado (`dynamisUpgradeHref`) sigue siendo un enlace, al final, y Len mini se elige normal", () => {
+    const host = montar({ modes: ["len", "mini", "dynamis"], dynamisUpgradeHref: "/api/billing/checkout?plan=max&locale=es" });
+    expect(opciones(host)).toHaveLength(2);
+    expect(opciones(host)[1]?.textContent).toContain("composer.modeMiniDesc");
+    const menu = host.querySelector('[role="menu"]')!;
+    expect(menu.lastElementChild?.tagName).toBe("A");
+    expect(menu.lastElementChild?.textContent).toContain("composer.modeDynamisPlanBadge");
   });
 });

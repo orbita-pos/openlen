@@ -504,6 +504,8 @@ export function useAgentChat({
   const [goalStoppedForCredits, setGoalStoppedForCredits] = useState(false);
   const [dynamisOffered, setDynamisOffered] = useState(false);
   const [dynamisLocked, setDynamisLocked] = useState(false);
+  // Len mini (`lib/agent/len-mini.ts`): the server says whether THIS account has it (`GET /api/agent/esfuerzo`).
+  const [miniOffered, setMiniOffered] = useState(false);
   const [sending, setSending] = useState(false);
   // Agent mode — DEFAULT ON since graduation (alpha ruling 2026-07-08):
   // el Agente OpenLen es el chat. `ol:agent = "0"` is the per-browser
@@ -623,6 +625,7 @@ export function useAgentChat({
             resuelveA?: NivelEsfuerzo;
             dynamis?: boolean;
             dynamisLocked?: boolean;
+            mini?: boolean;
           } | null,
         ) => {
           if (!vivo || !d) return;
@@ -633,6 +636,10 @@ export function useAgentChat({
           const locked = d.dynamisLocked === true;
           setDynamisLocked(locked);
           if (locked) setMode("len");
+          const mini = d.mini === true;
+          setMiniOffered(mini);
+          // A Len mini the server does not offer would only be sent to run as Len, billed at list.
+          if (!mini) setMode((m) => (m === "mini" ? "len" : m));
         },
       )
       .catch(() => {});
@@ -640,6 +647,15 @@ export function useAgentChat({
       vivo = false;
     };
   }, []);
+
+  // THE MODES THE PICKER LISTS, in its order (Len, Len mini, Len Odyssey). Odyssey stays where it was, locked or not
+  // (the picker turns it into the upgrade link). With only Len there is nothing to pick, and no picker.
+  const modesOffered = useMemo<readonly AgentMode[]>(
+    () => ["len", ...(miniOffered ? (["mini"] as const) : []), ...(dynamisOffered ? (["dynamis"] as const) : [])],
+    [miniOffered, dynamisOffered],
+  );
+  // None of Len's own controls for the person's own assistant, nor in the classic chat (`ol:agent = "0"`).
+  const modeOffered = (dynamisOffered || miniOffered) && agentModeUI && !assistantId;
 
   // Bumps every 1s WHILE a turn is mid-stream so the elapsed-time label
   // in the streaming footer refreshes live. Cheaper than a global ticker
@@ -1624,9 +1640,9 @@ export function useAgentChat({
               // VEÍA al pulsar enviar, y cambiar el mando a media respuesta no
               // reescribe con qué esfuerzo corrió lo que ya salió.
               esfuerzo,
-              // EL MODO, con el mismo pestillo. Sólo se manda Dynamis: sin el
+              // EL MODO, con el mismo pestillo. Se manda Dynamis o mini: sin el
               // campo, el turno es de Len y el cuerpo sale como siempre.
-              ...(mode === "dynamis" ? { mode } : {}),
+              ...(mode !== "len" ? { mode } : {}),
               // LA HORA DEL USUARIO: «hoy» es su día, no el de UTC
               // (plans/len-resultados/diseno.md §7).
               zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -2960,10 +2976,12 @@ export function useAgentChat({
     changeEsfuerzo,
     mode,
     setMode,
-    /** El selector «Len / Len Dynamis» se ofrece: lo dice el servidor, y el
+    /** El selector «Len / Len mini / Len Dynamis» se ofrece: lo dice el servidor, y el
      *  chat clásico (`ai-design`, la vía de escape) no sabe de modos. */
-    // None of Len's own controls for the person's own assistant: Dynamis, plan mode and the goal are Len's.
-    modeOffered: dynamisOffered && agentModeUI && !assistantId,
+    // None of Len's own controls for the person's own assistant: the modes, plan mode and the goal are Len's.
+    modeOffered,
+    /** The modes the picker lists, in its order: Len, Len mini where the server has it, Len Odyssey where it is offered. */
+    modesOffered,
     dynamisUpgradeHref: dynamisLocked ? `/api/billing/checkout?plan=max&locale=${locale}` : undefined,
     agentModeUI,
     send,
