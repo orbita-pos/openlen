@@ -5,13 +5,21 @@
 // those commands with the same output and costs nothing, so a mini turn runs them there and opens the box with the
 // first command that needs a real process.
 //
-// Read-only on purpose: what changes nothing — no file, no variable, no job — gives the same answer in either
-// terminal and leaves nothing behind that the box would lack. Anything this does not recognise opens the box, as
-// today. Pure; it parses with the interpreted terminal's own parser.
+// Since 21/12 (spec local 2026-12-21-len-mini-mas-barato-hallazgos, lever A1) it also WRITES files: mkdir, cp, mv,
+// rm, touch, tee, sed -i, and output or a quoted heredoc sent to a file. In the bench of 20/12 mini opened the box in
+// 10 of its 17 boxed runs with exactly that (`mkdir -p`, `sed -i`, `cat > … <<'EOF'`) and paid for it until the turn
+// ended. The interpreted terminal saves each change through Write's guards when the command ends
+// (`guardarLoDeLaTerminal`), so a box opened later starts from what is already saved, as it does today. What stays
+// out is what would come out different: no variable, no assignment, no job, nothing computed by a process, and no
+// file content that names a variable (`$HOME` is / here and not in the box). Anything this does not recognise opens
+// the box, as before. Pure; it parses with the interpreted terminal's own parser.
 import { parse } from "just-bash";
 
-/** Commands the interpreted terminal answers exactly like the box, and that only read. */
-const READ_ONLY = new Set(["grep", "egrep", "fgrep", "wc", "ls", "cat", "head", "tail", "find", "sort", "uniq", "cut", "tr", "diff", "echo", "printf", "pwd", "cd", "sed"]);
+/** Commands the interpreted terminal runs exactly like the box. `supabase` is answered by OpenLen in both. */
+const BOX_FREE = new Set([
+  "grep", "egrep", "fgrep", "wc", "ls", "cat", "head", "tail", "find", "sort", "uniq", "cut", "tr", "diff", "echo", "printf", "pwd", "cd", "sed",
+  "mkdir", "touch", "cp", "mv", "rm", "rmdir", "tee", "supabase",
+]);
 /** `find`'s actions that run something or write. */
 const FIND_ACTIONS = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"]);
 /** Word parts that only read: text, quotes, globs and the value of a variable. */
@@ -48,13 +56,15 @@ function wordReads(word: unknown): boolean {
   });
 }
 
-/** Output may only go nowhere (`> /dev/null`) or to another descriptor (`2>&1`); input may come from a file. */
+/** Output may go to a file named in plain text or to another descriptor (`2>&1`); input may come from a file or
+ *  from a heredoc whose text names nothing computed (a quoted `<<'EOF'`, or one with no `$` in it). */
 function redirectionReads(r: unknown): boolean {
   if (!isNode(r) || typeof r.operator !== "string") return false;
   const target = literal(r.target);
   if (r.operator === "<") return wordReads(r.target);
   if (r.operator === ">&" || r.operator === "<&") return target !== null && /^\d+$|^-$/.test(target);
-  if (r.operator === ">" || r.operator === ">>" || r.operator === "&>" || r.operator === "&>>") return target === "/dev/null";
+  if (r.operator === ">" || r.operator === ">>" || r.operator === "&>" || r.operator === "&>>") return target !== null && target !== "";
+  if (r.operator === "<<" || r.operator === "<<-") return isNode(r.target) && r.target.type === "HereDoc" && literal(r.target.content) !== null;
   return false;
 }
 
@@ -64,7 +74,7 @@ function argsAllowed(name: string, args: readonly string[]): boolean {
     const flags = args.filter((a) => a.startsWith("-"));
     const inPlace = flags.some((f) => f.startsWith("--in-place") || (!f.startsWith("--") && f.slice(1).includes("i")));
     const quiet = flags.some((f) => f === "--quiet" || f === "--silent" || (!f.startsWith("--") && f.slice(1).includes("n")));
-    return quiet && !inPlace;
+    return quiet || inPlace;
   }
   return true;
 }
@@ -73,7 +83,7 @@ function commandReads(c: unknown): boolean {
   if (!isNode(c) || c.type !== "SimpleCommand") return false;
   if (Array.isArray(c.assignments) && c.assignments.length > 0) return false;
   const name = literal(c.name);
-  if (name === null || !READ_ONLY.has(name)) return false;
+  if (name === null || !BOX_FREE.has(name)) return false;
   const words = Array.isArray(c.args) ? (c.args as unknown[]) : [];
   if (!words.every(wordReads)) return false;
   const args = words.map(literal).filter((a): a is string => a !== null);

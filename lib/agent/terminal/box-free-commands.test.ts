@@ -15,6 +15,18 @@ describe("needsNoBox — what Len mini runs without opening the E2B box", () => 
     "echo $(grep -c x /index.html)",
     "tail -n 5 /index.html; pwd",
     "cut -d, -f1 /data.csv | tr a-z A-Z",
+    // Writing files (21/12, «más barato»): the interpreted terminal saves each change through Write's guards when
+    // the command ends, so a box opened later starts from what is already saved.
+    "grep x /index.html > /out.txt",
+    "echo hi >> /notes.md",
+    "sed -i 's/a/b/' /index.html",
+    "sed -ni 's/a/b/p' /index.html",
+    "mkdir -p /css /js && touch /js/app.js",
+    "cat > /css/style.css <<'EOF'\nbody { margin: 0 }\nEOF",
+    "cat >> /notes.md <<EOF\nlínea nueva\nEOF",
+    "cp /index.html /old.html && mv /old.html /backup.html && rm /backup.html",
+    "echo hola | tee /a.txt",
+    "supabase status 2>&1 | head -20",
   ])("needs no box: %s", (command) => {
     expect(needsNoBox(command)).toBe(true);
   });
@@ -23,10 +35,6 @@ describe("needsNoBox — what Len mini runs without opening the E2B box", () => 
     ["a real process", "python3 - <<'EOF'\nprint(1)\nEOF"],
     ["node", "node -e 'console.log(1)'"],
     ["npm", "npm install"],
-    ["writing a file", "grep x /index.html > /out.txt"],
-    ["appending to a file", "echo hi >> /notes.md"],
-    ["sed in place", "sed -i 's/a/b/' /index.html"],
-    ["sed in place, joined flag", "sed -ni 's/a/b/p' /index.html"],
     ["sed without -n", "sed 's/a/b/' /index.html"],
     ["find -exec", "find / -name '*.tmp' -exec rm {} \\;"],
     ["find -delete", "find / -name '*.tmp' -delete"],
@@ -38,6 +46,11 @@ describe("needsNoBox — what Len mini runs without opening the E2B box", () => 
     ["a command name from a variable", "$CMD /index.html"],
     ["awk", "awk '{print $1}' /data.csv"],
     ["curl", "curl https://example.com"],
+    ["a heredoc that runs a process", "cat > /a.txt <<EOF\n$(node -v)\nEOF"],
+    ["a computed file name", "echo hi > $(node -e 1)"],
+    // $HOME is / in the interpreted terminal and not in the box: a file written from it would differ.
+    ["a heredoc with a variable", "cat > /a.txt <<EOF\n$HOME\nEOF"],
+    ["a file named by a variable", "echo hi > $OUT"],
     ["unparseable", "grep 'unterminated"],
     ["empty", "   "],
   ])("opens the box for %s", (_why, command) => {

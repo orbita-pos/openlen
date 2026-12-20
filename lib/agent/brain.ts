@@ -538,8 +538,12 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
       // Plan Ruta 98 % (P4b): auto-unlock `low`/`medium` -> `high` adaptive for one
       // step when the loop hits a stall. Never overrides Odyssey/Dynamis (where changing
       // `thinking-effort` mid-turn invalidates Kimi's KV cache), operator pin, or `high`/`auto`.
+      // Nor Len mini (21/12): on DeepSeek-V4.1-Flash-1214 the step at `high` dropped the cached prefix to system +
+      // tools 7 times out of 7 in the bench, to think 185 tokens on average; DeepSeek's harness keeps the effort fixed
+      // for the session and unsticks the model with a reminder alone (`repeat-tool-reminder`), as `repeat-reminder.ts` does.
       const pasoEsfuerzo: EsfuerzoAgente | null =
         !isDynamis &&
+        options.mode !== "mini" &&
         streamOpts?.effortUnlock === "high" &&
         operation === "agent_turn" &&
         esfuerzo !== null &&

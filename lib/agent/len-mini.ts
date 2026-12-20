@@ -39,14 +39,17 @@ export const MINI_EFFORT = "low" as const;
 /** P1 (spec local 2026-12-19-len-mini-fase-2-hallazgos, §4.1): what a Len mini turn reads in its context, the way
  *  Claude Code adds guidance to Haiku at low effort instead of trimming its prompt. Thinking less must not end a job
  *  early, and in a cheap turn a web search, a subagent or a box opened for `bash` can cost more than the model.
+ *  21/12 (lever A2, spec local 2026-12-21-len-mini-mas-barato-hallazgos): it named Grep and Glob, which a turn with the
+ *  terminal does not have, and nothing stopped mini checking a page with its own server and Playwright in the box.
  *  🔴 It rides the turn's CONTEXT block (`buildAgentMessages`, beside Odyssey's posture), never the system prompt or
  *  the tools: those are the cached prefix, and switching between Len and Len mini in one chat must keep it. */
 export const MINI_TURN_GUIDANCE =
   "LEN MINI: this turn runs at low reasoning effort to save the user credits. Thinking briefly does not make the job smaller: " +
-  "do everything that was asked, then check it yourself before you say it is done — and when you removed or changed something, " +
-  "make sure it is gone everywhere it appeared. Keep your notes to the user short. For files use Read, Edit, Write, Glob and Grep; " +
-  "use bash only for what needs a real process. Launch a subagent only for work that does not fit in a few direct steps, and " +
-  "search the web only for current facts from outside the project.\n\n";
+  "do everything that was asked, then check it yourself before you say it is done — look at it with view_page and use_page, " +
+  "not with a server or a browser script of your own in the terminal unless the person asked for tests — and when you removed " +
+  "or changed something, make sure it is gone everywhere it appeared. Change a file that exists with Edit or MultiEdit instead " +
+  "of writing it whole again. Keep your notes to the user short. Launch a subagent only for work that does not fit in a few " +
+  "direct steps, and search the web only for current facts from outside the project.\n\n";
 
 // The output its compaction is worked out for: 32,768, the spec's fixed figure for a 200k window (Claude Code's). It
 // is not what Len's loop asks for: that is 65,536 (`LOOP_MAX_OUTPUT_TOKENS` in `brain.ts`; the route's

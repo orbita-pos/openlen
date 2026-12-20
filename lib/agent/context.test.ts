@@ -1,4 +1,5 @@
 import { MINI_TURN_GUIDANCE } from "./len-mini";
+import { SUSTITUIDAS_POR_LA_TERMINAL } from "./terminal/declaracion";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -118,6 +119,15 @@ describe("buildAgentContext", () => {
     if (!mini.ok || !len.ok) throw new Error("not ok");
     expect(mini.contextBlock).toContain(MINI_TURN_GUIDANCE);
     expect(mini.systemPrompt).toBe(len.systemPrompt);
+  });
+
+  // Lever A2 (spec local 2026-12-21-len-mini-mas-barato-hallazgos): with the terminal on, Grep and Glob are not
+  // declared (`SUSTITUIDAS_POR_LA_TERMINAL`), and in 7 of 48 runs mini checked the page with a server and a
+  // browser script of its own in the box instead of its eyes.
+  it("the mini guidance names no tool the terminal replaces, and points at the eyes for checking", () => {
+    for (const gone of SUSTITUIDAS_POR_LA_TERMINAL) expect(MINI_TURN_GUIDANCE).not.toMatch(new RegExp(`\\b${gone}\\b`));
+    expect(MINI_TURN_GUIDANCE).toContain("view_page");
+    expect(MINI_TURN_GUIDANCE).toContain("use_page");
   });
 
   it("BRAZO DE CONTROL: Len's context block has no mini guidance and is the same with or without the mode", () => {

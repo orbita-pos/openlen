@@ -387,6 +387,15 @@ describe("Plan Ruta 98 % (P4b): one-step effort unlock (low/medium → high)", (
     expect(fireworksStream.mock.calls[2][0].reasoningEffortWord).toBe("max");
   });
 
+  it("never in Len mini: its effort stays low all turn, because moving it breaks the cache", async () => {
+    // Bench of 20/12 (spec local 2026-12-21-len-mini-mas-barato-hallazgos, lever B): on DeepSeek-V4.1-Flash-1214 the
+    // first step at "high" in a turn dropped the cached prefix to 26,240 tokens (system + tools) 7 times out of 7.
+    const mini = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini" });
+    await drain(mini.openStream([USER]));
+    await drain(mini.openStream([USER], { effortUnlock: "high" }));
+    expect(fireworksStream.mock.calls.map((c) => c[0].esfuerzo)).toEqual(["low", "low"]);
+  });
+
   it("the operator pin wins over the person's effort at every step, unlocked or not", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: { OPENLEN_AGENT_EFFORT: "medium" }, esfuerzoDelTurno: "low" });
     await drain(brain.openStream([USER]));
@@ -422,11 +431,11 @@ describe("Len mini thinks at low effort", () => {
     expect("reasoningEffortWord" in sentRequest()).toBe(false);
   });
 
-  it("the P4b unlock step of a mini turn sends no word: it is `high`, adaptive", async () => {
+  it("a step the loop asks to unlock goes out like every other mini step: the word `low`", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini" });
     await drain(brain.openStream([USER], { effortUnlock: "high" }));
-    expect(sentRequest().esfuerzo).toBe("high");
-    expect("reasoningEffortWord" in sentRequest()).toBe(false);
+    expect(sentRequest().esfuerzo).toBe("low");
+    expect(sentRequest().reasoningEffortWord).toBe("low");
   });
 
   it("the person's saved effort does not lift a mini turn either", async () => {
@@ -452,14 +461,6 @@ describe("Len mini thinks at low effort", () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: { OPENLEN_AGENT_EFFORT: "enormous" }, mode: "mini" });
     await drain(brain.openStream([USER]));
     expect(sentRequest().esfuerzo).toBe("low");
-  });
-
-  it("the P4b one-step unlock still lifts a mini turn to `high` for that step only", async () => {
-    const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini" });
-    await drain(brain.openStream([USER]));
-    await drain(brain.openStream([USER], { effortUnlock: "high" }));
-    await drain(brain.openStream([USER]));
-    expect(fireworksStream.mock.calls.map((c) => c[0].esfuerzo)).toEqual(["low", "high", "low"]);
   });
 
   it("the role stays `agent`: same model, same credit rate", async () => {
