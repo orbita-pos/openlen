@@ -110,7 +110,7 @@ import { isPublishableFolderPath } from "@/lib/agent/ficheros/folder";
 import { isLegacyMemoryPath, memoryLayerOf } from "@/lib/agent/ficheros/len-md";
 import { CLAVE_TOOL_RESULT } from "@/lib/agent/ficheros/resultado";
 import { NOMBRE_BASH } from "@/lib/agent/terminal/declaracion";
-import { toolBash } from "@/lib/agent/terminal/herramienta";
+import { terminalWithTheBox, toolBash } from "@/lib/agent/terminal/herramienta";
 import type { TerminalBackend } from "@/lib/agent/terminal/backend";
 import type { AgentMode } from "@/lib/agent/dynamis";
 import type { CambiosDelComando } from "@/lib/agent/terminal/cambios-del-comando";
@@ -1451,6 +1451,9 @@ export interface AgentSession {
    *  qué cambió en el siguiente. Se cierra al acabar el turno. */
   terminal?: TerminalBackend;
   fotoDeLaTerminal?: Record<string, string>;
+  /** LEN MINI: `terminal` is the interpreted one while no command has needed the box yet
+   *  (`lib/agent/terminal/deferred-box.ts`). */
+  boxDeferred?: true;
   /** LA TERMINAL REAL (spec local 2026-10-21-real-terminal-e2b): el turno, para la
    *  caja del proyecto (quién la tiene) y su fila en el libro. */
   turnId?: string;
@@ -3813,6 +3816,9 @@ async function ejecutarHerramienta(
       case SKILL_TOOL:
         return toolSkill(session, args, deps);
       case PRESENT_TOOL:
+        // LEN MINI: a turn still on the interpreted terminal (`deferred-box.ts`) opens the box now, as its `ls`
+        // would have opened it before: what present delivers lives there.
+        if (session.boxDeferred) await terminalWithTheBox(session, deps);
         return await toolPresent(session, deps, args);
       case SHOW_WIDGET:
         return toolShowWidget(args);

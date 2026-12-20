@@ -97,9 +97,9 @@ export const HERRAMIENTAS_DE_FICHEROS = ["Read", "Edit", "MultiEdit", "Write", "
 /** The turn's terminal for `Read` of a file only the box has: started like `bash` starts it, unless
  *  the terminal is off. A dynamic import: `bash`'s module brings the whole terminal. */
 async function terminalParaLeer(session: AgentSession, deps: AgentDeps): Promise<AgentSession["terminal"]> {
-  if (session.terminal || !terminalEncendida()) return session.terminal;
-  const { terminalOfTheTurn } = await import("@/lib/agent/terminal/herramienta");
-  return terminalOfTheTurn(session, deps);
+  if ((session.terminal && !session.boxDeferred) || !terminalEncendida()) return session.terminal;
+  const { terminalWithTheBox } = await import("@/lib/agent/terminal/herramienta");
+  return terminalWithTheBox(session, deps);
 }
 export type HerramientaDeFicheros = (typeof HERRAMIENTAS_DE_FICHEROS)[number];
 

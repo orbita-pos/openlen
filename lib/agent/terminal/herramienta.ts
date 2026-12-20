@@ -8,6 +8,7 @@
  * que guardaron las demás herramientas, y cerrada al acabar el turno
  * (`cerrarTerminalDeLaSesion`, en el `finally` de app/api/agent/route.ts).
  */
+import { defersTheBox, openTheDeferredBox, terminalForCommand } from "./deferred-box";
 import "server-only";
 
 import type { AgentDeps, AgentSession, ToolOutcome } from "@/lib/agent/tools";
@@ -65,7 +66,14 @@ export async function toolBash(session: AgentSession, deps: AgentDeps, args: Rec
     return { response: { ok: false, error, [CLAVE_TOOL_RESULT]: error } };
   }
 
-  const terminal = await terminalOfTheTurn(session, deps);
+  // LEN MINI: a command that only reads runs on the interpreted terminal and the box waits for the first one that
+  // needs a process (`deferred-box.ts`). Len's turns go straight to `terminalOfTheTurn`, as before.
+  const terminal = await terminalForCommand(session, command, {
+    defers: defersTheBox(session),
+    local: () => localTerminalOf(session, deps),
+    turn: () => terminalOfTheTurn(session, deps),
+    lock: async (t) => (t instanceof TurnSandbox ? lockBox(t) : null),
+  });
   // ONE BOX PER PROJECT (spec local 2026-11-01-subagentes-de-len, §4.8): the turn and its subagents share it,
   // so a whole call — bring it up to date, run, save what changed — goes one at a time.
   const release = terminal instanceof TurnSandbox ? await lockBox(terminal) : null;
@@ -234,12 +242,40 @@ async function bashOnTheTerminal(
  * local 2026-10-27-len-pdf-skill): Claude Code's Read reads a disk that is always there.
  */
 export async function terminalOfTheTurn(session: AgentSession, deps: AgentDeps): Promise<TerminalBackend> {
+  // LA TERMINAL REAL (spec local 2026-10-21-real-terminal-e2b): la caja de E2B del proyecto
+  // cuando está encendida y se puede; si no, ésta de siempre (`local`).
+  const local = () => localTerminalOf(session, deps);
+  return (session.terminal ??= await terminalForTurn(session, {
+    local,
+    projectFiles: () => boxProjectFiles(session, deps),
+    readOnly: () => readOnlyForBox(session, deps),
+    readOnlyBytes: () => readOnlyBytesForBox(session, deps),
+    bridge: () => bridgeHandlersFor(session, deps),
+    network: () => boxNetworkOf(session),
+    baseEnv: () => boxBaseEnvOf(session),
+    alwaysSyncPrefixes: () => {
+      const outDir = session.build?.outDir?.replace(/\/+$/, "");
+      if (outDir) return [`${outDir}/`];
+      return multiLangEnabled() ? ["/dist/"] : [];
+    },
+  }));
+}
+
+/** A file only the box has (`Read` of a PDF or an image the box made): in a Len mini turn still on the interpreted
+ *  terminal, the box opens now (`deferred-box.ts`); otherwise the turn's terminal as `bash` starts it. */
+export async function terminalWithTheBox(session: AgentSession, deps: AgentDeps): Promise<TerminalBackend> {
+  if (session.boxDeferred) {
+    return openTheDeferredBox(session, () => terminalOfTheTurn(session, deps), async (t) => (t instanceof TurnSandbox ? lockBox(t) : null));
+  }
+  return terminalOfTheTurn(session, deps);
+}
+
+/** Today's interpreted terminal (`TerminalDeLen`), with everything OpenLen answers in it. */
+function localTerminalOf(session: AgentSession, deps: AgentDeps): TerminalDeLen {
   // F5 · lo de sólo lectura se lista de nuevo cada vez que arranca una
   // terminal (también tras un corte duro) y se calcula al leerlo.
   let soloLectura: Promise<SoloLectura> | null = null;
-  // LA TERMINAL REAL (spec local 2026-10-21-real-terminal-e2b): la caja de E2B del proyecto
-  // cuando está encendida y se puede; si no, ésta de siempre (`local`).
-  const local = () => new TerminalDeLen({
+  return new TerminalDeLen({
     cargarFicheros: async () => {
       const ficheros = await cargarFicherosDeLaTerminal(session, deps);
       session.fotoDeLaTerminal = { ...ficheros };
@@ -272,20 +308,6 @@ export async function terminalOfTheTurn(session: AgentSession, deps: AgentDeps):
     // Storefront API de la tienda de Shopify conectada (spec local 2026-10-22-shopify-storefront).
     ...(deps.functionsCurl || deps.shopifyCurl ? { functionsCurl: () => terminalCurlFor(session, deps) } : {}),
   });
-  return (session.terminal ??= await terminalForTurn(session, {
-    local,
-    projectFiles: () => boxProjectFiles(session, deps),
-    readOnly: () => readOnlyForBox(session, deps),
-    readOnlyBytes: () => readOnlyBytesForBox(session, deps),
-    bridge: () => bridgeHandlersFor(session, deps),
-    network: () => boxNetworkOf(session),
-    baseEnv: () => boxBaseEnvOf(session),
-    alwaysSyncPrefixes: () => {
-      const outDir = session.build?.outDir?.replace(/\/+$/, "");
-      if (outDir) return [`${outDir}/`];
-      return multiLangEnabled() ? ["/dist/"] : [];
-    },
-  }));
 }
 
 async function ponerAlDia(sesion: AgentSession, deps: AgentDeps): Promise<boolean> {

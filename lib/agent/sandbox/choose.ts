@@ -381,6 +381,7 @@ export async function closeTurnTerminal(
   const t = session.terminal;
   session.terminal = undefined;
   session.fotoDeLaTerminal = undefined;
+  session.boxDeferred = undefined;
   if (!t) return;
   if (!(t instanceof TurnSandbox)) return await t.cerrar();
   // Saving reads the box: under its lock, like a command. (Without `save` — the process going away — it only

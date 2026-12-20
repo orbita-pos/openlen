@@ -151,6 +151,10 @@ const nextConfig = {
     // La terminal real (lib/agent/sandbox/e2b-driver.ts): el SDK de E2B se carga en
     // ejecución y su árbol (undici, tar, glob…) va entero, sin pasar por webpack.
     "e2b",
+    // Len mini (lib/agent/terminal/box-free-commands.ts) parses a command with `just-bash`'s own parser in the
+    // app's thread, not only in the terminal's worker: loaded at runtime, never through webpack (it carries a
+    // CPython in WASM). It is already copied whole by `outputFileTracingIncludes` above.
+    "just-bash",
   ],
   // serverExternalPackages alone doesn't always exclude transitively-linked
   // workspace deps from webpack's module graph (the `file:` symlink to
