@@ -314,8 +314,8 @@ const LATIDO_MS = 15_000;
 // 240.000 que había venía del 07/07, de cuando Len era Gemini Flash
 // (`7b38e227`, «Same ceiling as ai-design»).
 const MODEL_WINDOW_TOKENS = 1_048_576;
-// La salida más grande de los dos modos (Dynamis pide 65.536; Len, 32.768): el
-// umbral vale para los dos.
+// La salida más grande de los modos (Len y Dynamis piden 65.536: `LOOP_MAX_OUTPUT_TOKENS`
+// de brain.ts y `DYNAMIS_MAX_OUTPUT_TOKENS`): el umbral vale para todos.
 const MAX_LOOP_OUTPUT_TOKENS = DYNAMIS_MAX_OUTPUT_TOKENS;
 const MAX_PROMPT_TOKENS = MODEL_WINDOW_TOKENS - MAX_LOOP_OUTPUT_TOKENS;
 // DÓNDE EMPIEZA A COMPACTAR (pieza 2 de Len 2.5): sobre la ventana REAL del
