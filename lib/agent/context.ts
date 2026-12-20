@@ -21,6 +21,7 @@ import { adjuntoDelManual, buildManualDeLaPlataforma } from "@/lib/agent/manual-
 import type { AgentMode } from "@/lib/agent/dynamis";
 import { terminalEncendida } from "@/lib/agent/terminal/declaracion";
 import { isGreenfieldTurn, odysseyContextPostureLine } from "./odyssey-posture";
+import { MINI_TURN_GUIDANCE } from "./len-mini";
 import type { AppDeProyecto } from "@/lib/projects/types";
 import { materializeSystemUpdates } from "@/lib/agent/plan-mode";
 import { notaDeLaFoto, textoDelHistorial, type MensajeDelHistorial } from "@/lib/agent/transcripcion";
@@ -380,6 +381,8 @@ export function buildAgentContext(args: {
   design?: string | null;
   /** En Odyssey (`mode === "dynamis"`): línea dinámica de postura (obra nueva frente a proyecto vivo). */
   odysseyPosture?: string | null;
+  /** In Len mini (`mode === "mini"`): `MINI_TURN_GUIDANCE` (`len-mini.ts`). Absent = byte for byte as before. */
+  miniGuidance?: string | null;
 }): string {
   let imageBlock = "";
   const imagenes = args.attachedImages ?? [];
@@ -444,7 +447,7 @@ When asked to add the image, place it using this EXACT URL (verbatim) as the src
   // buscando con Grep—, igual que Claude Code, que no recibe los ficheros
   // pegados al mensaje. Qué ficheros hay y cuál tiene abierto el dueño va en el
   // ESTADO (`ficheros`, `abierta_en_el_editor`).
-  return `${args.equipo ? REGLA_DEL_EQUIPO : ""}${memoriaBlock}${hoy}${args.timeContext ? `${args.timeContext}\n\n` : ""}${args.assistantViewing ? `${args.assistantViewing}\n\n` : ""}${args.relatedAgents ? `${args.relatedAgents}\n\n` : ""}${idiomaBlock}${dispositivoBlock}${visualsBlock}${args.odysseyPosture ?? ""}PROJECT STATE (real, read from the server just now):\n${JSON.stringify(args.state, null, 2)}\n\n${seleccionesBlock(args.selecciones ?? (args.seleccion ? [args.seleccion] : []))}${mentionedFilesBlock(args.mentionedFiles ?? [])}${args.design ?? ""}${imageBlock}${changelogBlock(args.cambios ?? [])}${cambiosDelDuenoBlock(args.cambiosDelDueno ?? [])}${gitStatusBlock(args.gitStatus)}${args.artifactIndex ? `${args.artifactIndex}\n` : ""}${args.personalSkills ?? ""}${args.connectors ?? ""}`;
+  return `${args.equipo ? REGLA_DEL_EQUIPO : ""}${memoriaBlock}${hoy}${args.timeContext ? `${args.timeContext}\n\n` : ""}${args.assistantViewing ? `${args.assistantViewing}\n\n` : ""}${args.relatedAgents ? `${args.relatedAgents}\n\n` : ""}${idiomaBlock}${dispositivoBlock}${visualsBlock}${args.odysseyPosture ?? ""}${args.miniGuidance ?? ""}PROJECT STATE (real, read from the server just now):\n${JSON.stringify(args.state, null, 2)}\n\n${seleccionesBlock(args.selecciones ?? (args.seleccion ? [args.seleccion] : []))}${mentionedFilesBlock(args.mentionedFiles ?? [])}${args.design ?? ""}${imageBlock}${changelogBlock(args.cambios ?? [])}${cambiosDelDuenoBlock(args.cambiosDelDueno ?? [])}${gitStatusBlock(args.gitStatus)}${args.artifactIndex ? `${args.artifactIndex}\n` : ""}${args.personalSkills ?? ""}${args.connectors ?? ""}`;
 }
 
 
@@ -637,6 +640,7 @@ export function buildAgentMessages(args: BuildAgentMessagesArgs): BuildAgentMess
     ...(args.mentionedFiles ? { mentionedFiles: args.mentionedFiles } : {}),
     design: args.design,
     odysseyPosture,
+    miniGuidance: args.mode === "mini" ? MINI_TURN_GUIDANCE : null,
   });
   const avisos = avisosDelTurno({
     degradaciones: args.degradaciones,

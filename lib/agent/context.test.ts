@@ -1,3 +1,4 @@
+import { MINI_TURN_GUIDANCE } from "./len-mini";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -106,6 +107,26 @@ describe("buildAgentContext", () => {
     const built = buildAgentMessages({ state: {}, prompt: "hola", history: [], maxPromptTokens: 1_000_000, relatedAgents: line });
     expect(built.contextBlock).toContain(line);
     expect(built.systemPrompt).not.toContain("message_agent");
+  });
+
+  // P1 (spec local 2026-12-19-len-mini-fase-2-hallazgos): Len mini's guidance rides the turn's context, never the
+  // system prompt, so switching between Len and Len mini in one chat keeps the cached prefix.
+  it("a Len mini turn carries MINI_TURN_GUIDANCE in its context block and keeps Len's system prompt", () => {
+    const args = { state: {}, prompt: "hola", history: [], maxPromptTokens: 1_000_000 };
+    const mini = buildAgentMessages({ ...args, mode: "mini" });
+    const len = buildAgentMessages({ ...args, mode: "len" });
+    if (!mini.ok || !len.ok) throw new Error("not ok");
+    expect(mini.contextBlock).toContain(MINI_TURN_GUIDANCE);
+    expect(mini.systemPrompt).toBe(len.systemPrompt);
+  });
+
+  it("BRAZO DE CONTROL: Len's context block has no mini guidance and is the same with or without the mode", () => {
+    const args = { state: {}, prompt: "hola", history: [], maxPromptTokens: 1_000_000 };
+    const len = buildAgentMessages({ ...args, mode: "len" });
+    const sinModo = buildAgentMessages(args);
+    if (!len.ok || !sinModo.ok) throw new Error("not ok");
+    expect(len.contextBlock).not.toContain(MINI_TURN_GUIDANCE);
+    expect(len.contextBlock).toBe(sinModo.contextBlock);
   });
 
   it("omits the attached-image block when attachedImage is absent", () => {
