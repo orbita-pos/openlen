@@ -43,8 +43,9 @@ export const MINI_EFFORT = "low" as const;
  *  terminal does not have, and nothing stopped mini checking a page with its own server and Playwright in the box.
  *  🔴 It rides the turn's CONTEXT block (`buildAgentMessages`, beside Odyssey's posture), never the system prompt or
  *  the tools: those are the cached prefix, and switching between Len and Len mini in one chat must keep it. */
+// The person sees this mode as «Len Spark» (messages/*/panelsChat.json, composer.modeMini, 20/12); inside it stays `mini`.
 export const MINI_TURN_GUIDANCE =
-  "LEN MINI: this turn runs at low reasoning effort to save the user credits. Thinking briefly does not make the job smaller: " +
+  "LEN SPARK: this turn runs at low reasoning effort to save the user credits. Thinking briefly does not make the job smaller: " +
   "do everything that was asked, then check it yourself before you say it is done — look at it with view_page and use_page, " +
   "not with a server or a browser script of your own in the terminal unless the person asked for tests — and when you removed " +
   "or changed something, make sure it is gone everywhere it appeared. Change a file that exists with Edit or MultiEdit instead " +
