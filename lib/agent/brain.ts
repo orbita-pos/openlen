@@ -284,10 +284,11 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
   //
   // LEN MINI (`lib/agent/len-mini.ts`) is the TURN's posture: `low`, which `esfuerzoEfectivo` ranks above what
   // the user saved and below the operator (`OPENLEN_AGENT_EFFORT` still wins). The role stays `agent` — same
-  // model, same rate — and the one-step unlock to `high` (P4b, below) still applies. Unlike Odyssey it sends no
-  // word of its own: on DeepInfra the level already goes out as a WORD («el nivel va como PALABRA»,
-  // `fireworks-stream-client.ts`), derived from `esfuerzo`. Measured 17/10: `low` ~2,900 thinking tokens against
-  // ~4,900 at `high`.
+  // model, same rate — and the one-step unlock to `high` (P4b, below) still applies. A `low` step goes out as
+  // the WORD `low` (`reasoningEffortWord`, below) on both providers: on DeepInfra that is the same bytes as
+  // before («el nivel va como PALABRA», `fireworks-stream-client.ts`; measured 17/10: `low` ~2,900 thinking
+  // tokens against ~4,900 at `high`); on Fireworks, the fallback, `low` as a budget would be a hard cap of 25
+  // tokens (`PRESUPUESTO.low`, `esfuerzo.ts`). Len keeps the budget.
   const esfuerzoPedido = caparEsfuerzo(
     esfuerzoEfectivo({
       env: env.OPENLEN_AGENT_EFFORT,
@@ -562,7 +563,14 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
           requestId: options.requestId,
           operation,
           ...(esDelAgente
-            ? { esfuerzo: pasoEsfuerzo, ...(effortWord ? { reasoningEffortWord: effortWord } : {}) }
+            ? {
+                esfuerzo: pasoEsfuerzo,
+                ...(effortWord
+                  ? { reasoningEffortWord: effortWord }
+                  : options.mode === "mini" && pasoEsfuerzo === MINI_EFFORT
+                    ? { reasoningEffortWord: MINI_EFFORT }
+                    : {}),
+              }
             : {}),
         },
         withTools ? "loop" : "closeOut",

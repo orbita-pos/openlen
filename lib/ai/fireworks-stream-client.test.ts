@@ -265,6 +265,16 @@ describe("transporte de texto en streaming", () => {
     expect(enviado).not.toHaveProperty("top_p");
   });
 
+  // LEN MINI (P0): en Fireworks `low` como presupuesto es un tope de 25 tokens; mini manda la palabra.
+  it("Len mini manda la palabra \"low\", no el presupuesto de 25", async () => {
+    const { client: c, fetchImpl } = client(chunk({ content: "x" }, "stop"));
+    await drain(c.stream({ ...REQUEST, operation: "agent_turn", esfuerzo: "low", reasoningEffortWord: "low" }));
+    const enviado = JSON.parse(
+      (fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body,
+    );
+    expect(enviado.reasoning_effort).toBe("low");
+  });
+
   // EL BRAZO DE CONTROL de las dos pruebas de arriba: sin él, un futuro
   // refactor que vuelva incondicional el reemplazo por operación (R5) pasaría
   // en verde. `REQUEST.operation` es "page_edit" SIN postura, así que debe

@@ -401,15 +401,32 @@ describe("Plan Ruta 98 % (P4b): one-step effort unlock (low/medium → high)", (
 describe("Len mini thinks at low effort", () => {
   const sentRequest = (i = 0) => fireworksStream.mock.calls[i][0];
 
-  it("a mini turn asks for `low` even when the turn carries a higher effort, with no effort word", async () => {
+  it("a mini turn asks for `low` even when the turn carries a higher effort, and sends it as the word `low`", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini", esfuerzoDelTurno: "high" });
     await drain(brain.openStream([USER]));
     await drain(brain.closeOut([USER]));
     for (const i of [0, 1]) {
       expect(sentRequest(i).esfuerzo).toBe("low");
-      expect("reasoningEffortWord" in sentRequest(i)).toBe(false);
+      expect(sentRequest(i).reasoningEffortWord).toBe("low");
       expect(sentRequest(i).operation).toBe("agent_turn");
     }
+  });
+
+  // P0 (spec local 2026-12-19-len-mini-fase-2-hallazgos): on Fireworks, the fallback, `low` as a BUDGET is a hard
+  // cap of 25 thinking tokens (`PRESUPUESTO.low`, `esfuerzo.ts`). Mini sends the word, as on DeepInfra; Len keeps
+  // its budget.
+  it("BRAZO DE CONTROL: Len at `low` keeps the budget and sends no word", async () => {
+    const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "len", esfuerzoDelUsuario: "low" });
+    await drain(brain.openStream([USER]));
+    expect(sentRequest().esfuerzo).toBe("low");
+    expect("reasoningEffortWord" in sentRequest()).toBe(false);
+  });
+
+  it("the P4b unlock step of a mini turn sends no word: it is `high`, adaptive", async () => {
+    const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini" });
+    await drain(brain.openStream([USER], { effortUnlock: "high" }));
+    expect(sentRequest().esfuerzo).toBe("high");
+    expect("reasoningEffortWord" in sentRequest()).toBe(false);
   });
 
   it("the person's saved effort does not lift a mini turn either", async () => {

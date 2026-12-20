@@ -138,11 +138,12 @@ export interface FireworksStreamRequest {
    *  postura o sin ella. Lo único nuevo es que una operación distinta que SÍ
    *  traiga postura deja de ser ignorada. */
   readonly esfuerzo?: EsfuerzoAgente | null;
-  /** LEN DYNAMIS (`lib/agent/dynamis.ts`): el esfuerzo como PALABRA de
-   *  Fireworks, tal cual, en vez del presupuesto que saca `esfuerzo`. Gana sobre
-   *  `esfuerzo` cuando viene. Si el proveedor rechaza el campo, la petición se
-   *  repite sin él como siempre (`esfuerzo-no-admitido.ts`). */
-  readonly reasoningEffortWord?: "max";
+  /** LEN DYNAMIS (`lib/agent/dynamis.ts`) y LEN MINI (`lib/agent/len-mini.ts`):
+   *  el esfuerzo como PALABRA de Fireworks, tal cual, en vez del presupuesto que
+   *  saca `esfuerzo` (en mini, `low` como presupuesto sería un tope de 25
+   *  tokens). Gana sobre `esfuerzo` cuando viene. Si el proveedor rechaza el
+   *  campo, la petición se repite sin él como siempre (`esfuerzo-no-admitido.ts`). */
+  readonly reasoningEffortWord?: "max" | "low";
   /** Declaraciones en formato OpenAI. Sin herramientas el turno es sólo texto. */
   readonly tools?: readonly Record<string, unknown>[];
   /** `"none"`: las herramientas viajan (el prefijo de la caché es el mismo)
