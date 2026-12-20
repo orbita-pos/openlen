@@ -23,7 +23,7 @@ import {
 import { providerUsage } from "./fireworks-client";
 import { captureRequest } from "./request-capture";
 import { admiteEsfuerzo, marcarSinEsfuerzo, rechazoDeEsfuerzo } from "./esfuerzo-no-admitido";
-import { codeForInBandError, codeForProviderError, retryAfterMs, type ProviderErrorCode } from "./provider-error-code";
+import { codeForInBandError, codeForProviderError, imagesToOffload, retryAfterMs, type ProviderErrorCode } from "./provider-error-code";
 import type { InlineImage } from "@/lib/ai-gateway";
 import type { ProviderId } from "./providers";
 import { presupuestoDeEsfuerzo, resolverEsfuerzo, type EsfuerzoAgente } from "@/lib/agent/esfuerzo";
@@ -86,6 +86,9 @@ export type FireworksStopReason =
       /** El cerebro cambió de proveedor: el bucle reintenta el paso con todos sus
        *  reintentos (spec local 2026-10-16-second-provider §3.4). */
       readonly switchedProvider?: true;
+      /** With `image_offload_required`: how many more of the oldest images must go (DeepSeek's
+       *  `LlmFailure.offloadImages`). The loop drops them for good and repeats the step. */
+      readonly offloadImages?: number;
     };
 
 export interface FireworksStreamToolCall {
@@ -495,7 +498,8 @@ export function createFireworksStreamClient(options: FireworksStreamClientOption
             const reintento = `http_${response.status}${cuerpo ? `: ${cuerpo.slice(0, 300)}` : ""}`;
             const code = codeForProviderError(response.status, cuerpo);
             const espera = retryAfterMs(response.headers.get("retry-after"));
-            yield { type: "done", stopReason: { kind: "error", error: reintento, httpStatus: response.status, ...(code ? { code } : {}), ...(espera ? { retryAfterMs: espera } : {}) } };
+            const sobran = code === "image_offload_required" ? imagesToOffload(cuerpo) : undefined;
+            yield { type: "done", stopReason: { kind: "error", error: reintento, httpStatus: response.status, ...(code ? { code } : {}), ...(espera ? { retryAfterMs: espera } : {}), ...(sobran ? { offloadImages: sobran } : {}) } };
             return;
           }
         } else {
@@ -509,6 +513,7 @@ export function createFireworksStreamClient(options: FireworksStreamClientOption
               httpStatus: response.status,
               ...(code ? { code } : {}),
               ...(espera ? { retryAfterMs: espera } : {}),
+              ...(code === "image_offload_required" ? { offloadImages: imagesToOffload(crudo) } : {}),
             },
           };
           return;
@@ -557,7 +562,8 @@ export function createFireworksStreamClient(options: FireworksStreamClientOption
             if (inBandError) {
               const message = typeof inBandError.message === "string" ? inBandError.message : JSON.stringify(inBandError);
               const code = codeForInBandError(inBandError);
-              yield { type: "done", stopReason: { kind: "error", error: `in_stream_error: ${message.slice(0, 300)}`, ...(code ? { code } : {}) } };
+              const sobran = code === "image_offload_required" ? imagesToOffload(message) : undefined;
+              yield { type: "done", stopReason: { kind: "error", error: `in_stream_error: ${message.slice(0, 300)}`, ...(code ? { code } : {}), ...(sobran ? { offloadImages: sobran } : {}) } };
               return;
             }
             if (record(root.usage)) usageEnvelope = root;

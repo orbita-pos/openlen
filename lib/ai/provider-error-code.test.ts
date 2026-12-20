@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { codeForHttpStatus, codeForInBandError, codeForProviderError } from "./provider-error-code";
+import { codeForHttpStatus, codeForInBandError, codeForProviderError, imagesToOffload } from "./provider-error-code";
 import { isRetryable } from "@/lib/agent/retry-policy";
 
 describe("el código de un fallo del proveedor (los de DeepSeek)", () => {
@@ -74,5 +74,29 @@ describe("el desborde de contexto (el clasificador de DeepSeek, tal cual)", () =
     expect(codeForInBandError({ code: 400, message: "This model's maximum context length is 1048576 tokens" })).toBe("context_window_exceeded");
     expect(codeForInBandError({ type: "invalid_request_error", message: "The prompt exceeds the model's context window" })).toBe("context_window_exceeded");
     expect(codeForInBandError({ code: "context_length_exceeded", message: "x" })).toBe("context_window_exceeded");
+  });
+});
+
+describe("demasiadas imágenes en la petición (IMAGE_OFFLOAD_REQUIRED de DeepSeek)", () => {
+  // El cuerpo tal cual lo devolvió DeepInfra en la batería de clientes del 20/12.
+  const cuerpo = '{"error":{"message":"Too many images in request: 32 > 30","type":"invalid_request_error","param":null,"code":null}}';
+
+  it("el 400 de DeepInfra pide quitar las imágenes que sobran", () => {
+    expect(codeForProviderError(400, cuerpo)).toBe("image_offload_required");
+    expect(imagesToOffload(cuerpo)).toBe(2);
+  });
+
+  it("también si llega dentro del stream", () => {
+    expect(codeForInBandError({ message: "Too many images in request: 31 > 30", type: "invalid_request_error" })).toBe("image_offload_required");
+  });
+
+  it("no se reintenta como un fallo del servidor: lo recupera el bucle quitando imágenes", () => {
+    expect(isRetryable("image_offload_required")).toBe(false);
+  });
+
+  it("BRAZO DE CONTROL: otro 400 sigue sin código, y un texto sin la cuenta no pide nada", () => {
+    expect(codeForProviderError(400, '{"error":{"message":"invalid tool schema"}}')).toBeUndefined();
+    expect(imagesToOffload("too many images")).toBeUndefined();
+    expect(imagesToOffload("Too many images in request: 30 > 30")).toBeUndefined();
   });
 });

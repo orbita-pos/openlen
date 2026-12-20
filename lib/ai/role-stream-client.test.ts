@@ -152,6 +152,13 @@ describe("createRoleStreamClient — the reasoner and the vision role, DeepInfra
     expect(events.at(-1)).toMatchObject({ type: "done", stopReason: { kind: "error", code: "context_window_exceeded" } });
   });
 
+  it("too many images does not switch either: the loop drops the oldest and repeats", async () => {
+    const { sent, fetchImpl } = fakeFetch(() => new Response(JSON.stringify({ error: { message: "Too many images in request: 31 > 30" } }), { status: 400 }));
+    const events = await drain(createRoleStreamClient({ env: BOTH, fetchImpl }).stream(request()));
+    expect(sent).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ type: "done", stopReason: { kind: "error", code: "image_offload_required", offloadImages: 1 } });
+  });
+
   it("the caller's abort is not a provider failure: nothing goes to Fireworks", async () => {
     const owner = new AbortController();
     const { sent, fetchImpl } = fakeFetch(() => {

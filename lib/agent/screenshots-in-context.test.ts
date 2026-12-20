@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Message } from "@/lib/ai-gateway";
-import { SCREENSHOTS_KEPT, SCREENSHOTS_QUANTUM, applyScreenshotBudget, droppedScreenshotCount, keepRecentScreenshots, screenshotLimits, screenshotsLabel } from "./screenshots-in-context";
+import { SCREENSHOTS_KEPT, SCREENSHOTS_QUANTUM, applyScreenshotBudget, droppedScreenshotCount, keepRecentScreenshots, offloadOldestScreenshots, screenshotLimits, screenshotsLabel } from "./screenshots-in-context";
 
 const img = (tag: string) => ({ mimeType: "image/jpeg", dataBase64: tag });
 const results = (tags: string[], content = ""): Message => ({
@@ -199,5 +199,38 @@ describe("screenshots in the conversation", () => {
     const gist = gistOf(steps.join("\n"))!;
     expect(gist.length).toBe(GIST_CAP + 1);
     expect(gist.endsWith("…")).toBe(true);
+  });
+});
+
+describe("when the provider refuses a request for its images (DeepSeek's IMAGE_OFFLOAD_REQUIRED)", () => {
+  const withAddresses = (messages: Message[]) =>
+    messages.map((m) => (m.images?.length && m.functionResponses ? { ...m, screenshots: m.images.map((i) => `/s/${i.dataBase64}.webp`) } : m));
+
+  it("drops the oldest, rounded up to whole quanta, and says which ones went", () => {
+    const messages = withAddresses(looks(10));
+    const gone = offloadOldestScreenshots(messages, 2, 4);
+    expect(gone).toEqual(["/s/1.webp", "/s/2.webp", "/s/3.webp", "/s/4.webp"]);
+    expect(withPixels(messages)).toEqual(["5", "6", "7", "8", "9", "10"]);
+    expect(messages.filter((m) => m.screenshotsDropped !== undefined)).toHaveLength(4);
+  });
+
+  it("never brings back one already dropped, and skips it when counting", () => {
+    const messages = withAddresses(looks(6));
+    offloadOldestScreenshots(messages, 1, 1);
+    expect(offloadOldestScreenshots(messages, 1, 1)).toEqual(["/s/2.webp"]);
+    expect(withPixels(messages)).toEqual(["3", "4", "5", "6"]);
+  });
+
+  it("leaves the owner's photos alone: only Len's screenshots go", () => {
+    const owner: Message = { role: "user", content: "mira", images: [img("foto")] };
+    const messages = [owner, ...withAddresses(looks(2))];
+    offloadOldestScreenshots(messages, 3, 1);
+    expect(messages[0]).toBe(owner);
+    expect(withPixels(messages)).toEqual(["foto"]);
+  });
+
+  it("CONTROL ARM: with nothing left to drop it says so (null), so the turn ends with the provider's error", () => {
+    const messages = [{ role: "user", content: "mira", images: [img("foto")] } as Message];
+    expect(offloadOldestScreenshots(messages, 1, 1)).toBeNull();
   });
 });

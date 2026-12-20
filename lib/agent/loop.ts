@@ -12,7 +12,7 @@
 
 // Cache effect: append-only within a turn — each step adds the assistant message and its results, reminders at the end; the only rewrites are compaction and, past forty screenshots in the conversation, the oldest twenty dropped at once (./screenshots-in-context.ts); a correction is a new message, a change of plan mode appends the mode's prompt as a system message (`systemUpdate`), a change of custom agent types appends its delta (`agentListing`), and so does a change of the connector tools (`connectorTools`).
 import type { InlineImage, Message, StopReason, StreamEvent } from "@/lib/ai-gateway";
-import { keepRecentScreenshots, screenshotsLabel, type BatchScreenshots } from "@/lib/agent/screenshots-in-context";
+import { keepRecentScreenshots, offloadOldestScreenshots, screenshotsLabel, type BatchScreenshots } from "@/lib/agent/screenshots-in-context";
 import type { OpDescrita } from "@/lib/agent/ops-descritas";
 import type { ToolOutcome } from "@/lib/agent/tools";
 import type { RespuestaPreparada } from "@/lib/agent/resultados";
@@ -558,6 +558,12 @@ export interface AgentLoopResult {
    * `nearBudget` reciben lo mismo en su segundo argumento. Ausente sin cambio.
    */
   forgivenUsage?: AgentLoopResult["usage"];
+  /**
+   * The stored addresses of the screenshots this turn dropped because the provider refused a request for its
+   * images (`image_offload_required`, DeepSeek's IMAGE_OFFLOAD_REQUIRED): some come from EARLIER turns, so the
+   * route records them in the row (`lostScreenshots`) and they stay dropped on every later turn. Absent = none.
+   */
+  offloadedScreenshots?: readonly string[];
 }
 
 // ⚰️ LA PODA DE DOCUMENTOS VIEJOS (`podarDocumentosViejos`, `FIN_DEL_DOCUMENTO`,
@@ -1084,6 +1090,8 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
   let thinkingTokens = 0;
   /** Ver `AgentLoopResult.forgivenUsage`. */
   const forgivenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0, thinkingTokens: 0 };
+  /** Ver `AgentLoopResult.offloadedScreenshots`. */
+  const offloadedScreenshots: string[] = [];
   /** COMPACTACIÓN · los tokens de entrada REALES de la última llamada (DeepSeek
    *  mide así) y cuántos mensajes había entonces: la presión es eso + lo
    *  añadido después, estimado. */
@@ -1355,6 +1363,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
     rechazos: [...rechazos],
     ...(endedOnQuestion ? { endedOnQuestion: true as const } : {}),
     ...(forgivenUsage.inputTokens + forgivenUsage.outputTokens > 0 ? { forgivenUsage: { ...forgivenUsage } } : {}),
+    ...(offloadedScreenshots.length > 0 ? { offloadedScreenshots: [...offloadedScreenshots] } : {}),
   });
 
   /**
@@ -1668,6 +1677,8 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       let cambioDeProveedor = false;
       /** El proveedor dijo que no cabe (`context_window_exceeded`). */
       let desbordado = false;
+      /** El proveedor rechazó la petición por sus imágenes y se quitaron las capturas más viejas. */
+      let imagenesQuitadas = false;
 
       messagesAtLastCall = messages.length;
       // Una por intento: un reintento vuelve a escribir desde cero.
@@ -1739,6 +1750,18 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
           if (ev.stopReason.kind === "error") {
             if (ev.stopReason.code === "context_window_exceeded" && args.compaction && !overflowRecovered && !args.signal?.aborted) {
               desbordado = true;
+            } else if (
+              ev.stopReason.code === "image_offload_required" &&
+              !args.signal?.aborted &&
+              (() => {
+                // DEMASIADAS IMÁGENES (IMAGE_OFFLOAD_REQUIRED de DeepSeek): las capturas más viejas se van para
+                // siempre y el paso se repite. Sin ninguna que quitar, el rechazo se queda y el turno termina.
+                const gone = offloadOldestScreenshots(messages, ev.stopReason.offloadImages ?? 1);
+                if (gone) offloadedScreenshots.push(...gone);
+                return gone !== null;
+              })()
+            ) {
+              imagenesQuitadas = true;
             } else if (ev.stopReason.switchedProvider && !args.signal?.aborted) {
               falloReintentable = ev.stopReason.code ?? "server";
               cambioDeProveedor = true;
@@ -1814,6 +1837,24 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
         errorCode = "context_too_long";
         sawError = true;
         break;
+      }
+      // ─── DEMASIADAS IMÁGENES: se repite el paso sin ellas ─────────────────
+      //
+      // Como DeepSeek (`compaction-image-offload`): es un arreglo de lo que se
+      // manda, no un reintento del proveedor — no gasta reintentos ni espera.
+      // Cada vuelta quita al menos una captura, así que termina.
+      if (imagenesQuitadas) {
+        if (emitidoEnElIntento > 0) {
+          args.emit({ type: "retry", attempt: 1, maxAttempts: MAX_PROVIDER_RETRIES, delayMs: 0, discardChars: emitidoEnElIntento });
+        }
+        turnText = "";
+        turnReasoning = "";
+        calls.length = 0;
+        truncado = false;
+        cutCall = null;
+        algunaVueltaYaDijoAlgo = yaHablabaAntesDelIntento;
+        intento -= 1;
+        continue;
       }
       if (!falloReintentable) break;
 

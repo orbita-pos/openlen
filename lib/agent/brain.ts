@@ -402,7 +402,8 @@ export function createAgentBrain(options: AgentBrainOptions): AgentBrain {
       // Un `Retry-After` más largo que el techo: no se espera ni se reintenta antes,
       // se pasa al respaldo ya (DeepSeek delega en la política siguiente).
       const trigger =
-        stop.code === "context_window_exceeded"
+        // Lo que sobra en la petición no lo arregla otro proveedor: lo recupera el bucle (compactar, quitar imágenes).
+        stop.code === "context_window_exceeded" || stop.code === "image_offload_required"
           ? "never"
           : isRetryable(stop.code) && providerWait(stop.retryAfterMs) !== "over_cap"
             ? "retryable"

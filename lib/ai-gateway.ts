@@ -194,7 +194,8 @@ export type StopReason =
   // `switchedProvider`: el cerebro pasó al proveedor de respaldo y el bucle
   // repite el paso allí, con sus reintentos completos (spec local
   // 2026-10-16-second-provider). `httpStatus`: el del proveedor, si lo hubo.
-  | { kind: "error"; error: string; code?: ProviderErrorCode; httpStatus?: number; retryAfterMs?: number; switchedProvider?: true };
+  // `offloadImages`: con `image_offload_required`, cuántas imágenes viejas sobran.
+  | { kind: "error"; error: string; code?: ProviderErrorCode; httpStatus?: number; retryAfterMs?: number; switchedProvider?: true; offloadImages?: number };
 
 export type GatewayErrorKind =
   | "api"

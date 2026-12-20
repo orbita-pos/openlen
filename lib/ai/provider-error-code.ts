@@ -7,7 +7,11 @@
 // `context_window_exceeded` (CONTEXT_WINDOW_EXCEEDED de DeepSeek) NO se
 // reintenta así: lo recupera la compactación (`lib/agent/compaction/`), que
 // resume lo más viejo y repite el paso UNA vez.
-export type ProviderErrorCode = "rate_limit" | "server" | "transport" | "empty_response" | "context_window_exceeded";
+//
+// `image_offload_required` (IMAGE_OFFLOAD_REQUIRED de DeepSeek) tampoco: la
+// petición lleva más imágenes de las que el proveedor admite, y el bucle quita
+// las capturas más viejas para siempre y repite el paso (`imagesToOffload`).
+export type ProviderErrorCode = "rate_limit" | "server" | "transport" | "empty_response" | "context_window_exceeded" | "image_offload_required";
 
 /** El `Retry-After` del proveedor, en segundos o como fecha HTTP, en milisegundos
  *  positivos y finitos; si no viene o no se entiende, nada. Lo lee el adaptador,
@@ -64,11 +68,30 @@ export function isContextWindowExceededError(detail: string): boolean {
     || EXCEEDS_MODEL_CONTEXT.test(detail);
 }
 
+// ─── DEMASIADAS IMÁGENES, reconocido por el TEXTO ──────────────────────────
+//
+// DeepInfra admite 30 imágenes por petición y rechaza la que lleva más con un
+// 400: «Too many images in request: 32 > 30» (visto en la batería de clientes
+// del 20/12/2026: tres turnos de Len murieron así). En DeepSeek el adaptador
+// convierte eso en `IMAGE_OFFLOAD_REQUIRED` con `offloadImages`, cuántas
+// imágenes más viejas hay que quitar (`packages/llm/llm/src/request-images.ts`).
+
+const TOO_MANY_IMAGES = /too many images in request:\s*(\d+)\s*>\s*(\d+)/i;
+
+/** Cuántas imágenes sobran según el mensaje del proveedor, o nada si no es ese fallo. */
+export function imagesToOffload(detail: string): number | undefined {
+  const m = TOO_MANY_IMAGES.exec(detail);
+  if (!m) return undefined;
+  const excess = Number(m[1]) - Number(m[2]);
+  return excess > 0 ? excess : undefined;
+}
+
 /** El código de una respuesta HTTP de error, con su cuerpo. En el orden de
  *  `providerError` de DeepSeek: credenciales y límite de peticiones antes que
  *  el contexto; el contexto antes que «petición inválida» y que el servidor. */
 export function codeForProviderError(status: number, body: string): ProviderErrorCode | undefined {
   if (status !== 401 && status !== 403 && status !== 429 && isContextWindowExceededError(body)) return "context_window_exceeded";
+  if (status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429 && imagesToOffload(body) !== undefined) return "image_offload_required";
   return codeForHttpStatus(status);
 }
 
@@ -83,6 +106,7 @@ export function codeForInBandError(error: Readonly<Record<string, unknown>>): Pr
   // código si es texto, y mensaje.
   const text = [error.type, error.code, error.message].filter((v): v is string => typeof v === "string").join(" ");
   if (status !== undefined) return codeForProviderError(status, text);
+  if (imagesToOffload(text) !== undefined) return "image_offload_required";
   if (/rate.?limit|too many requests|\b429\b/i.test(text)) return "rate_limit";
   return isContextWindowExceededError(text) ? "context_window_exceeded" : "server";
 }

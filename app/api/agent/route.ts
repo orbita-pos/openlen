@@ -2162,6 +2162,9 @@ async function correrTurno(
       let toolWatch: ReturnType<typeof watchLenArtifactChanges> | null = null;
       /** The turn's row was written at its close (`closeRowOnce`). */
       let rowWritten = false;
+      /** Screenshots the loop dropped because the provider refused a request for its images
+       *  (`AgentLoopResult.offloadedScreenshots`): the row keeps them lost, like the ones that did not fit. */
+      let capturasQuitadas: readonly string[] = [];
       /** H4 · lo que vio el modelo, como lo guarda la fila; de aquí sale el
        *  historial del turno siguiente. Lo usan el cierre y, a mitad de turno, el
        *  avance (con `partial`). */
@@ -2199,7 +2202,7 @@ async function correrTurno(
         // Len 3.1: las fotos que no se vieron y las capturas del modo
         // Diseño, para que el historial rehaga este mensaje tal cual.
         ...(fotosSinVer.length > 0 ? { unseenPhotos: fotosSinVer } : {}),
-        ...(capturasPerdidas.length > 0 ? { lostScreenshots: capturasPerdidas } : {}),
+        ...(capturasPerdidas.length + capturasQuitadas.length > 0 ? { lostScreenshots: [...new Set([...capturasPerdidas, ...capturasQuitadas])] } : {}),
         ...(fotosPerdidas.length > 0 ? { lostPhotos: fotosPerdidas } : {}),
         ...(planDelTurno.notice ? { planNotice: planDelTurno.active ? ("on" as const) : ("off" as const) } : {}),
         ...(capturasGuardadas.length > 0 ? { designCaptures: capturasGuardadas } : {}),
@@ -3199,6 +3202,7 @@ async function correrTurno(
         });
         mutoDurable = mutoDurable || result.mutoDurable;
         transcripcionDelTurno = result.transcripcion ?? null;
+        capturasQuitadas = result.offloadedScreenshots ?? [];
         marcaDelTurno = result.compactionMark ?? marcaDelTurno;
         corte = corteDelTurno({ ...result, mutoDurable: mutoDurable || estadoCambiado() });
         finDelTurno = result.topeAlcanzado ?? result.errorCode ?? (corte ? "cut" : "completed");

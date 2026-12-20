@@ -559,6 +559,12 @@ describe("el código del fallo, para que el bucle sepa reintentar", () => {
     expect(events.at(-1)).toMatchObject({ type: "done", stopReason: { kind: "error", code: "context_window_exceeded" } });
   });
 
+  it("el 400 de DeepInfra por demasiadas imágenes dice cuántas sobran", async () => {
+    const { client: c } = client(JSON.stringify({ error: { message: "Too many images in request: 32 > 30", type: "invalid_request_error" } }), { status: 400 });
+    const events = await drain(c.stream(REQUEST));
+    expect(events.at(-1)).toMatchObject({ type: "done", stopReason: { kind: "error", code: "image_offload_required", offloadImages: 2 } });
+  });
+
   it("BRAZO DE CONTROL: un 400 sale SIN code", async () => {
     const { client: c } = client("bad request", { status: 400 });
     const events = await drain(c.stream(REQUEST));

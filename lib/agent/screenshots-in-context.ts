@@ -161,3 +161,33 @@ export function keepRecentScreenshots(messages: Message[], kept = screenshotLimi
   const next = applyScreenshotBudget(messages, kept, quantum);
   for (let i = 0; i < messages.length; i++) if (next[i] !== messages[i]) messages[i] = next[i]!;
 }
+
+/**
+ * WHEN THE PROVIDER REFUSES THE REQUEST FOR ITS IMAGES (DeepInfra: «Too many images in request: 32 > 30»), the
+ * oldest screenshots lose their pixels for good and the step is sent again — DeepSeek's `IMAGE_OFFLOAD_REQUIRED`
+ * recovery (`compaction-image-offload`, note «durable image offload»): the adapter names how many more of the
+ * oldest images must go, rounded up to whole quanta (`offloadedImagePrefixCount`), the surface marks them, and
+ * they never come back, so what was sent only ever moves forward. In place, like `keepRecentScreenshots`.
+ *
+ * One difference on purpose: only Len's own screenshots go here, never the owner's photos. A request holds at
+ * most a few of those (the route caps a message's photos and fits them in the byte budget first), and they are
+ * what the person sent to be looked at.
+ *
+ * @returns the stored addresses of the screenshots that went (for the turn's row: `lostScreenshots`), or `null`
+ *   when there was none left to drop — then the refusal stands and the turn ends with it.
+ */
+export function offloadOldestScreenshots(messages: Message[], count: number, quantum = screenshotLimits().quantum): string[] | null {
+  const target = Math.ceil(Math.max(1, count) / Math.max(1, quantum)) * Math.max(1, quantum);
+  const gone: string[] = [];
+  let removed = 0;
+  for (let i = 0; i < messages.length && removed < target; i++) {
+    const m = messages[i]!;
+    if (m.screenshotsDropped !== undefined || !m.images?.length) continue;
+    const mine = screenshotsOf(m);
+    if (mine === 0) continue;
+    gone.push(...(m.screenshots ?? []));
+    messages[i] = dropScreenshots(m);
+    removed += mine;
+  }
+  return removed > 0 ? gone : null;
+}

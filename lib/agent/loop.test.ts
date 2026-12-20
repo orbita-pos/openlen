@@ -5084,3 +5084,65 @@ describe("visuals final review: correction reminder and read_widget_context read
     expect(r.finalText).toBe("Hecho.");
   });
 });
+
+describe("demasiadas imágenes en la petición (IMAGE_OFFLOAD_REQUIRED de DeepSeek)", () => {
+  const captura = (n: number): Message[] => [
+    { role: "assistant", content: "", functionCalls: [{ name: "view_page", args: {} }] },
+    {
+      role: "user",
+      content: "",
+      functionResponses: [{ name: "view_page", response: { ok: true } }],
+      images: [{ mimeType: "image/webp", dataBase64: `px${n}` }],
+      screenshots: [`/s/${n}.webp`],
+    },
+  ];
+  const conCapturas = (n: number): Message[] => [{ role: "user", content: "haz la página" }, ...Array.from({ length: n }, (_, i) => captura(i + 1)).flat()];
+  const imagenes = (m: readonly Message[]) => m.reduce((s, x) => s + (x.images?.length ?? 0), 0);
+  const demasiadas = (sobran: number): StreamEvent => ({
+    type: "done",
+    stopReason: { kind: "error", error: `http_400: Too many images in request: ${30 + sobran} > 30`, httpStatus: 400, code: "image_offload_required", offloadImages: sobran },
+  });
+
+  it("quita las capturas más viejas y repite el paso, sin error y diciendo cuáles se fueron", async () => {
+    const vistos: Message[][] = [];
+    const events: AgentStreamEvent[] = [];
+    const guion = scripted([demasiadas(2)], [{ type: "text_delta", text: "Hecho." }, usage(5), done]);
+    const r = await runAgentLoop({
+      messages: conCapturas(30), tools: [],
+      openStream: (m) => { vistos.push(structuredClone(m)); return guion(m); },
+      runTool: async () => { throw new Error("must not run"); },
+      emit: (e) => events.push(e),
+    });
+    expect(vistos).toHaveLength(2);
+    expect(imagenes(vistos[0]!)).toBe(30);
+    expect(imagenes(vistos[1]!)).toBeLessThanOrEqual(28);
+    expect(r.offloadedScreenshots?.slice(0, 2)).toEqual(["/s/1.webp", "/s/2.webp"]);
+    expect(r.finalText).toBe("Hecho.");
+    expect(r.terminalError).toBe(false);
+    expect(events.some((e) => e.type === "error")).toBe(false);
+  });
+
+  it("no gasta los reintentos del proveedor: seis rechazos seguidos se recuperan mientras quede qué quitar", async () => {
+    // Cada rechazo quita un cuanto entero (20): 130 capturas dan para seis.
+    const r = await runAgentLoop({
+      messages: conCapturas(130), tools: [],
+      openStream: scripted([demasiadas(1)], [demasiadas(1)], [demasiadas(1)], [demasiadas(1)], [demasiadas(1)], [demasiadas(1)], [{ type: "text_delta", text: "Hecho." }, usage(5), done]),
+      runTool: async () => { throw new Error("must not run"); },
+      emit: () => {},
+    });
+    expect(r.finalText).toBe("Hecho.");
+    expect(r.terminalError).toBe(false);
+  });
+
+  it("BRAZO DE CONTROL: sin capturas que quitar, el turno termina con el error del proveedor", async () => {
+    const events: AgentStreamEvent[] = [];
+    const r = await runAgentLoop({
+      messages: [{ role: "user", content: "mira", images: [{ mimeType: "image/webp", dataBase64: "foto" }] }], tools: [],
+      openStream: scripted([demasiadas(1)]),
+      runTool: async () => { throw new Error("must not run"); },
+      emit: (e) => events.push(e),
+    });
+    expect(r.terminalError).toBe(true);
+    expect(events.filter((e) => e.type === "error")).toHaveLength(1);
+  });
+});

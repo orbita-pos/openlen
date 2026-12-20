@@ -62,7 +62,7 @@ const DELIVERED: ReadonlySet<FireworksStreamEvent["type"]> = new Set([
 /** Whether a call that ended this way, before delivering anything, goes to the next provider. */
 function movesOn(stop: FireworksStopReason, timedOut: boolean, ownerStopped: boolean): boolean {
   if (ownerStopped) return false;
-  if (stop.kind === "error") return stop.code !== "context_window_exceeded";
+  if (stop.kind === "error") return stop.code !== "context_window_exceeded" && stop.code !== "image_offload_required";
   return stop.kind === "cancelled" && timedOut;
 }
 
