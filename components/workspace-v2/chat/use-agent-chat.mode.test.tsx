@@ -60,9 +60,9 @@ function stub(esfuerzo: Esfuerzo, { deferred = false }: { deferred?: boolean } =
   return { calls, answer: (e: Esfuerzo) => release?.(e) };
 }
 
-async function render(props: Record<string, unknown>, capturar: (c: ReturnType<typeof useAgentChat>) => void) {
+async function render(props: Record<string, unknown>, capture: (c: ReturnType<typeof useAgentChat>) => void) {
   function Chat() {
-    capturar(useAgentChat({ projectId: "p1", projectHtml: "", onLocalUpdate: () => {}, ...props } as Parameters<typeof useAgentChat>[0]));
+    capture(useAgentChat({ projectId: "p1", projectHtml: "", onLocalUpdate: () => {}, ...props } as Parameters<typeof useAgentChat>[0]));
     return null;
   }
   const host = document.createElement("div");
@@ -102,7 +102,7 @@ describe("the modes the chat offers", () => {
     expect(chat!.dynamisUpgradeHref).toBe("/api/billing/checkout?plan=max&locale=es");
   });
 
-  it("BRAZO DE CONTROL: with neither, there is no picker and Len is the only mode", async () => {
+  it("control arm: with neither, there is no picker and Len is the only mode", async () => {
     stub({});
     let chat: ReturnType<typeof useAgentChat> | null = null;
     await render({}, (c) => (chat = c));
@@ -178,7 +178,7 @@ describe("a mini the server does not offer", () => {
     expect(chat!.modeOffered).toBe(false);
   });
 
-  it("BRAZO DE CONTROL: when the answer says mini is on, the mode stays mini", async () => {
+  it("control arm: when the answer says mini is on, the mode stays mini", async () => {
     const { answer } = stub({}, { deferred: true });
     let chat: ReturnType<typeof useAgentChat> | null = null;
     await render({}, (c) => (chat = c));

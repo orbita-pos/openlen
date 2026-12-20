@@ -72,8 +72,10 @@ export async function GET() {
     dynamis,
     dynamisLocked: dynamis && !odysseyUserAllowed({ plan, userId: session.user.id }),
     // Is Len mini offered to THIS account? Born off: `OPENLEN_LEN_MINI=1` for everyone, or the ids in
-    // `OPENLEN_LEN_MINI_ONLY_USERS` (`lib/agent/len-mini.ts`). It is the same answer `modeOfTurn` gives when the
-    // turn arrives, so the picker never lists a mode the server would run as Len. No plan gate: it is the cheap one.
+    // `OPENLEN_LEN_MINI_ONLY_USERS` (`lib/agent/len-mini.ts`). It is the same question `modeOfTurn` asks when the
+    // turn arrives, so for the project's OWNER the picker never lists a mode the server would run as Len. This route
+    // asks it of the session user and the turn asks it of the project's owner: while mini is on by list only, a listed
+    // member in an unlisted owner's project sees «Len mini» and the turn runs as Len. No plan gate: it is the cheap one.
     mini: miniAvailable({ userId: session.user.id }),
     // ⚰️ Aquí devolví `medido: capacidad.medido` y NO LO LEÍA NADIE. Es
     // exactamente el patrón que este mismo fichero acababa de cerrar con

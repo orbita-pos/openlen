@@ -399,42 +399,42 @@ describe("Plan Ruta 98 % (P4b): one-step effort unlock (low/medium → high)", (
 // LEN MINI (`lib/agent/len-mini.ts`): the same Len and the same role (`agent`), told to think at `low`.
 // Only the turn's effort moves; every other layer of `esfuerzoEfectivo` keeps its place.
 describe("Len mini thinks at low effort", () => {
-  const pedido = (i = 0) => fireworksStream.mock.calls[i][0];
+  const sentRequest = (i = 0) => fireworksStream.mock.calls[i][0];
 
   it("a mini turn asks for `low` even when the turn carries a higher effort, with no effort word", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini", esfuerzoDelTurno: "high" });
     await drain(brain.openStream([USER]));
     await drain(brain.closeOut([USER]));
     for (const i of [0, 1]) {
-      expect(pedido(i).esfuerzo).toBe("low");
-      expect("reasoningEffortWord" in pedido(i)).toBe(false);
-      expect(pedido(i).operation).toBe("agent_turn");
+      expect(sentRequest(i).esfuerzo).toBe("low");
+      expect("reasoningEffortWord" in sentRequest(i)).toBe(false);
+      expect(sentRequest(i).operation).toBe("agent_turn");
     }
   });
 
   it("the person's saved effort does not lift a mini turn either", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini", esfuerzoDelUsuario: "high" });
     await drain(brain.openStream([USER]));
-    expect(pedido().esfuerzo).toBe("low");
+    expect(sentRequest().esfuerzo).toBe("low");
   });
 
   it("with nothing else set, mini is `low` (not `auto`)", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "mini" });
     await drain(brain.openStream([USER]));
-    expect(pedido().esfuerzo).toBe("low");
+    expect(sentRequest().esfuerzo).toBe("low");
   });
 
   it("the operator pin (OPENLEN_AGENT_EFFORT) stays above the mode", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: { OPENLEN_AGENT_EFFORT: "high" }, mode: "mini" });
     await drain(brain.openStream([USER]));
-    expect(pedido().esfuerzo).toBe("high");
-    expect("reasoningEffortWord" in pedido()).toBe(false);
+    expect(sentRequest().esfuerzo).toBe("high");
+    expect("reasoningEffortWord" in sentRequest()).toBe(false);
   });
 
   it("an operator pin that is not a level is ignored and mini stays `low`", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: { OPENLEN_AGENT_EFFORT: "enormous" }, mode: "mini" });
     await drain(brain.openStream([USER]));
-    expect(pedido().esfuerzo).toBe("low");
+    expect(sentRequest().esfuerzo).toBe("low");
   });
 
   it("the P4b one-step unlock still lifts a mini turn to `high` for that step only", async () => {
@@ -459,22 +459,22 @@ describe("Len mini thinks at low effort", () => {
       await drain(brain.openStream([USER]));
       await drain(brain.closeOut([USER]));
       seen.push(fireworksStream.mock.calls.map((c) => c[0]));
-      expect(pedido(0).esfuerzo).toBe("high");
-      expect(pedido(1).esfuerzo).toBe("high");
+      expect(sentRequest(0).esfuerzo).toBe("high");
+      expect(sentRequest(1).esfuerzo).toBe("high");
     }
     expect(seen[1]).toEqual(seen[0]);
 
     // With nothing set, `len` is still `auto`.
     fireworksStream.mockClear();
     await drain(createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "len" }).openStream([USER]));
-    expect(pedido().esfuerzo).toBe("auto");
+    expect(sentRequest().esfuerzo).toBe("auto");
   });
 
   it("BRAZO DE CONTROL: `dynamis` keeps its recipe (the word, the effort of the turn) and ignores mini", async () => {
     const brain = createAgentBrain({ tools: TOOLS, requestId: "p1", env: {}, mode: "dynamis", esfuerzoDelTurno: "medium" });
     await drain(brain.openStream([USER]));
-    expect(pedido().operation).toBe("odyssey_turn");
-    expect(pedido().esfuerzo).toBe("medium");
-    expect(pedido().reasoningEffortWord).toBe("max");
+    expect(sentRequest().operation).toBe("odyssey_turn");
+    expect(sentRequest().esfuerzo).toBe("medium");
+    expect(sentRequest().reasoningEffortWord).toBe("max");
   });
 });

@@ -134,7 +134,7 @@ export function ChatComposer({
   mode: AgentMode;
   /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
   modes?: readonly AgentMode[];
-  /** Sin él no se ofrece Len Dynamis (el servidor no lo ofrece). */
+  /** Sin él no se ofrece ningún modo (Len mini ni Len Dynamis: el servidor no los ofrece). */
   onModeChange?: (m: AgentMode) => void;
   /** En Gratis y Pro, enlace para subir al plan Max desde la opción «Len Odyssey». */
   dynamisUpgradeHref?: string;

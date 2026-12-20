@@ -99,46 +99,46 @@ describe("el selector «Len» / «Len Dynamis»", () => {
 // person, in the order Len, Len mini, Len Odyssey, and recommends Len whenever there is a choice.
 describe("el selector con Len mini", () => {
   it("con Len y Len mini ofrece dos opciones: Len, «Recomendado», y Len mini, cada una con lo que hace", () => {
-    const textos = opciones(montar({ modes: ["len", "mini"] })).map((b) => b.textContent ?? "");
-    expect(textos).toHaveLength(2);
-    expect(textos[0]).toContain("composer.modeLen");
-    expect(textos[0]).toContain("composer.modeLenRecommended");
-    expect(textos[0]).toContain("composer.modeLenDesc");
-    expect(textos[1]).toContain("composer.modeMini");
-    expect(textos[1]).toContain("composer.modeMiniDesc");
-    expect(textos[1]).not.toContain("composer.modeLenRecommended");
+    const texts = opciones(montar({ modes: ["len", "mini"] })).map((b) => b.textContent ?? "");
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toContain("composer.modeLen");
+    expect(texts[0]).toContain("composer.modeLenRecommended");
+    expect(texts[0]).toContain("composer.modeLenDesc");
+    expect(texts[1]).toContain("composer.modeMini");
+    expect(texts[1]).toContain("composer.modeMiniDesc");
+    expect(texts[1]).not.toContain("composer.modeLenRecommended");
   });
 
   it("con los tres, el orden es Len, Len mini, Len Odyssey", () => {
-    const textos = opciones(montar({ modes: ["len", "mini", "dynamis"] })).map((b) => b.textContent ?? "");
-    expect(textos).toHaveLength(3);
-    expect(textos[0]).toContain("composer.modeLenDesc");
-    expect(textos[1]).toContain("composer.modeMiniDesc");
-    expect(textos[2]).toContain("composer.modeDynamisDesc");
+    const texts = opciones(montar({ modes: ["len", "mini", "dynamis"] })).map((b) => b.textContent ?? "");
+    expect(texts).toHaveLength(3);
+    expect(texts[0]).toContain("composer.modeLenDesc");
+    expect(texts[1]).toContain("composer.modeMiniDesc");
+    expect(texts[2]).toContain("composer.modeDynamisDesc");
   });
 
   it("«Recomendado» sólo va junto a Len, y sólo cuando hay algo entre lo que elegir", () => {
-    const con = montar({ modes: ["len", "dynamis"] });
-    expect(con.textContent).toContain("composer.modeLenRecommended");
-    const solo = montar({ modes: ["len"] });
-    expect(opciones(solo)).toHaveLength(1);
-    expect(solo.textContent).not.toContain("composer.modeLenRecommended");
+    const withChoice = montar({ modes: ["len", "dynamis"] });
+    expect(withChoice.textContent).toContain("composer.modeLenRecommended");
+    const onlyLen = montar({ modes: ["len"] });
+    expect(opciones(onlyLen)).toHaveLength(1);
+    expect(onlyLen.textContent).not.toContain("composer.modeLenRecommended");
   });
 
   it("el botón dice Len mini cuando es el elegido, y el menú lo marca", () => {
     const host = montar({ mode: "mini", modes: ["len", "mini"] });
     expect(disparador(host).textContent).toContain("composer.modeMini");
     expect(disparador(host).textContent).not.toContain("composer.modeLen");
-    const marcados = opciones(host).filter((b) => b.getAttribute("aria-checked") === "true");
-    expect(marcados).toHaveLength(1);
-    expect(marcados[0]?.textContent).toContain("composer.modeMiniDesc");
+    const checked = opciones(host).filter((b) => b.getAttribute("aria-checked") === "true");
+    expect(checked).toHaveLength(1);
+    expect(checked[0]?.textContent).toContain("composer.modeMiniDesc");
   });
 
   it("el botón se resalta con cualquier modo que no sea Len, y no con Len", () => {
-    const resaltado = (host: HTMLElement) => disparador(host).className.includes("fg font-medium");
-    expect(resaltado(montar({ mode: "len", modes: ["len", "mini"], variant: "pill", abierto: false }))).toBe(false);
-    expect(resaltado(montar({ mode: "mini", modes: ["len", "mini"], variant: "pill", abierto: false }))).toBe(true);
-    expect(resaltado(montar({ mode: "dynamis", modes: ["len", "mini", "dynamis"], variant: "pill", abierto: false }))).toBe(true);
+    const isHighlighted = (host: HTMLElement) => disparador(host).className.includes("fg font-medium");
+    expect(isHighlighted(montar({ mode: "len", modes: ["len", "mini"], variant: "pill", abierto: false }))).toBe(false);
+    expect(isHighlighted(montar({ mode: "mini", modes: ["len", "mini"], variant: "pill", abierto: false }))).toBe(true);
+    expect(isHighlighted(montar({ mode: "dynamis", modes: ["len", "mini", "dynamis"], variant: "pill", abierto: false }))).toBe(true);
   });
 
   it("elegir Len mini avisa de «mini» y cierra el menú", () => {

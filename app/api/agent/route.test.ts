@@ -5165,13 +5165,13 @@ describe("POST /api/agent — Len mini", () => {
   const USED = { inputTokens: 1_000, outputTokens: 100, cachedTokens: 300, thinkingTokens: 0 };
   // What OpenLen paid for this mini turn in these tests: a figure the list rate (800 here) never gives.
   const AT_COST = 7;
-  const cierre = (over: Record<string, unknown> = {}) => ({
+  const loopResult = (over: Record<string, unknown> = {}) => ({
     finalText: "Listo.", turns: 1, toolCalls: 0, usage: USED,
     terminalError: false, topeAlcanzado: null, errorCode: null, mutoDurable: false,
     transcripcion: [{ role: "assistant", content: "Listo." }],
     ...over,
   });
-  const pedir = async () =>
+  const postTurn = async () =>
     readEvents(
       await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "cambia el título", mode: "mini" }) })),
     );
@@ -5211,7 +5211,7 @@ describe("POST /api/agent — Len mini", () => {
       }),
     );
     mocks.turnosParaElHistorial.mockResolvedValue([]);
-    mocks.runAgentLoop.mockImplementation(async () => cierre());
+    mocks.runAgentLoop.mockImplementation(async () => loopResult());
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -5223,7 +5223,7 @@ describe("POST /api/agent — Len mini", () => {
 
   it("switched on: the turn runs mini, compacts at 167,000 and charges what it cost, the ledger keeping its list value", async () => {
     vi.stubEnv("OPENLEN_LEN_MINI", "1");
-    await pedir();
+    await postTurn();
     expect(modeOfTheBrain()).toBe("mini");
     expect(loopArgs().compaction?.policy).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
     // Priced by who served it: the providers that ran, each with its model.
@@ -5239,9 +5239,11 @@ describe("POST /api/agent — Len mini", () => {
 
   it("switched off, the same body is Len's turn: his compaction and the list rate", async () => {
     vi.stubEnv("OPENLEN_LEN_MINI", "");
-    await pedir();
+    await postTurn();
     expect(modeOfTheBrain()).toBe("len");
     expect(loopArgs().compaction?.policy).toEqual({ thresholdTokens: 838_860, retainTokens: 157_286 });
+    // Called at all, so an empty call list cannot pass the `every` below.
+    expect(mocks.creditsForTurnMode).toHaveBeenCalled();
     expect(mocks.creditsForTurnMode.mock.calls.every(([mode]) => mode === "len")).toBe(true);
     expect(mocks.chargeCredits).toHaveBeenCalledTimes(1);
     expect(mocks.chargeCredits).toHaveBeenCalledWith("u1", 800, expect.objectContaining({ surface: "agent_turn", outcome: "ok", listCenticredits: 800 }));
@@ -5254,16 +5256,16 @@ describe("POST /api/agent — Len mini", () => {
     mocks.runAgentLoop.mockImplementation(async (args: AgentLoopArgs) => {
       // 7 under a ceiling of 10, where Len's 800 would be far over it.
       over = args.excedePresupuesto?.(USED);
-      return cierre({ terminalError: true, topeAlcanzado: "budget_limit" });
+      return loopResult({ terminalError: true, topeAlcanzado: "budget_limit" });
     });
-    await pedir();
+    await postTurn();
     expect(over).toBe(false);
     expect(mocks.chargeCredits).toHaveBeenCalledWith("u1", AT_COST, expect.objectContaining({ outcome: "budget_limit", listCenticredits: 800 }));
   });
 
   it("its subagents compact as mini, think as mini and say so in their step rows; Len's keep his policy", async () => {
     vi.stubEnv("OPENLEN_LEN_MINI", "1");
-    await pedir();
+    await postTurn();
     const [ctx, io] = launcherArgs();
     expect(ctx.mode).toBe("mini");
     expect(io.loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
@@ -5282,7 +5284,7 @@ describe("POST /api/agent — Len mini", () => {
     expect(rows.every((r) => r.subagentId === "run-1" && r.mode === "mini")).toBe(true);
 
     vi.stubEnv("OPENLEN_LEN_MINI", "");
-    await pedir();
+    await postTurn();
     expect(launcherArgs()[1].loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 838_860, retainTokens: 157_286 });
   });
 
@@ -5296,9 +5298,9 @@ describe("POST /api/agent — Len mini", () => {
         usage: { inputTokens: 10, cachedTokens: 0, outputTokens: 1, thinkingTokens: 0 }, stop: "end_turn",
         wire: { model: DI_MODEL, messages: [{ role: "system", content: "S" }, { role: "user", content: "hola" }] },
       });
-      return cierre();
+      return loopResult();
     });
-    await pedir();
+    await postTurn();
     await vi.waitFor(() => expect(stepDb.upsert).toHaveBeenCalled());
     const rows = stepDb.upsert.mock.calls.flatMap(([r]) => r as { subagentId: string | null; mode: string | null }[]);
     expect(rows.length).toBeGreaterThan(0);

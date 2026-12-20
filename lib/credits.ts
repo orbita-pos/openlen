@@ -645,8 +645,12 @@ const MICRO_USD_PER_CENTICREDIT = Math.round((USD_PER_CREDIT * 1_000_000) / CENT
  * the row of `TOKEN_COST_RATES` of each provider/model in `servedBy`, never from
  * the model the policy names. When more than one served the turn (a fallback
  * took over midway, and the usage does not say which tokens went where), the
- * WHOLE usage is priced under each one and the dearest wins: the person is never
- * charged less than what the turn may have cost us.
+ * WHOLE usage is priced under each one and the dearest wins, not the cheapest.
+ *
+ * The usage priced is the BILLED usage, as with Len: the failed attempts and the
+ * cold re-read after a provider fallback (`billedUsage`) stay OpenLen's cost, and
+ * so does the idle summary's warm price, so a turn that fell back can be charged
+ * below what it really cost us.
  *
  * `null` when there is nothing to price it by — no provider recorded, or one
  * whose cost is unknown. Never 0: the caller falls back to the list rate
@@ -681,8 +685,8 @@ export function creditsAtCost(
 /**
  * The charge of a turn, by the mode it ran in. Len and Odyssey charge the list
  * rate (`creditsForUsage`) — exactly as before this existed. Mini charges what
- * OpenLen pays (`creditsAtCost`) and, when that cannot be known, the list rate:
- * never 0.
+ * OpenLen pays for the usage it is given (`creditsAtCost`; the billed usage, as
+ * with Len) and, when that cannot be known, the list rate: never 0.
  */
 export function creditsForTurnMode(
   mode: AgentMode,

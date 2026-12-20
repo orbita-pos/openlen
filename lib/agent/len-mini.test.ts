@@ -27,8 +27,8 @@ describe("Len mini: who has it", () => {
   });
 
   it("only the literal 1 switches it on for everyone", () => {
-    for (const raro of ["true", "yes", " 2", "on"]) {
-      expect(miniAvailable({ userId: "u1" }, { OPENLEN_LEN_MINI: raro })).toBe(false);
+    for (const odd of ["true", "yes", " 2", "on"]) {
+      expect(miniAvailable({ userId: "u1" }, { OPENLEN_LEN_MINI: odd })).toBe(false);
     }
   });
 
@@ -46,7 +46,7 @@ describe("Len mini: who has it", () => {
 });
 
 describe("Len mini: when it compacts and who served it", () => {
-  it("compacts as Claude Code does for a 200k window with Len's 32,768 of output: at 167,000, keeping 26,757", () => {
+  it("compacts as Claude Code does for a 200k window with the spec's 32,768 of output: at 167,000, keeping 26,757", () => {
     expect(MINI_COMPACTION_POLICY).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
   });
 

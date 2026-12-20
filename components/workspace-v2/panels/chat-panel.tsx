@@ -396,8 +396,9 @@ function AIDesignChat({
         esfuerzoResuelveA={esfuerzoResuelveA}
         onEsfuerzoChange={changeEsfuerzo}
         mode={mode}
-        // Sin la terminal en el servidor, Dynamis no existe y no se ofrece; y
-        // el chat clásico (`ai-design`, la vía de escape) no sabe de modos.
+        // Sin la terminal en el servidor, Dynamis no existe y no se ofrece, pero
+        // el selector sí sale si el servidor ofrece Len mini (no necesita la
+        // terminal); y el chat clásico (`ai-design`, la vía de escape) no sabe de modos.
         {...(modeOffered ? { onModeChange: setMode, modes: modesOffered } : {})}
         {...(modeOffered && dynamisUpgradeHref ? { dynamisUpgradeHref } : {})}
         agentMode={agentModeUI}
@@ -913,9 +914,10 @@ export function Composer({
   esfuerzoNiveles?: readonly NivelEsfuerzo[];
   esfuerzoResuelveA?: NivelEsfuerzo;
   onEsfuerzoChange?: (e: EsfuerzoAgente) => void;
-  /** QUÉ LEN TRABAJA: Len o Len Dynamis. Sin `onModeChange` el selector no se
-   *  pinta (el servidor no lo ofrece). En Dynamis el mando de esfuerzo se
-   *  bloquea: ese modo piensa siempre al máximo. */
+  /** QUÉ LEN TRABAJA: Len, Len mini o Len Dynamis. Sin `onModeChange` el selector
+   *  no se pinta (el servidor no ofrece ningún modo). En Dynamis el mando de
+   *  esfuerzo se bloquea: ese modo piensa siempre al máximo; en mini se oculta:
+   *  piensa siempre en `low`, no hay nada que elegir. */
   mode?: AgentMode;
   /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
   modes?: readonly AgentMode[];

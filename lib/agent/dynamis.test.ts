@@ -57,8 +57,8 @@ describe("el modo del turno, saneado en la ruta", () => {
     expect(modeOfTurn("mini", { OPENLEN_LEN_MINI: "0" }, { userId: "u1" })).toBe("len");
     expect(modeOfTurn("mini", { OPENLEN_LEN_MINI_ONLY_USERS: "u1" }, { userId: "u1", plan: "free" })).toBe("mini");
     expect(modeOfTurn("mini", { OPENLEN_LEN_MINI_ONLY_USERS: "u1" }, { userId: "u2", plan: "ultra" })).toBe("len");
-    for (const raro of [undefined, null, "", "Mini", " mini", "len", "dynamis", 1, true, { mode: "mini" }]) {
-      expect(modeOfTurn(raro, { OPENLEN_LEN_MINI: "1" }, { userId: "u1" })).toBe("len");
+    for (const odd of [undefined, null, "", "Mini", " mini", "len", "dynamis", 1, true, { mode: "mini" }]) {
+      expect(modeOfTurn(odd, { OPENLEN_LEN_MINI: "1" }, { userId: "u1" })).toBe("len");
     }
   });
 

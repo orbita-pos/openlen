@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 vi.mock("next-intl", () => ({ useTranslations: () => (clave: string) => clave }));
 
 import { ChatComposer } from "./chat-composer";
+import type { AgentMode } from "@/lib/agent/dynamis";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -223,7 +224,7 @@ describe("una URL en la caja", () => {
 
 // LEN MINI (spec local 2026-12-18-len-mini): it runs at a fixed low effort, so the effort control has nothing
 // to choose and is not drawn; Len and Odyssey keep it (Odyssey's locked, as before).
-function ConModo({ mode, modes, conSelector = true }: { mode: "len" | "mini" | "dynamis"; modes: readonly ("len" | "mini" | "dynamis")[]; conSelector?: boolean }) {
+function WithMode({ mode, modes, withPicker = true }: { mode: AgentMode; modes: readonly AgentMode[]; withPicker?: boolean }) {
   const ta = useRef<HTMLTextAreaElement | null>(null);
   return (
     <ChatComposer
@@ -246,53 +247,53 @@ function ConModo({ mode, modes, conSelector = true }: { mode: "len" | "mini" | "
       onEffortChange={() => {}}
       mode={mode}
       modes={modes}
-      {...(conSelector ? { onModeChange: () => {} } : {})}
+      {...(withPicker ? { onModeChange: () => {} } : {})}
     />
   );
 }
 
-function montarConModo(props: Parameters<typeof ConModo>[0]) {
+function mountWithMode(props: Parameters<typeof WithMode>[0]) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<ConModo {...props} />));
+  act(() => root.render(<WithMode {...props} />));
   return host;
 }
-const mandoEsfuerzo = (host: HTMLElement) => host.querySelector('[aria-label="composer.effort"]');
-const selectorDeModo = (host: HTMLElement) => host.querySelector('[aria-label="composer.mode"]');
+const effortControl = (host: HTMLElement) => host.querySelector('[aria-label="composer.effort"]');
+const modePicker = (host: HTMLElement) => host.querySelector('[aria-label="composer.mode"]');
 
 describe("el mando de esfuerzo según el modo", () => {
   it("en Len mini no se pinta el mando de esfuerzo, y el selector de modo sí", () => {
-    const host = montarConModo({ mode: "mini", modes: ["len", "mini"] });
-    expect(selectorDeModo(host)).not.toBeNull();
-    expect(mandoEsfuerzo(host)).toBeNull();
+    const host = mountWithMode({ mode: "mini", modes: ["len", "mini"] });
+    expect(modePicker(host)).not.toBeNull();
+    expect(effortControl(host)).toBeNull();
   });
 
   it("BRAZO DE CONTROL: en Len se pinta, junto al selector", () => {
-    const host = montarConModo({ mode: "len", modes: ["len", "mini"] });
-    expect(selectorDeModo(host)).not.toBeNull();
-    expect(mandoEsfuerzo(host)).not.toBeNull();
+    const host = mountWithMode({ mode: "len", modes: ["len", "mini"] });
+    expect(modePicker(host)).not.toBeNull();
+    expect(effortControl(host)).not.toBeNull();
   });
 
   it("en Odyssey el mando se queda, bloqueado (como hasta ahora)", () => {
-    const host = montarConModo({ mode: "dynamis", modes: ["len", "mini", "dynamis"] });
-    const mando = mandoEsfuerzo(host);
-    expect(mando).not.toBeNull();
-    expect(mando?.getAttribute("aria-disabled")).toBe("true");
+    const host = mountWithMode({ mode: "dynamis", modes: ["len", "mini", "dynamis"] });
+    const control = effortControl(host);
+    expect(control).not.toBeNull();
+    expect(control?.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("sin selector de modo (el servidor no ofrece ninguno) el mando de esfuerzo se pinta aunque el modo fuera mini", () => {
-    const host = montarConModo({ mode: "mini", modes: ["len"], conSelector: false });
-    expect(selectorDeModo(host)).toBeNull();
-    expect(mandoEsfuerzo(host)).not.toBeNull();
+    const host = mountWithMode({ mode: "mini", modes: ["len"], withPicker: false });
+    expect(modePicker(host)).toBeNull();
+    expect(effortControl(host)).not.toBeNull();
   });
 
   it("el menú del selector lista Len mini cuando el servidor lo ofrece", () => {
-    const host = montarConModo({ mode: "len", modes: ["len", "mini"] });
-    pulsar(selectorDeModo(host));
-    const opciones = [...host.querySelectorAll('[role="menuitemradio"]')].map((b) => b.textContent ?? "");
-    expect(opciones).toHaveLength(2);
-    expect(opciones[1]).toContain("composer.modeMini");
+    const host = mountWithMode({ mode: "len", modes: ["len", "mini"] });
+    pulsar(modePicker(host));
+    const options = [...host.querySelectorAll('[role="menuitemradio"]')].map((b) => b.textContent ?? "");
+    expect(options).toHaveLength(2);
+    expect(options[1]).toContain("composer.modeMini");
   });
 });

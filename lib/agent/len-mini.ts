@@ -36,9 +36,11 @@ import { claudeCodeCompaction, MINI_WINDOW_TOKENS, type CompactionPolicy } from 
  *  the turn's pin (`brain.ts`), so a mini turn's subagents and idle summary, whose brains get the mode, run at it too. */
 export const MINI_EFFORT = "low" as const;
 
-// The output its compaction is worked out for: what a Len call asks for (32,768), as the spec fixes it. Not the
-// route's `MAX_LOOP_OUTPUT_TOKENS` (65,536, Odyssey's), which stays the loop's real cap: with it the literal
-// tail would be 21,514 instead of 26,757.
+// The output its compaction is worked out for: 32,768, the spec's fixed figure for a 200k window (Claude Code's). It
+// is not what Len's loop asks for: that is 65,536 (`LOOP_MAX_OUTPUT_TOKENS` in `brain.ts`; the route's
+// `MAX_LOOP_OUTPUT_TOKENS` is the same number), and it stays the loop's real cap. With it the threshold would be
+// the same 167,000 (`min(output, 20,000)` is 20,000 either way) and only the kept tail would change: 21,514
+// instead of 26,757.
 const MINI_COMPACTION_OUTPUT_TOKENS = 32_768;
 
 /** When a Len mini turn compacts: Claude Code's threshold for a 200k window (`claudeCodeCompaction`) — at

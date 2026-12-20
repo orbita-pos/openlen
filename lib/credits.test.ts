@@ -721,9 +721,10 @@ describe("🔴 the credits for a confirmed email", () => {
 // «El proveedor que corrió el turno es el que lo paga»: the list rate
 // (`creditsForUsage`) is what Len and Odyssey charge; mini charges the real
 // cost of whichever provider served the turn, and when more than one could have
-// (a fallback), the dearest of them — the person never pays less than what we
-// might have paid. 1 credit = 100 centicredits = $0.01, so one centicredit is
-// 100 micro-USD.
+// (a fallback), the dearest of them prices the usage it is given. That is the
+// billed usage, as with Len: the failed attempts after a fallback stay OpenLen's
+// cost, so such a turn can be charged below what it really cost. 1 credit = 100
+// centicredits = $0.01, so one centicredit is 100 micro-USD.
 describe("a Len mini turn is priced at what OpenLen pays", () => {
   // A Tuesday 10:00 UTC: no peak band can move these figures.
   const AT = new Date("2026-12-15T10:00:00.000Z");
@@ -784,12 +785,12 @@ describe("a Len mini turn is priced at what OpenLen pays", () => {
   });
 
   it("an impossible cachedTokens is not a discount (same guard as the list rate)", () => {
-    const sinCache = { inputTokens: 100_000, cachedTokens: 0, outputTokens: 10_000 };
-    const todoCacheado = { inputTokens: 100_000, cachedTokens: 100_000, outputTokens: 10_000 };
+    const noCache = { inputTokens: 100_000, cachedTokens: 0, outputTokens: 10_000 };
+    const allCached = { inputTokens: 100_000, cachedTokens: 100_000, outputTokens: 10_000 };
     for (const cachedTokens of [-5_000, 999_999, Number.NaN]) {
-      const raro = creditsAtCost({ ...sinCache, cachedTokens }, [DEEPINFRA], AT) as number;
-      expect(raro).toBeGreaterThanOrEqual(creditsAtCost(todoCacheado, [DEEPINFRA], AT) as number);
-      expect(raro).toBeLessThanOrEqual(creditsAtCost(sinCache, [DEEPINFRA], AT) as number);
+      const oddCache = creditsAtCost({ ...noCache, cachedTokens }, [DEEPINFRA], AT) as number;
+      expect(oddCache).toBeGreaterThanOrEqual(creditsAtCost(allCached, [DEEPINFRA], AT) as number);
+      expect(oddCache).toBeLessThanOrEqual(creditsAtCost(noCache, [DEEPINFRA], AT) as number);
     }
   });
 });

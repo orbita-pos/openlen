@@ -313,6 +313,7 @@ select l.plan,
        round(sum(l.centicredits) / 100.0, 1) as charged_cr,
        round(coalesce(sum(l."listCenticredits") filter (where l.outcome <> 'reserve'), 0) / 100.0, 1) as worth_cr,
        round(coalesce(sum(l."costMicroUsd"), 0) / 1e6, 4) as cost_usd,
+       -- Since Len mini (charged at cost), the list minus charged difference of a mini turn also lands in given_away_cr; to separate it, join creditLedger."refId" to agentRequestSteps ("turnId" / "subagentId") where mode = 'mini'.
        round(coalesce(sum(l."listCenticredits" - l.centicredits) filter (where l.outcome not in ('reserve', 'settle')), 0) / 100.0, 1) as given_away_cr,
        round(coalesce(sum(l.centicredits) filter (where l."costMicroUsd" is not null or l.surface = 'app_ai'), 0) / 10000.0 - coalesce(sum(l."costMicroUsd"), 0) / 1e6, 4) as margin_usd
 from "creditLedger" l

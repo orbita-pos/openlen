@@ -425,7 +425,7 @@ type CuerpoDelTurno = {
   /** EL ESFUERZO DE ESTE TURNO, fijado por el cliente al ENVIAR. Ver
    *  `esfuerzoDelTurno` más abajo: se manda por turno, no se lee en vivo. */
   esfuerzo?: unknown;
-  /** EL MODO DE ESTE TURNO: `"dynamis"` o nada (Len). Viaja como el esfuerzo;
+  /** EL MODO DE ESTE TURNO: `"dynamis"`, `"mini"` o nada (Len). Viaja como el esfuerzo;
    *  se sanea con `modeOfTurn` (`lib/agent/dynamis.ts`). */
   mode?: unknown;
   /** La zona IANA del navegador (plans/len-resultados/diseno.md §7). Se

@@ -472,9 +472,10 @@ export function useAgentChat({
     "medium",
     "high",
   ]);
-  // QUÉ LEN TRABAJA: Len o Len Dynamis (`lib/agent/dynamis.ts`). Viaja con el
+  // QUÉ LEN TRABAJA: Len, Len mini o Len Dynamis (`lib/agent/dynamis.ts`). Viaja con el
   // turno como el esfuerzo y NO se guarda (ver `mode-picker.tsx`). El selector
-  // sólo se pinta si el servidor lo ofrece, que es con la terminal encendida.
+  // sólo se pinta si el servidor ofrece algún modo: Dynamis, con la terminal
+  // encendida; mini, donde el despliegue lo enciende (sin terminal ni plan).
   const [mode, setMode] = useState<AgentMode>("len");
   // PIEZA 7 · EL MODO PLAN. `planKnown` es lo que dice el servidor (el último
   // turno cerrado y los eventos `plan` del turno en vuelo); `planWanted`, lo que
