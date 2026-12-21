@@ -93,6 +93,46 @@ const press = async (b: HTMLElement) => {
   });
 };
 
+// LEN SPARK FROM THE HOME (Jesús, 21/12): the box offers Len or Len Spark when the server offers Spark to this
+// person, and what it picks rides in the ticket.
+describe("the home's mode picker", () => {
+  const offers = (mini: boolean) =>
+    vi.fn(async (url: string) =>
+      url === "/api/agent/esfuerzo" ? { ok: true, json: async () => ({ mini }) } : { ok: false, json: async () => null },
+    );
+  const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const modePill = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button[title="composer.modeTitle"]');
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("isn't there when the server doesn't offer Len Spark", async () => {
+    vi.stubGlobal("fetch", offers(false));
+    const el = mount();
+    await flush();
+    expect(modePill(el)).toBeNull();
+  });
+
+  it("🔴 picking Len Spark sends the first message as Len Spark", async () => {
+    vi.stubGlobal("fetch", offers(true));
+    const el = mount();
+    await flush();
+    act(() => modePill(el)!.click());
+    act(() => (el.querySelectorAll('[role="menuitemradio"]')[1] as HTMLButtonElement).click());
+    type(el, BRIEF);
+    await press(sendButton(el));
+    expect(takeFirstMessage(BRIEF)).toEqual({ brief: BRIEF, kind: "pagina", mode: "mini" });
+  });
+
+  it("left on Len, the ticket carries no mode", async () => {
+    vi.stubGlobal("fetch", offers(true));
+    const el = mount();
+    await flush();
+    expect(modePill(el)).not.toBeNull();
+    type(el, BRIEF);
+    await press(sendButton(el));
+    expect(takeFirstMessage(BRIEF)).toEqual({ brief: BRIEF, kind: "pagina" });
+  });
+});
+
 describe("the home's box", () => {
   it("🔴 is the same box as /new's: the shared PromptBox, in the home's colours", () => {
     const el = mount();
@@ -369,7 +409,8 @@ describe("the only box", () => {
       await act(async () => {
         vi.advanceTimersByTime(5_000);
       });
-      expect(fetchSpy).not.toHaveBeenCalled();
+      // Signed in, the home asks its own server which Lens it offers (/api/agent/esfuerzo); the URL is never asked for.
+      expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("linear.app"))).toBe(false);
       expect(el.querySelector('[title="linear.app"]')).toBeNull();
     } finally {
       fetchSpy.mockRestore();

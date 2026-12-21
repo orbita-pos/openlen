@@ -34,6 +34,7 @@ import { useToast } from "@/components/workspace-v2/toast";
 import { useDictado } from "@/components/marketing/use-dictado";
 import { reducirImagen } from "@/components/marketing/reducir-imagen";
 import { HeroKindPicker } from "@/components/marketing/hero-kind-picker";
+import { HeroModePicker, type HomeMode } from "@/components/marketing/hero-mode-picker";
 import { isGenerationBriefLengthValid } from "@/lib/generation/brief-contract";
 import { MAX_REFERENCIAS } from "@/lib/ai/referencia-adjunta";
 import { MAX_FILES_PER_MESSAGE, modelKindFromMime, modelKindFromName, videoKindFromMime, videoKindFromName } from "@/lib/projects/chat-files";
@@ -174,6 +175,8 @@ export interface PromptBoxProps {
   onFilesChange?: (files: readonly File[]) => void;
   /** The pill. Absent = no pill. */
   kind?: KindChoice;
+  /** Len or Len Spark for the first message (`hero-mode-picker.tsx`). Absent = no picker: Len alone is offered. */
+  modeChoice?: { value: HomeMode; onChange: (m: HomeMode) => void };
   placeholder: string;
   /** Called only when there is something sendable and nothing holds the button. */
   onSend: () => void;
@@ -212,6 +215,7 @@ export function PromptBox({
   files,
   onFilesChange,
   kind,
+  modeChoice,
   placeholder,
   onSend,
   sending = false,
@@ -562,6 +566,7 @@ export function PromptBox({
               {...(kind.herramientaBloqueada ? { herramientaBloqueada: kind.herramientaBloqueada } : {})}
             />
           )}
+          {modeChoice && <HeroModePicker value={modeChoice.value} onChange={modeChoice.onChange} />}
           {/* THE CHAT'S BUTTON: a rounded square, always the same size; only its colour says there's something to send. */}
           <button
             type="button"

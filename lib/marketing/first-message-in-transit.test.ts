@@ -33,6 +33,20 @@ describe("the first message sent from the home", () => {
     expect(takeFirstMessage({ first: again }, T0 + 5_000)).toEqual({ brief: long, kind: "pagina" });
   });
 
+  // LEN SPARK FROM THE HOME (Jesús, 21/12): the home's mode picker rides in the ticket; Len is the default and is
+  // never written, and nothing but Len Spark comes back from a ticket.
+  it("carries Len Spark when the home picked it, and only Len Spark", () => {
+    leaveFirstMessage({ brief: BRIEF, kind: "pagina", mode: "mini" }, T0);
+    expect(takeFirstMessage(BRIEF, T0 + 5_000)).toEqual({ brief: BRIEF, kind: "pagina", mode: "mini" });
+    leaveFirstMessage({ brief: BRIEF, kind: "pagina", mode: "len" }, T0);
+    expect(takeFirstMessage(BRIEF, T0 + 5_000)).toEqual({ brief: BRIEF, kind: "pagina" });
+    sessionStorage.setItem(
+      "openlen:first-message-in-transit",
+      JSON.stringify({ brief: BRIEF, kind: "pagina", mode: "dynamis", at: T0 }),
+    );
+    expect(takeFirstMessage(BRIEF, T0 + 5_000)).toEqual({ brief: BRIEF, kind: "pagina" });
+  });
+
   // AGENTS FOR EVERYONE (spec local 2026-11-19-agentes-para-todos, §6.3): the home's Agente sends to the space.
   it("keeps an agent's kind, for the space to send it", () => {
     leaveFirstMessage({ brief: BRIEF, kind: "agent" }, T0);

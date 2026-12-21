@@ -1143,6 +1143,8 @@ function NewV2Inner() {
         images: subidas.images,
         ...(files.length > 0 ? { files } : {}),
         ...(naceComoConEsqueleto(kind) ? { naceComo: kind, idioma: locale } : {}),
+        // Len Spark picked in the home's box: the first turn runs in it (`use-agent-chat.ts`).
+        ...(fromHome.mode ? { mode: fromHome.mode } : {}),
       });
       setPendingChatDraft(brief);
       setPendingChatAutoSend(true);

@@ -22,6 +22,7 @@ import { prepareGenerationBriefInput } from "@/lib/generation/brief-contract";
 import { useGamesAvailable } from "@/components/workspace-v2/use-games-available";
 import { useThemesAvailable } from "@/components/workspace-v2/use-themes-available";
 import { PromptBox, type PromptBoxPhoto } from "@/components/prompt-box";
+import type { HomeMode } from "@/components/marketing/hero-mode-picker";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THE HOME'S BOX — the way in (Jesús, 09/10: the box itself, not a button that leads to it).
@@ -52,6 +53,11 @@ export function HeroPromptInput({ tools = false, agents = false, unified = false
   const [loginOpen, setLoginOpen] = useState(false);
   // What the project is born as (the pill). A page by default, as in /new.
   const [kind, setKind] = useState<NaceComo>("pagina");
+  // LEN OR LEN SPARK for the first message (Jesús, 21/12), offered only when the server offers Spark to this person.
+  // An agent's first message goes to her space, not to Len: no picker there.
+  const sparkOffered = useSparkOffered(status === "authenticated");
+  const [mode, setMode] = useState<HomeMode>("len");
+  const modeShown = sparkOffered && kind !== "agent";
   // THE GAME MODE (spec local 2026-11-05-modo-juego-design, §8.2): Juego in the pill, unless games are off here.
   const juegos = useGamesAvailable();
   // WORKSPACE THEMES: a «Tema» that arrived by link is a page while themes are off here (OPENLEN_THEMES=0).
@@ -141,7 +147,7 @@ export function HeroPromptInput({ tools = false, agents = false, unified = false
     dejarReferenciasEnTransito(photos);
     // THIS IS THE SEND (Jesús, 06/11: «dos inputs así es duplicación»): /new sends it on arrival instead of showing
     // the same text in a second box. Left before the sign-in dialog too: the detour is the same tab.
-    const ticket = leaveFirstMessage({ brief: value, kind });
+    const ticket = leaveFirstMessage({ brief: value, kind, ...(modeShown && mode === "mini" ? { mode: "mini" as const } : {}) });
     const to = newProjectHref(value, kind, ticket);
     setSentTarget(to);
     // The files too, in IndexedDB — awaited, so they are there before /new looks. Without storage they stay behind and
@@ -220,6 +226,7 @@ export function HeroPromptInput({ tools = false, agents = false, unified = false
           ...(unified ? { unified: true } : {}),
           ...(tools && !paid ? { herramientaBloqueada: tw("tools.planRequired") } : {}),
         }}
+        {...(modeShown ? { modeChoice: { value: mode, onChange: setMode } } : {})}
         placeholder={
           kind === "app"
             ? tw("start.kind.appPlaceholder")
@@ -266,6 +273,26 @@ export function HeroPromptInput({ tools = false, agents = false, unified = false
       )}
     </div>
   );
+}
+
+/** Whether the server offers Len Spark to the signed-in person: `mini` on /api/agent/esfuerzo, the same answer the
+ *  chat's picker reads. Asked only when signed in, so a visitor costs no request; false until it answers. */
+function useSparkOffered(enabled: boolean): boolean {
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    void fetch("/api/agent/esfuerzo")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { mini?: boolean } | null) => {
+        if (!cancelled) setOffered(d?.mini === true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+  return enabled && offered;
 }
 
 /** Whether the signed-in person is on a paid plan, as /api/usage says (the same `plan !== "free"` that /new reads off

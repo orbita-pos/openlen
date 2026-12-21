@@ -37,6 +37,8 @@ export interface FirstMessage {
   readonly brief: string;
   /** What the project is born as: the home's pill. An agent's goes to the person's space instead of /new. */
   readonly kind: StartKind;
+  /** The home's mode picker. Only Len Spark is written and read back: Len is the default, so absent = Len. */
+  readonly mode?: "len" | "mini";
 }
 
 /** What /new (or the space) arrived with: the `?brief=` of its link, or the ticket's id in `?first=`. A bare string is
@@ -54,7 +56,7 @@ function newTicketId(): string {
 export function leaveFirstMessage(message: FirstMessage, now: number = Date.now()): string | null {
   try {
     const id = newTicketId();
-    sessionStorage.setItem(KEY, JSON.stringify({ id, brief: trimGenerationBrief(message.brief), kind: message.kind, at: now }));
+    sessionStorage.setItem(KEY, JSON.stringify({ id, brief: trimGenerationBrief(message.brief), kind: message.kind, ...(message.mode === "mini" ? { mode: "mini" } : {}), at: now }));
     return id;
   } catch {
     return null;
@@ -89,7 +91,7 @@ export function hasFirstMessage(arrival: FirstMessageArrival, now: number = Date
 function parseTicket(raw: string | null, arrival: FirstMessageArrival, now: number): FirstMessage | null {
   if (!raw) return null;
   const { brief: arrivalBrief = null, first = null } = typeof arrival === "string" || arrival === null ? { brief: arrival } : arrival;
-  let ticket: { id?: unknown; brief?: unknown; kind?: unknown; at?: unknown };
+  let ticket: { id?: unknown; brief?: unknown; kind?: unknown; mode?: unknown; at?: unknown };
   try {
     ticket = JSON.parse(raw) as typeof ticket;
   } catch {
@@ -102,7 +104,12 @@ function parseTicket(raw: string | null, arrival: FirstMessageArrival, now: numb
   const byBrief = arrivalBrief !== null && brief === trimGenerationBrief(arrivalBrief);
   if (!byId && !byBrief) return null;
   if (!isGenerationBriefLengthValid(brief)) return null;
-  return { brief, kind: kindFromParam(typeof ticket.kind === "string" ? ticket.kind : null) };
+  return {
+    brief,
+    kind: kindFromParam(typeof ticket.kind === "string" ? ticket.kind : null),
+    // Only Len Spark rides in a ticket: anything else is Len, and the server still decides what it offers.
+    ...(ticket.mode === "mini" ? { mode: "mini" as const } : {}),
+  };
 }
 
 /** The visitor closed the sign-in dialog: what they wrote is not on its way any more. */

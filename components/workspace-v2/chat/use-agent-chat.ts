@@ -355,6 +355,8 @@ export interface PendingAttachments extends PideNacer {
   readonly design?: DesignRequest | null;
   /** An agent's first message (her file's `initialPrompt`): the server sends it once (`claimOpening`). */
   readonly opening?: boolean;
+  /** Len Spark picked in the home's box (Jesús, 21/12): the first turn runs in it, and the picker stays on it. */
+  readonly mode?: AgentMode;
   // UNA APP NACE (`PideNacer`): la tarjeta App del estado vacío. El servidor
   // convierte el proyecto en blanco en app antes del turno
   // (`lib/projects/nacer-como-app.ts`), con el idioma de la interfaz de `lang`.
@@ -1380,6 +1382,8 @@ export function useAgentChat({
         readonly design?: DesignRequest | null;
         /** An agent's first message: `opening` in the body, claimed once by the server. */
         readonly opening?: boolean;
+        /** The mode of THIS turn, over the picker's: the home's first message, sent before the picker re-renders. */
+        readonly mode?: AgentMode;
       },
     ) => {
       const escrito = rawPrompt.trim();
@@ -1643,7 +1647,7 @@ export function useAgentChat({
               esfuerzo,
               // EL MODO, con el mismo pestillo. Se manda Dynamis o mini: sin el
               // campo, el turno es de Len y el cuerpo sale como siempre.
-              ...(mode !== "len" ? { mode } : {}),
+              ...((opciones?.mode ?? mode) !== "len" ? { mode: opciones?.mode ?? mode } : {}),
               // LA HORA DEL USUARIO: «hoy» es su día, no el de UTC
               // (plans/len-resultados/diseno.md §7).
               zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -2546,8 +2550,12 @@ export function useAgentChat({
       ...(adjuntos?.files?.length ? { files: adjuntos.files } : {}),
       ...(adjuntos?.design ? { design: adjuntos.design } : {}),
       ...(adjuntos?.opening ? { opening: true } : {}),
+      ...(adjuntos?.mode && adjuntos.mode !== "len" ? { mode: adjuntos.mode } : {}),
       ...camposDeNacer(adjuntos),
     });
+    // The picker shows what the home chose, and the next message keeps it, as if it had been picked here. If the
+    // server doesn't offer it, the read of /api/agent/esfuerzo puts it back on Len.
+    if (adjuntos?.mode && adjuntos.mode !== "len") setMode(adjuntos.mode);
   }, [pendingDraftAutoSend, pendingDraft, pendingAttachments, onPendingDraftConsumed, send]);
 
   const handleRetry = useCallback(
