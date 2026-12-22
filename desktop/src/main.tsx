@@ -11,7 +11,7 @@ import { DesktopApp } from "./App";
 import { createClaude } from "./claude";
 import { bridgeFetch, createLen } from "./len";
 import { createFiles } from "./files";
-import { aboutChatGPT, loadText } from "./text";
+import { aboutChatGPT, aboutGemini, loadText } from "./text";
 import { followTheme } from "./themes";
 import { nativeWindow } from "./native-window";
 
@@ -21,5 +21,7 @@ window.fetch = bridgeFetch(window.fetch.bind(window));
 const text = await loadText(navigator.language);
 document.documentElement.lang = text.locale;
 const files = createFiles();
-const [claude, chatgpt] = [createClaude(text, files), createClaude(aboutChatGPT(text), files, "codex")];
-createRoot(document.getElementById("root")!).render(<DesktopApp agent={claude} chatgpt={chatgpt} text={text} native={nativeWindow} len={createLen()} />);
+const claude = createClaude(text, files);
+const chatgpt = createClaude(aboutChatGPT(text), files, "codex");
+const gemini = createClaude(aboutGemini(text), files, "gemini");
+createRoot(document.getElementById("root")!).render(<DesktopApp agent={claude} chatgpt={chatgpt} gemini={gemini} text={text} native={nativeWindow} len={createLen()} />);

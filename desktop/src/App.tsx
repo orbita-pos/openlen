@@ -10,7 +10,7 @@ import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
 import { Sidebar } from "./sidebar";
-import { aboutChatGPT, type DesktopText } from "./text";
+import { aboutChatGPT, aboutGemini, type DesktopText } from "./text";
 import { BarTools, ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
 import { useTheme } from "./themes";
 
@@ -18,9 +18,9 @@ const ENGINE = "len:engine";
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, text, native, len }: { agent: LocalAgent; chatgpt?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink }) {
+export function DesktopApp({ agent, chatgpt, gemini, text, native, len }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink }) {
   const { own, locale, messages, lenMessages } = text;
-  const all = useMemo<readonly Engine[]>(() => ["claude", ...(chatgpt ? ["chatgpt" as const] : []), ...(len ? ["len" as const] : [])], [chatgpt, len]);
+  const all = useMemo<readonly Engine[]>(() => ["claude", ...(chatgpt ? ["chatgpt" as const] : []), ...(gemini ? ["gemini" as const] : []), ...(len ? ["len" as const] : [])], [chatgpt, gemini, len]);
   const [engine, setEngine] = useState<Engine>(() => all.find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
   const engines = useMemo(
     () => all.length > 1 ? { now: engine, all, words: own.len, choose: (to: Engine) => { localStorage.setItem(ENGINE, to); setEngine(to); } } : null,
@@ -48,7 +48,10 @@ export function DesktopApp({ agent, chatgpt, text, native, len }: { agent: Local
     return [{ Bar: barIn(slot), Sidebar: Chats }, { Bar: barIn(null), Sidebar: Chats }];
   }, [slot, own]);
   const frameOf = (of: Engine) => (engine === of ? frame : hidden);
-  const chatgpts = useMemo(() => aboutChatGPT(text), [text]);
+  const others = useMemo(() => [
+    { engine: "chatgpt" as const, agent: chatgpt, text: aboutChatGPT(text) },
+    { engine: "gemini" as const, agent: gemini, text: aboutGemini(text) },
+  ], [chatgpt, gemini, text]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
       <EngineContext.Provider value={engines}>
@@ -57,7 +60,7 @@ export function DesktopApp({ agent, chatgpt, text, native, len }: { agent: Local
           {withLen && tools && createPortal(<BarTools words={own.window} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} />
-            {chatgpt && visited.includes("chatgpt") && <LocalView agent={chatgpt} text={chatgpts} shown={engine === "chatgpt"} theme={theme} frame={frameOf("chatgpt")} tools={tools} />}
+            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} />)}
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>

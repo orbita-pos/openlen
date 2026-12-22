@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 pub enum Dialect {
     Claude,
     Codex,
+    Gemini,
 }
 
 /// Codex's ways of asking by the names of `models::MODES`. Planning is something else there: with the one that asks.
@@ -15,6 +16,8 @@ const CODEX: [(&str, &str); 3] = [
     ("auto", "agent"),
 ];
 const PLAN: &str = "collaboration_mode";
+/// The only one that Gemini's calls by another name.
+const ACCEPT: (&str, &str) = ("acceptEdits", "accept-edits");
 
 impl Dialect {
     /// Its option for how hard the model thinks.
@@ -22,6 +25,7 @@ impl Dialect {
         match self {
             Dialect::Claude => "effort",
             Dialect::Codex => "reasoning_effort",
+            Dialect::Gemini => "thought_level",
         }
     }
 
@@ -33,8 +37,11 @@ impl Dialect {
                 json!({"sessionId": session, "modeId": id}),
             )
         };
-        if self == Dialect::Claude {
-            return vec![set(mode)];
+        match self {
+            Dialect::Claude => return vec![set(mode)],
+            Dialect::Gemini if mode == ACCEPT.0 => return vec![set(ACCEPT.1)],
+            Dialect::Gemini => return vec![set(mode)],
+            Dialect::Codex => {}
         }
         let known = CODEX.iter().find(|(ours, _)| *ours == mode);
         let plan = if mode == "plan" { "plan" } else { "default" };
@@ -49,8 +56,10 @@ impl Dialect {
 
     /// The mode the agent says it is in now, when the update tells.
     pub fn mode_of(self, update: &Value) -> Option<String> {
-        if self == Dialect::Claude {
-            return update["currentModeId"].as_str().map(str::to_owned);
+        if self != Dialect::Codex {
+            let mode = update["currentModeId"].as_str()?;
+            let ours = self == Dialect::Gemini && mode == ACCEPT.1;
+            return Some(if ours { ACCEPT.0 } else { mode }.to_owned());
         }
         let options = update["configOptions"].as_array()?;
         let now = |id: &str| {
@@ -65,8 +74,16 @@ impl Dialect {
         Some(known.map_or(mode, |(ours, _)| ours).to_owned())
     }
 
-    /// A step on one of OpenLen's tools, told as Claude Code tells it.
+    /// Whether it is given OpenLen. Gemini's has no way to sign in to it from another window.
+    pub fn has_openlen(self) -> bool {
+        self != Dialect::Gemini
+    }
+
+    /// A step, told as Claude Code tells it.
     pub fn plain(self, update: &mut Value) {
+        if self == Dialect::Gemini {
+            return of_gemini(update);
+        }
         let input = &update["rawInput"];
         if self == Dialect::Claude || input["server"] != "openlen" {
             return;
@@ -90,6 +107,30 @@ impl Dialect {
                 .collect();
         }
     }
+}
+
+/// Gemini's names for what a step does, and its paths, which come as `/C:/…` once it is done.
+fn of_gemini(step: &mut Value) {
+    for list in ["content", "locations"] {
+        for one in step[list].as_array_mut().into_iter().flatten() {
+            let path = one["path"].as_str().and_then(|p| p.strip_prefix('/'));
+            if let Some(path) = path.filter(|p| p.as_bytes().get(1) == Some(&b':')) {
+                one["path"] = json!(path.replace('/', "\\"));
+            }
+        }
+    }
+    let input = step["rawInput"].take();
+    step["rawInput"] = match step["name"].as_str() {
+        Some("run_command") => json!({"command": input["CommandLine"]}),
+        Some("write_file") if input["Content"].is_string() => {
+            if !step["content"].is_array() {
+                let (path, text) = (&input["Path"], &input["Content"]);
+                step["content"] = json!([{"type": "diff", "path": path, "newText": text}]);
+            }
+            Value::Null
+        }
+        _ => input,
+    };
 }
 
 /// Codex couldn't use OpenLen because nobody has signed in to it there.
@@ -124,6 +165,37 @@ mod tests {
             Some("agent-full-access")
         );
         assert_eq!(Dialect::Codex.mode_of(&json!({"title": "x"})), None);
+    }
+
+    #[test]
+    fn geminis_steps_read_as_the_others() {
+        let set = |mode| Dialect::Gemini.set_mode("s", mode)[0].1["modeId"].clone();
+        assert_eq!(
+            (set("acceptEdits"), set("plan")),
+            (json!("accept-edits"), json!("plan"))
+        );
+        let said = json!({"sessionUpdate": "current_mode_update", "currentModeId": "accept-edits"});
+        assert_eq!(
+            Dialect::Gemini.mode_of(&said).as_deref(),
+            Some("acceptEdits")
+        );
+        let input = json!({"Path": r"C:\w\a.txt", "Content": "x", "Overwrite": true});
+        let mut asked = json!({"name": "write_file", "kind": "edit", "rawInput": input, "locations": [{"path": r"C:\w\a.txt"}]});
+        Dialect::Gemini.plain(&mut asked);
+        assert_eq!(asked["content"][0]["newText"], "x");
+        assert!(asked["rawInput"].is_null());
+        let mut done = json!({"name": "write_file", "rawInput": input, "locations": [{"path": "/C:/w/a.txt"}],
+            "content": [{"type": "diff", "path": "/C:/w/a.txt", "oldText": "w", "newText": "x"}]});
+        Dialect::Gemini.plain(&mut done);
+        assert_eq!(done["content"][0]["path"], r"C:\w\a.txt");
+        assert_eq!(done["content"][0]["oldText"], "w");
+        assert_eq!(done["locations"][0]["path"], r"C:\w\a.txt");
+        let mut run = json!({"name": "run_command", "rawInput": {"CommandLine": "dir", "WaitMsBeforeAsync": 5}});
+        Dialect::Gemini.plain(&mut run);
+        assert_eq!(run["rawInput"], json!({"command": "dir"}));
+        let mut words = json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "x"}});
+        Dialect::Gemini.plain(&mut words);
+        assert_eq!(words["content"]["text"], "x");
     }
 
     #[test]

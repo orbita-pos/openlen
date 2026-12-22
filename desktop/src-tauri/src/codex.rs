@@ -143,6 +143,7 @@ fn ask(cli: &Path, folder: &Path) -> Result<Known, Code> {
         args: vec!["app-server".into()],
         cwd: folder.into(),
         dialect: Dialect::Codex,
+        lets: None,
         check: Box::new(|_| Err("startFailed")),
     };
     let codex = Conn::open(&launch, &[], |_, _| {}).map_err(|_| "notInstalled")?;
@@ -201,6 +202,7 @@ pub fn launch(parts: Parts, codex: Arc<Codex>, billing: Arc<Billing>) -> Launch 
         args: vec![parts.adapter.into()],
         cwd: parts.cwd,
         dialect: Dialect::Codex,
+        lets: None,
         // The folder changes nothing here: Codex doesn't let one choose who is asked nor who pays.
         check: Box::new(move |_| {
             if !adapter.is_file() || fs::create_dir_all(&own).is_err() {
@@ -214,6 +216,7 @@ pub fn launch(parts: Parts, codex: Arc<Codex>, billing: Arc<Billing>) -> Launch 
                 ("INITIAL_AGENT_MODE".into(), "read-only".into()),
             ];
             Ok(Ready {
+                program: None,
                 account: known.account,
                 way: known.way,
                 env,

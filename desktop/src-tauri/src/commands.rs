@@ -7,6 +7,7 @@ use crate::{
     claude,
     codex::{self, Codex},
     files::{Files, Shown},
+    gemini::{self, Gemini},
     history::Turn,
     len::{Ask, Len, Piece},
     links,
@@ -79,8 +80,10 @@ pub fn read_models(
     folder: State<'_, Folder>,
 ) -> Result<Offer, Code> {
     agents.of(agent).runs.last_account()?;
-    if agent == Some(Who::Codex) {
-        return Ok(agents.asks_codex.known()?.1.offer);
+    match agent {
+        Some(Who::Codex) => return Ok(agents.asks_codex.known()?.1.offer),
+        Some(Who::Gemini) => return agents.asks_gemini.offer(),
+        _ => {}
     }
     let mut claude = hidden(claude::program().ok_or("notInstalled")?);
     claude.current_dir(&folder.0);
@@ -165,9 +168,15 @@ pub fn delete_thread(
 #[tauri::command(async)]
 pub fn sign_in(agents: State<'_, Agents>, agent: Option<Who>, api: bool) -> Result<(), Code> {
     let mine = agents.of(agent);
-    if agent == Some(Who::Codex) {
-        let program = codex::program().ok_or("notInstalled")?;
+    let theirs = match agent {
+        Some(Who::Codex) => Some(codex::program()),
+        Some(Who::Gemini) => Some(gemini::program()),
+        _ => None,
+    };
+    if let Some(program) = theirs {
+        let program = program.ok_or("notInstalled")?;
         mine.sign_in.run(program.as_os_str(), &["login"])?;
+        agents.asks_gemini.forget();
     } else {
         let program = claude::program().ok_or("notInstalled")?;
         let with = if api { "--console" } else { "--claudeai" };
@@ -188,6 +197,7 @@ pub fn cancel_sign_in(agents: State<'_, Agents>, agent: Option<Who>) {
 pub enum Who {
     Claude,
     Codex,
+    Gemini,
 }
 
 pub struct Agent {
@@ -216,18 +226,24 @@ impl Agent {
 pub struct Agents {
     pub claude: Agent,
     pub codex: Agent,
+    pub gemini: Agent,
     pub asks_codex: Arc<Codex>,
+    pub asks_gemini: Arc<Gemini>,
 }
 impl Agents {
+    fn all(&self) -> [&Agent; 3] {
+        [&self.claude, &self.codex, &self.gemini]
+    }
     fn of(&self, who: Option<Who>) -> &Agent {
         match who {
             Some(Who::Codex) => &self.codex,
+            Some(Who::Gemini) => &self.gemini,
             _ => &self.claude,
         }
     }
     /// The page that was listening is gone.
     pub fn leave(&self, window: &str) {
-        for agent in [&self.claude, &self.codex] {
+        for agent in self.all() {
             agent.cancel();
             agent.runs.leave_window(window);
         }
@@ -236,7 +252,7 @@ impl Agents {
     }
     pub fn shutdown(&self) {
         std::thread::scope(|all| {
-            for agent in [&self.claude, &self.codex] {
+            for agent in self.all() {
                 agent.cancel();
                 all.spawn(|| agent.runs.shutdown());
             }

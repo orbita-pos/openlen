@@ -23,6 +23,7 @@ fn launch(env: &[(&str, &str)]) -> Launch {
         args: vec![here.join("tests/fake-agent.mjs").into()],
         cwd: here,
         dialect: Dialect::Claude,
+        lets: None,
         check: ready("me", env),
     }
 }
@@ -30,6 +31,7 @@ fn ready(account: &'static str, env: &[(&str, &str)]) -> Check {
     let env: Vec<_> = env.iter().map(|(k, v)| (k.into(), v.into())).collect();
     Box::new(move |_| {
         Ok(Ready {
+            program: None,
             account: account.into(),
             way: None,
             env: env.clone(),
@@ -695,6 +697,49 @@ fn codex_without_openlen_offers_to_sign_in_and_shows_no_failure() {
     assert_eq!(next(), "none");
 }
 
+#[test]
+fn gemini_asks_for_a_file_and_the_window_answers_for_who_chose_so() {
+    let mut l = launch(&[]);
+    l.dialect = Dialect::Gemini;
+    l.lets = Some(Arc::new(|mode, call, folders| {
+        mode == "acceptEdits" && call["kind"] == "edit" && folders.len() == 1
+    }));
+    let runs = with(l, Duration::from_millis(400));
+    let mut t = Turn::start(&runs, "a", "1", "gemini edit");
+    match t.until(|e| matches!(e, Event::Permission { .. })) {
+        Event::Permission { title, detail, .. } => {
+            assert_eq!(title, "File a.txt");
+            assert_eq!(detail.as_deref(), Some("C:\\w\\a.txt\n+ b\n"));
+        }
+        _ => unreachable!(),
+    }
+    runs.cancel("main", &key("a", "1"));
+    t.end();
+    let mut pick = choice(Some("g"), Some("low"));
+    pick.mode = Some("acceptEdits".into());
+    let mut t = Turn::with(&runs, "a", "2", "gemini edit", pick.clone());
+    assert_eq!(t.end(), ended("ok", None));
+    let asked = |t: &Turn| {
+        t.2.iter()
+            .any(|u| matches!(u.event, Event::Permission { .. }))
+    };
+    assert!(!asked(&t));
+    let changed = t.2.iter().find_map(|u| match &u.event {
+        Event::Change(c) => Some(c.edits[0].path.clone()),
+        _ => None,
+    });
+    assert_eq!(changed.as_deref(), Some("C:\\w\\a.txt"));
+    let mut t = Turn::with(&runs, "a", "3", "seen", pick.clone());
+    t.end();
+    assert!(t.text().contains("mode\":\"accept-edits\""), "{}", t.text());
+    let mut t = Turn::with(&runs, "a", "4", "chosen", pick.clone());
+    t.end();
+    assert!(t.text().contains("thought_level=low"), "{}", t.text());
+    let mut t = Turn::with(&runs, "a", "5", "servers", pick);
+    t.end();
+    assert!(t.text().contains("\"servers\":[]"), "{}", t.text());
+}
+
 /// Changes who pays between two messages of the same chat, and says what each one's process was.
 fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
     let now = Arc::new(Mutex::new(Ok(None)));
@@ -702,6 +747,7 @@ fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
     let mut l = launch(&[]);
     l.check = Box::new(move |_| {
         asked.lock().unwrap().clone().map(|way| Ready {
+            program: None,
             account: "me".into(),
             way,
             env: vec![],

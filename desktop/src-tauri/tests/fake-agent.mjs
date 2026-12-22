@@ -74,10 +74,17 @@ turns["about openlen"] = () => end();
 // The same as Codex's adapter reports it: the permission names only the step.
 const codex = (id, more) => update({ sessionUpdate: "tool_call", toolCallId: id, ...more });
 const byId = (toolCallId) => send({ id: "p1", method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId, kind: "execute", status: "pending" } } });
+// As Antigravity's CLI does: it names its tools its own way, and once done its paths begin with a bar.
+turns["gemini edit"] = () => {
+  const step = { toolCallId: "f", name: "write_file", kind: "edit", title: "File a.txt", locations: [{ path: "C:\\w\\a.txt" }], rawInput: { Path: "C:\\w\\a.txt", Content: "b", Overwrite: true } };
+  update({ sessionUpdate: "tool_call", ...step, status: "in_progress" });
+  send({ id: "gemini", method: "session/request_permission", params: { sessionId: session, options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Deny", kind: "reject_once" }], toolCall: { ...step, status: "pending" } } });
+  written = () => { update({ sessionUpdate: "tool_call_update", ...step, status: "completed", locations: [{ path: "/C:/w/a.txt" }], content: [{ type: "diff", path: "/C:/w/a.txt", newText: "b" }] }); end(); };
+};
 turns["codex openlen"] = () => { codex("w", { title: "openlen: edit_file", status: "in_progress", rawInput: { server: "openlen", tool: "edit_file", arguments: edit } }); byId("w"); };
 turns["codex edit"] = () => { codex("e", { title: "Editing files", status: "in_progress", content: [{ type: "diff", path: "C:/w/a.txt", oldText: "a", newText: "b" }] }); byId("e"); };
 turns["codex signed out"] = () => { codex("mcp_startup.openlen.1", { title: "mcp__openlen__startup", status: "failed", content: [{ type: "content", content: { type: "text", text: "The openlen MCP server is not logged in." } }] }); end(); };
-let servers, client, turn = "";
+let servers, client, written, turn = "";
 
 createInterface({ input: process.stdin }).on("line", (line) => {
   const m = JSON.parse(line);
@@ -109,5 +116,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
   if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
+  if (m.id === "gemini" && prompt !== null && m.result.outcome.optionId === "allow") return written();
   if (m.id === "p1" && prompt !== null) { say(` ${m.result.outcome.optionId ?? m.result.outcome.outcome}`); if (turn === "ask") end(); }
 });

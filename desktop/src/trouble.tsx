@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { DesktopText } from "./text";
 
 /** Where each agent tells how to install it. */
-const INSTALL = { claude: "https://code.claude.com/docs/en/setup", codex: "https://developers.openai.com/codex" };
+const INSTALL = { claude: "https://code.claude.com/docs/en/setup", codex: "https://developers.openai.com/codex", gemini: "https://antigravity.google/docs/getting-started?tab=cli" };
 
 /** Why the agent can't work yet, and what to do about it without leaving the window. */
 export function Trouble({

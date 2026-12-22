@@ -411,6 +411,21 @@ impl Run {
         }
     }
 
+    /// Says yes for the person to what they have already allowed. False when it is theirs to answer.
+    fn lets(&self, conn: &Conn, request: &Value, params: &Value) -> bool {
+        let state = self.state.lock().unwrap();
+        let mut options = params["options"].as_array().into_iter().flatten();
+        let yes = options.find(|o| o["kind"] == "allow_once");
+        let Some(yes) = yes.and_then(|o| o["optionId"].as_str()) else {
+            return false;
+        };
+        if state.over || state.stopping {
+            return false;
+        }
+        conn.send(outcome(request, Some(yes)));
+        true
+    }
+
     /// False when nobody can answer it any more.
     fn ask(&self, request: &Value, params: &Value) -> bool {
         let mut state = self.state.lock().unwrap();
@@ -975,10 +990,17 @@ impl Shared {
         let (slot, ours, link) = (turn.clone(), session.clone(), self.link.clone());
         let mode: Mode = Arc::default();
         let (asks, dialect) = (mode.clone(), launch.dialect);
-        let conn = Conn::open(launch, &ready.env, move |conn, mut message| {
+        let program = ready.program.as_ref().unwrap_or(&launch.program);
+        let own = folders.cwd.as_ref().unwrap_or(&launch.cwd);
+        let places: Vec<_> = [own].into_iter().chain(&folders.more).cloned().collect();
+        let lets = launch.lets.clone();
+        let conn = Conn::start(program, launch, &ready.env, move |conn, mut message| {
             let run = slot.lock().unwrap().clone();
             if let Some(update) = message.pointer_mut("/params/update") {
                 dialect.plain(update);
+            }
+            if let Some(call) = message.pointer_mut("/params/toolCall") {
+                dialect.plain(call);
             }
             let params = &message["params"];
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
@@ -1016,7 +1038,12 @@ impl Shared {
                     }
                 }
                 (Some("session/request_permission"), Some(id)) => {
-                    let shown = run.is_some_and(|run| run.ask(id, params));
+                    let allowed = lets.as_ref().is_some_and(|lets| {
+                        lets(&asks.lock().unwrap(), &params["toolCall"], &places)
+                    });
+                    let shown = run.is_some_and(|run| {
+                        allowed && run.lets(conn, id, params) || run.ask(id, params)
+                    });
                     if !shown {
                         conn.send(outcome(id, None));
                     }
@@ -1055,10 +1082,15 @@ impl Shared {
         if hello["protocolVersion"] != 1 {
             return Err(("startFailed", None));
         }
+        let servers: Vec<_> = dialect
+            .has_openlen()
+            .then(openlen::server)
+            .into_iter()
+            .collect();
         // Given here, OpenLen is there in any folder and nobody's own configuration is touched.
         let mut place = json!({
             "cwd": folders.cwd.as_ref().unwrap_or(&launch.cwd).to_string_lossy(),
-            "mcpServers": [openlen::server()],
+            "mcpServers": servers,
         });
         // One that is gone would keep the conversation from opening.
         let more: Vec<_> = folders.more.iter().filter(|f| f.is_dir()).collect();

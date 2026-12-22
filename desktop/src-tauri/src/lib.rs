@@ -5,6 +5,7 @@ pub mod codex;
 pub mod commands;
 pub mod dialect;
 pub mod files;
+pub mod gemini;
 pub mod history;
 pub mod len;
 pub mod links;

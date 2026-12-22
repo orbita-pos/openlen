@@ -94,7 +94,7 @@ const OWN = {
     len: {
       choose: "Who you talk to",
       back: "Back to Claude",
-      about: { claude: "With your Claude Code", chatgpt: "With your Codex", len: "Your pages and apps" },
+      about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", len: "Your pages and apps" },
       title: "Talk to Len",
       says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
       signIn: "Sign in to OpenLen",
@@ -253,7 +253,7 @@ const OWN = {
     len: {
       choose: "Con quién hablas",
       back: "Volver a Claude",
-      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", len: "Tus páginas y apps" },
+      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", len: "Tus páginas y apps" },
       title: "Habla con Len",
       says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",
       signIn: "Entrar en OpenLen",
@@ -357,16 +357,58 @@ const CODEX: Readonly<Record<keyof typeof OWN, Partly<DesktopText["own"]>>> = {
   },
 };
 
+/** The same with Antigravity, Google's program, and their Google account. */
+const GEMINI: typeof CODEX = {
+  en: {
+    subtitle: "It works on this computer and asks before changing your files.",
+    disclaimer: "Your Antigravity, on this computer, with your Google plan. It can make mistakes. The chats are kept on this computer.",
+    disclaimerApart: "Your Antigravity, on this computer. What you use may be charged apart from your Google plan. It can make mistakes.",
+    ends: {
+      notInstalled: "Antigravity CLI, Google's program, wasn't found on this computer. The Antigravity app doesn't include it: install it, then send your message again.",
+      paidApart: "Your Antigravity uses an account that may be charged apart from your Google plan. Nothing has been sent.",
+      choiceRefused: "Gemini couldn't use that model, effort or mode, so nothing was sent. Your plan may not include it. Choose another below the box.",
+      otherAccount: "This chat belongs to another Google account. Open a new one.",
+    },
+    signIn: { title: "Antigravity isn't signed in to Google on this computer.", start: "Sign in to Google" },
+    modes: {
+      auto: { says: "It works in its folders. Antigravity reviews the rest by itself and only asks about what may be risky." },
+      default: { says: "It looks without asking, and asks before changing files or running commands." },
+      acceptEdits: { says: "It changes files in its folders without asking. It asks before leaving them or running commands." },
+    },
+  },
+  es: {
+    subtitle: "Trabaja en este ordenador y te pregunta antes de cambiar tus archivos.",
+    disclaimer: "Tu Antigravity, en este ordenador, con tu plan de Google. Puede equivocarse. Los chats se guardan en este ordenador.",
+    disclaimerApart: "Tu Antigravity, en este ordenador. Lo que uses puede cobrarse aparte de tu plan de Google. Puede equivocarse.",
+    ends: {
+      notInstalled: "No se encontró Antigravity CLI, el programa de Google, en este ordenador. La app de Antigravity no lo trae: instálalo y vuelve a enviar tu mensaje.",
+      paidApart: "Tu Antigravity usa una cuenta que puede cobrarse aparte de tu plan de Google. No se ha enviado nada.",
+      choiceRefused: "Gemini no pudo usar ese modelo, esfuerzo o modo, así que no se envió nada. Quizá tu plan no lo incluya. Elige otro debajo de la caja.",
+      otherAccount: "Este chat es de otra cuenta de Google. Abre uno nuevo.",
+    },
+    signIn: { title: "Antigravity no tiene la sesión de Google iniciada en este ordenador.", start: "Iniciar sesión en Google" },
+    modes: {
+      auto: { says: "Trabaja en sus carpetas. Lo demás lo revisa el propio Antigravity y sólo pregunta lo que puede ser arriesgado." },
+      default: { says: "Mira sin preguntar, y pregunta antes de cambiar archivos o ejecutar comandos." },
+      acceptEdits: { says: "Cambia archivos de sus carpetas sin preguntar. Pregunta antes de salir de ellas o ejecutar comandos." },
+    },
+  },
+};
+
 /** The same words, about their ChatGPT. */
-export function aboutChatGPT(text: DesktopText): DesktopText {
+export const aboutChatGPT = (text: DesktopText) => about(text, "ChatGPT", "Codex", CODEX);
+/** The same words, about their Gemini. */
+export const aboutGemini = (text: DesktopText) => about(text, "Gemini", "Antigravity", GEMINI);
+
+function about(text: DesktopText, name: string, program: string, own: typeof CODEX): DesktopText {
   const said = <T,>(value: T, apart: unknown = {}): T => {
-    if (typeof value === "string") return (typeof apart === "string" ? apart : value.replaceAll("Claude Code", "Codex").replaceAll("Claude", "ChatGPT")) as T;
+    if (typeof value === "string") return (typeof apart === "string" ? apart : value.replaceAll("Claude Code", program).replaceAll("Claude", name)) as T;
     return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, said(v, (apart as Record<string, unknown>)[k])])) as T;
   };
   const panel = text.messages.panelsChat as { chats: Record<string, string> };
   return {
     ...text,
-    own: said(text.own, CODEX[text.locale]),
+    own: said(text.own, own[text.locale]),
     messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(OWN[text.locale].chats) } } },
   };
 }

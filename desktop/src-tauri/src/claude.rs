@@ -24,11 +24,7 @@ pub struct Parts {
 
 impl Parts {
     /// The repo as its folder, so that Claude finds the same MCP servers as there.
-    pub fn of_the_repo(dialect: Dialect) -> Parts {
-        let package = match dialect {
-            Dialect::Claude => "claude-agent-acp",
-            Dialect::Codex => "codex-acp",
-        };
+    pub fn of_the_repo(package: &str) -> Parts {
         let desktop = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         let desktop = plain(desktop.canonicalize().unwrap_or(desktop));
         Parts {
@@ -38,14 +34,11 @@ impl Parts {
         }
     }
 
-    pub fn installed(resources: PathBuf, documents: PathBuf, dialect: Dialect) -> Parts {
+    pub fn installed(resources: PathBuf, documents: PathBuf, adapter: &str) -> Parts {
         let agent = plain(resources).join("agent");
         Parts {
             node: agent.join("node.exe"),
-            adapter: agent.join(match dialect {
-                Dialect::Claude => "agent.mjs",
-                Dialect::Codex => "codex.mjs",
-            }),
+            adapter: agent.join(adapter),
             cwd: plain(documents).join("Len Desktop"),
         }
     }
@@ -120,6 +113,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
         args: vec![parts.adapter.into()],
         cwd: parts.cwd,
         dialect: Dialect::Claude,
+        lets: None,
         check: Box::new(move |folder| {
             let cli = program().ok_or("notInstalled")?;
             if !adapter.is_file() || std::fs::create_dir_all(&own).is_err() {
@@ -139,6 +133,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
             let way = way(&account, &changers(here.chain(set_by(files))))?;
             billing.allow(way.clone())?;
             Ok(Ready {
+                program: None,
                 account: name_of(&account),
                 way,
                 env: vec![("CLAUDE_CODE_EXECUTABLE".into(), cli.into())],

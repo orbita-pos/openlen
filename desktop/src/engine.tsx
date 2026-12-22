@@ -3,10 +3,10 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { ClaudeFace } from "./claude-face";
-import { ChatGPTFace } from "./chatgpt-face";
+import { ChatGPTFace, GeminiFace } from "./other-faces";
 
-/** Who answers in this window: Claude or ChatGPT, on this computer, or Len, on OpenLen. */
-export type Engine = "claude" | "chatgpt" | "len";
+/** Who answers in this window: Claude, ChatGPT or Gemini, on this computer, or Len, on OpenLen. */
+export type Engine = "claude" | "chatgpt" | "gemini" | "len";
 
 export interface Engines {
   readonly now: Engine;
@@ -18,9 +18,9 @@ export interface Engines {
 /** Null where there is only one. */
 export const EngineContext = createContext<Engines | null>(null);
 
-const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", chatgpt: "ChatGPT", len: "Len" };
+const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", len: "Len" };
 
-const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, len: LenFace };
+const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, len: LenFace };
 
 /** At the top of the side: who the person is talking to, and the others. */
 export function EnginePicker() {

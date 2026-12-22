@@ -8,7 +8,7 @@ import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
 import { useChanges } from "./changes";
 import { ChangesPanel } from "./changes-panel";
-import { ChatGPTFace } from "./chatgpt-face";
+import { ChatGPTFace, GeminiFace } from "./other-faces";
 import { ClaudeFace } from "./claude-face";
 import { BelowBox } from "./below-box";
 import { PlusMenu } from "./plus-menu";
@@ -22,6 +22,7 @@ import type { useTheme } from "./themes";
 import { Trouble } from "./trouble";
 
 const noPage = () => {};
+const FACES = { claude: ClaudeFace, codex: ChatGPTFace, gemini: GeminiFace };
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
@@ -37,7 +38,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
 }) {
   const { own, locale, messages } = text;
   const { runtime } = agent;
-  const codex = runtime.kind === "codex";
+  const { kind } = runtime;
+  const Face = FACES[kind];
   const [trouble, setTrouble] = useState<string | null>(null);
   useEffect(() => agent.onTrouble?.(setTrouble), [agent]);
   const [apart, setApart] = useState(false);
@@ -92,17 +94,17 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
       ...box,
       ...(history ? { history } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
-        ? { notice: <Trouble key={trouble} whose={runtime.kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
+        ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
         : openlen && link !== "none"
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
       agent: {
         name: own.agent,
         asks: own.asks,
-        face: codex ? <ChatGPTFace size={44} /> : <ClaudeFace size={44} />,
+        face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, openlen, link, frame, box, codex],
+    [runtime, own, agent, history, trouble, openlen, link, frame, box, kind, Face],
   );
   const { openFolder } = agent;
   return (
@@ -124,7 +126,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
           <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="local">
             {theme && <Scene key={theme.id} theme={theme} />}
             <ChatPanelView
-              flatProjectId={codex ? "local-codex" : "local"}
+              flatProjectId={kind === "claude" ? "local" : `local-${kind}`}
               onFlatHtmlUpdate={noPage}
               centered
               noPage

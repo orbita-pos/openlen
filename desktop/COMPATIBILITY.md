@@ -17,6 +17,20 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Duodécima iteración: Gemini, con el Antigravity de la persona
+
+**Qué hay.** El selector ofrece también Gemini: conversaciones, carpetas, modelos, modos y avisos propios. Por detrás corre [Antigravity CLI](https://antigravity.google/docs/ide/extensions/acp) (`agy acp`), el programa de Google sin modificar, con la cuenta de Google de la persona. La app de Antigravity no lo trae: se instala aparte (333 MB), y comparte con ella el inicio de sesión. No viaja en el instalador de Len Desktop.
+
+**Por qué no Gemini CLI.** Sus [condiciones](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/faq.md) prohíben que otra aplicación use su inicio de sesión. Las de [Antigravity](https://antigravity.google/terms) (sección 6, leídas el 22/12/2026) permiten ponerle una interfaz de terceros por ACP mientras el programa vaya sin modificar, y prohíben sacar sus credenciales o usarlo de modelo para otro agente. No hablan de repartir esa interfaz a otras personas: volver a mirarlo antes de publicar.
+
+**Cómo** (`gemini.rs`, `dialect.rs`).
+- La cuenta la dice `agy login --status`; tarda 1,8 s, así que vale cinco minutos. Sus credenciales no se leen. Una cuenta que no sea la de Google de una persona pide el permiso de pago aparte. `GEMINI_API_KEY` se le quita del entorno.
+- 🔴 **Su modo «Default» escribe en la carpeta de trabajo sin preguntar** (medido, y [documentado](https://antigravity.google/docs/cli/permissions)). La regla `ask: write_file(*)` lo arregla, pero sólo vale en su `settings.json`: `agy --settings … acp` la acepta y la ignora. Por eso arranca con `--app-data-dir len-desktop`, una carpeta de ajustes y chats de esta app en `~/.gemini/len-desktop`; la de la persona no se toca. Se copian sus reglas `allow`, `deny` y `ask`, `strict` y la caja de la terminal. Los créditos comprados quedan apagados (`useG1Credits: false`). Si esos ajustes no se pueden escribir, no arranca.
+- Con esa regla también pregunta en «Aceptar ediciones» y «Automático»: ahí contesta la app (`Launch.lets`), sólo para ediciones dentro de las carpetas del chat, con los enlaces resueltos, y nunca dentro de `.git`, `.agents`, `.gemini`, `.claude`, `.codex` ni `.vscode`.
+- `--app-data-dir` sale en `agy acp --help`, no en la documentación: mirarlo si una versión nueva deja de arrancar.
+
+**OpenLen no está dentro de Gemini.** Antigravity no pide el inicio de sesión de un servidor MCP por ACP, así que no se le da el de OpenLen. Haría falta que Len Desktop hiciera ese inicio de sesión y pasara la llave en la cabecera.
+
 ## Undécima iteración: ChatGPT, con el Codex de la persona
 
 **Qué hay.** El selector ofrece Claude, ChatGPT y Len. ChatGPT usa el Codex que la persona ya tiene (la app de ChatGPT lo trae; también vale el de npm, WinGet o PATH) y su cuenta. Tiene sus propias conversaciones, carpetas, modelos, permiso de pago aparte y avisos; Claude queda como estaba.
@@ -30,7 +44,6 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 **Condiciones.**
 - OpenAI: su documentación de [app-server](https://learn.chatgpt.com/docs/app-server) admite este inicio de sesión en aplicaciones locales o de código abierto y recomienda pasar a [«Sign in with ChatGPT»](https://developers.openai.com/siwc). No vale para un servicio alojado o comercial. Leído el 22/12/2026: volver a mirarlo antes de publicar.
 - El dibujo del selector no es el logo de OpenAI, que es marca suya.
-- Gemini no está. Las [condiciones de Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/faq.md) prohíben que otra aplicación use su inicio de sesión; la vía permitida es una clave de AI Studio o Vertex, que se paga aparte.
 
 **Comprobado.** Pruebas de Rust y de la ventana con un agente de mentira que habla como `codex-acp`. Con el Codex real de este ordenador: cuenta, modelos, sesión, modos y esfuerzo, y ventana real, sin enviar mensajes y sin procesos abiertos al salir.
 

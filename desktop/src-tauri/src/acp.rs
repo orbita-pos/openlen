@@ -26,11 +26,17 @@ pub struct Launch {
     pub dialect: Dialect,
     /// Runs before every process: nothing starts when the account isn't the one the person agreed to.
     pub check: Check,
+    /// Says yes for the person to what they have already allowed, when the agent itself can't be told.
+    pub lets: Option<Lets>,
 }
+/// How much it asks now, what it asks for and the conversation's folders.
+pub type Lets = Arc<dyn Fn(&str, &Value, &[PathBuf]) -> bool + Send + Sync>;
 /// For the folder it will work in: a folder can bring its own settings, and with them another way of paying.
 pub type Check = Box<dyn Fn(&Path) -> Result<Ready, Code> + Send + Sync>;
 
 pub struct Ready {
+    /// The agent's own program, when it moves: in the place of the launch's.
+    pub program: Option<OsString>,
     /// Whose account it is, so that nobody reads another's conversations. Never their address.
     pub account: String,
     /// What pays, when it isn't the person's own plan: a process is only good for the one it began with.
@@ -68,13 +74,22 @@ pub struct Conn {
 }
 
 impl Conn {
-    /// `on_message` gets the agent's notifications and requests, in order, on the reader's thread.
     pub fn open(
         launch: &Launch,
         env: &[(OsString, OsString)],
         on_message: impl Fn(&Arc<Conn>, Value) + Send + 'static,
     ) -> io::Result<Arc<Conn>> {
-        let mut child = hidden(&launch.program)
+        Conn::start(&launch.program, launch, env, on_message)
+    }
+
+    /// `on_message` gets the agent's notifications and requests, in order, on the reader's thread.
+    pub fn start(
+        program: &OsString,
+        launch: &Launch,
+        env: &[(OsString, OsString)],
+        on_message: impl Fn(&Arc<Conn>, Value) + Send + 'static,
+    ) -> io::Result<Arc<Conn>> {
+        let mut child = hidden(program)
             .args(&launch.args)
             .current_dir(&launch.cwd)
             .envs(env.iter().map(|(k, v)| (k, v)))

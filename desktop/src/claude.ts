@@ -63,11 +63,11 @@ function told<T>(first: T) {
 /** What the person can solve from the window; the rest is said in the turn itself. */
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart"]);
 
-/** The person's Claude Code or, `codex`, their ChatGPT's. `files`: what is dropped is heard once for both. */
+/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent. `files`: what is dropped is heard once for both. */
 export function createClaude({ own, messages }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
-  const codex = kind === "codex";
+  const claude = kind === "claude";
   // Without a name, Rust understands Claude.
-  const call: Call = codex ? (command, args) => invoke(command, { ...args, agent: kind }) : invoke;
+  const call: Call = claude ? invoke : (command, args) => invoke(command, { ...args, agent: kind });
   const trouble = told<string | null>(null);
   const apart = told(false);
   const works = () => void call<boolean>("pays_apart").then(apart.tell, () => {});
@@ -82,7 +82,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   void call("watch_openlen", { states }).catch(() => {});
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
-  const models = createModels(() => call<Offer>("read_models"), codex ? ":codex" : "");
+  const models = createModels(() => call<Offer>("read_models"), claude ? "" : `:${kind}`);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
   const terminals = createTerminals(own.terminal.failed, call);
@@ -153,12 +153,13 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
         );
       },
     },
-    openlen: {
+    // Gemini's agent can't sign in to it from here.
+    ...(kind === "gemini" ? {} : { openlen: {
       onProject: shown.listen,
       onLink: link.listen,
       connect: () => call("connect_openlen"),
       skip: () => call("skip_openlen"),
-    },
+    } }),
     onTrouble: trouble.listen,
     onApart: apart.listen,
     acceptBilling: () => call("accept_billing"),

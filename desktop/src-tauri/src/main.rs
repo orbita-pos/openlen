@@ -5,8 +5,8 @@ use len_desktop::{
     claude::{self, Parts},
     codex::{self, Codex},
     commands::{self, Agent, Agents, Drag, Drags},
-    dialect::Dialect,
     files::Files,
+    gemini::{self, Gemini},
     history::History,
     len::{self, Credential, Len},
     links,
@@ -26,16 +26,20 @@ const GRACE: Duration = Duration::from_secs(8);
 fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let (data, paths) = (app.path().app_local_data_dir()?, app.path());
     let dev = cfg!(debug_assertions);
-    let parts = |dialect| -> Result<Parts, Box<dyn Error>> {
+    let parts = |package: &str, file: &str| -> Result<Parts, Box<dyn Error>> {
         Ok(if dev {
-            Parts::of_the_repo(dialect)
+            Parts::of_the_repo(package)
         } else {
-            Parts::installed(paths.resource_dir()?, paths.document_dir()?, dialect)
+            Parts::installed(paths.resource_dir()?, paths.document_dir()?, file)
         })
     };
     let kept = |name: &str| data.join(format!("{name}{}", if dev { "-dev" } else { "" }));
-    let (for_claude, for_codex) = (parts(Dialect::Claude)?, parts(Dialect::Codex)?);
-    app.manage(commands::Folder(for_claude.cwd.clone()));
+    let (for_claude, for_codex) = (
+        parts("claude-agent-acp", "agent.mjs")?,
+        parts("codex-acp", "codex.mjs")?,
+    );
+    let own = for_claude.cwd.clone();
+    app.manage(commands::Folder(own.clone()));
     let asks_codex = Arc::new(Codex::new(env::temp_dir()));
     let billing = Arc::new(Billing::new(data.join("billing.json")));
     let launch = claude::launch(for_claude, billing.clone());
@@ -45,13 +49,29 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let launch = codex::launch(for_codex, asks_codex.clone(), billing.clone());
     let runs = Runs::new(launch, GRACE, History::new(kept("threads-codex")));
     let codex = Agent::new(runs, billing);
+    let name = if dev {
+        "len-desktop-dev"
+    } else {
+        "len-desktop"
+    };
+    let asks_gemini = Arc::new(Gemini::new(env::temp_dir(), name));
+    let billing = Arc::new(Billing::new(data.join("billing-gemini.json")));
+    let launch = gemini::launch(own, asks_gemini.clone(), billing.clone());
+    let history = History::new(kept("threads-gemini"));
+    let runs = Runs::new(launch, GRACE, history);
+    let gemini = Agent::new(runs, billing);
     let files = Files::new(kept("pasted"));
-    files.sweep(|t| claude.runs.history().has(t) || codex.runs.history().has(t));
+    files.sweep(|t| {
+        let all = [&claude, &codex, &gemini];
+        all.iter().any(|a| a.runs.history().has(t))
+    });
     app.manage(files);
     Ok(Agents {
         claude,
         codex,
+        gemini,
         asks_codex,
+        asks_gemini,
     })
 }
 
