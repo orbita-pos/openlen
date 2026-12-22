@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The main window can talk to its local agent and its own conversations, and nothing else of the system.",
+  "description": "The main window can talk to its local agent and its own conversations, moves and closes itself, and nothing else of the system.",
   "windows": ["main"],
   "permissions": [
     "allow-start-run",
@@ -18,6 +18,13 @@
     "allow-connect-openlen",
     "allow-skip-openlen",
     "allow-accept-billing",
-    "allow-pays-apart"
+    "allow-pays-apart",
+    "allow-open-folder",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-close"
   ]
 }

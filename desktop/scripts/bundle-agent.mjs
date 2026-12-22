@@ -47,6 +47,8 @@ const notices = [...packages].sort().map((dir) => {
 let node = "";
 try { node = readFileSync(join(dirname(process.execPath), "LICENSE"), "utf8"); } catch { /* said below */ }
 notices.push(`Node.js ${process.version} (MIT and others)\n\n${node || "https://github.com/nodejs/node/blob/main/LICENSE"}`);
+// The themes' drawings, inside the page.
+notices.push(["lib/themes/bundled/NOTICE.md", "LICENSES/theme-examples.Apache-2.0.txt"].map((f) => readFileSync(join(desktop, "..", f), "utf8")).join("\n\n"));
 writeFileSync(join(out, "LICENSES.txt"), notices.join(`\n\n${"=".repeat(80)}\n\n`));
 
 const version = execFileSync(join(out, "node.exe"), [join(out, "agent.mjs"), "--version"]).toString().trim();

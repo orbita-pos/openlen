@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
 import { Bot } from "lucide-react";
-import { ChatHostProvider, type ChatHost } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
+import { Scene } from "./scene";
+import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
 import type { DesktopText } from "./text";
+import { Sidebar } from "./sidebar";
+import { ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
+import { useTheme } from "./themes";
 import { Trouble } from "./trouble";
 
 const noPage = () => {};
 
 /** The web's chat panel, in a window of its own, with a local agent behind it. */
-export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopText }) {
+export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: DesktopText; native?: NativeWindow }) {
   const { own, locale, messages } = text;
   const { runtime } = agent;
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -26,6 +32,20 @@ export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopTe
   const [say, setSay] = useState<string | null>(null);
   useEffect(() => openlen?.onProject(setDraft), [openlen]);
   useEffect(() => openlen?.onLink(setLink), [openlen]);
+  const theme = useTheme();
+  const [projectShown, setProjectShown] = useState(true);
+  // The chat's part of the title bar is drawn by the open conversation, wherever in the tree it is.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const Bar = useMemo(() => {
+    return function Bar(chat: LocalBarProps) {
+      return slot && createPortal(<ChatOnBar {...chat} words={own.window} />, slot);
+    };
+  }, [slot, own]);
+  const Chats = useMemo(() => {
+    return function Chats(chats: ChatSessionsListProps) {
+      return <Sidebar {...chats} words={own.window} />;
+    };
+  }, [own]);
   const [asked, setAsked] = useState(0);
   // A new object each time: the chats are asked for again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -34,6 +54,8 @@ export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopTe
     () => ({
       kind: "local",
       runtime,
+      Bar,
+      Sidebar: Chats,
       ...(history ? { history } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
@@ -50,16 +72,18 @@ export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopTe
         ),
       },
     }),
-    [runtime, own, agent, history, trouble, openlen, link],
+    [runtime, own, agent, history, trouble, openlen, link, Bar, Chats],
   );
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}>
-      <div className="workspace-v2 h-screen overflow-hidden bg-app fg">
+      <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
+        <TitleBar slot={setSlot} words={own.window} locale={locale} native={native} project={draft ? { shown: projectShown, onToggle: () => setProjectShown((s) => !s) } : null} />
         <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
           <ChatHostProvider value={host}>
-            <div className="flex h-screen flex-col min-[900px]:flex-row">
-              {draft && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
-              <div className="min-h-0 min-w-0 flex-1">
+            <div className="flex min-h-0 flex-1 flex-col min-[900px]:flex-row">
+              {draft && projectShown && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
+              <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="">
+                {theme && <Scene key={theme.id} theme={theme} />}
                 <ChatPanelView
                   flatProjectId="local"
                   onFlatHtmlUpdate={noPage}

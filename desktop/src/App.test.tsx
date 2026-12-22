@@ -20,6 +20,8 @@ beforeEach(() => {
   vi.stubGlobal("EventSource", class { constructor() { throw new Error("Unexpected EventSource"); } });
   navigator.sendBeacon = beacon as unknown as typeof navigator.sendBeacon;
   window.matchMedia = ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  // jsdom draws nothing: the scene asks which card does.
+  HTMLCanvasElement.prototype.getContext = () => null;
   // React's and next-intl's complaints (a missing message, a bad key) are failures here.
   vi.spyOn(console, "error").mockImplementation((...a) => { problems.push(a.map(String).join(" ")); });
 });
@@ -79,7 +81,8 @@ it.each(["en", "es"])("rendersSharedComposer (%s)", async (locale) => {
 
 it("offers nothing that needs the server", async () => {
   await mount();
-  expect(host.querySelector('[aria-haspopup="menu"]')).toBeNull();
+  // The window's own bar has a menu of themes, which live in the app.
+  expect(host.querySelector('[data-stage] [aria-haspopup="menu"]')).toBeNull();
   expect(host.querySelector('input[type="file"]')).toBeNull();
   expect(host.querySelector("[data-chat-sidebar-show]")).toBeNull();
   expect(host.querySelector(".nc-composer")!.querySelectorAll("button")).toHaveLength(1);

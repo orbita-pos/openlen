@@ -7,15 +7,14 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "@/app/globals.css";
 import "@/app/[locale]/new/tokens.css";
 import "./desktop.css";
-import { personPrefersDark } from "@/lib/use-dark-mode";
 import { DesktopApp } from "./App";
 import { createClaude } from "./claude";
 import { loadText } from "./text";
+import { followTheme } from "./themes";
+import { nativeWindow } from "./native-window";
 
-const theme = () => document.documentElement.classList.toggle("dark", personPrefersDark());
-theme();
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
+followTheme();
 
 const text = await loadText(navigator.language);
 document.documentElement.lang = text.locale;
-createRoot(document.getElementById("root")!).render(<DesktopApp agent={createClaude(text)} text={text} />);
+createRoot(document.getElementById("root")!).render(<DesktopApp agent={createClaude(text)} text={text} native={nativeWindow} />);

@@ -11,7 +11,7 @@ use crate::{
     sign_in::SignIn,
 };
 use serde::Serialize;
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 use tauri::{ipc::Channel, State, WebviewWindow};
 
 #[tauri::command(async)]
@@ -103,6 +103,16 @@ pub fn sign_in(runs: State<'_, Runs>, sign_in: State<'_, SignIn>, api: bool) -> 
 #[tauri::command(async)]
 pub fn cancel_sign_in(sign_in: State<'_, SignIn>) {
     sign_in.cancel();
+}
+
+/// Where the agent works.
+pub struct Folder(pub PathBuf);
+
+#[tauri::command(async)]
+pub fn open_folder(folder: State<'_, Folder>) {
+    // Until the first message it may not exist yet.
+    let _ = std::fs::create_dir_all(&folder.0);
+    links::open_folder(&folder.0);
 }
 
 /// The person's yes to what `paidApart` said.

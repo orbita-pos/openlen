@@ -16,6 +16,7 @@ fn main() {
         "skip_openlen",
         "accept_billing",
         "pays_apart",
+        "open_folder",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

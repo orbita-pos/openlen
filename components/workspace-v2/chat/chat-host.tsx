@@ -8,6 +8,7 @@ import { createContext, useContext, type ComponentType, type ReactNode } from "r
 import type { ReplaceAssetModal } from "../replace-asset-modal";
 import type { LocalHistory, LocalRuntime } from "./runtime/types";
 import type { AgentChat } from "./use-agent-chat";
+import type { ChatSessionsListProps } from "./chat-sessions-list";
 
 export interface NoticesProps {
   readonly projectId: string;
@@ -26,6 +27,19 @@ export interface WebParts {
   readonly AssetPicker: typeof ReplaceAssetModal;
 }
 
+/** What a local host's own bar shows and moves of the open conversation. */
+export interface LocalBarProps {
+  /** Empty until the conversation has a name. */
+  readonly title: string;
+  readonly chatsShown: boolean;
+  /** Absent when no conversations are kept. */
+  readonly onToggleChats?: () => void;
+  readonly onNewChat?: () => void;
+  /** Absent until the conversation is kept. */
+  readonly onRename?: (title: string) => Promise<void>;
+  readonly onDelete?: () => Promise<"ok" | "busy" | "error">;
+}
+
 export type ChatHost =
   | { readonly kind: "web"; readonly person: string | null | undefined; readonly parts: WebParts }
   | {
@@ -36,6 +50,10 @@ export type ChatHost =
       readonly history?: LocalHistory;
       /** Over the conversation: what the person has to do before the agent can work. */
       readonly notice?: ReactNode;
+      /** Instead of the chat's header, for a host whose window has a bar of its own. */
+      readonly Bar?: ComponentType<LocalBarProps>;
+      /** Instead of the «Chats» column's own content. */
+      readonly Sidebar?: ComponentType<ChatSessionsListProps>;
       readonly agent: {
         readonly name: string;
         readonly face: ReactNode;

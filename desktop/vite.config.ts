@@ -15,6 +15,13 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   plugins: [
     {
+      // The themes' list is the web's; there its scenes are read from the disk, here they are files of the app (`themes.ts`).
+      name: "no-scenes-from-disk",
+      enforce: "pre",
+      resolveId: (id, from) => (id === "./read-scene" && from?.includes("/lib/themes/bundled/") ? "\0no-scenes" : null),
+      load: (id) => (id === "\0no-scenes" ? "export const readBundledScene = () => '';" : null),
+    },
+    {
       // The shared CSS asks for "Inter", the name next/font gives it on the web; the package calls it "Inter Variable".
       name: "inter-by-its-web-name",
       enforce: "pre",

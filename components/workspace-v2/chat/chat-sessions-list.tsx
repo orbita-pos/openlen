@@ -5,8 +5,8 @@
 // chat — its short title (or «Chat nuevo»), when it was last active, a dot while it works —, the open one marked. «…» per
 // row: rename in place (Enter saves, Esc cancels) and delete (asked first; a chat Len is working in says so). It hides
 // with its own button and the chat's header opens it again.
-import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { Fragment, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
 
 import { useMandoDesplegable } from "../use-mando-desplegable";
@@ -15,16 +15,7 @@ import type { ChatSessionView } from "./use-chat-sessions";
 /** The column's width, added to the chat panel's own (never taken from it). */
 export const CHATS_SIDEBAR_WIDTH = 240;
 
-export function ChatSessionsList({
-  sessions,
-  current,
-  onOpen,
-  onCreate,
-  onRename,
-  onDelete,
-  onHide,
-  relativeTime,
-}: {
+export interface ChatSessionsListProps {
   readonly sessions: readonly ChatSessionView[] | null;
   readonly current: string | null;
   readonly onOpen: (id: string) => void;
@@ -34,7 +25,9 @@ export function ChatSessionsList({
   /** Hides the column (the chat's header shows it again). */
   readonly onHide: () => void;
   readonly relativeTime: (ms: number) => string;
-}) {
+}
+
+export function ChatSessionsList({ onCreate, onHide, ...rows }: ChatSessionsListProps) {
   const t = useTranslations("panelsChat");
   return (
     <nav className="nc flex h-full min-h-0 flex-col text-[14px]" data-chat-sessions="" aria-label={t("chats.title")}>
@@ -60,11 +53,25 @@ export function ChatSessionsList({
         </button>
       </div>
       <p className="px-[18px] pb-1 pt-3 text-[13px] fg-faint">{t("chats.title")}</p>
-      {sessions && sessions.length > 0 && (
+      <ChatRows {...rows} />
+    </nav>
+  );
+}
+
+/** The chats alone, for whoever puts its own buttons over them. */
+export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relativeTime, byDay = false }: Omit<ChatSessionsListProps, "onCreate" | "onHide"> & {
+  /** Under the day each was last active. */
+  readonly byDay?: boolean;
+}) {
+  const locale = useLocale();
+  if (!sessions || sessions.length === 0) return null;
+  const days = byDay ? sessions.map((s) => dayOf(Date.parse(s.lastActiveAt), Date.now(), locale)) : [];
+  return (
         <ul className="nice-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
-          {sessions.map((s) => (
+          {sessions.map((s, i) => (
+            <Fragment key={s.id}>
+            {byDay && days[i] !== days[i - 1] && <li data-chat-day="" className="px-2.5 pb-1 pt-3 text-[13px] fg-faint">{days[i]}</li>}
             <ChatRow
-              key={s.id}
               session={s}
               current={s.id === current}
               onOpen={onOpen}
@@ -72,11 +79,22 @@ export function ChatSessionsList({
               onDelete={onDelete}
               relativeTime={relativeTime}
             />
+            </Fragment>
           ))}
         </ul>
-      )}
-    </nav>
   );
+}
+
+/** «Today», «Yesterday» or the date, in the reader's words. */
+export function dayOf(ms: number, now: number, locale: string): string {
+  if (!Number.isFinite(ms)) return "";
+  const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+  const ago = Math.max(0, Math.round((midnight(now) - midnight(ms)) / 86_400_000));
+  const words =
+    ago < 2
+      ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-ago, "day")
+      : new Date(ms).toLocaleDateString(locale, { day: "numeric", month: "long", ...(new Date(ms).getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) });
+  return words.charAt(0).toLocaleUpperCase(locale) + words.slice(1);
 }
 
 function ChatRow({

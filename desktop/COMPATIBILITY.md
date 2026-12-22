@@ -17,6 +17,17 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Novena iteración: el diseño, con los temas de OpenLen
+
+- La ventana ya no lleva la barra de Windows: tiene la suya (`title-bar.tsx`), con la lista de chats, chat nuevo, el nombre del chat, la página del proyecto (sólo si hay proyecto), la carpeta de Claude, el tema y los tres botones de ventana. Se mueve arrastrándola y se maximiza con doble clic.
+- Los 29 temas de `lib/themes/bundled` van dentro de la app, más «Sin tema». Empieza con Honu Lagoon. La elección se guarda en este ordenador (`len:theme`), no en la cuenta de OpenLen. El claro u oscuro lo pone el tema; sin tema, el sistema.
+- La barra lateral (`sidebar.tsx`) va de arriba abajo: chat nuevo, buscar por nombre y los chats por día. En ventana estrecha es un cajón. La barra de arriba conserva siempre la carpeta y el tema, y desde el nombre del chat se renombra o se borra.
+- La caja de escribir es de una línea y crece con el texto (`desktop.css`).
+- El dibujo se queda quieto con movimiento reducido, sin tarjeta gráfica o por debajo de 50 imágenes por segundo, con la misma regla que la web (`motion-guard.ts`).
+- Medido en los 29 a 1280×800, en la columna del chat: todos los textos llegan a 4,5:1 en el 99 % de los puntos. Tres necesitaron más velo que en la web (`VEIL`, `themes.ts`).
+- En el chat compartido sólo hay dos huecos opcionales, `ChatHost.Bar` y `ChatHost.Sidebar`. La web no usa ninguno.
+- «Abrir la carpeta» no recibe ninguna ruta de la página: abre siempre `Documentos\Len Desktop`.
+
 ## Octava iteración: cualquier forma de pagar Claude
 
 La aplicación ya no exige una suscripción personal (`billing.rs`).

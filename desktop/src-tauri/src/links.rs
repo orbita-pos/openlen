@@ -1,5 +1,6 @@
 //! A link in an answer opens in the person's browser. Only web pages: an agent's text must not start a program.
 
+use std::path::Path;
 use tauri::Url;
 
 pub fn is_web(url: &Url) -> bool {
@@ -9,14 +10,24 @@ pub fn is_web(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-#[cfg(windows)]
 pub fn open(url: &Url) {
-    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-    if !is_web(url) {
-        return;
+    if is_web(url) {
+        shell_open(url.as_str());
     }
+}
+
+/// A folder of the app's own choosing, in the file explorer.
+pub fn open_folder(folder: &Path) {
+    if folder.is_dir() {
+        shell_open(&folder.to_string_lossy());
+    }
+}
+
+#[cfg(windows)]
+fn shell_open(target: &str) {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (verb, target) = (wide("open"), wide(url.as_str()));
+    let (verb, target) = (wide("open"), wide(target));
     // SAFETY: both texts end in zero and live through the call; the other pointers may be null.
     unsafe {
         ShellExecuteW(
@@ -31,4 +42,4 @@ pub fn open(url: &Url) {
 }
 
 #[cfg(not(windows))]
-pub fn open(_url: &Url) {}
+fn shell_open(_target: &str) {}

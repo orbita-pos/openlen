@@ -226,6 +226,8 @@ function LocalChat(props: NewChatPanelProps & { projectId: string; onLocalUpdate
   );
 }
 
+const NoBar = () => null;
+
 /** The conversations a local host keeps. One that is still working stays mounted, out of sight, when another is opened:
  *  its turn lives in its view, and leaving it would stop it. */
 function LocalChats({
@@ -240,15 +242,19 @@ function LocalChats({
 }) {
   const { runtime, views, chats } = useLocalChats(history, host.runtime);
   const inner = useMemo(() => ({ ...host, runtime }), [host, runtime]);
+  // The host's bar is one, and speaks of the conversation on screen.
+  const unseen = useMemo(() => (host.Bar ? { ...inner, Bar: NoBar } : inner), [host.Bar, inner]);
   if (views.length === 0) return <NoProject loading />;
   return (
-    <ChatHostProvider value={inner}>
+    <>
       {views.map((v) => (
         <div key={v.slot} hidden={v.id !== chats.open.id} className="h-full">
+          <ChatHostProvider value={v.id === chats.open.id ? inner : unseen}>
           <AgentChatView {...props} {...(v.id === chats.open.id ? {} : { pendingDraft: null })} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
+          </ChatHostProvider>
         </div>
       ))}
-    </ChatHostProvider>
+    </>
   );
 }
 
@@ -582,6 +588,7 @@ function AgentChatView({
   const chatsSidebarStored = useChatsSidebarOpen();
   const overlayChats = isMobile || chatsOverlay || flotante;
   const [chatsOverlayOpen, setChatsOverlayOpen] = useState(false);
+  const ChatsList = local?.Sidebar ?? ChatSessionsList;
   const listed = !local || local.history !== undefined;
   const sidebarShown = !plegado && listed && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
   const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
@@ -739,6 +746,7 @@ function AgentChatView({
     <div
       ref={panelRef}
       className={`nc relative flex h-full min-h-0 flex-col bg-side ${flotante && !sidebarShown ? "rounded-[22px]" : ""} ${assistant ? "assistant-tint" : ""}`}
+      {...(local && chat.turns.length === 0 ? { "data-chat-empty": "" } : {})}
       // Her color tints her chat (§2.4): her owner's bubbles, the send button and this header (tokens.css).
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
@@ -770,6 +778,15 @@ function AgentChatView({
             {herActivity === "thinking" || herActivity === "working" || herActivity === "talking" ? t(`ownAssistant.place.status.${herActivity}`) : t("ownAssistant.place.yours")}
           </p>
         </div>
+      ) : local?.Bar ? (
+        <local.Bar
+          title={chats.sessions?.find((s) => s.id === chats.open.id)?.title ?? ""}
+          chatsShown={sidebarShown}
+          {...(listed ? { onToggleChats: sidebarShown ? hideChats : showChats, onNewChat: () => void chats.create() } : {})}
+          {...(chats.sessions?.some((s) => s.id === chats.open.id)
+            ? { onRename: (title: string) => chats.rename(chats.open.id!, title), onDelete: () => chats.remove(chats.open.id!) }
+            : {})}
+        />
       ) : (
         <ChatHeader
           layout={layout}
@@ -1071,7 +1088,7 @@ function AgentChatView({
                 : "shrink-0 border-r bd"
             }
           >
-            <ChatSessionsList
+            <ChatsList
               sessions={chats.sessions}
               current={chats.open.id}
               onOpen={(id) => {

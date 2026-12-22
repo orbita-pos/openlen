@@ -10,3 +10,91 @@ body {
   height: 100%;
   overflow: hidden;
 }
+
+/* The bar of the window: it moves it, except over its buttons. */
+.title-bar { background: var(--bg-sidebar); user-select: none; }
+.title-bar button { color: var(--fg); }
+.title-bar :focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.bar-btn { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; }
+.bar-btn:hover, .bar-btn[aria-expanded="true"], .bar-btn[aria-pressed="true"], .win-btn:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.chat-name { display: flex; max-width: 100%; height: 32px; align-items: center; gap: 6px; padding: 0 8px; border-radius: 8px; font-size: 14.5px; font-weight: 500; }
+.chat-name:hover, .chat-name[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.win-btn { display: grid; flex: none; place-items: center; width: 44px; height: 100%; }
+.win-btn-close:hover { background: #c42b1c; }
+.title-bar .win-btn-close:hover { color: #fff; }
+
+/* The chats' side goes from top to bottom, and the bar starts beside it. Where it is a drawer, or the project is
+   stacked over the chat, it stays under the bar. */
+.workspace-v2 { --side: 240px; background: var(--bg-sidebar); }
+.side-brand { height: 56px; }
+.side-row { display: flex; width: 100%; height: 34px; align-items: center; gap: 11px; padding: 0 10px; border-radius: 9px; font-size: 14px; color: var(--fg-muted); text-align: left; }
+.side-row > svg { flex: none; }
+.side-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-row:hover, .side-row[aria-expanded="true"], .side-row[data-searching] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+.side-row:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.side [data-chat-session-row] { font-size: 13.5px; }
+.side [data-chat-session-row] [data-chat-open] { height: 32px; padding-block: 0; }
+.side [data-chat-session-row] [data-chat-open]:not([aria-current]) .fg { color: var(--fg-muted); }
+.side [data-chat-session-row]:hover [data-chat-open] .fg { color: var(--fg); }
+.side [data-chat-day] { padding-top: 14px; font-size: 12px; }
+.workspace-v2:has([data-stage] > div:not([hidden]) [data-chats-overlay="false"]) {
+  & .title-bar { margin-left: var(--side); border-left: 1px solid var(--border); border-top-left-radius: 12px; }
+  & [data-chats-overlay="false"] { margin-top: -44px; border-right-color: transparent; }
+  & [data-chats-overlay="false"] + div { box-shadow: -1px 0 0 var(--border); }
+}
+@media (max-width: 899px) {
+  .workspace-v2:has([data-project]):has([data-stage] > div:not([hidden]) [data-chats-overlay="false"]) {
+    & .title-bar { margin-left: 0; border-left: 0; border-top-left-radius: 0; }
+    & [data-chats-overlay="false"] { margin-top: 0; }
+  }
+}
+
+/* The box to write in: one line, that grows with the text. */
+[data-stage] .nc-composer-box { display: flex; flex-wrap: wrap; align-items: flex-end; padding: 7px 7px 7px 10px; border-radius: 16px; }
+[data-stage] .nc-composer-box > .px-1\.5 { flex: 1; min-width: 0; padding-block: 7px; }
+[data-stage] .nc-composer-box textarea { min-height: 22px !important; }
+[data-stage] .nc-composer-box .nc-tools { container-type: normal; margin-top: 0; }
+[data-stage] .nc-tools > div:empty { display: none; }
+
+/* A new chat: the box in the middle, under its question. */
+@media (min-height: 560px) {
+  [data-chat-empty] > .nice-scroll:not([data-chat-notices]) { flex: 1 1 0; padding-bottom: 12px; }
+  [data-chat-empty] > .nice-scroll > .nc-up { margin-bottom: 0; }
+  [data-chat-empty] > .nc-dock { flex: 1 1 0; }
+}
+
+/* WITH A THEME: its scene behind the chat, and the chat straight on it. `--tint` and `--veil` are the theme's own. */
+.workspace-v2[data-scene] {
+  --bg: var(--tint);
+  --bg-sidebar: var(--tint);
+  --bg-elev: color-mix(in srgb, var(--tint) 15%, #fff);
+  --hover: color-mix(in srgb, var(--tint) 90%, #000);
+  --border: color-mix(in srgb, var(--fg) 15%, transparent);
+  --border-strong: color-mix(in srgb, var(--fg) 27%, transparent);
+}
+.workspace-v2[data-scene="dark"] {
+  --bg-elev: color-mix(in srgb, var(--tint) 92%, #fff);
+  --hover: color-mix(in srgb, var(--tint) 86%, #fff);
+  --fg-muted: oklch(80% 0.01 12);
+  --fg-faint: oklch(76% 0.01 12);
+}
+.workspace-v2[data-scene="light"] {
+  --fg-muted: oklch(37% 0.01 12);
+  --fg-faint: oklch(40% 0.01 12);
+}
+[data-scene] [data-stage] .bg-side:not(aside) { background-color: transparent; }
+[data-scene] [data-stage] .nc { --nc-bubble: color-mix(in srgb, var(--bg-elev) 90%, transparent); }
+[data-scene] [data-user-bubble] { border-color: var(--border); border-radius: 15px; }
+
+/* The calm middle of the scene stays under the chat when the list of chats opens. */
+.scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+[data-stage]:has(> div:not([hidden]) [data-chats-overlay="false"]) .scene { left: var(--side); }
+.scene img { width: 100%; height: 100%; object-fit: cover; }
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  --half: min(50%, 410px);
+  background: color-mix(in srgb, var(--tint) var(--veil), transparent);
+  mask: linear-gradient(90deg, transparent calc(50% - var(--half) - 130px), #000 calc(50% - var(--half)), #000 calc(50% + var(--half)), transparent calc(50% + var(--half) + 130px));
+}

@@ -27,6 +27,7 @@ fn runs(app: &AppHandle, billing: Arc<Billing>) -> Result<Runs, Box<dyn Error>> 
         let parts = Parts::installed(paths.resource_dir()?, paths.document_dir()?);
         (parts, "threads")
     };
+    app.manage(commands::Folder(parts.cwd.clone()));
     Ok(Runs::new(
         claude::launch(parts, billing),
         GRACE,
@@ -62,7 +63,8 @@ fn main() {
             commands::connect_openlen,
             commands::skip_openlen,
             commands::accept_billing,
-            commands::pays_apart
+            commands::pays_apart,
+            commands::open_folder
         ])
         .setup(|app| {
             let kept = app.path().app_local_data_dir()?.join("billing.json");
@@ -75,6 +77,8 @@ fn main() {
                 .title("Len Desktop")
                 .inner_size(1000.0, 760.0)
                 .min_inner_size(420.0, 480.0)
+                // Its own bar, with the window's buttons: `title-bar.tsx`.
+                .decorations(false)
                 .on_navigation(move |url| len_desktop::own_page(url, dev.as_ref()))
                 .on_new_window(|url, _| {
                     links::open(&url);
