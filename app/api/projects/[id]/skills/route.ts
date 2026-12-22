@@ -2,7 +2,8 @@
 // project's chat (spec local 2026-10-26-len-skills, §4.5): OpenLen's, the project's and THEIR own,
 // never another member's. What the chat's `/` menu lists, like Claude Code's `/` menu and DeepSeek's
 // `skills/list`.
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
 import { bundledSkills } from "@/lib/agent/skills/bundled";
 import { skillsEnabled } from "@/lib/agent/skills/enabled";
@@ -17,9 +18,9 @@ function json(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+export const GET = paraLaApp(async (req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> => {
   const { id } = await params;
-  const userId = (await auth())?.user?.id;
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const acceso = await exigirAcceso(id, userId, "ver");
   if (acceso instanceof Response) return acceso;
@@ -33,4 +34,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   ]);
   const set = resolveSkills({ bundled: bundledSkills({ app: owned?.data?.app ?? null, env: process.env }), project, personal });
   return json({ skills: set.userInvocable().map((s) => ({ name: s.skill.name, description: s.skill.description, scope: s.scope })) });
-}
+});
+
+export const OPTIONS = respuestaPrevia;

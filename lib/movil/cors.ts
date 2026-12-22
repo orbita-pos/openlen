@@ -7,6 +7,10 @@
 //   capacitor://localhost — la app empaquetada en iPhone (para después)
 export const ORIGENES_DE_LA_APP: readonly string[] = ["http://localhost:5173", "https://localhost", "capacitor://localhost"];
 
+/** Len Desktop's window (Tauri on Windows). It frames what we serve, and nothing else: its requests leave from its own
+ *  process with the key, so it needs no CORS and is not in the list above. */
+export const DESKTOP_ORIGIN = "http://tauri.localhost";
+
 export function cabecerasCors(req: Request): Record<string, string> {
   const origen = req.headers.get("origin");
   if (!origen || !ORIGENES_DE_LA_APP.includes(origen)) return {};

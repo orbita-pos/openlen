@@ -6,7 +6,7 @@
  * files, no cookies of the app). Locally it is `lienzo-visuals.localhost`, the
  * way the lienzo runs locally. Server-only, like `host.ts`.
  */
-import { ORIGENES_DE_LA_APP } from "@/lib/movil/cors";
+import { DESKTOP_ORIGIN, ORIGENES_DE_LA_APP } from "@/lib/movil/cors";
 import { esPeticionLocal, esProduccion, lienzoApagado, lienzoBaseHost, origenDeLaApp } from "./host";
 import { VISUALS_LABEL } from "./prefijo";
 
@@ -30,10 +30,10 @@ export function visualFrameUrl(input: { hostDeLaPeticion: string | null }, env: 
 
 /** The phone app's origins that may frame the visuals host and talk to it (spec local 2026-11-22-visuales-de-verdad,
  *  §1): the packaged app's (`https://localhost`, `capacitor://localhost`) always; its plain-http dev server
- *  (`http://localhost:5173`) only outside production or for a local request — as the web's own localhost origins. */
+ *  (`http://localhost:5173`) only outside production or for a local request — as the web's own localhost origins. And Len Desktop's window, always. */
 export function phoneAppFrameOrigins(input: { hostDeLaPeticion: string | null }, env: Env = process.env): string[] {
-  if (!esProduccion(env) || esPeticionLocal(input.hostDeLaPeticion)) return [...ORIGENES_DE_LA_APP];
-  return ORIGENES_DE_LA_APP.filter((o) => !o.startsWith("http://"));
+  if (!esProduccion(env) || esPeticionLocal(input.hostDeLaPeticion)) return [...ORIGENES_DE_LA_APP, DESKTOP_ORIGIN];
+  return [...ORIGENES_DE_LA_APP.filter((o) => !o.startsWith("http://")), DESKTOP_ORIGIN];
 }
 
 /** The origins the frame takes messages from: the web app, the phone app's

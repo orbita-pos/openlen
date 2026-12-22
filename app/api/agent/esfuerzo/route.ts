@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { db, schema } from "@/lib/db";
 import { ESFUERZOS, caparEsfuerzo, capacidadDeEsfuerzo } from "@/lib/agent/esfuerzo";
 import { MODEL_POLICY } from "@/lib/generation/model-policy";
@@ -33,16 +34,16 @@ import { getUserPlan } from "@/lib/limits";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
+export const GET = paraLaApp(async (req: Request): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) {
     return Response.json({ error: "no autorizado" }, { status: 401 });
   }
   // `null` = nunca eligió. El cliente lo pinta como `auto`, que es lo que
   // `esfuerzoEfectivo` hará con él de todas formas.
   const [guardado, plan] = await Promise.all([
-    getEsfuerzoGuardado(session.user.id),
-    getUserPlan(session.user.id).catch(() => "free" as const),
+    getEsfuerzoGuardado(userId),
+    getUserPlan(userId).catch(() => "free" as const),
   ]);
   // 🔴 LA ESCALERA LA DICE EL MODELO, no una constante. Eso sí es de Claude Code:
   // qué niveles admite y a cuál resuelve salen de la entrada del catálogo de
@@ -70,13 +71,13 @@ export async function GET() {
     // (`lib/agent/dynamis.ts`). En Gratis y Pro se enseña con insignia `Max` y
     // enlace de mejora; en Max y Ultra queda desbloqueado.
     dynamis,
-    dynamisLocked: dynamis && !odysseyUserAllowed({ plan, userId: session.user.id }),
+    dynamisLocked: dynamis && !odysseyUserAllowed({ plan, userId }),
     // Is Len mini offered to THIS account? Born off: `OPENLEN_LEN_MINI=1` for everyone, or the ids in
     // `OPENLEN_LEN_MINI_ONLY_USERS` (`lib/agent/len-mini.ts`). It is the same question `modeOfTurn` asks when the
     // turn arrives, so for the project's OWNER the picker never lists a mode the server would run as Len. This route
     // asks it of the session user and the turn asks it of the project's owner: while mini is on by list only, a listed
     // member in an unlisted owner's project sees «Len mini» and the turn runs as Len. No plan gate: it is the cheap one.
-    mini: miniAvailable({ userId: session.user.id }),
+    mini: miniAvailable({ userId }),
     // ⚰️ Aquí devolví `medido: capacidad.medido` y NO LO LEÍA NADIE. Es
     // exactamente el patrón que este mismo fichero acababa de cerrar con
     // `niveles` —un dato sin lector, [[la-palanca-que-no-vuelve-a-ningun-sitio]]
@@ -90,7 +91,7 @@ export async function GET() {
     // falta, entra CON su lector. `capacidadDeEsfuerzo().medido` lo sigue
     // diciendo para quien lo necesite.
   });
-}
+});
 
 // Se valida contra el MISMO vocabulario que lee el turno. Dos listas que
 // tuvieran que coincidir es exactamente cómo se desincronizan.
@@ -98,9 +99,9 @@ const CuerpoSchema = z.object({
   esfuerzo: z.enum(ESFUERZOS as readonly [string, ...string[]]),
 });
 
-export async function PUT(req: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
+export const PUT = paraLaApp(async (req: Request): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) {
     return Response.json({ error: "no autorizado" }, { status: 401 });
   }
 
@@ -127,10 +128,12 @@ export async function PUT(req: Request) {
   await db
     .update(schema.users)
     .set({ agentEffort: valor })
-    .where(eq(schema.users.id, session.user.id));
+    .where(eq(schema.users.id, userId));
 
   return Response.json({
     esfuerzo: parsed.data.esfuerzo,
     resuelveA: capacidadDeEsfuerzo(MODEL_POLICY.agent.modelId).defecto,
   });
-}
+});
+
+export const OPTIONS = respuestaPrevia;

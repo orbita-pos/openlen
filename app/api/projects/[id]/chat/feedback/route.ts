@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { isProjectOwner } from "@/lib/projects/chat";
 import {
   FEEDBACK_NOTE_MAX,
@@ -41,34 +42,34 @@ const PostSchema = z.object({
 
 const DeleteSchema = z.object({ turnId: z.string().min(1).max(100) });
 
-export async function GET(
-  _req: Request,
+export const GET = paraLaApp(async (
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
-  if (!(await isProjectOwner(id, session.user.id))) return json({ error: "not_found" }, 404);
+  if (!(await isProjectOwner(id, userId))) return json({ error: "not_found" }, 404);
   try {
-    return json({ feedback: await listTurnFeedback(id, session.user.id) }, 200);
+    return json({ feedback: await listTurnFeedback(id, userId) }, 200);
   } catch (err) {
     console.error("[projects/chat/feedback] list failed", err);
     return json({ error: "db_error" }, 500);
   }
-}
+});
 
-export async function POST(
+export const POST = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
-  if (!(await isProjectOwner(id, session.user.id))) return json({ error: "not_found" }, 404);
+  if (!(await isProjectOwner(id, userId))) return json({ error: "not_found" }, 404);
   const parsed = PostSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "invalid" }, 400);
   try {
-    await saveTurnFeedback(id, session.user.id, parsed.data.turnId, {
+    await saveTurnFeedback(id, userId, parsed.data.turnId, {
       rating: parsed.data.rating,
       reasons: (parsed.data.reasons ?? []).filter((r): r is (typeof FEEDBACK_REASONS)[number] =>
         (FEEDBACK_REASONS as readonly string[]).includes(r),
@@ -80,26 +81,26 @@ export async function POST(
     console.error("[projects/chat/feedback] save failed", err);
     return json({ error: "db_error" }, 500);
   }
-}
+});
 
-export async function DELETE(
+export const DELETE = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
-  if (!(await isProjectOwner(id, session.user.id))) return json({ error: "not_found" }, 404);
+  if (!(await isProjectOwner(id, userId))) return json({ error: "not_found" }, 404);
   const parsed = DeleteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "invalid" }, 400);
   try {
-    await removeTurnFeedback(id, session.user.id, parsed.data.turnId);
+    await removeTurnFeedback(id, userId, parsed.data.turnId);
     return json({ ok: true }, 200);
   } catch (err) {
     console.error("[projects/chat/feedback] remove failed", err);
     return json({ error: "db_error" }, 500);
   }
-}
+});
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -107,3 +108,5 @@ function json(body: unknown, status: number): Response {
     headers: { "content-type": "application/json" },
   });
 }
+
+export const OPTIONS = respuestaPrevia;

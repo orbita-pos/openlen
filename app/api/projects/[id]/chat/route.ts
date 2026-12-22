@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ownerReasonFrom } from "@/lib/agent/owner-reason";
 import { and, eq } from "drizzle-orm";
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { chatForRequest } from "@/lib/agent-chats/access";
 import { fallbackChat, findFallbackChat, resolveChat } from "@/lib/agent-chats/store";
 import { ASSISTANT_CONVERSATION_PREFIX, isAssistantConversation } from "@/lib/assistants/conversation";
@@ -297,12 +298,12 @@ async function ownsProject(
 
 // GET /api/projects/[id]/chat?before=<turn id>&limit=<n> — the `limit` turns
 // before that one (oldest first) and whether there are earlier ones. Reading is «ver».
-export async function GET(
+export const GET = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
   const url = new URL(req.url);
   const before = url.searchParams.get("before") ?? "";
@@ -315,15 +316,15 @@ export async function GET(
   let charla: string | null = null;
   if (conversation !== null && isAssistantConversation(conversation)) {
     const asistente = await assistantById(conversation.slice(ASSISTANT_CONVERSATION_PREFIX.length)).catch(() => null);
-    if (!asistente || asistente.personId !== session.user.id || asistente.homeProjectId !== id) return json({ error: "not_found" }, 404);
+    if (!asistente || asistente.personId !== userId || asistente.homeProjectId !== id) return json({ error: "not_found" }, 404);
     charla = (await findFallbackChat({ projectId: id, assistantId: asistente.id }))?.id ?? null;
     if (!charla) return json({ turns: [], hasMore: false }, 200);
   } else if (conversation !== null) {
-    const chat = await chatForRequest(session.user.id, conversation.slice(0, 100));
+    const chat = await chatForRequest(userId, conversation.slice(0, 100));
     if (!chat || chat.projectId !== id) return json({ error: "not_found" }, 404);
     charla = chat.id;
   }
-  const acceso = await exigirAcceso(id, session.user.id, "ver");
+  const acceso = await exigirAcceso(id, userId, "ver");
   if (acceso instanceof Response) return acceso;
   if (!(await ownsProject(id, acceso.duenoId))) {
     return json({ error: "not_found" }, 404);
@@ -339,17 +340,17 @@ export async function GET(
     console.error("[projects/chat] page failed", err);
     return json({ error: "db_error" }, 500);
   }
-}
+});
 
 // POST /api/projects/[id]/chat — append one settled turn to the transcript.
-export async function POST(
+export const POST = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
-  const acceso = await exigirAcceso(id, session.user.id, "editar");
+  const acceso = await exigirAcceso(id, userId, "editar");
   if (acceso instanceof Response) return acceso;
   const duenoId = acceso.duenoId;
   if (!(await ownsProject(id, duenoId))) {
@@ -364,8 +365,8 @@ export async function POST(
   // project; an old tab that names none → the chat a person wrote in last.
   const pedido = typeof raw?.conversationId === "string" && raw.conversationId ? raw.conversationId.slice(0, 100) : undefined;
   const chat = pedido
-    ? await resolveChat({ projectId: id, assistantId: null }, pedido, session.user.id)
-    : await fallbackChat({ projectId: id, assistantId: null }, session.user.id);
+    ? await resolveChat({ projectId: id, assistantId: null }, pedido, userId)
+    : await fallbackChat({ projectId: id, assistantId: null }, userId);
   if (!chat) return json({ error: "not_found" }, 404);
   try {
     await appendChatMessage(id, chat.id, parsed.data);
@@ -375,17 +376,17 @@ export async function POST(
     return json({ error: "db_error" }, 500);
   }
   return json({ ok: true }, 200);
-}
+});
 
 // PATCH /api/projects/[id]/chat — flip a turn's status (Undo → reverted).
-export async function PATCH(
+export const PATCH = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
-  const acceso = await exigirAcceso(id, session.user.id, "editar");
+  const acceso = await exigirAcceso(id, userId, "editar");
   if (acceso instanceof Response) return acceso;
   const duenoId = acceso.duenoId;
   if (!(await ownsProject(id, duenoId))) {
@@ -403,7 +404,7 @@ export async function PATCH(
     return json({ error: "db_error" }, 500);
   }
   return json({ ok: true }, 200);
-}
+});
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -411,3 +412,5 @@ function json(body: unknown, status: number): Response {
     headers: { "content-type": "application/json" },
   });
 }
+
+export const OPTIONS = respuestaPrevia;
