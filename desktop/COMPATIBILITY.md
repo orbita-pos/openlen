@@ -120,7 +120,10 @@ Se hizo antes que F6 (editar un proyecto de OpenLen), porque sin esto la aplicac
 **Límites.**
 
 - **No repartir todavía.** Ver «Condiciones de Anthropic». Falta también firmar el instalador: sin firma, Windows avisa al abrirlo.
-- Sin probar en un Windows limpio, ni instalar ni desinstalar.
+- **Instalado y desinstalado en el equipo de desarrollo** (en silencio, `/S`). Instala en 9 s: 105 MB en `%LOCALAPPDATA%\Len Desktop`, con accesos en el menú Inicio y el escritorio. Abre en 1,4 s desde el acceso directo, sin consolas y sin duplicarse al abrirla otra vez. Muestra los chats que ya había. El Node y el adaptador instalados responden a `initialize`. Instalar encima no cambia nada.
+- **Al desinstalar** se van la carpeta, los accesos y la entrada de Aplicaciones. Se quedan a propósito los chats (sin cambios), `Documentos\Len Desktop` y la clave `HKCU\Software\OpenLen\Len Desktop`. Los chats y la clave se borran solo si se marca «eliminar los datos», y eso no se probó para no borrar chats reales.
+- Sin probar en un Windows limpio, ni las pantallas del instalador, ni un mensaje enviado desde la copia instalada.
+- Lo que la app guarda en `%LOCALAPPDATA%` cuando se abre desde una sesión de Claude puede quedar en una copia privada de esa aplicación: comprobarlo siempre desde una terminal normal.
 - El flujo de GitHub (`.github/workflows/len-desktop.yml`) no se ha ejecutado.
 - Si el navegador no devuelve solo el inicio de sesión y pide pegar un código, la ventana no tiene dónde. Hay que cancelar y repetir.
 - La carpeta de trabajo no se puede elegir.
