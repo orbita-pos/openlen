@@ -104,3 +104,14 @@ it("one that stopped without a word, as Gemini does after a no, doesn't pass for
   expect(silent).toContain("File resumen.txt");
   expect(deviceNotice(row())).not.toContain("without writing an answer");
 });
+
+it("the result of one given up for lost takes the place of its «interrupted»", async () => {
+  const lost = row({ status: "aborted", finalText: "", diagnostic: "Interrupted: the person's computer stopped answering." });
+  const { it: x } = io({ live: true, owed: [lost] });
+  await queueOwed("p1", "c1", "p1:c1", [], x);
+  deliver(row(), x);
+  const told = takeNotices("p1:c1");
+  expect(told.map((n) => n.id)).toEqual(["r1"]);
+  expect(told[0]!.text).toContain("Warm.");
+  expect(told[0]!.text).not.toContain("Interrupted");
+});

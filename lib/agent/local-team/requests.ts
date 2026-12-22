@@ -20,6 +20,7 @@ const Steps = z
 const Names = z.array(z.string().max(1_000).transform(kept)).max(200);
 
 export const DeviceBody = Device;
+export const ClaimBody = Device.extend({ again: z.boolean().default(false) });
 export const BeatBody = Device.extend({ steps: Steps });
 export const FinishBody = Device.extend({
   status: z.enum(["completed", "aborted", "error"]),

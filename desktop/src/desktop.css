@@ -178,7 +178,7 @@ body {
 .team-switch[aria-checked="true"] i { transform: translateX(16px); }
 .team-switch:disabled { opacity: 0.45; }
 .team-pop section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--nc-line); }
-.team-pop section h3 { margin-bottom: 8px; }
+.team-pop section > .team-row + * { margin-top: 8px; }
 .team-task { max-height: 240px; margin-top: 8px; padding: 12px; overflow: auto; border-radius: 10px; background: var(--bg); font: 12.5px/1.5 var(--font-mono, "JetBrains Mono", monospace); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
 
 /* The files Claude changed. */

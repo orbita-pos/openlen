@@ -112,9 +112,10 @@ export function allowRun(id: string, personId: string, deviceId: string): Promis
   return changed({ needsOk: false, offeredAt: new Date() }, and(theirs(id, personId, deviceId), isRunning, eq(t.needsOk, true)));
 }
 
-/** True only for the call that took it. */
-export function claimRun(id: string, personId: string, deviceId: string): Promise<boolean> {
-  return changed({ claimedAt: new Date() }, and(theirs(id, personId, deviceId), isRunning, eq(t.needsOk, false), isNull(t.claimedAt), inALivingChat));
+/** True only for the call that took it. `again`: that computer asked before and never heard the answer; it can still
+ *  take it while it hasn't begun. */
+export function claimRun(id: string, personId: string, deviceId: string, again = false): Promise<boolean> {
+  return changed({ claimedAt: new Date() }, and(theirs(id, personId, deviceId), isRunning, eq(t.needsOk, false), isNull(again ? t.heartbeatAt : t.claimedAt), inALivingChat));
 }
 
 /** It goes on. `gone`: it isn't theirs, it is over, or its chat or project was deleted. */

@@ -197,3 +197,13 @@ it("with the team off on the server, what was left ends at once, and a late beat
   expect(await store.beat("r1", "u1", DEVICE, [])).toBe("gone");
   expect(await store.closeAll()).toBe(0);
 });
+
+it("a computer that never heard it had taken one can take it again, until it begins", async () => {
+  await make("r1");
+  expect(await store.claimRun("r1", "u1", DEVICE)).toBe(true);
+  expect(await store.claimRun("r1", "u1", DEVICE)).toBe(false);
+  expect(await store.claimRun("r1", "u1", OTHER, true)).toBe(false);
+  expect(await store.claimRun("r1", "u1", DEVICE, true)).toBe(true);
+  await store.beat("r1", "u1", DEVICE, []);
+  expect(await store.claimRun("r1", "u1", DEVICE, true)).toBe(false);
+});

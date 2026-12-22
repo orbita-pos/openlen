@@ -88,6 +88,15 @@ it("what waits for the person can be answered from the bar too", async () => {
   expect(dialog.querySelector("[data-team-needs-ok] pre")!.textContent).toBe(RUN.prompt);
 });
 
+it("everything at work can be stopped from the bar, and only then", async () => {
+  expect((await panel(fakeTeam({ on: true, folder: "C:\\a" }, "ok", [{ ...RUN, project: "p2" }, { ...RUN, state: "sending" }]))).textContent).not.toContain("Stop all");
+  const team = fakeTeam({ on: true, folder: "C:\\a" }, "ok", [RUN]);
+  await act(async () => root.render(null));
+  expect((await panel(team)).textContent).toContain("Read the texts");
+  await press("Stop all");
+  expect(team.stopAll).toHaveBeenCalledWith("p1");
+});
+
 const VIEW: SubagentRunView = { id: "r1", projectId: "p1", preset: "gemini", description: "Read the texts", status: "running", actions: [{ tool: "device_step", status: "done", summary: "Read a.txt" }], finalText: null, toolUses: 1, durationMs: null, local: true, prompt: RUN.prompt };
 function Card({ team, view }: { team: TeamLink; view: SubagentRunView }) {
   const localTeam = useLocalTeam(team, PROJECT, text.own.team);

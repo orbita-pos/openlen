@@ -124,6 +124,8 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
   const listeners = new Set<() => void>();
   let runs: readonly TeamRun[] = [];
   const working = new Map<string, Work>();
+  /** Asked for without hearing the answer: the server may have given them to this computer. */
+  const unsure = new Map<string, Offered>();
   let signedIn = false;
   let ready: string | null = null;
   let looked = -Infinity;
@@ -167,7 +169,7 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     clearTimeout(timer);
     if (!signedIn || !anyOn()) return;
     if (soon) active = now();
-    const busy = runs.length > 0 || now() - active < QUIET;
+    const busy = runs.length > 0 || unsure.size > 0 || now() - active < QUIET;
     timer = setTimeout(() => void poll(), busy ? SOON : LATER);
   }
 
@@ -186,7 +188,8 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
       const fresh = waiting.filter((o) => !runs.some((r) => r.id === o.id));
       if (fresh.length > 0 || others.length + waiting.length !== runs.length) show([...others, ...waiting.map((o) => runOf(o, "needsOk"))]);
       if (fresh.length > 0) attention();
-      for (const o of offered) if (!o.needsOk && o.preset === "gemini" && !working.has(o.id)) await take(o);
+      const all = new Map([...unsure, ...offered.map((o) => [o.id, o] as const)]);
+      for (const o of all.values()) if (!o.needsOk && o.preset === "gemini" && !working.has(o.id)) await take(o);
     } catch { /* No network: asked again. */ } finally {
       polling = false;
       schedule();
@@ -195,9 +198,17 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
   const runOf = (o: Offered, state: TeamRun["state"]): TeamRun => ({ id: o.id, project: o.projectId, agent: "gemini", description: o.description, prompt: o.prompt, state, asked: [] });
 
   async function take(o: Offered) {
-    const res = await post(o.id, "claim");
-    if (!res.ok) return;
-    const { prompt } = (await res.json()) as { prompt: string };
+    let prompt: string;
+    try {
+      const res = await post(o.id, "claim", unsure.has(o.id) ? { again: true } : {});
+      if (res.status >= 500) throw new Error(String(res.status));
+      if (!res.ok) return void unsure.delete(o.id);
+      ({ prompt } = (await res.json()) as { prompt: string });
+    } catch {
+      unsure.set(o.id, o);
+      return;
+    }
+    unsure.delete(o.id);
     const work: Work = { id: o.id, project: o.projectId, steps: new Map(), files: new Set(), refused: [], text: "", fetched: false, stopped: false, gone: false };
     working.set(o.id, work);
     show([...runs.filter((r) => r.id !== o.id), runOf(o, "working")]);
@@ -289,6 +300,7 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     if (state === "out") {
       // Nobody would hear what it says, and it would go on spending the plan.
       forget();
+      unsure.clear();
       for (const work of working.values()) void halt(work).catch(() => {});
     }
     schedule(true);
@@ -304,7 +316,7 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     of: (project) => teams.get(project),
     async set(project, next) {
       const state = keep(project, await invoke<TeamState>("set_team", { project, ...next }));
-      if (!next.on || !state.team.agents.includes("gemini")) await link.stopAll(project);
+      if (!next.on || !state.team.agents.includes("gemini")) await link.stopAll(project).catch(() => {});
       schedule();
       return state;
     },
@@ -338,7 +350,9 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
       if (res.ok || res.status === 404) drop(id);
     },
     async stopAll(project) {
-      await Promise.all(runs.filter((r) => r.project === project && r.state !== "sending").map((r) => link.stop(r.id).catch(() => {})));
+      const each = await Promise.allSettled(runs.filter((r) => r.project === project && r.state !== "sending").map((r) => link.stop(r.id)));
+      const failed = each.find((e) => e.status === "rejected");
+      if (failed) throw failed.reason;
     },
   };
   return link;

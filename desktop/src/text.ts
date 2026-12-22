@@ -192,6 +192,7 @@ const OWN = {
       refuse: "Don't allow",
       asks: "Gemini asks for your permission",
       task: "What Len asked",
+      stopAll: "Stop all",
     },
     window: {
       chats: "Chats",
@@ -402,6 +403,7 @@ const OWN = {
       refuse: "No dejar",
       asks: "Gemini te pide permiso",
       task: "Lo que le pidió Len",
+      stopAll: "Parar todo",
     },
     window: {
       chats: "Chats",

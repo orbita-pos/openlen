@@ -56,8 +56,9 @@ it("lists this person's, for this computer", async () => {
 it("taking one gives what its agent reads; a second time, 409", async () => {
   mocks.claimRun.mockResolvedValueOnce(true).mockResolvedValue(false);
   expect(await post(claim, { deviceId: DEVICE })).toMatchObject({ status: 200, body: { prompt: expect.stringMatching(/^Read them\n[\s\S]*comes from Len/) } });
-  expect(mocks.claimRun).toHaveBeenCalledWith("r1", "u1", DEVICE);
-  expect((await post(claim, { deviceId: DEVICE })).status).toBe(409);
+  expect(mocks.claimRun).toHaveBeenCalledWith("r1", "u1", DEVICE, false);
+  expect((await post(claim, { deviceId: DEVICE, again: true })).status).toBe(409);
+  expect(mocks.claimRun).toHaveBeenLastCalledWith("r1", "u1", DEVICE, true);
 });
 
 it("a beat says whether to stop, and 410 when nobody waits", async () => {

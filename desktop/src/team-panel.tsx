@@ -46,7 +46,7 @@ function Panel({ team, project, usage, words, state: { team: now } }: { readonly
   const [failed, setFailed] = useState(false);
   const ready = useSyncExternalStore(team.subscribe, team.ready);
   const [limits] = useLimits(usage);
-  const waiting = useRuns(team).filter((r) => r.project === project.id && (r.state === "needsOk" || r.asked.length > 0));
+  const runs = useRuns(team).filter((r) => r.project === project.id && r.state !== "sending");
   const tried = (doing: Promise<unknown>) => {
     setFailed(false);
     doing.catch(() => setFailed(true));
@@ -95,9 +95,12 @@ function Panel({ team, project, usage, words, state: { team: now } }: { readonly
       <p>{words.privacy}</p>
       {project.shared && <p data-team-shared="">{words.shared}</p>}
       {failed && <p role="alert">{words.failed}</p>}
-      {waiting.map((r) => (
+      {runs.map((r, i) => (
         <section key={r.id}>
-          <h3>{r.description}</h3>
+          <div className="team-row">
+            <h3 className="truncate" title={r.description}>{r.description}</h3>
+            {i === 0 && <button type="button" className="nc-btn nc-btn-sm" onClick={() => tried(team.stopAll(project.id))}>{words.stopAll}</button>}
+          </div>
           <Waiting team={team} id={r.id} words={words} />
         </section>
       ))}

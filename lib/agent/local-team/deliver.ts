@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
 import { settlementNotice, type SubagentStopReason } from "@/lib/agent/subagents/notice";
-import { isQueued, noticeTurnPending, queueNotice, setNoticeTurnPending, takeNotices } from "@/lib/agent/subagents/registry";
+import { isQueued, noticeTurnPending, queueNotice, replaceNotice, setNoticeTurnPending, takeNotices } from "@/lib/agent/subagents/registry";
 import type { SubagentRunRow } from "@/lib/agent/subagents/store";
 import { launchSubagentNoticeTurn } from "@/lib/agent/turnos-desde-el-servidor";
 
@@ -73,7 +73,8 @@ export function deliver(run: SubagentRunRow, io: DeliverIO = real): void {
   const live = io.chatIsLive(launch.conversationId);
   const wakes = run.status !== "aborted";
   if (!live && !wakes) return;
-  if (!isQueued(key, run.id)) queueNotice(key, { id: run.id, text: deviceNotice(run) });
+  // One given up for lost may already wait there as interrupted.
+  replaceNotice(key, { id: run.id, text: deviceNotice(run) });
   if (live || noticeTurnPending(key)) return;
   setNoticeTurnPending(key, true);
   io.launchTurn({

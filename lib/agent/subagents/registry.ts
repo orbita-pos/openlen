@@ -92,6 +92,14 @@ export function queueNotice(projectId: string, n: QueuedNotice): void {
   wake(projectId);
 }
 
+/** How that run ended after all: in the place of what already waited of it, or as one more. */
+export function replaceNotice(projectId: string, n: QueuedNotice): void {
+  const queue = state.notices.get(projectId) ?? [];
+  const at = queue.findIndex((q) => q.id === n.id && !q.message);
+  if (at < 0) queueNotice(projectId, n);
+  else queue[at] = n;
+}
+
 /** Whether how that run ended already waits. */
 export function isQueued(projectId: string, id: string): boolean {
   return state.notices.get(projectId)?.some((n) => n.id === id && !n.message) ?? false;

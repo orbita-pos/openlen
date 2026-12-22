@@ -266,6 +266,24 @@ it("one the server no longer offers stops asking", async () => {
   expect(w.team.runs()).toEqual([]);
 });
 
+it.each([
+  ["no network", () => { throw new TypeError("Failed to fetch"); }],
+  ["a server error", () => reply({}, 502)],
+  ["half an answer", () => new Response("{")],
+])("taking one with %s is tried again, and it starts once", async (_, answer) => {
+  const w = world();
+  w.offered = [OFFER];
+  w.answers.claim = () => { w.offered = []; return answer(); };
+  await w.team.read("p1");
+  w.team.body("p1");
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(w.invoked("start_team_run")).toEqual([]);
+  delete w.answers.claim;
+  await vi.advanceTimersByTimeAsync(4_000);
+  expect(w.sent("claim")).toEqual([{ deviceId: DEVICE }, { deviceId: DEVICE, again: true }]);
+  expect(w.invoked("start_team_run")).toHaveLength(1);
+});
+
 const CANCEL = { agent: "gemini", key: { threadId: "r1", runId: "r1", projectId: "team" } };
 
 it("with the team off on the server the agent stops, and nothing is left waiting", async () => {
