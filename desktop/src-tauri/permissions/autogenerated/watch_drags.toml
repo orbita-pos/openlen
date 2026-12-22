@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-watch-drags"
+description = "Enables the watch_drags command without any pre-configured scope."
+commands.allow = ["watch_drags"]
+
+[[permission]]
+identifier = "deny-watch-drags"
+description = "Denies the watch_drags command without any pre-configured scope."
+commands.deny = ["watch_drags"]

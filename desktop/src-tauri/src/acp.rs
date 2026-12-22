@@ -5,7 +5,7 @@ use std::{
     collections::HashMap,
     ffi::OsString,
     io::{self, BufRead, BufReader, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, ExitStatus, Stdio},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -20,11 +20,13 @@ pub type Code = &'static str;
 pub struct Launch {
     pub program: OsString,
     pub args: Vec<OsString>,
+    /// Where a conversation works when nobody chooses another folder.
     pub cwd: PathBuf,
     /// Runs before every process: nothing starts when the account isn't the one the person agreed to.
     pub check: Check,
 }
-pub type Check = Box<dyn Fn() -> Result<Ready, Code> + Send + Sync>;
+/// For the folder it will work in: a folder can bring its own settings, and with them another way of paying.
+pub type Check = Box<dyn Fn(&Path) -> Result<Ready, Code> + Send + Sync>;
 
 pub struct Ready {
     /// Whose account it is, so that nobody reads another's conversations. Never their address.

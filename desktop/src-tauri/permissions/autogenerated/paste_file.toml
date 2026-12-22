@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-paste-file"
+description = "Enables the paste_file command without any pre-configured scope."
+commands.allow = ["paste_file"]
+
+[[permission]]
+identifier = "deny-paste-file"
+description = "Denies the paste_file command without any pre-configured scope."
+commands.deny = ["paste_file"]

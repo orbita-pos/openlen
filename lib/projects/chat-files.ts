@@ -60,6 +60,15 @@ export interface AttachedFile {
   readonly kind?: AttachedKind | VideoKind | ModelKind;
 }
 
+/** A file of a local host (Len Desktop): it stays on the person's computer, and this address only names it. */
+export const LOCAL_FILE = "len-file:";
+export const isLocalFile = (file: Pick<AttachedFile, "url">): boolean => file.url.startsWith(LOCAL_FILE);
+
+/** What its chip says it is. */
+export function kindLabel(file: AttachedFile): string {
+  return (isLocalFile(file) ? (/\.([A-Za-z0-9]{1,8})$/.exec(file.name)?.[1] ?? "") : kindOf(file)).toUpperCase();
+}
+
 /** The kind of a file by its name's extension, or null if the chat doesn't take it. */
 export function kindFromName(name: string): AttachedKind | null {
   const ext = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase() ?? "";

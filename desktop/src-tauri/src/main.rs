@@ -3,7 +3,8 @@
 use len_desktop::{
     billing::Billing,
     claude::{self, Parts},
-    commands,
+    commands::{self, Drag, Drags},
+    files::Files,
     history::History,
     links,
     runs::Runs,
@@ -12,7 +13,7 @@ use len_desktop::{
 use std::{error::Error, sync::Arc, time::Duration};
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
-    AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, DragDropEvent, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 /// How long Claude has to stop when asked before its process is closed.
@@ -21,18 +22,18 @@ const GRACE: Duration = Duration::from_secs(8);
 /// In development, apart: those conversations belong to another folder of Claude's, and couldn't be gone on with here.
 fn runs(app: &AppHandle, billing: Arc<Billing>) -> Result<Runs, Box<dyn Error>> {
     let (data, paths) = (app.path().app_local_data_dir()?, app.path());
-    let (parts, kept) = if cfg!(debug_assertions) {
-        (Parts::of_the_repo(), "threads-dev")
+    let (parts, kept, pasted) = if cfg!(debug_assertions) {
+        (Parts::of_the_repo(), "threads-dev", "pasted-dev")
     } else {
         let parts = Parts::installed(paths.resource_dir()?, paths.document_dir()?);
-        (parts, "threads")
+        (parts, "threads", "pasted")
     };
     app.manage(commands::Folder(parts.cwd.clone()));
-    Ok(Runs::new(
-        claude::launch(parts, billing),
-        GRACE,
-        History::new(data.join(kept)),
-    ))
+    let history = History::new(data.join(kept));
+    let files = Files::new(data.join(pasted));
+    files.sweep(|thread| history.has(thread));
+    app.manage(files);
+    Ok(Runs::new(claude::launch(parts, billing), GRACE, history))
 }
 
 fn main() {
@@ -48,6 +49,7 @@ fn main() {
     }
     builder
         .manage(SignIn::default())
+        .manage(Drags::default())
         .invoke_handler(tauri::generate_handler![
             commands::start_run,
             commands::cancel_run,
@@ -65,7 +67,13 @@ fn main() {
             commands::accept_billing,
             commands::pays_apart,
             commands::open_folder,
-            commands::read_models
+            commands::read_models,
+            commands::pick_files,
+            commands::paste_file,
+            commands::watch_drags,
+            commands::read_folders,
+            commands::pick_folder,
+            commands::leave_folder
         ])
         .setup(|app| {
             let kept = app.path().app_local_data_dir()?.join("billing.json");
@@ -74,7 +82,7 @@ fn main() {
             app.manage(runs(app.handle(), billing)?);
             let dev = app.config().build.dev_url.clone();
             // The window shows this app and nothing else: a link in an answer opens in the person's browser.
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Len Desktop")
                 .inner_size(1000.0, 760.0)
                 .min_inner_size(420.0, 480.0)
@@ -93,6 +101,26 @@ fn main() {
                     }
                 })
                 .build()?;
+            let app = app.handle().clone();
+            window.on_window_event(move |event| {
+                let WindowEvent::DragDrop(event) = event else {
+                    return;
+                };
+                let drags = app.state::<Drags>();
+                match event {
+                    DragDropEvent::Enter { .. } => drags.tell(Drag::Over),
+                    DragDropEvent::Leave => drags.tell(Drag::Out),
+                    DragDropEvent::Drop { paths, .. } => {
+                        // Reading them would hold the window.
+                        let (app, paths) = (app.clone(), paths.clone());
+                        std::thread::spawn(move || {
+                            let files = app.state::<Files>().admit(paths);
+                            app.state::<Drags>().tell(Drag::Dropped { files });
+                        });
+                    }
+                    _ => {}
+                }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())

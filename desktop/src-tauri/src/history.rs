@@ -1,5 +1,5 @@
 //! The conversations kept on this computer: one file each, in the app's private folder. What the person wrote, what the
-//! agent answered and the names of its steps; never what those steps read, nor a permission.
+//! agent answered, the names of its steps and what they changed in files; never what those steps read, nor a permission.
 
 use crate::{acp::Code, openlen::Project};
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,42 @@ pub struct Step {
     pub state: String,
 }
 
+/// One place of a file that a step changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Edit {
+    pub path: String,
+    /// Where it starts now, when the agent says it.
+    pub line: Option<u64>,
+    /// Absent: the file is new.
+    pub old: Option<String>,
+    pub new: String,
+    /// Too long to keep: only that it changed.
+    #[serde(default)]
+    pub long: bool,
+}
+
+/// What one step of the agent changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Change {
+    pub id: String,
+    pub edits: Vec<Edit>,
+}
+
+/// A file that went with a message: what it was called, not what it held.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    pub name: String,
+    pub size: u64,
+}
+
+/// Where a conversation works. Claude finds it again by the first one, so that one never changes once it has begun.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Folders {
+    /// Absent: the app's own.
+    pub cwd: Option<PathBuf>,
+    pub more: Vec<PathBuf>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ending {
     pub reason: String,
@@ -31,8 +67,12 @@ pub struct Ending {
 pub struct Turn {
     pub id: String,
     pub text: String,
+    #[serde(default)]
+    pub files: Vec<Sent>,
     pub answer: String,
     pub tools: Vec<Step>,
+    #[serde(default)]
+    pub changes: Vec<Change>,
     pub started: u64,
     pub ended: Option<u64>,
     /// Absent: still going, or the app died with it.
@@ -51,6 +91,8 @@ struct Thread {
     /// The OpenLen project it is about.
     #[serde(default)]
     project: Option<Project>,
+    #[serde(default)]
+    folders: Folders,
     turns: Vec<Turn>,
 }
 
@@ -144,6 +186,7 @@ impl History {
         id: &str,
         session: Option<&str>,
         project: Option<&Project>,
+        folders: &Folders,
         turn: &Turn,
     ) -> io::Result<()> {
         let _turn = self.turn.lock().unwrap();
@@ -160,6 +203,7 @@ impl History {
                 session: None,
                 active: 0,
                 project: None,
+                folders: Folders::default(),
                 turns: Vec::new(),
             },
         };
@@ -167,12 +211,24 @@ impl History {
         if project.is_some() {
             thread.project = project.cloned();
         }
+        thread.folders.clone_from(folders);
         thread.active = now();
         match thread.turns.iter_mut().find(|t| t.id == turn.id) {
             Some(old) => old.clone_from(turn),
             None => thread.turns.push(turn.clone()),
         }
         self.store(&thread)
+    }
+
+    /// Where that conversation works, once it has begun.
+    pub fn folders(&self, id: &str) -> Option<Folders> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id))?;
+        self.load(&path).map(|t| t.folders)
+    }
+
+    pub fn has(&self, id: &str) -> bool {
+        is_name(id) && self.file(id).exists()
     }
 
     /// This account's conversations, the latest first.

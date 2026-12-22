@@ -3,14 +3,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DesktopApp } from "./App";
 import { createFakeRuntime } from "./fake";
+import { createFolders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
 import { loadText } from "./text";
 
 const OFFER: Offer = {
   models: [
-    { id: "opus", name: "Opus 9", efforts: ["low", "high"], more: false, credits: false },
-    { id: "haiku", name: "Haiku 9", efforts: ["low"], more: false, credits: true },
-    { id: "claude-opus-8", name: "Opus 8", efforts: [], more: true, credits: false },
+    { id: "opus", name: "Opus 9", efforts: ["low", "high"], more: false, auto: true, credits: false },
+    { id: "haiku", name: "Haiku 9", efforts: ["low"], more: false, auto: false, credits: true },
+    { id: "claude-opus-8", name: "Opus 8", efforts: [], more: true, auto: false, credits: false },
   ],
   model: "opus",
   effort: "high",
@@ -35,7 +36,7 @@ async function mount(models: Models) {
   const text = await loadText("en");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () => root!.render(<DesktopApp agent={{ runtime: createFakeRuntime(0), models }} text={text} />));
+  await act(async () => root!.render(<DesktopApp agent={{ runtime: createFakeRuntime(0), models, folders: createFolders("") }} text={text} />));
 }
 const opener = () => host.querySelector<HTMLElement>(".model-btn");
 const click = (el: Element) => act(async () => { (el as HTMLElement).click(); });

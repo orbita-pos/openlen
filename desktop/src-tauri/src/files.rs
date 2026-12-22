@@ -1,0 +1,185 @@
+//! What the person attaches to a message. The page only knows each file by a name given here, never by its path.
+
+use crate::{acp::Code, history::is_name};
+use base64::{prelude::BASE64_STANDARD, Engine};
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
+};
+
+/// What goes inside the message. Anything longer, Claude opens by itself from its place.
+const IMAGE: u64 = 3_500_000;
+const PDF: u64 = 10_000_000;
+const TEXT: u64 = 200_000;
+/// What is pasted has no place of its own, so a copy is kept.
+const PASTED: usize = 30_000_000;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attached {
+    pub name: String,
+    pub path: PathBuf,
+    pub size: u64,
+}
+
+/// A file, as the page shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shown {
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+    /// The picture itself, when it is one.
+    pub image: Option<String>,
+}
+
+pub struct Files {
+    pasted: PathBuf,
+    held: Mutex<HashMap<String, Attached>>,
+    next: AtomicU64,
+}
+
+impl Files {
+    /// `pasted` is where the copies go, one folder for each conversation.
+    pub fn new(pasted: PathBuf) -> Files {
+        Files {
+            pasted,
+            held: Mutex::default(),
+            next: AtomicU64::new(1),
+        }
+    }
+
+    /// The person chose them. Folders and what can't be read are left out.
+    pub fn admit(&self, paths: Vec<PathBuf>) -> Vec<Shown> {
+        paths.into_iter().filter_map(|p| self.hold(p)).collect()
+    }
+
+    fn hold(&self, path: PathBuf) -> Option<Shown> {
+        let about = fs::metadata(&path).ok().filter(fs::Metadata::is_file)?;
+        let name = path.file_name()?.to_string_lossy().into_owned();
+        let (id, size) = (self.next.fetch_add(1, Ordering::Relaxed), about.len());
+        let bytes = (size <= IMAGE).then(|| fs::read(&path).ok()).flatten();
+        let image = bytes.and_then(|bytes| {
+            let mime = mime(&bytes).filter(|m| m.starts_with("image/"))?;
+            Some(format!(
+                "data:{mime};base64,{}",
+                BASE64_STANDARD.encode(bytes)
+            ))
+        });
+        let id = id.to_string();
+        let held = Attached {
+            name: name.clone(),
+            path,
+            size,
+        };
+        self.held.lock().unwrap().insert(id.clone(), held);
+        Some(Shown {
+            id,
+            name,
+            size,
+            image,
+        })
+    }
+
+    pub fn paste(&self, thread: &str, name: &str, base64: &str) -> Result<Shown, Code> {
+        if !is_name(thread) || base64.len() / 4 * 3 > PASTED {
+            return Err("notAttached");
+        }
+        let bytes = BASE64_STANDARD.decode(base64).map_err(|_| "notAttached")?;
+        let folder = self.pasted.join(thread);
+        let path = (0..)
+            .map(|n| folder.join(plain(name, n)))
+            .find(|p| !p.exists())
+            .expect("endless");
+        fs::create_dir_all(&folder)
+            .and_then(|()| fs::write(&path, bytes))
+            .map_err(|_| "notAttached")?;
+        self.hold(path).ok_or("notAttached")
+    }
+
+    pub fn find(&self, ids: &[String]) -> Result<Vec<Attached>, Code> {
+        let held = self.held.lock().unwrap();
+        ids.iter()
+            .map(|id| held.get(id).cloned().ok_or("fileGone"))
+            .collect()
+    }
+
+    /// The copies of a conversation that is no longer kept.
+    pub fn forget(&self, thread: &str) {
+        if is_name(thread) {
+            let _ = fs::remove_dir_all(self.pasted.join(thread));
+        }
+    }
+
+    /// And those of the ones that never were.
+    pub fn sweep(&self, kept: impl Fn(&str) -> bool) {
+        for folder in fs::read_dir(&self.pasted).into_iter().flatten().flatten() {
+            if let Some(thread) = folder.file_name().to_str().filter(|t| !kept(t)) {
+                self.forget(thread);
+            }
+        }
+    }
+}
+
+/// A name for a copy: nothing that Windows reads as a place or a device.
+fn plain(name: &str, n: u32) -> String {
+    let good = |c: char| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ');
+    let clean: String = name
+        .chars()
+        .map(|c| if good(c) { c } else { '_' })
+        .collect();
+    let start = clean.chars().count().saturating_sub(80);
+    let short: String = clean.chars().skip(start).collect();
+    let short = short.trim_matches(['.', ' ']);
+    format!("{}-{short}", n + 1)
+}
+
+fn mime(bytes: &[u8]) -> Option<&'static str> {
+    let is = |start: &[u8]| bytes.starts_with(start);
+    if is(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if is(b"\xff\xd8\xff") {
+        Some("image/jpeg")
+    } else if is(b"GIF8") {
+        Some("image/gif")
+    } else if is(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        Some("image/webp")
+    } else if is(b"%PDF-") {
+        Some("application/pdf")
+    } else if !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok() {
+        Some("text/plain")
+    } else {
+        None
+    }
+}
+
+/// The file in the message: what it holds when Claude can read it there, and where it is.
+pub fn block(file: &Attached) -> io::Result<Value> {
+    let uri = uri(&file.path);
+    let size = fs::metadata(&file.path)?.len();
+    if size <= PDF {
+        let bytes = fs::read(&file.path)?;
+        let mime = mime(&bytes).filter(|m| match *m {
+            "application/pdf" => true,
+            "text/plain" => size <= TEXT,
+            _ => size <= IMAGE,
+        });
+        if let Some(mime) = mime {
+            let blob = BASE64_STANDARD.encode(bytes);
+            return Ok(
+                json!({"type": "resource", "resource": {"uri": uri, "mimeType": mime, "blob": blob}}),
+            );
+        }
+    }
+    Ok(json!({"type": "resource_link", "uri": uri, "name": file.name}))
+}
+
+/// As it is written, spaces included: the agent opens it by what it reads here.
+fn uri(path: &Path) -> String {
+    format!("file:///{}", path.to_string_lossy().replace('\\', "/"))
+}

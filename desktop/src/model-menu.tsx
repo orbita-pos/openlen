@@ -81,12 +81,12 @@ export function ModelMenu({ models, chat, words }: { readonly models: Models; re
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${words.model}: ${said ? `${name}, ${said}` : name}`}
-        className="model-btn"
+        className="below-btn model-btn"
         onClick={() => (open ? close() : setOpen(true))}
       >
         <span className="truncate">{name}</span>
         {said && <span className="model-effort">{said}</span>}
-        <ChevronDown size={14} className="shrink-0" />
+        <ChevronDown size={13} className="shrink-0" />
       </button>
       {open && (
         <div role="menu" aria-label={words.model} className="nc-pop model-pop">
@@ -105,7 +105,7 @@ export function ModelMenu({ models, chat, words }: { readonly models: Models; re
 }
 
 /** Opened from the keyboard, the arrows go on inside. */
-function focusIn(menu: HTMLElement | null) {
+export function focusIn(menu: HTMLElement | null) {
   if (!menu || !menu.parentElement?.contains(document.activeElement)) return;
   (menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu.querySelector<HTMLElement>("button"))?.focus();
 }

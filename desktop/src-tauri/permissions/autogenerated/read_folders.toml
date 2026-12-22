@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-folders"
+description = "Enables the read_folders command without any pre-configured scope."
+commands.allow = ["read_folders"]
+
+[[permission]]
+identifier = "deny-read-folders"
+description = "Denies the read_folders command without any pre-configured scope."
+commands.deny = ["read_folders"]

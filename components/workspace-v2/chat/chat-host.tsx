@@ -6,7 +6,7 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 
 import type { ReplaceAssetModal } from "../replace-asset-modal";
-import type { LocalHistory, LocalRuntime } from "./runtime/types";
+import type { LocalFiles, LocalHistory, LocalRuntime } from "./runtime/types";
 import type { AgentChat } from "./use-agent-chat";
 import type { ChatSessionsListProps } from "./chat-sessions-list";
 
@@ -40,6 +40,13 @@ export interface LocalBarProps {
   readonly onDelete?: () => Promise<"ok" | "busy" | "error">;
 }
 
+/** What the «+» of a local host's box opens. */
+export interface LocalPlusProps {
+  readonly chat: string | null;
+  readonly onFiles: () => void;
+  readonly onClose: () => void;
+}
+
 export type ChatHost =
   | { readonly kind: "web"; readonly person: string | null | undefined; readonly parts: WebParts }
   | {
@@ -54,8 +61,11 @@ export type ChatHost =
       readonly Bar?: ComponentType<LocalBarProps>;
       /** Instead of the «Chats» column's own content. */
       readonly Sidebar?: ComponentType<ChatSessionsListProps>;
-      /** In the box to write in, before its button: how this conversation is answered. */
-      readonly Tools?: ComponentType<{ readonly chat: string | null }>;
+      /** What can be attached; without it, nothing. */
+      readonly files?: LocalFiles;
+      readonly Plus?: ComponentType<LocalPlusProps>;
+      /** Under the box to write in: how this conversation is answered. */
+      readonly Below?: ComponentType<{ readonly chat: string | null }>;
       readonly agent: {
         readonly name: string;
         readonly face: ReactNode;

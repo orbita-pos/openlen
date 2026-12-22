@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-leave-folder"
+description = "Enables the leave_folder command without any pre-configured scope."
+commands.allow = ["leave_folder"]
+
+[[permission]]
+identifier = "deny-leave-folder"
+description = "Denies the leave_folder command without any pre-configured scope."
+commands.deny = ["leave_folder"]

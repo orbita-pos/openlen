@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Copy, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, X } from "lucide-react";
+import { ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
@@ -12,19 +12,22 @@ export interface NativeWindow {
   toggleMaximize(): Promise<void>;
   isMaximized(): Promise<boolean>;
   close(): Promise<void>;
-  /** The folder the agent works in. */
-  openFolder(): Promise<void>;
+  /** The folder that conversation works in. */
+  openFolder(chat: string | null): Promise<void>;
 }
 
 export type Words = DesktopText["own"]["window"];
 
 /** The window's own bar. `slot` receives the part that speaks of the open conversation. */
-export function TitleBar({ slot, words, locale, native, project }: {
+export function TitleBar({ slot, words, locale, native, chat, project, changes }: {
   readonly slot: (el: HTMLElement | null) => void;
   readonly words: Words;
   readonly locale: string;
   readonly native?: NativeWindow;
+  /** The one on screen. */
+  readonly chat: () => string | null;
   readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
+  readonly changes: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
 }) {
   return (
     <header className="title-bar relative z-40 flex h-11 shrink-0 items-center border-b bd pl-2.5" data-tauri-drag-region="">
@@ -35,8 +38,14 @@ export function TitleBar({ slot, words, locale, native, project }: {
             <Globe size={17} />
           </button>
         )}
+        {changes && (
+          <button type="button" className="bar-btn bar-btn-wide" aria-pressed={changes.shown} aria-label={`${words.changes} (${changes.count})`} title={words.changes} onClick={changes.onToggle}>
+            <FileDiff size={17} />
+            {changes.count > 0 && <span className="text-[12.5px]">{changes.count}</span>}
+          </button>
+        )}
         {native && (
-          <button type="button" className="bar-btn" aria-label={words.folder} title={words.folder} onClick={() => void native.openFolder()}>
+          <button type="button" className="bar-btn" aria-label={words.folder} title={words.folder} onClick={() => void native.openFolder(chat())}>
             <Folder size={17} />
           </button>
         )}

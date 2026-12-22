@@ -20,9 +20,9 @@ fn offers_what_claude_code_lists() {
         offer,
         json!({
             "models": [
-                {"id": "opus", "name": "Opus 9", "efforts": ["low", "high"], "more": false, "credits": false},
-                {"id": "fable", "name": "Fable 9", "efforts": ["low"], "more": false, "credits": true},
-                {"id": "claude-haiku-8", "name": "Haiku 8", "efforts": [], "more": true, "credits": false},
+                {"id": "opus", "name": "Opus 9", "efforts": ["low", "high"], "more": false, "auto": true, "credits": false},
+                {"id": "fable", "name": "Fable 9", "efforts": ["low"], "more": false, "auto": false, "credits": true},
+                {"id": "claude-haiku-8", "name": "Haiku 8", "efforts": [], "more": true, "auto": false, "credits": false},
             ],
             "model": "opus",
             "effort": "high",

@@ -3,8 +3,9 @@
 
 use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
-    history::{is_name, now, Ending, History, Step, Turn},
-    models::Pick,
+    files::{self, Attached},
+    history::{is_name, now, Change, Edit, Ending, Folders, History, Sent, Step, Turn},
+    models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
 };
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     io,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc, Arc, Mutex, OnceLock, Weak,
@@ -24,6 +26,8 @@ const START: Duration = Duration::from_secs(60);
 const CLOSE: Duration = Duration::from_millis(1500);
 /// While it writes, how often what it has said is put on disk.
 const SAVE: Duration = Duration::from_secs(1);
+/// The longest change of a file that is kept whole.
+const LONG: usize = 200_000;
 const AUTH_REQUIRED: i64 = -32000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +68,12 @@ pub enum Event {
     Project {
         draft: Draft,
     },
+    /// What a step that ended well changed in files. Said again, it takes the place of the one before.
+    Change(Change),
+    /// The agent changed how much it asks, as when a plan is accepted.
+    Mode {
+        mode: &'static str,
+    },
     /// The permission no longer waits for anybody.
     Settled {
         id: String,
@@ -81,6 +91,14 @@ pub struct Update {
     pub key: Key,
     pub seq: u64,
     pub event: Event,
+}
+
+/// What the person sends, and how they want it answered.
+#[derive(Debug, Clone, Default)]
+pub struct Message {
+    pub text: String,
+    pub pick: Pick,
+    pub files: Vec<Attached>,
 }
 
 struct Asked {
@@ -102,6 +120,8 @@ struct State {
     asked: HashMap<String, Asked>,
     asks: u64,
     tools: HashMap<String, (String, &'static str)>,
+    /// What each step changes, and whether it has already done it.
+    changing: HashMap<String, (Vec<Edit>, bool)>,
     spoke: bool,
     gap: bool,
     message: Option<String>,
@@ -113,6 +133,7 @@ struct State {
 /// Where a turn is written down: known once the account is.
 struct Place {
     account: String,
+    folders: Folders,
     session: Mutex<Option<String>>,
 }
 
@@ -165,7 +186,18 @@ impl Run {
                 });
                 true
             }
-            Event::Permission { .. } | Event::Project { .. } | Event::Settled { .. } => false,
+            Event::Change(change) => {
+                let kept = &mut state.kept.changes;
+                match kept.iter_mut().find(|c| c.id == change.id) {
+                    Some(old) => old.clone_from(change),
+                    None => kept.push(change.clone()),
+                }
+                false
+            }
+            Event::Permission { .. }
+            | Event::Project { .. }
+            | Event::Mode { .. }
+            | Event::Settled { .. } => false,
         };
         // Before the page hears of it: one that asks again right after the end finds the whole turn.
         state.dirty = true;
@@ -192,6 +224,7 @@ impl Run {
             &self.key.thread_id,
             session.as_deref(),
             self.openlen.lock().unwrap().project(),
+            &place.folders,
             &state.kept,
         );
         if let Err(e) = written {
@@ -201,9 +234,10 @@ impl Run {
     }
 
     /// From here on the turn is written down.
-    fn keep(&self, account: &str, session: Option<String>) {
+    fn keep(&self, account: &str, folders: &Folders, session: Option<String>) {
         let place = self.place.get_or_init(|| Place {
             account: account.to_owned(),
+            folders: folders.clone(),
             session: Mutex::default(),
         });
         *place.session.lock().unwrap() = session;
@@ -267,7 +301,44 @@ impl Run {
         }
     }
 
+    /// The files a step changes, once it has changed them. Whoever's step it is: a subagent's too.
+    fn changed(&self, update: &Value) {
+        let Some(id) = update["toolCallId"].as_str() else {
+            return;
+        };
+        let mut state = self.state.lock().unwrap();
+        if state.over {
+            return;
+        }
+        let (edits, done) = state.changing.entry(id.to_owned()).or_default();
+        let before = (edits.clone(), *done);
+        // What it was going to change arrives first; what it did change replaces it, before or after its end.
+        let now = edits_of(update);
+        if !now.is_empty() {
+            *edits = now;
+        }
+        match update["status"].as_str() {
+            Some("completed") => *done = true,
+            Some("failed") => *done = false,
+            _ => {}
+        }
+        if !*done || edits.is_empty() || before == (edits.clone(), true) {
+            return;
+        }
+        let change = Change {
+            id: id.to_owned(),
+            edits: edits.clone(),
+        };
+        self.emit(&mut state, Event::Change(change));
+    }
+
     fn update(&self, update: &Value) {
+        if matches!(
+            update["sessionUpdate"].as_str(),
+            Some("tool_call" | "tool_call_update")
+        ) {
+            self.changed(update);
+        }
         // A subagent's words and steps are its own, not the answer's.
         if update["_meta"]["claudeCode"]["parentToolUseId"].is_string() {
             return;
@@ -399,6 +470,35 @@ impl Run {
     }
 }
 
+fn sent(file: &Attached) -> Sent {
+    Sent {
+        name: file.name.clone(),
+        size: file.size,
+    }
+}
+
+fn edits_of(update: &Value) -> Vec<Edit> {
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let places = list(&update["locations"]);
+    let diffs = list(&update["content"]);
+    let diffs = diffs.iter().filter(|c| c["type"] == "diff").enumerate();
+    diffs
+        .filter_map(|(i, diff)| {
+            let path = diff["path"].as_str()?;
+            let (old, new) = (diff["oldText"].as_str(), diff["newText"].as_str()?);
+            let long = old.map_or(0, str::len) + new.len() > LONG;
+            let place = places.get(i).filter(|p| p["path"] == path);
+            Some(Edit {
+                path: path.to_owned(),
+                line: place.and_then(|p| p["line"].as_u64()),
+                old: old.map(|t| if long { String::new() } else { t.to_owned() }),
+                new: if long { String::new() } else { new.to_owned() },
+                long,
+            })
+        })
+        .collect()
+}
+
 fn outcome(request: &Value, option: Option<&str>) -> Value {
     let outcome = match option {
         Some(id) => json!({"outcome": "selected", "optionId": id}),
@@ -434,9 +534,13 @@ struct Live {
     session: String,
     account: String,
     way: Option<String>,
+    folders: Folders,
     /// What it was last told to answer with.
     choice: Pick,
+    /// How much it asks, as the agent last said.
+    mode: Mode,
 }
+type Mode = Arc<Mutex<String>>;
 
 impl Thread {
     fn is_working(&self) -> bool {
@@ -464,9 +568,22 @@ struct Shared {
     history: Arc<History>,
     account: Mutex<Option<String>>,
     threads: Mutex<HashMap<String, Arc<Thread>>>,
+    /// The folders chosen for conversations that haven't been written to since.
+    chosen: Mutex<HashMap<String, Folders>>,
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
     closing: AtomicBool,
+}
+
+/// Where a conversation works, as the window shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Where {
+    pub folder: PathBuf,
+    /// It is the app's own: nobody has chosen another.
+    pub own: bool,
+    pub more: Vec<PathBuf>,
+    /// It no longer moves: only more folders can be added.
+    pub begun: bool,
 }
 
 #[derive(Clone)]
@@ -481,6 +598,7 @@ impl Runs {
             history: Arc::new(history),
             account: Mutex::default(),
             threads: Mutex::default(),
+            chosen: Mutex::default(),
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
@@ -491,8 +609,7 @@ impl Runs {
         &self,
         window: &str,
         key: Key,
-        text: String,
-        choice: Pick,
+        message: Message,
         sink: impl Fn(Update) + Send + Sync + 'static,
     ) -> Result<(), Code> {
         if self.0.closing.load(Ordering::SeqCst) {
@@ -515,7 +632,8 @@ impl Runs {
             state: Mutex::new(State {
                 kept: Turn {
                     id: key.run_id.clone(),
-                    text: text.clone(),
+                    text: message.text.clone(),
+                    files: message.files.iter().map(sent).collect(),
                     started: now(),
                     ..Turn::default()
                 },
@@ -534,9 +652,9 @@ impl Runs {
             }
             *current = Some(run.clone());
         }
-        self.0.link.heard(&text);
+        self.0.link.heard(&message.text);
         let shared = self.0.clone();
-        std::thread::spawn(move || shared.turn(&thread, &run, &text, choice));
+        std::thread::spawn(move || shared.turn(&thread, &run, message));
         Ok(())
     }
 
@@ -556,6 +674,42 @@ impl Runs {
         &self.0.history
     }
 
+    /// Where that conversation works.
+    pub fn folders(&self, id: &str) -> Where {
+        let folders = self.0.folders(id);
+        let own = folders.cwd.is_none();
+        Where {
+            folder: folders.cwd.unwrap_or_else(|| self.0.launch.cwd.clone()),
+            own,
+            more: folders.more,
+            begun: self.0.history.has(id),
+        }
+    }
+
+    /// The first one of a new conversation is where it works; any other, one more that it can use.
+    pub fn add_folder(&self, id: &str, folder: PathBuf) {
+        let begun = self.0.history.has(id);
+        let mut folders = self.0.folders(id);
+        if folders.cwd.is_none() && !begun {
+            folders.cwd = Some(folder);
+        } else if folders.cwd.as_ref() != Some(&folder) && !folders.more.contains(&folder) {
+            folders.more.push(folder);
+        }
+        let mut chosen = self.0.chosen.lock().unwrap();
+        chosen.insert(id.to_owned(), folders);
+    }
+
+    pub fn remove_folder(&self, id: &str, folder: &Path) {
+        let begun = self.0.history.has(id);
+        let mut folders = self.0.folders(id);
+        folders.more.retain(|f| f != folder);
+        if !begun && folders.cwd.as_deref() == Some(folder) {
+            folders.cwd = (!folders.more.is_empty()).then(|| folders.more.remove(0));
+        }
+        let mut chosen = self.0.chosen.lock().unwrap();
+        chosen.insert(id.to_owned(), folders);
+    }
+
     /// The person's sign-in to OpenLen.
     pub fn link(&self) -> &Link {
         &self.0.link
@@ -563,7 +717,7 @@ impl Runs {
 
     /// Who the agent would answer as right now.
     pub fn account(&self) -> Result<String, Code> {
-        self.0.check().map(|ready| ready.account)
+        self.0.check(&self.0.launch.cwd).map(|ready| ready.account)
     }
 
     /// The same, as it was last seen: enough to open what was just listed, without asking again.
@@ -584,6 +738,7 @@ impl Runs {
             return Err("busy");
         }
         self.0.history.delete(account, id)?;
+        self.0.chosen.lock().unwrap().remove(id);
         if let Some(thread) = threads.remove(id) {
             thread.close();
         }
@@ -648,24 +803,42 @@ impl Runs {
 }
 
 impl Shared {
-    fn check(&self) -> Result<Ready, Code> {
-        let ready = (self.launch.check)();
+    fn folders(&self, id: &str) -> Folders {
+        let kept = self.history.folders(id);
+        let chosen = self.chosen.lock().unwrap().get(id).cloned();
+        match (chosen, kept) {
+            (Some(chosen), Some(kept)) => Folders {
+                cwd: kept.cwd,
+                more: chosen.more,
+            },
+            (chosen, kept) => chosen.or(kept).unwrap_or_default(),
+        }
+    }
+
+    fn check(&self, folder: &Path) -> Result<Ready, Code> {
+        let ready = (self.launch.check)(folder);
         *self.account.lock().unwrap() = ready.as_ref().ok().map(|r| r.account.clone());
         ready
     }
 
-    fn turn(&self, thread: &Thread, run: &Arc<Run>, text: &str, choice: Pick) {
+    fn turn(&self, thread: &Thread, run: &Arc<Run>, message: Message) {
         let mut live = thread.live.lock().unwrap();
         if run.is_over() {
             return;
         }
         let id = &run.key.thread_id;
         // Before each message: Claude Code takes a new account or new settings with the chat open.
-        let ready = match self.check() {
+        let folders = self.folders(id);
+        let folder = folders.cwd.as_ref().unwrap_or(&self.launch.cwd);
+        if folders.cwd.is_some() && !folder.is_dir() {
+            return run.end("failed", Some("folderGone"), None);
+        }
+        let ready = match self.check(folder) {
             Ok(ready) => ready,
             Err(code) => return run.end("failed", Some(code), None),
         };
-        let same = |l: &Live| l.account == ready.account && l.way == ready.way;
+        let same =
+            |l: &Live| l.account == ready.account && l.way == ready.way && l.folders == folders;
         if live.as_ref().is_none_or(|l| l.conn.is_closed() || !same(l)) {
             if let Some(old) = live.take() {
                 old.conn.close(CLOSE);
@@ -677,8 +850,8 @@ impl Shared {
             if let Some(project) = self.history.project(&ready.account, id) {
                 run.openlen.lock().unwrap().restore(project);
             }
-            run.keep(&ready.account, resume.clone());
-            match self.open(&ready, resume) {
+            run.keep(&ready.account, &folders, resume.clone());
+            match self.open(&ready, &folders, resume) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -690,8 +863,15 @@ impl Shared {
             }
         }
         let agent = live.as_mut().expect("opened");
-        run.keep(&agent.account, Some(agent.session.clone()));
-        if let Err((code, detail)) = agent.choose(choice) {
+        run.keep(&agent.account, &folders, Some(agent.session.clone()));
+        let mut prompt = vec![json!({"type": "text", "text": message.text})];
+        for file in &message.files {
+            match files::block(file) {
+                Ok(block) => prompt.push(block),
+                Err(_) => return run.end("failed", Some("fileGone"), None),
+            }
+        }
+        if let Err((code, detail)) = agent.choose(message.pick) {
             return run.end("failed", Some(code), detail);
         }
         {
@@ -707,7 +887,7 @@ impl Shared {
         let (slot, mine) = (agent.turn.clone(), run.clone());
         agent.conn.request(
             "session/prompt",
-            json!({"sessionId": agent.session, "prompt": [{"type": "text", "text": text}]}),
+            json!({"sessionId": agent.session, "prompt": prompt}),
             Box::new(move |result| {
                 // On the reader's thread, before it reads what came after.
                 slot.lock().unwrap().take();
@@ -744,19 +924,36 @@ impl Shared {
         }
     }
 
-    fn open(&self, ready: &Ready, resume: Option<String>) -> Result<Live, (Code, Option<String>)> {
+    fn open(
+        &self,
+        ready: &Ready,
+        folders: &Folders,
+        resume: Option<String>,
+    ) -> Result<Live, (Code, Option<String>)> {
         let launch = &self.launch;
         let turn: Slot = Arc::default();
         let session: Arc<OnceLock<String>> = Arc::default();
         let (slot, ours, link) = (turn.clone(), session.clone(), self.link.clone());
+        let mode: Mode = Arc::default();
+        let asks = mode.clone();
         let conn = Conn::open(launch, &ready.env, move |conn, message| {
             let run = slot.lock().unwrap().clone();
             let params = &message["params"];
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
             match (message["method"].as_str(), message.get("id")) {
-                (Some("session/update"), None) => {
-                    if let Some(run) = run.filter(|_| mine) {
-                        run.update(&params["update"]);
+                (Some("session/update"), None) if mine => {
+                    let update = &params["update"];
+                    let now = update["currentModeId"].as_str();
+                    if let Some(now) = now {
+                        now.clone_into(&mut asks.lock().unwrap());
+                    }
+                    if let Some(run) = run {
+                        run.update(update);
+                        let mut state = run.state.lock().unwrap();
+                        if now.is_some() && !state.over {
+                            let mode = models::mode(now);
+                            run.emit(&mut state, Event::Mode { mode });
+                        }
                     }
                 }
                 (Some("elicitation/create"), Some(id)) => {
@@ -812,34 +1009,36 @@ impl Shared {
         if hello["protocolVersion"] != 1 {
             return Err(("startFailed", None));
         }
-        let cwd = launch.cwd.to_string_lossy();
         // Given here, OpenLen is there in any folder and nobody's own configuration is touched.
-        let servers = json!([openlen::server()]);
+        let mut place = json!({
+            "cwd": folders.cwd.as_ref().unwrap_or(&launch.cwd).to_string_lossy(),
+            "mcpServers": [openlen::server()],
+        });
+        // One that is gone would keep the conversation from opening.
+        let more: Vec<_> = folders.more.iter().filter(|f| f.is_dir()).collect();
+        if !more.is_empty() {
+            place["additionalDirectories"] = json!(more);
+        }
         let id = match resume {
             Some(id) => {
-                call(
-                    "session/resume",
-                    json!({"sessionId": id, "cwd": cwd, "mcpServers": servers}),
-                    "resumeFailed",
-                )?;
+                place["sessionId"] = json!(id);
+                call("session/resume", place, "resumeFailed")?;
                 id
             }
-            None => call(
-                "session/new",
-                json!({"cwd": cwd, "mcpServers": servers}),
-                "startFailed",
-            )?["sessionId"]
+            None => call("session/new", place, "startFailed")?["sessionId"]
                 .as_str()
                 .ok_or(("startFailed", None))?
                 .to_owned(),
         };
-        // Whatever mode the person's settings start in, here the agent asks for what their own rules don't already allow:
-        // this window has no undo and shows no diff yet.
+        // Whatever mode the person's settings start in, here the agent asks for what their own rules don't already allow,
+        // unless they choose otherwise in this window.
+        let asking = models::mode(None);
         call(
             "session/set_mode",
-            json!({"sessionId": id, "modeId": "default"}),
+            json!({"sessionId": id, "modeId": asking}),
             "startFailed",
         )?;
+        asking.clone_into(&mut mode.lock().unwrap());
         let _ = session.set(id.clone());
         Ok(Live {
             conn,
@@ -847,7 +1046,9 @@ impl Shared {
             session: id,
             account: ready.account.clone(),
             way: ready.way.clone(),
+            folders: folders.clone(),
             choice: Pick::default(),
+            mode,
         })
     }
 
@@ -888,18 +1089,28 @@ impl Shared {
 impl Live {
     /// Only this session's: the person's own settings of Claude Code stay as they are.
     fn choose(&mut self, choice: Pick) -> Result<(), (Code, Option<String>)> {
-        if choice == self.choice {
-            return Ok(());
-        }
-        for (id, value) in [("model", &choice.model), ("effort", &choice.effort)] {
-            let Some(value) = value else { continue };
-            let asked = json!({"sessionId": self.session, "configId": id, "value": value});
-            let set = self.conn.call("session/set_config_option", asked, START);
+        let set = |method, params| {
+            let set = self.conn.call(method, params, START);
             set.map_err(|fail| match explain(fail, "choiceRefused") {
                 // The agent's own words here are about its protocol.
                 ("choiceRefused", _) => ("choiceRefused", None),
                 other => other,
-            })?;
+            })
+        };
+        let session = &self.session;
+        if choice != self.choice {
+            for (id, value) in [("model", &choice.model), ("effort", &choice.effort)] {
+                let Some(value) = value else { continue };
+                let asked = json!({"sessionId": session, "configId": id, "value": value});
+                set("session/set_config_option", asked)?;
+            }
+        }
+        // Against what the agent says, not what was last asked: it changes it by itself too.
+        let mode = models::mode(choice.mode.as_deref());
+        if *self.mode.lock().unwrap() != mode {
+            let asked = json!({"sessionId": session, "modeId": mode});
+            set("session/set_mode", asked)?;
+            mode.clone_into(&mut self.mode.lock().unwrap());
         }
         self.choice = choice;
         Ok(())

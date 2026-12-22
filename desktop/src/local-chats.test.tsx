@@ -79,7 +79,7 @@ it("opens with the latest chat, and goes on in it", async () => {
   expect(turns()[0]).toContain("two");
   await send("third");
   await m.finish("third");
-  expect(m.start).toHaveBeenCalledWith(expect.objectContaining({ threadId: "new" }), "third");
+  expect(m.start).toHaveBeenCalledWith(expect.objectContaining({ threadId: "new" }), "third", []);
   // What was kept, once, and the new turn after it.
   expect(turns()).toHaveLength(2);
 });

@@ -1527,7 +1527,7 @@ export function useAgentChat({
         const showTools = () => updateTurn(turnId, { actions: [...tools.values()] });
         let asked: readonly PermissionAsked[] = [];
         try {
-          const current = singleStop(runtime.start(key, prompt));
+          const current = singleStop(runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url)));
           run = current;
           localRun.current = current;
           const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {

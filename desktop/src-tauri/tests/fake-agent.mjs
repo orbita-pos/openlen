@@ -54,14 +54,33 @@ turns.write = () => { openlen("edit_file", "w", { rawInput: edit }); send({ id: 
 turns.servers = () => { say(JSON.stringify({ servers, client })); end(); };
 turns.signin = () => { send({ id: 77, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server openlen", url: "https://openlen.com/api/oauth/authorize?x=1", elicitationId: "mcp-oauth-1" } }); send({ id: 78, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server other", url: "https://evil.example/", elicitationId: "mcp-oauth-2" } }); };
 const chosen = [];
+let place, words;
+turns.place = () => { say(JSON.stringify(place)); end(); };
+turns.prompt = () => { say(JSON.stringify(words)); end(); };
 turns.chosen = () => { say(JSON.stringify(chosen)); end(); };
+turns["leave the plan"] = () => { mode = "acceptEdits"; update({ sessionUpdate: "current_mode_update", currentModeId: mode }); end(); };
+turns.edit = () => {
+  const step = (toolCallId, status, diffs, more) => update({ sessionUpdate: "tool_call_update", toolCallId, title: "Edit", status, ...(diffs ? { content: diffs.map(([path, oldText, newText]) => ({ type: "diff", path, oldText, newText })) } : {}), ...more });
+  step("e1", "pending", [["C:/w/a.txt", "a", "b"]]);
+  step("e1", "completed");
+  step("e1", undefined, [["C:/w/a.txt", "x\na", "x\nb"]], { locations: [{ path: "C:/w/a.txt", line: 3 }] });
+  step("e2", "pending", [["C:/w/a.txt", "a", "b"]]);
+  step("e2", "failed");
+  step("e3", "completed", [["C:/w/new.txt", null, "hi"]], { _meta: { claudeCode: { parentToolUseId: "e1" } } });
+  step("e4", "completed", [["C:/w/big.txt", "o".repeat(200_000), "n"]]);
+  end();
+};
 turns["about openlen"] = () => end();
 let servers, client, turn = "";
 
 createInterface({ input: process.stdin }).on("line", (line) => {
   const m = JSON.parse(line);
   if (m.method) seen.push(m.method);
-  if (m.params?.mcpServers) servers = m.params.mcpServers;
+  if (m.params?.mcpServers) {
+    servers = m.params.mcpServers;
+    const { cwd, additionalDirectories } = m.params;
+    place = { cwd, additionalDirectories };
+  }
   if (m.method === "initialize") client = m.params.clientCapabilities;
   if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } });
   if (m.method === "session/new") {
@@ -76,7 +95,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return send({ id: m.id, result: { configOptions: [] } });
   }
   if (m.method === "session/set_mode") { mode = m.params.modeId; return send({ id: m.id, result: {} }); }
-  if (m.method === "session/prompt") { if (gone) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } }); prompt = m.id; turn = m.params.prompt[0].text; return turns[turn](); }
+  if (m.method === "session/prompt") { if (gone) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } }); prompt = m.id; words = m.params.prompt; turn = m.params.prompt[0].text; return turns[turn](); }
   if (m.method === "session/cancel") {
     if (turn === "deaf" || prompt === null) return;
     end("cancelled");

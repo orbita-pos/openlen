@@ -38,8 +38,26 @@ export interface LocalHistory {
   onOpen?(id: string): void;
 }
 
+/** A file the person attached, still on their computer. */
+export interface LocalFile {
+  /** What the host knows it by; a picture's is also what paints it. */
+  readonly url: string;
+  readonly name: string;
+  readonly size: number;
+  readonly image: boolean;
+}
+
+export interface LocalFiles {
+  /** The system's own window to choose them. */
+  pick(): Promise<readonly LocalFile[]>;
+  paste(chat: string, file: File): Promise<LocalFile>;
+  /** Hears what is dragged over the window, and what is dropped. */
+  onDrag(listener: (drag: "over" | "out" | readonly LocalFile[]) => void): () => void;
+}
+
 /** Optional desktop port. The web host never imports the native implementation. */
 export interface LocalRuntime {
   kind: "claude";
-  start(key: Key, text: string): Run;
+  /** `files` are the addresses of the `LocalFile`s that go with it. */
+  start(key: Key, text: string, files?: readonly string[]): Run;
 }

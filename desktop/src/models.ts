@@ -8,6 +8,8 @@ export interface Offer {
     readonly efforts: readonly string[];
     /** Behind the ones of now. */
     readonly more: boolean;
+    /** It can decide by itself what is safe without asking. */
+    readonly auto: boolean;
     /** This account can't use it without usage credits. */
     readonly credits: boolean;
   }[];
@@ -16,7 +18,9 @@ export interface Offer {
   readonly effort: string | null;
 }
 /** What is absent, their Claude Code decides. */
-export interface Pick { readonly model?: string; readonly effort?: string }
+export interface Pick { readonly model?: string; readonly effort?: string; readonly mode?: Mode }
+/** How much it asks before acting: `models.rs`'s MODES. */
+export type Mode = "default" | "acceptEdits" | "plan" | "auto";
 
 const OFFER = "len:offer";
 const PICKS = "len:picks";
@@ -37,7 +41,7 @@ function keep(key: string, value: unknown) {
 /** The models on offer and what each conversation answers with. */
 export function createModels(ask: () => Promise<Offer>) {
   // The one from last time shows at once; asking takes a few seconds.
-  let offer = kept<Offer>(OFFER, (o) => Array.isArray(o.models) && o.models.every((m) => typeof m.more === "boolean"));
+  let offer = kept<Offer>(OFFER, (o) => Array.isArray(o.models) && o.models.every((m) => typeof m.auto === "boolean"));
   let picks = kept<Picks>(PICKS, (p) => !!p.last && !!p.chats) ?? { last: {}, chats: {} };
   let asked = false;
   const listeners = new Set<() => void>();
@@ -60,13 +64,26 @@ export function createModels(ask: () => Promise<Offer>) {
       }).catch(() => { asked = false; });
     },
     /** For that conversation from its next message on, and for the new ones. */
-    pick(chat: string | null, pick: Pick) {
-      save({ last: pick, chats: chat === null ? picks.chats : { ...picks.chats, [chat]: pick } });
+    pick(chat: string | null, { model, effort }: Omit<Pick, "mode">) {
+      const { mode: was } = pickOf(chat);
+      // Without it, Claude Code would go on with another one that nobody chose.
+      const mode = was === "auto" && !offer?.models.some((m) => m.id === model && m.auto) ? undefined : was;
+      const pick = { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) };
+      const all = mode === undefined ? pick : { ...pick, mode };
+      save(chat === null ? { ...picks, last: all } : { last: pick, chats: { ...picks.chats, [chat]: all } });
+    },
+    /** Only for that conversation: the next new one asks again. */
+    setMode(chat: string | null, mode: Mode) {
+      const pick = { ...pickOf(chat), mode };
+      save(chat === null ? { ...picks, last: pick } : { ...picks, chats: { ...picks.chats, [chat]: pick } });
     },
     /** What a message goes with: from then on, what is chosen elsewhere doesn't change this conversation. */
     use(chat: string): Pick {
       const pick = pickOf(chat);
-      if ((pick.model ?? pick.effort) !== undefined && !Object.hasOwn(picks.chats, chat)) save({ ...picks, chats: { ...picks.chats, [chat]: pick } });
+      if ((pick.model ?? pick.effort ?? pick.mode) !== undefined && !Object.hasOwn(picks.chats, chat)) {
+        const { mode: _its, ...last } = pick;
+        save({ last, chats: { ...picks.chats, [chat]: pick } });
+      }
       return pick;
     },
     forget(chat: string) {

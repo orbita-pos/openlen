@@ -18,6 +18,12 @@ fn main() {
         "pays_apart",
         "open_folder",
         "read_models",
+        "pick_files",
+        "paste_file",
+        "watch_drags",
+        "read_folders",
+        "pick_folder",
+        "leave_folder",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

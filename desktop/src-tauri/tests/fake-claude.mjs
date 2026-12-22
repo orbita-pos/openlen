@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 
 const models = [
   { value: "default", resolvedModel: "claude-opus-9", displayName: "Default (recommended)", supportedEffortLevels: ["low", "high"] },
-  { value: "opus", resolvedModel: "claude-opus-9", displayName: "Opus 9", supportedEffortLevels: ["low", "high"] },
+  { value: "opus", resolvedModel: "claude-opus-9", displayName: "Opus 9", supportsAutoMode: true, supportedEffortLevels: ["low", "high"] },
   { value: "fable", resolvedModel: "claude-fable-9", displayName: "Fable 9", supportedEffortLevels: ["low"] },
   { value: "claude-haiku-8", resolvedModel: "claude-haiku-8", displayName: "Haiku 8", overflow: true },
 ];

@@ -16,6 +16,19 @@ use std::{
 pub struct Pick {
     pub model: Option<String>,
     pub effort: Option<String>,
+    /// How much it asks before acting. Absent, it asks.
+    pub mode: Option<String>,
+}
+
+/// The ways of asking this window offers. The agent has another that lets everything through: not from here.
+const MODES: [&str; 4] = ["default", "acceptEdits", "plan", "auto"];
+
+/// The mode with that name, or the one that asks.
+pub fn mode(name: Option<&str>) -> &'static str {
+    MODES
+        .into_iter()
+        .find(|m| Some(*m) == name)
+        .unwrap_or(MODES[0])
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -25,6 +38,8 @@ pub struct Model {
     pub efforts: Vec<String>,
     /// Claude Code keeps it apart, behind the ones of now.
     pub more: bool,
+    /// It can decide by itself what is safe to do without asking.
+    pub auto: bool,
     /// This account can't use it without usage credits.
     pub credits: bool,
 }
@@ -115,6 +130,7 @@ pub fn ask(mut claude: Command) -> Result<Offer, Code> {
             name,
             efforts: efforts.into_iter().flatten().filter_map(text).collect(),
             more,
+            auto: row["supportsAutoMode"] == true,
             credits,
         });
     }

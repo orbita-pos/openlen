@@ -110,7 +110,7 @@ it("sends /btw as text: the side question lives on the server", async () => {
   await mount(runtime);
   await type("/btw what is this");
   await enter();
-  expect(start).toHaveBeenCalledWith(expect.anything(), "/btw what is this");
+  expect(start).toHaveBeenCalledWith(expect.anything(), "/btw what is this", []);
   expect(fetcher).not.toHaveBeenCalled();
 });
 

@@ -1,6 +1,9 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import { createChanges, type Changes } from "./changes";
+import { createFiles } from "./files";
+import { createFolders, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import type { DesktopText } from "./text";
@@ -20,6 +23,9 @@ export interface LocalAgent {
   onApart?(listener: (apart: boolean) => void): () => void;
   readonly openlen?: OpenLen;
   readonly models?: Models;
+  readonly changes?: Changes;
+  readonly files?: LocalFiles;
+  readonly folders?: Folders;
 }
 
 /** The person's OpenLen, as far as the agent's tools have shown it. */
@@ -70,16 +76,22 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
   const models = createModels(() => invoke<Offer>("read_models"));
+  const changes = createChanges();
+  const folders = createFolders(own.plus.trust);
   const kept = createClaudeHistory(own.ends, cancelled, (code) => {
     trouble.tell(code);
     if (code !== null) return;
     works();
     models.refresh();
-  }, label);
+  }, label, changes.add);
   return {
     models,
+    changes,
+    files: createFiles(),
+    folders,
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code) {
+        folders.look();
         if (code === null) works();
         if (code !== null && SOLVABLE.has(code)) trouble.tell(code);
         else if (trouble.get() !== null && code === null) trouble.tell(null);
@@ -90,17 +102,25 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
       },
       label,
       pick: models.use,
+      onChange: changes.add,
+      onMode: models.setMode,
       about: (about) => sayAbout(own.openlen, about),
     }),
     history: {
       ...kept,
       async remove(id) {
         const result = await kept.remove(id);
-        if (result === "ok") models.forget(id);
+        if (result === "ok") {
+          models.forget(id);
+          changes.forget(id);
+          folders.forget(id);
+        }
         return result;
       },
       onOpen(id) {
         open = id;
+        changes.open(id);
+        folders.open(id);
         shown.tell(drafts.get(id) ?? null);
         if (drafts.has(id)) return;
         invoke<Pick<Draft, "id" | "title" | "editor"> | null>("read_project", { id }).then(

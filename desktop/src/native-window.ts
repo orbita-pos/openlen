@@ -7,5 +7,5 @@ export const nativeWindow: NativeWindow = {
   toggleMaximize: () => getCurrentWindow().toggleMaximize(),
   isMaximized: () => getCurrentWindow().isMaximized(),
   close: () => getCurrentWindow().close(),
-  openFolder: () => invoke("open_folder"),
+  openFolder: (chat) => invoke("open_folder", { id: chat }),
 };

@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
 import { Bot } from "lucide-react";
-import { ChatHostProvider, type ChatHost, type LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalBarProps, type LocalPlusProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
-import { ModelMenu } from "./model-menu";
+import { useChanges } from "./changes";
+import { ChangesPanel } from "./changes-panel";
+import { BelowBox } from "./below-box";
+import { PlusMenu } from "./plus-menu";
 import { Scene } from "./scene";
 import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
 import type { DesktopText } from "./text";
@@ -34,7 +37,10 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
   useEffect(() => openlen?.onProject(setDraft), [openlen]);
   useEffect(() => openlen?.onLink(setLink), [openlen]);
   const theme = useTheme();
-  const [projectShown, setProjectShown] = useState(true);
+  const files = useChanges(agent.changes);
+  // One at a time beside the chat.
+  const [side, setSide] = useState<"project" | "changes" | null>("project");
+  const turn = (to: "project" | "changes") => setSide((s) => (s === to ? null : to));
   // The chat's part of the title bar is drawn by the open conversation, wherever in the tree it is.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const Bar = useMemo(() => {
@@ -47,10 +53,13 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
       return <Sidebar {...chats} words={own.window} />;
     };
   }, [own]);
-  const Tools = useMemo(() => {
-    const { models } = agent;
-    return models && function Tools({ chat }: { readonly chat: string | null }) {
-      return <ModelMenu models={models} chat={chat} words={own.models} />;
+  const box = useMemo(() => {
+    const { models, folders, files } = agent;
+    if (!models || !folders) return {};
+    return {
+      ...(files ? { files } : {}),
+      Plus: (menu: LocalPlusProps) => <PlusMenu {...menu} models={models} folders={folders} words={own.plus} modes={own.modes} />,
+      Below: ({ chat }: { readonly chat: string | null }) => <BelowBox chat={chat} models={models} folders={folders} own={own} />,
     };
   }, [agent, own]);
   const [asked, setAsked] = useState(0);
@@ -63,7 +72,7 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
       runtime,
       Bar,
       Sidebar: Chats,
-      ...(Tools ? { Tools } : {}),
+      ...box,
       ...(history ? { history } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
@@ -80,16 +89,17 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
         ),
       },
     }),
-    [runtime, own, agent, history, trouble, openlen, link, Bar, Chats, Tools],
+    [runtime, own, agent, history, trouble, openlen, link, Bar, Chats, box],
   );
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}>
       <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
-        <TitleBar slot={setSlot} words={own.window} locale={locale} native={native} project={draft ? { shown: projectShown, onToggle: () => setProjectShown((s) => !s) } : null} />
+        <TitleBar slot={setSlot} words={own.window} locale={locale} native={native} chat={() => agent.folders?.shown() ?? null} project={draft ? { shown: side === "project", onToggle: () => turn("project") } : null} changes={agent.changes ? { count: files.length, shown: side === "changes", onToggle: () => turn("changes") } : null} />
         <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
           <ChatHostProvider value={host}>
             <div className="flex min-h-0 flex-1 flex-col min-[900px]:flex-row">
-              {draft && projectShown && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
+              {draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
+              {side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
               <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="">
                 {theme && <Scene key={theme.id} theme={theme} />}
                 <ChatPanelView

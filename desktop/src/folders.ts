@@ -1,0 +1,44 @@
+import { invoke } from "@tauri-apps/api/core";
+import { useSyncExternalStore } from "react";
+
+/** `runs.rs`'s Where: the folders a conversation works in. */
+export interface Where {
+  readonly folder: string;
+  /** The app's own: nobody has chosen another. */
+  readonly own: boolean;
+  readonly more: readonly string[];
+  /** The first one no longer moves. */
+  readonly begun: boolean;
+}
+
+export const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
+
+export function createFolders(title: string) {
+  const chats = new Map<string, Where>();
+  let open: string | null = null;
+  const listeners = new Set<() => void>();
+  const ask = async (chat: string, command: string, more: Record<string, string> = {}) => {
+    try {
+      chats.set(chat, await invoke<Where>(command, { id: chat, ...more }));
+      for (const l of listeners) l();
+    } catch { /* What was shown stays. */ }
+  };
+  return {
+    listen: (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); },
+    of: (chat: string | null) => (chat === null ? undefined : chats.get(chat)),
+    /** The conversation on screen. */
+    shown: () => open,
+    open(chat: string) {
+      open = chat;
+      void ask(chat, "read_folders");
+    },
+    /** A message may have fixed where it works. */
+    look: () => void (open !== null && ask(open, "read_folders")),
+    pick: (chat: string) => ask(chat, "pick_folder", { title }),
+    leave: (chat: string, folder: string) => ask(chat, "leave_folder", { folder }),
+    forget: (chat: string) => void chats.delete(chat),
+  };
+}
+export type Folders = ReturnType<typeof createFolders>;
+
+export const useFolders = (folders: Folders, chat: string | null) => useSyncExternalStore(folders.listen, () => folders.of(chat));

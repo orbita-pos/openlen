@@ -31,6 +31,7 @@ import { useToast } from "../toast";
 import { ATTACHMENT_ACCEPT } from "@/lib/workspace-v2/upload-attachment";
 import { useChatAttachments, type ChatAttachmentMessages } from "./use-chat-attachments";
 import { useFileDrop } from "./use-file-drop";
+import { useLocalFiles } from "./use-local-files";
 import { DropOverlay } from "./drop-overlay";
 import { MAX_PHOTOS_PER_MESSAGE } from "@/lib/projects/chat-photos";
 import type { EtiquetasDeRespuesta } from "../agent-reply-card";
@@ -242,8 +243,8 @@ function LocalChats({
 }) {
   const { runtime, views, chats } = useLocalChats(history, host.runtime);
   const inner = useMemo(() => ({ ...host, runtime }), [host, runtime]);
-  // The host's bar is one, and speaks of the conversation on screen.
-  const unseen = useMemo(() => (host.Bar ? { ...inner, Bar: NoBar } : inner), [host.Bar, inner]);
+  // The host's bar is one, and so is what is dropped on its window: both speak of the conversation on screen.
+  const unseen = useMemo(() => ({ ...inner, ...(host.Bar ? { Bar: NoBar } : {}), files: undefined }), [host.Bar, inner]);
   if (views.length === 0) return <NoProject loading />;
   return (
     <>
@@ -475,6 +476,17 @@ function AgentChatView({
     messages: attachMessages,
   });
   const drop = useFileDrop({ enabled: !soloLectura && !local, onFiles: attach.addFiles });
+  const Plus = local?.Plus;
+  const localFiles = useLocalFiles({
+    host: local?.files,
+    chat: chats.open.id,
+    images: chat.attachedImages,
+    files: chat.attachedFiles,
+    setImages: chat.setAttachedImages,
+    setFiles: chat.setAttachedFiles,
+    onLeftOut: (count) => toast.error(attachMessages.limit(count)),
+    onFailed: (name) => toast.error(attachMessages.failed(name)),
+  });
   // THE CHAT'S «@» (spec local 2026-10-27): the index of what can be pointed at,
   // revalidated when a turn ends (Len may have changed the files) and when the
   // box gets focus; and the clicks on the canvas that become mentions.
@@ -751,7 +763,7 @@ function AgentChatView({
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
     >
-      {drop.dragging && <DropOverlay label={t("composer.dropHere")} />}
+      {(drop.dragging || localFiles.dragging) && <DropOverlay label={t("composer.dropHere")} />}
       {assistant ? (
         // Its place: its figure and its name; no conversations and no floating (they are Len's). Her clock is hers: it lists
         // only what she scheduled (spec local 2026-11-19-agentes-para-todos, §6.4), and shows only when there is something.
@@ -972,7 +984,8 @@ function AgentChatView({
             sectionSelectMode={sectionSelectMode}
             onToggleSectionSelect={onToggleSectionSelect}
             attachedImage={chat.attachedImage}
-            {...(local?.Tools ? { tools: <local.Tools chat={chats.open.id} /> } : {})}
+            {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
+            {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} /> } : {})}
             {...(local ? { canSteer: false, sideQuestions: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
             attachedImages={chat.attachedImages}
@@ -983,7 +996,7 @@ function AgentChatView({
             onRemoveFile={(url) => chat.setAttachedFiles(chat.attachedFiles.filter((f) => f.url !== url))}
             pendingUploads={attach.pending}
             onCancelUpload={attach.cancel}
-            {...(soloLectura || local ? {} : { onPasteFiles: attach.addFiles })}
+            {...(local ? (local.files ? { onPasteFiles: (pasted: File[]) => void localFiles.paste(pasted) } : {}) : soloLectura ? {} : { onPasteFiles: attach.addFiles })}
             effort={chat.esfuerzo}
             effortLevels={chat.esfuerzoNiveles}
             effortResolvesTo={chat.esfuerzoResuelveA}

@@ -1,7 +1,10 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Key, LocalEvent, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import type { StoredChatTurn } from "@/lib/projects/types";
-import type { Pick } from "./models";
+import { LOCAL_FILE } from "@/lib/projects/chat-files";
+import type { Change } from "./changes";
+import { idOf } from "./files";
+import type { Mode, Pick } from "./models";
 import type { About, Draft } from "./openlen";
 
 type End = { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; code: string | null; detail: string | null };
@@ -10,6 +13,8 @@ type NativeEvent =
   | Exclude<LocalEvent, { kind: "end" } | { kind: "permission" }>
   | (Asked & { readonly openlen?: About | null })
   | { kind: "project"; draft: Draft }
+  | ({ kind: "change" } & Change)
+  | { kind: "mode"; mode: Mode }
   | End;
 /** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
 interface Update { readonly key: Key; readonly seq: number; readonly event: NativeEvent }
@@ -23,6 +28,8 @@ export interface Ears {
   /** Why each turn ended badly, or null. */
   readonly onEnd?: (code: string | null) => void;
   readonly onProject?: (threadId: string, draft: Draft) => void;
+  readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
+  readonly onMode?: (threadId: string, mode: Mode) => void;
   readonly label?: (label: string) => string;
   /** What that conversation is answered with. */
   readonly pick?: (threadId: string) => Pick;
@@ -30,11 +37,11 @@ export interface Ears {
 }
 
 /** Claude Code, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l) => l, about, pick }: Ears = {}): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, label = (l) => l, about, pick }: Ears = {}): LocalRuntime {
   const say = sayer(words);
   return {
     kind: "claude",
-    start(key, text) {
+    start(key, text, files = []) {
       const queue: LocalEvent[] = [];
       let wake = () => {};
       let next = 0;
@@ -50,6 +57,8 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l
         if (of.runId !== key.runId || of.threadId !== key.threadId || seq < next) return;
         next = seq + 1;
         if (event.kind === "project") return onProject?.(key.threadId, event.draft);
+        if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }]);
+        if (event.kind === "mode") return onMode?.(key.threadId, event.mode);
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
           const { openlen, ...asked } = event;
@@ -60,7 +69,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l
         onEnd?.(code);
         push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
       };
-      const started = invoke<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), updates }).catch((code: unknown) => {
+      const started = invoke<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
         push({ kind: "end", reason: "failed", message: say(code) });
       });
       return {
@@ -90,19 +99,23 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l
 interface Kept {
   readonly id: string;
   readonly text: string;
+  readonly files?: readonly { readonly name: string; readonly size: number }[];
   readonly answer: string;
   readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed" }[];
+  readonly changes?: readonly Change[];
   readonly started: number;
   readonly ended: number | null;
   readonly end: { readonly reason: End["reason"]; readonly code: string | null; readonly detail: string | null } | null;
 }
 
 /** The conversations Rust keeps on this computer. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l): LocalHistory {
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}): LocalHistory {
   const say = sayer(words);
-  const restore = ({ id, text, answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
+  const restore = ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
     id,
     userText: text,
+    // Their names are kept, not where they were.
+    ...(files.length > 0 ? { attachedFiles: files.map(({ name, size }, i) => ({ url: `${LOCAL_FILE}${id}/${i}`, name, size })) } : {}),
     assistantReasoning: answer,
     appliedAt: ended ?? started,
     ...(ended === null ? {} : { durationMs: ended - started }),
@@ -124,7 +137,11 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
         throw code;
       }
     },
-    read: async (id) => (await invoke<Kept[]>("read_thread", { id })).map(restore),
+    async read(id) {
+      const turns = await invoke<Kept[]>("read_thread", { id });
+      onChange(id, turns.flatMap((t) => t.changes ?? []));
+      return turns.map(restore);
+    },
     rename: (id, title) => invoke("rename_thread", { id, title }),
     remove: (id) => invoke("delete_thread", { id }).then(() => "ok" as const, (code) => (code === "busy" ? "busy" : "error")),
   };

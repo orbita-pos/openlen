@@ -1,8 +1,9 @@
 use len_desktop::{
     acp::{Check, Launch, Ready},
+    files::Files,
     history::History,
     models::Pick,
-    runs::{Event, Key, Runs, Update},
+    runs::{Event, Key, Message, Runs, Update},
 };
 use std::{
     path::PathBuf,
@@ -25,7 +26,7 @@ fn launch(env: &[(&str, &str)]) -> Launch {
 }
 fn ready(account: &'static str, env: &[(&str, &str)]) -> Check {
     let env: Vec<_> = env.iter().map(|(k, v)| (k.into(), v.into())).collect();
-    Box::new(move || {
+    Box::new(move |_| {
         Ok(Ready {
             account: account.into(),
             way: None,
@@ -79,6 +80,12 @@ fn key(thread: &str, run: &str) -> Key {
         project_id: "local".into(),
     }
 }
+fn hello() -> Message {
+    Message {
+        text: "hello".into(),
+        ..Message::default()
+    }
+}
 struct Turn(Key, Receiver<Update>, Vec<Update>);
 impl Turn {
     fn start(runs: &Runs, thread: &str, run: &str, text: &str) -> Turn {
@@ -87,7 +94,12 @@ impl Turn {
     fn with(runs: &Runs, thread: &str, run: &str, text: &str, choice: Pick) -> Turn {
         let (tx, rx) = channel();
         let key = key(thread, run);
-        runs.start("main", key.clone(), text.into(), choice, move |u| {
+        let message = Message {
+            text: text.into(),
+            pick: choice,
+            files: vec![],
+        };
+        runs.start("main", key.clone(), message, move |u| {
             let _ = tx.send(u);
         })
         .unwrap();
@@ -281,13 +293,7 @@ fn two_parallel_threads() {
     let mut b = Turn::start(&runs, "b", "1", "hello");
     assert_eq!(b.end(), ended("ok", None));
     assert!(a.1.try_recv().is_err());
-    let busy = runs.start(
-        "main",
-        key("a", "2"),
-        "hello".into(),
-        Pick::default(),
-        |_| {},
-    );
+    let busy = runs.start("main", key("a", "2"), hello(), |_| {});
     assert!(busy.is_err());
     runs.cancel("main", &a.0);
     assert_eq!(a.end(), ended("cancelled", None));
@@ -317,7 +323,7 @@ fn failures_say_why() {
 fn nothing_starts_without_a_confirmed_account() {
     let mut l = launch(&[]);
     l.program = "this-must-not-run".into();
-    l.check = Box::new(|| Err("paidApart"));
+    l.check = Box::new(|_| Err("paidApart"));
     let runs = with(l, Duration::from_secs(1));
     let mut t = Turn::start(&runs, "a", "1", "hello");
     assert_eq!(t.end(), ended("failed", Some("paidApart")));
@@ -346,15 +352,7 @@ fn closing_leaves_no_process() {
     runs.shutdown();
     std::thread::sleep(Duration::from_millis(500));
     assert!(pids.iter().all(|p| !alive(p)), "{pids:?}");
-    assert!(runs
-        .start(
-            "main",
-            key("a", "2"),
-            "hello".into(),
-            Pick::default(),
-            |_| {}
-        )
-        .is_err());
+    assert!(runs.start("main", key("a", "2"), hello(), |_| {}).is_err());
 }
 
 #[test]
@@ -492,13 +490,7 @@ fn delete_thread() {
 fn a_name_that_is_a_path_is_refused() {
     let runs = runs(&[]);
     for bad in ["", "..", "../a", "a/b", "a\\b", "C:a", "a.json"] {
-        let started = runs.start(
-            "main",
-            key(bad, "1"),
-            "hello".into(),
-            Pick::default(),
-            |_| {},
-        );
+        let started = runs.start("main", key(bad, "1"), hello(), |_| {});
         assert!(started.is_err(), "{bad}");
         assert!(runs.history().read("me", bad).is_none());
     }
@@ -633,7 +625,7 @@ fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
     let now = Arc::new(Mutex::new(Ok(None)));
     let asked = now.clone();
     let mut l = launch(&[]);
-    l.check = Box::new(move || {
+    l.check = Box::new(move |_| {
         asked.lock().unwrap().clone().map(|way| Ready {
             account: "me".into(),
             way,
@@ -674,6 +666,7 @@ fn choice(model: Option<&str>, effort: Option<&str>) -> Pick {
     Pick {
         model: model.map(Into::into),
         effort: effort.map(Into::into),
+        mode: None,
     }
 }
 
@@ -700,4 +693,204 @@ fn a_refused_choice_sends_nothing() {
     let mut t = Turn::with(&runs, "a", "2", "seen", choice(Some("sonnet"), None));
     assert_eq!(t.end(), ended("ok", None));
     assert_eq!(t.text().matches("session/prompt").count(), 1);
+}
+
+#[test]
+fn asks_as_much_as_was_chosen_and_never_less_than_offered() {
+    let runs = runs(&[]);
+    let said = |run: &str, words: &str, mode: Option<&str>| {
+        let pick = Pick {
+            mode: mode.map(Into::into),
+            ..Pick::default()
+        };
+        let mut t = Turn::with(&runs, "a", run, words, pick);
+        assert_eq!(t.end(), ended("ok", None));
+        t
+    };
+    let mode = |t: &Turn| t.text().split("mode\":").nth(1).unwrap().to_owned();
+    assert_eq!(mode(&said("1", "seen", None)), "\"default\"}");
+    assert_eq!(mode(&said("2", "seen", Some("plan"))), "\"plan\"}");
+    assert_eq!(mode(&said("6", "seen", Some("auto"))), "\"auto\"}");
+    // One that asks for nothing isn't offered here.
+    let asks = said("3", "seen", Some("bypassPermissions"));
+    assert_eq!(mode(&asks), "\"default\"}");
+    // The agent leaves the plan by itself: the window hears it, and the next message puts it where it was chosen.
+    let left = said("4", "leave the plan", Some("plan"));
+    let heard = left.2.iter().any(|u| {
+        matches!(
+            u.event,
+            Event::Mode {
+                mode: "acceptEdits"
+            }
+        )
+    });
+    assert!(heard);
+    assert_eq!(mode(&said("5", "seen", Some("plan"))), "\"plan\"}");
+}
+
+#[test]
+fn what_changed_in_files_is_told_and_kept() {
+    let t = runs(&[]);
+    let mut turn = Turn::start(&t, "a", "1", "edit");
+    assert_eq!(turn.end(), ended("ok", None));
+    let kept = t.folder.history().read("me", "a").unwrap();
+    let kept = serde_json::to_value(&kept[0].changes).unwrap();
+    let edit = |path: &str, line: Option<u64>, old: Option<&str>, new: &str, long: bool| serde_json::json!({"path": path, "line": line, "old": old, "new": new, "long": long});
+    // What it did, not what it was going to do; not the one that failed; the subagent's too.
+    assert_eq!(
+        kept,
+        serde_json::json!([
+            {"id": "e1", "edits": [edit("C:/w/a.txt", Some(3), Some("x\na"), "x\nb", false)]},
+            {"id": "e3", "edits": [edit("C:/w/new.txt", None, None, "hi", false)]},
+            {"id": "e4", "edits": [edit("C:/w/big.txt", None, Some(""), "", true)]},
+        ])
+    );
+    let told = turn
+        .2
+        .iter()
+        .filter(|u| matches!(u.event, Event::Change(_)));
+    assert_eq!(told.count(), 4);
+}
+
+#[test]
+fn works_in_the_folder_chosen_before_it_began() {
+    let t = runs(&[]);
+    let (one, two, three) = (Folder::new(), Folder::new(), Folder::new());
+    for f in [&one, &two, &three] {
+        std::fs::create_dir_all(&f.0).unwrap();
+    }
+    let place = |run: &str| {
+        let mut turn = Turn::start(&t, "a", run, "place");
+        assert_eq!(turn.end(), ended("ok", None));
+        serde_json::from_str::<serde_json::Value>(&turn.text()).unwrap()
+    };
+    let shown = t.runs.folders("a");
+    assert!(shown.own && !shown.begun);
+    t.add_folder("a", one.0.clone());
+    t.add_folder("a", two.0.clone());
+    t.add_folder("a", two.0.clone());
+    let first = serde_json::json!({"cwd": one.0, "additionalDirectories": [two.0]});
+    assert_eq!(place("1"), first);
+    // Begun, it doesn't move: what is chosen now is one more, and Claude is opened again with it.
+    t.add_folder("a", three.0.clone());
+    t.remove_folder("a", &one.0);
+    t.remove_folder("a", &two.0);
+    let shown = t.runs.folders("a");
+    assert!(shown.begun && !shown.own);
+    let then = serde_json::json!({"cwd": one.0, "additionalDirectories": [three.0]});
+    assert_eq!(place("2"), then);
+    // It is kept with the conversation, and another one has its own.
+    let kept = t.folder.history().folders("a").unwrap();
+    assert_eq!(
+        (kept.cwd, kept.more),
+        (Some(one.0.clone()), vec![three.0.clone()])
+    );
+    assert!(t.runs.folders("b").own);
+    std::fs::remove_dir_all(&one.0).unwrap();
+    let mut gone = Turn::start(&t, "a", "3", "place");
+    assert_eq!(gone.end(), ended("failed", Some("folderGone")));
+}
+
+#[test]
+fn a_new_conversation_can_go_back_to_the_apps_own_folder() {
+    let t = runs(&[]);
+    t.add_folder("a", "C:/one".into());
+    t.add_folder("a", "C:/two".into());
+    t.remove_folder("a", "C:/one".as_ref());
+    let shown = t.runs.folders("a");
+    assert_eq!(
+        (shown.folder, shown.more.len()),
+        (PathBuf::from("C:/two"), 0)
+    );
+    t.remove_folder("a", "C:/two".as_ref());
+    assert!(t.runs.folders("a").own);
+}
+
+#[test]
+fn files_go_with_the_message() {
+    let t = runs(&[]);
+    let here = Folder::new();
+    std::fs::create_dir_all(&here.0).unwrap();
+    let write = |name: &str, bytes: &[u8]| {
+        let path = here.0.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let png = b"\x89PNG\r\n\x1a\nrest";
+    let files = Files::new(here.0.join("pasted"));
+    let shown = files.admit(vec![
+        write("my photo.png", png),
+        write("notes.md", "caf\u{e9}".as_bytes()),
+        write("long.txt", &[b'a'; 200_001]),
+        write("app.zip", b"PK\x03\x04\0"),
+        here.0.clone(),
+        here.0.join("nowhere.txt"),
+    ]);
+    assert_eq!(shown.len(), 4);
+    assert!(shown[0]
+        .image
+        .as_ref()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+    assert!(shown[1..].iter().all(|f| f.image.is_none()));
+    let ids: Vec<_> = shown.iter().map(|f| f.id.clone()).collect();
+    let send = |run: &str| {
+        let message = Message {
+            text: "prompt".into(),
+            files: files.find(&ids).unwrap(),
+            ..Message::default()
+        };
+        let (tx, rx) = channel();
+        let key = key("a", run);
+        t.start("main", key.clone(), message, move |u| {
+            let _ = tx.send(u);
+        })
+        .unwrap();
+        let mut turn = Turn(key, rx, vec![]);
+        let end = turn.end();
+        (end, turn.text())
+    };
+    let (end, text) = send("1");
+    assert_eq!(end, ended("ok", None));
+    let uri = |name: &str| {
+        let place = here.0.join(name).to_string_lossy().replace('\\', "/");
+        format!("file:///{place}")
+    };
+    let sent: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        sent,
+        serde_json::json!([
+            {"type": "text", "text": "prompt"},
+            {"type": "resource", "resource": {"uri": uri("my photo.png"), "mimeType": "image/png", "blob": "iVBORw0KGgpyZXN0"}},
+            {"type": "resource", "resource": {"uri": uri("notes.md"), "mimeType": "text/plain", "blob": "Y2Fmw6k="}},
+            {"type": "resource_link", "uri": uri("long.txt"), "name": "long.txt"},
+            {"type": "resource_link", "uri": uri("app.zip"), "name": "app.zip"},
+        ])
+    );
+    let kept = t.folder.history().read("me", "a").unwrap();
+    assert_eq!(kept[0].files.len(), 4);
+    assert_eq!(kept[0].files[0].name, "my photo.png");
+    // Gone meanwhile: nothing is sent without it.
+    std::fs::remove_file(here.0.join("app.zip")).unwrap();
+    assert_eq!(send("2").0, ended("failed", Some("fileGone")));
+    assert_eq!(files.find(&["99".into()]), Err("fileGone"));
+}
+
+#[test]
+fn what_is_pasted_is_kept_with_its_conversation() {
+    let here = Folder::new();
+    let files = Files::new(here.0.clone());
+    let paste = |thread: &str, name: &str| files.paste(thread, name, "aGk=");
+    let one = paste("a", "..\\..\\CON.txt").unwrap();
+    let two = paste("a", "..\\..\\CON.txt").unwrap();
+    assert!(one.name.starts_with("1-") && two.name.starts_with("2-"));
+    let place = files.find(&[one.id]).unwrap().remove(0).path;
+    assert_eq!(place.parent().unwrap(), here.0.join("a"));
+    paste("b", "x").unwrap();
+    assert_eq!(paste("../b", "x"), Err("notAttached"));
+    assert_eq!(files.paste("a", "x", "not base64"), Err("notAttached"));
+    files.sweep(|thread| thread == "b");
+    assert!(!here.0.join("a").exists() && here.0.join("b").exists());
+    files.forget("b");
+    assert!(!here.0.join("b").exists());
 }

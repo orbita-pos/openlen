@@ -106,19 +106,19 @@ fn name_of(account: &Value) -> String {
 }
 
 pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
-    let (adapter, folder) = (parts.adapter.clone(), parts.cwd.clone());
+    let (adapter, own) = (parts.adapter.clone(), parts.cwd.clone());
     Launch {
         program: parts.node.into(),
         args: vec![parts.adapter.into()],
         cwd: parts.cwd,
-        check: Box::new(move || {
+        check: Box::new(move |folder| {
             let cli = program().ok_or("notInstalled")?;
-            if !adapter.is_file() || std::fs::create_dir_all(&folder).is_err() {
+            if !adapter.is_file() || std::fs::create_dir_all(&own).is_err() {
                 return Err("startFailed");
             }
             let status = hidden(&cli)
                 .args(["auth", "status", "--json"])
-                .current_dir(&folder)
+                .current_dir(folder)
                 .output()
                 .map_err(|_| "notInstalled" as Code)?;
             // Signed out, it also exits with an error: what it says is what counts.
@@ -126,7 +126,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
                 serde_json::from_slice(&status.stdout).map_err(|_| "unknownAccount" as Code)?;
             let here = env::vars_os().filter(|(_, v)| !v.is_empty());
             let here = here.map(|(k, _)| k.to_string_lossy().into_owned());
-            let files = settings(account["configDirectory"].as_str(), &folder);
+            let files = settings(account["configDirectory"].as_str(), folder);
             let way = way(&account, &changers(here.chain(set_by(files))))?;
             billing.allow(way.clone())?;
             Ok(Ready {

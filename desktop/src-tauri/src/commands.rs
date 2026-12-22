@@ -1,31 +1,43 @@
-//! What the page can ask for. It names a conversation and its words; never a program, a folder or an argument.
+//! What the page can ask for. It names a conversation, its words and what the person chose in the system's own
+//! windows; never a program or an argument.
 
 use crate::{
     acp::{hidden, Code},
     billing::Billing,
     claude,
+    files::{Files, Shown},
     history::Turn,
     links,
     models::{self, Offer, Pick},
     openlen::Project,
-    runs::{Key, Runs, Update},
+    runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
 };
 use serde::Serialize;
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 use tauri::{ipc::Channel, State, WebviewWindow};
 
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // Half are what Tauri hands over, not what the page sends.
 pub fn start_run(
     window: WebviewWindow,
     runs: State<'_, Runs>,
+    held: State<'_, Files>,
     key: Key,
     text: String,
     choice: Option<Pick>,
+    files: Option<Vec<String>>,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
-    let choice = choice.unwrap_or_default();
-    runs.start(window.label(), key, text, choice, move |update| {
+    let message = Message {
+        text,
+        pick: choice.unwrap_or_default(),
+        files: held.find(&files.unwrap_or_default())?,
+    };
+    runs.start(window.label(), key, message, move |update| {
         // A page that is gone: `leave_window` stops its turns.
         let _ = updates.send(update);
     })
@@ -98,8 +110,14 @@ pub fn rename_thread(runs: State<'_, Runs>, id: String, title: String) -> Result
 }
 
 #[tauri::command(async)]
-pub fn delete_thread(runs: State<'_, Runs>, id: String) -> Result<(), Code> {
-    runs.delete(&runs.last_account()?, &id)
+pub fn delete_thread(
+    runs: State<'_, Runs>,
+    held: State<'_, Files>,
+    id: String,
+) -> Result<(), Code> {
+    runs.delete(&runs.last_account()?, &id)?;
+    held.forget(&id);
+    Ok(())
 }
 
 /// Claude Code's own sign-in, in the person's browser: with their Claude plan, or `api`, with Anthropic's Console.
@@ -117,14 +135,81 @@ pub fn cancel_sign_in(sign_in: State<'_, SignIn>) {
     sign_in.cancel();
 }
 
-/// Where the agent works.
+/// The app's own folder for the agent.
 pub struct Folder(pub PathBuf);
 
+/// The system's window to choose files: what the person takes there is attached.
 #[tauri::command(async)]
-pub fn open_folder(folder: State<'_, Folder>) {
+pub fn pick_files(window: WebviewWindow, held: State<'_, Files>) -> Vec<Shown> {
+    let chosen = rfd::FileDialog::new().set_parent(&window).pick_files();
+    held.admit(chosen.unwrap_or_default())
+}
+
+#[tauri::command(async)]
+pub fn paste_file(
+    held: State<'_, Files>,
+    id: String,
+    name: String,
+    data: String,
+) -> Result<Shown, Code> {
+    held.paste(&id, &name, &data)
+}
+
+/// What the person drags over the window.
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Drag {
+    Over,
+    Out,
+    Dropped { files: Vec<Shown> },
+}
+#[derive(Default)]
+pub struct Drags(Mutex<Option<Channel<Drag>>>);
+impl Drags {
+    pub fn tell(&self, drag: Drag) {
+        if let Some(page) = &*self.0.lock().unwrap() {
+            let _ = page.send(drag);
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn watch_drags(drags: State<'_, Drags>, updates: Channel<Drag>) {
+    *drags.0.lock().unwrap() = Some(updates);
+}
+
+#[tauri::command(async)]
+pub fn read_folders(runs: State<'_, Runs>, id: String) -> Where {
+    runs.folders(&id)
+}
+
+/// The system's window to choose a folder for that conversation. `title` is only what the window says.
+#[tauri::command(async)]
+pub fn pick_folder(
+    window: WebviewWindow,
+    runs: State<'_, Runs>,
+    id: String,
+    title: String,
+) -> Where {
+    let ask = rfd::FileDialog::new().set_parent(&window).set_title(title);
+    if let Some(folder) = ask.pick_folder() {
+        runs.add_folder(&id, folder);
+    }
+    runs.folders(&id)
+}
+
+#[tauri::command(async)]
+pub fn leave_folder(runs: State<'_, Runs>, id: String, folder: PathBuf) -> Where {
+    runs.remove_folder(&id, &folder);
+    runs.folders(&id)
+}
+
+#[tauri::command(async)]
+pub fn open_folder(runs: State<'_, Runs>, own: State<'_, Folder>, id: Option<String>) {
     // Until the first message it may not exist yet.
-    let _ = std::fs::create_dir_all(&folder.0);
-    links::open_folder(&folder.0);
+    let _ = std::fs::create_dir_all(&own.0);
+    let folder = id.map_or_else(|| own.0.clone(), |id| runs.folders(&id).folder);
+    links::open_folder(&folder);
 }
 
 /// The person's yes to what `paidApart` said.

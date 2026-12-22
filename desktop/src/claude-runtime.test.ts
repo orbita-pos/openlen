@@ -106,3 +106,16 @@ it("says why the chats can't be listed, and that one at work isn't deleted", asy
   expect(onList).toHaveBeenCalledWith("signedOut");
   await expect(history.remove("a")).resolves.toBe("busy");
 });
+
+it("what changed and the way of asking go to the window, not to the conversation", async () => {
+  const onChange = vi.fn();
+  const onMode = vi.fn();
+  const run = createClaudeRuntime(words, { onChange, onMode }).start(key, "hi");
+  const edits = [{ path: "C:/a", line: 1, old: "x", new: "y", long: false }];
+  update(0, { kind: "change", id: "t", edits });
+  update(1, { kind: "mode", mode: "acceptEdits" });
+  update(2, ok);
+  expect(await all(run)).toEqual([{ kind: "end", reason: "ok" }]);
+  expect(onChange).toHaveBeenCalledWith("a", [{ id: "t", edits }]);
+  expect(onMode).toHaveBeenCalledWith("a", "acceptEdits");
+});

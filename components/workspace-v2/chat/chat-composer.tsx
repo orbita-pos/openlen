@@ -24,7 +24,7 @@ import { findSecretsInText, type FoundSecret } from "@/lib/apps/env/secret-patte
 import type { EsfuerzoAgente, NivelEsfuerzo } from "@/lib/agent/esfuerzo";
 import type { ComentarioDeLinea } from "@/lib/workspace-v2/comentarios-de-lineas";
 import type { AttachedImage, ScopedSelection } from "./use-agent-chat";
-import { isModelFile, isVideoFile, kindOf, type AttachedFile } from "@/lib/projects/chat-files";
+import { isModelFile, isVideoFile, kindLabel, type AttachedFile } from "@/lib/projects/chat-files";
 import type { PendingUpload } from "./use-chat-attachments";
 import { pastedFiles } from "@/lib/workspace-v2/classify-dropped-files";
 import { CajaConMenciones, useArroba } from "../hilos-del-codigo";
@@ -98,10 +98,10 @@ export function ChatComposer({
   onRemoveQuote,
   canSteer = true,
   sideQuestions = true,
-  tools,
+  plus: localPlus,
 }: {
-  /** A local host's own controls, where the web has the mode and the effort. */
-  tools?: ReactNode;
+  /** What a local host's «+» opens, instead of the web's options. */
+  plus?: (close: () => void) => ReactNode;
   /** What is written while a turn runs corrects it. Without it, it waits in the box and the button stays the stop. */
   canSteer?: boolean;
   /** `/btw` asks aside; without it, it is text like any other. */
@@ -209,7 +209,7 @@ export function ChatComposer({
   const typed = value.trim().length > 0;
   const isBtw = sideQuestions && parseBtwCommand(value) !== null;
   const onlyStop = busy && !canSteer;
-  const hasPlus = Boolean(onAttachImage || onAttachPdf || onTogglePlan || onToggleGoal || onToggleSectionSelect);
+  const hasPlus = Boolean(localPlus || onAttachImage || onAttachPdf || onTogglePlan || onToggleGoal || onToggleSectionSelect);
   const sendOverrideLabel = etiquetaEnviar ?? (isBtw ? t("sideQuestion.ask") : undefined);
   const images = attachedImages ?? (attachedImage ? [attachedImage] : []);
   // A message waits for its uploads: what's still uploading would be left behind.
@@ -360,7 +360,7 @@ export function ChatComposer({
                 ) : (
                   <FileText size={12} className="shrink-0 fg-muted" />
                 )}
-                <b className="shrink-0 font-semibold">{kindOf(f).toUpperCase()}</b>
+                <b className="shrink-0 font-semibold">{kindLabel(f)}</b>
                 <span className="min-w-0 max-w-[200px] truncate">{f.name}</span>
               </Chip>
             ))}
@@ -457,6 +457,7 @@ export function ChatComposer({
                 aria-label={t("newChat.composer.plus")}
                 className="nc-pop nc-card-in absolute bottom-[calc(100%+8px)] left-0 z-20 w-[290px] max-w-[calc(100vw-3rem)]"
               >
+                {localPlus?.(() => setPlusOpen(false))}
                 {onAttachImage && <PlusOption
                   icon={<ImageIcon size={15} />}
                   title={t("composer.attachImage")}
@@ -543,7 +544,6 @@ export function ChatComposer({
             </button>
           )}
           <div className="order-3 ml-auto flex min-w-0 items-center gap-0.5">
-            {tools}
             {onModeChange && (
               <ModePicker
                 mode={mode}

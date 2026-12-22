@@ -2,6 +2,7 @@ pub mod acp;
 pub mod billing;
 pub mod claude;
 pub mod commands;
+pub mod files;
 pub mod history;
 pub mod links;
 pub mod models;
