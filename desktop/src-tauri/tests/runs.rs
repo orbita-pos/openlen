@@ -740,6 +740,20 @@ fn gemini_asks_for_a_file_and_the_window_answers_for_who_chose_so() {
     assert!(t.text().contains("\"servers\":[]"), "{}", t.text());
 }
 
+#[test]
+fn how_full_the_conversation_is_shows_and_is_kept() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "usage");
+    assert_eq!(t.end(), ended("ok", None));
+    let said = t.2.iter().filter_map(|u| match u.event {
+        Event::Context(c) => Some(c.used),
+        _ => None,
+    });
+    assert_eq!(said.collect::<Vec<_>>(), [250, 300]);
+    let kept = runs.history().read("me", "a").unwrap();
+    assert_eq!(kept[0].context.map(|c| (c.used, c.size)), Some((300, 1000)));
+}
+
 /// Changes who pays between two messages of the same chat, and says what each one's process was.
 fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
     let now = Arc::new(Mutex::new(Ok(None)));
@@ -925,6 +939,23 @@ fn a_new_conversation_can_go_back_to_the_apps_own_folder() {
     );
     t.remove_folder("a", "C:/two".as_ref());
     assert!(t.runs.folders("a").own);
+}
+
+#[test]
+fn a_conversation_changes_its_folder_only_before_it_begins() {
+    let t = runs(&[]);
+    let (one, two) = (Folder::new(), Folder::new());
+    for f in [&one, &two] {
+        std::fs::create_dir_all(&f.0).unwrap();
+    }
+    t.add_folder("a", one.0.clone());
+    t.add_folder("a", two.0.clone());
+    t.move_to("a", two.0.clone());
+    let shown = t.runs.folders("a");
+    assert_eq!((&shown.folder, shown.more.len()), (&two.0, 0));
+    Turn::start(&t, "a", "1", "place").end();
+    t.move_to("a", one.0.clone());
+    assert_eq!(t.runs.folders("a").folder, two.0);
 }
 
 #[test]

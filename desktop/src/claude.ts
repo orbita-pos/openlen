@@ -8,6 +8,7 @@ import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createTerminals, type Terminals } from "./terminals";
 import type { DesktopText } from "./text";
+import { createUsage, type Limits, type Usage } from "./usage";
 
 /** What the window needs of an agent that lives on this computer. */
 export interface LocalAgent {
@@ -25,6 +26,7 @@ export interface LocalAgent {
   onApart?(listener: (apart: boolean) => void): () => void;
   readonly openlen?: OpenLen;
   readonly models?: Models;
+  readonly usage?: Usage;
   readonly changes?: Changes;
   readonly files?: LocalFiles;
   readonly folders?: Folders;
@@ -83,6 +85,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
   const models = createModels(() => call<Offer>("read_models"), claude ? "" : `:${kind}`);
+  const usage = createUsage(() => call<Limits>("read_limits"), claude);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
   const terminals = createTerminals(own.terminal.failed, call);
@@ -93,10 +96,11 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     if (code !== null) return;
     works();
     models.refresh();
-  }, label, changes.add, call);
+  }, label, changes.add, call, usage.set);
   return {
     openFolder: (id) => call("open_folder", { id }),
     models,
+    usage,
     changes,
     files,
     folders,
@@ -104,6 +108,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code) {
         folders.look();
+        usage.stale();
         if (code === null) works();
         if (code !== null && SOLVABLE.has(code)) trouble.tell(code);
         else if (trouble.get() !== null && code === null) trouble.tell(null);
@@ -119,6 +124,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       },
       onChange: changes.add,
       onMode: models.setMode,
+      onContext: usage.set,
       about: (about) => sayAbout(own.openlen, about),
     }, call, kind),
     history: {
@@ -128,6 +134,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
         if (result === "ok") {
           models.forget(id);
           changes.forget(id);
+          usage.forget(id);
           folders.forget(id);
           terminals.forget(id);
         }
@@ -163,7 +170,10 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     onTrouble: trouble.listen,
     onApart: apart.listen,
     acceptBilling: () => call("accept_billing"),
-    signIn: (api) => call("sign_in", { api }),
+    signIn: (api) => {
+      usage.stale();
+      return call("sign_in", { api });
+    },
     cancelSignIn: () => call("cancel_sign_in"),
   };
 }

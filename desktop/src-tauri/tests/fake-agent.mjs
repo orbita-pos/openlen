@@ -56,6 +56,7 @@ turns.signin = () => { send({ id: 77, method: "elicitation/create", params: { mo
 const chosen = [];
 let place, words;
 turns.place = () => { say(JSON.stringify(place)); end(); };
+turns.usage = () => { for (const [used, size] of [[0, 1000], [250, 1000], [250, 1000], [300, 1000]]) update({ sessionUpdate: "usage_update", used, size }); end(); };
 turns.prompt = () => { say(JSON.stringify(words)); end(); };
 turns.chosen = () => { say(JSON.stringify(chosen)); end(); };
 turns["leave the plan"] = () => { mode = "acceptEdits"; update({ sessionUpdate: "current_mode_update", currentModeId: mode }); end(); };

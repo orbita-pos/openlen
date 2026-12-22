@@ -19,8 +19,9 @@ export type Call = <T>(command: string, args?: Exclude<InvokeArgs, ArrayBuffer |
 export function createFolders(title: string, call: Call = invoke) {
   const chats = new Map<string, Where>();
   let open: string | null = null;
+  let next = false;
   const listeners = new Set<() => void>();
-  const ask = async (chat: string, command: string, more: Record<string, string> = {}) => {
+  const ask = async (chat: string, command: string, more: Record<string, string | boolean> = {}) => {
     try {
       chats.set(chat, await call<Where>(command, { id: chat, ...more }));
       for (const l of listeners) l();
@@ -33,8 +34,14 @@ export function createFolders(title: string, call: Call = invoke) {
     shown: () => open,
     open(chat: string) {
       open = chat;
-      void ask(chat, "read_folders");
+      const choose = next;
+      next = false;
+      void ask(chat, "read_folders").then(() => { if (choose) void ask(chat, "pick_folder", { title, instead: true }); });
     },
+    /** The next conversation begins by choosing its folder. */
+    pickNext: () => { next = true; },
+    /** Another one to work in, while it hasn't begun. */
+    change: (chat: string) => ask(chat, "pick_folder", { title, instead: true }),
     /** A message may have fixed where it works. */
     look: () => void (open !== null && ask(open, "read_folders")),
     pick: (chat: string) => ask(chat, "pick_folder", { title }),

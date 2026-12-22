@@ -5,6 +5,7 @@ use crate::{
     acp::{hidden, Code, Conn, Fail, Launch, Ready},
     billing::{digest, Billing},
     dialect::Dialect,
+    limits::{self, Limits},
     models::{Model, Offer},
 };
 use serde_json::{json, Value};
@@ -233,6 +234,16 @@ impl Gemini {
 
     fn args(&self) -> Vec<OsString> {
         ["acp", "--app-data-dir", self.name].map(Into::into).into()
+    }
+
+    /// How much of the plan is used. No message is sent.
+    pub fn limits(&self) -> Result<Limits, Code> {
+        let cli = program().ok_or("notInstalled")?;
+        let mut asked = self.command(&cli);
+        let said = asked.args(["usage", "--json"]).output();
+        let said = said.map_err(|_| "startFailed" as Code)?.stdout;
+        let said = serde_json::from_slice(&said).unwrap_or_default();
+        Ok(limits::of_gemini(&said))
     }
 
     /// Opens one only for this. No message is sent.

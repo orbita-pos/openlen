@@ -1,7 +1,10 @@
 //! What Claude Code itself says can be chosen: its models, how hard each one can think and which need usage credits.
 //! Nothing is listed here, so a new model shows as soon as the person's Claude Code offers it.
 
-use crate::acp::{Code, Tree};
+use crate::{
+    acp::{Code, Tree},
+    limits::{self, Limits},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -54,8 +57,14 @@ pub struct Offer {
 
 const LIMIT: Duration = Duration::from_secs(20);
 
-/// Asks a Claude Code opened only for this: no message is sent, and neither the person's hooks nor their servers start.
-pub fn ask(mut claude: Command) -> Result<Offer, Code> {
+type Call<'a> = dyn FnMut(Value) -> Result<Value, Code> + 'a;
+
+/// A Claude Code opened only for what `ask` asks: no message is sent, and neither the person's hooks nor their servers
+/// start.
+fn only_for<T>(
+    mut claude: Command,
+    ask: impl FnOnce(&mut Call) -> Result<T, Code>,
+) -> Result<T, Code> {
     claude
         .args(["-p", "--verbose", "--no-session-persistence"])
         .args(["--input-format", "stream-json"])
@@ -99,6 +108,23 @@ pub fn ask(mut claude: Command) -> Result<Offer, Code> {
             }
         }
     };
+    ask(&mut call)
+}
+
+/// How much of the plan is used.
+pub fn limits(claude: Command) -> Result<Limits, Code> {
+    only_for(claude, |call| {
+        call(json!({"subtype": "initialize"}))?;
+        let said = call(json!({"subtype": "get_usage", "skip_behaviors": true}))?;
+        Ok(limits::of_claude(&said["response"]))
+    })
+}
+
+pub fn ask(claude: Command) -> Result<Offer, Code> {
+    only_for(claude, offer)
+}
+
+fn offer(call: &mut Call) -> Result<Offer, Code> {
     let listed = call(json!({"subtype": "initialize"}))?["response"]["models"].take();
     // One that can't say it still has its list.
     let applied = call(json!({"subtype": "get_settings"}))?["response"]["applied"].take();

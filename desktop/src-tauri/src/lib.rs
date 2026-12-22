@@ -8,6 +8,7 @@ pub mod files;
 pub mod gemini;
 pub mod history;
 pub mod len;
+pub mod limits;
 pub mod links;
 pub mod models;
 pub mod openlen;

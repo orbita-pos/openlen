@@ -22,6 +22,7 @@ fn main() {
         "paste_file",
         "watch_drags",
         "read_folders",
+        "read_limits",
         "pick_folder",
         "leave_folder",
         "open_terminal",

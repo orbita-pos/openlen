@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-limits"
+description = "Enables the read_limits command without any pre-configured scope."
+commands.allow = ["read_limits"]
+
+[[permission]]
+identifier = "deny-read-limits"
+description = "Denies the read_limits command without any pre-configured scope."
+commands.deny = ["read_limits"]

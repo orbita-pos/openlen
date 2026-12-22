@@ -7,6 +7,7 @@ import { idOf } from "./files";
 import type { Call } from "./folders";
 import type { Mode, Pick } from "./models";
 import type { About, Draft } from "./openlen";
+import type { Context } from "./usage";
 
 type End = { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; code: string | null; detail: string | null };
 type Asked = Extract<LocalEvent, { kind: "permission" }>;
@@ -16,6 +17,7 @@ type NativeEvent =
   | { kind: "project"; draft: Draft }
   | ({ kind: "change" } & Change)
   | { kind: "mode"; mode: Mode }
+  | ({ kind: "context" } & Context)
   | End;
 /** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
 interface Update { readonly key: Key; readonly seq: number; readonly event: NativeEvent }
@@ -31,6 +33,7 @@ export interface Ears {
   readonly onProject?: (threadId: string, draft: Draft) => void;
   readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
   readonly onMode?: (threadId: string, mode: Mode) => void;
+  readonly onContext?: (threadId: string, context: Context) => void;
   readonly label?: (label: string) => string;
   /** What that conversation is answered with. */
   readonly pick?: (threadId: string) => Pick;
@@ -38,7 +41,7 @@ export interface Ears {
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, label = (l) => l, about, pick }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, label = (l) => l, about, pick }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -60,6 +63,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "project") return onProject?.(key.threadId, event.draft);
         if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }]);
         if (event.kind === "mode") return onMode?.(key.threadId, event.mode);
+        if (event.kind === "context") return onContext?.(key.threadId, { used: event.used, size: event.size });
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
           const { openlen, ...asked } = event;
@@ -104,13 +108,14 @@ interface Kept {
   readonly answer: string;
   readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed" }[];
   readonly changes?: readonly Change[];
+  readonly context?: Context | null;
   readonly started: number;
   readonly ended: number | null;
   readonly end: { readonly reason: End["reason"]; readonly code: string | null; readonly detail: string | null } | null;
 }
 
 /** The conversations Rust keeps on this computer. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke): LocalHistory {
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}): LocalHistory {
   const say = sayer(words);
   const restore = ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
     id,
@@ -141,6 +146,8 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
     async read(id) {
       const turns = await call<Kept[]>("read_thread", { id });
       onChange(id, turns.flatMap((t) => t.changes ?? []));
+      const last = turns.findLast((t) => t.context)?.context;
+      if (last) onContext(id, last);
       return turns.map(restore);
     },
     rename: (id, title) => call("rename_thread", { id, title }),

@@ -117,6 +117,7 @@ fn main() {
             commands::paste_file,
             commands::watch_drags,
             commands::read_folders,
+            commands::read_limits,
             commands::pick_folder,
             commands::leave_folder,
             commands::open_terminal,

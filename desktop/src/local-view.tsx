@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalPlusProps } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalPlusProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
@@ -72,14 +72,25 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
     setSide((s) => (s === to && !terminal ? null : to));
   };
   const box = useMemo(() => {
-    const { models, folders } = agent;
+    const { models, folders, usage, openFolder, terminals } = agent;
     // What is dropped on the window is for whoever is in it.
     const files = shown ? agent.files : undefined;
     if (!models || !folders) return {};
     return {
       ...(files ? { files } : {}),
       Plus: (menu: LocalPlusProps) => <PlusMenu {...menu} models={models} folders={folders} words={own.plus} modes={own.modes} />,
-      Below: ({ chat }: { readonly chat: string | null }) => <BelowBox chat={chat} models={models} folders={folders} own={own} />,
+      Below: (below: LocalBelowProps) => (
+        <BelowBox
+          {...below}
+          models={models}
+          folders={folders}
+          own={own}
+          onCompact={() => setSay("/compact")}
+          {...(usage ? { usage } : {})}
+          {...(openFolder ? { onShow: (chat: string) => void openFolder(chat) } : {})}
+          {...(terminals ? { onTerminal: () => { if (!terminals.view()) terminals.toggle(); } } : {})}
+        />
+      ),
     };
   }, [agent, own, shown]);
   const [asked, setAsked] = useState(0);

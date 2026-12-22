@@ -63,6 +63,13 @@ pub struct Ending {
     pub detail: Option<String>,
 }
 
+/// How much of what the model can keep in mind a conversation takes, in tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Context {
+    pub used: u64,
+    pub size: u64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Turn {
     pub id: String,
@@ -73,6 +80,8 @@ pub struct Turn {
     pub tools: Vec<Step>,
     #[serde(default)]
     pub changes: Vec<Change>,
+    #[serde(default)]
+    pub context: Option<Context>,
     pub started: u64,
     pub ended: Option<u64>,
     /// Absent: still going, or the app died with it.

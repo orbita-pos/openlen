@@ -17,6 +17,12 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimotercera iteración: contexto, límites del plan y menú de la carpeta
+
+- **Contexto** (`usage.ts`, `usage-menu.tsx`): el círculo junto al modelo. Lo dicen los tres agentes con `usage_update` de ACP; se guarda con cada turno, así que vuelve al abrir la app. «Compactar» deja `/compact` en la caja: lo envía la persona. Sólo en Claude, donde se vio bajar de 92 mil a 15 mil tokens: codex-acp no conoce esa orden y Antigravity la anuncia, pero en un chat corto contestó vacío y no bajó. El desglose por categorías no está: el adaptador de Claude no lo manda.
+- **Límites** (`limits.rs`, `read_limits`): se preguntan sólo al abrir el panel y valen un minuto o hasta el siguiente turno. Claude Code, con `get_usage` (experimental: puede cambiar); Codex, con `account/rateLimits/read`; Antigravity, con `agy usage --json`, que dice lo que queda y tarda unos 4 s. Sin mensajes ni coste. Si un agente no contesta o no hay plan, la sección no sale.
+- **Carpeta** (`folder-menu.tsx`): mostrar en el Explorador, copiar la ruta, cambiar, agregar y abrir en la terminal. En un chat empezado, cambiar abre un chat nuevo, porque la sesión sólo se reanuda en la suya.
+
 ## Duodécima iteración: Gemini, con el Antigravity de la persona
 
 **Qué hay.** El selector ofrece también Gemini: conversaciones, carpetas, modelos, modos y avisos propios. Por detrás corre [Antigravity CLI](https://antigravity.google/docs/ide/extensions/acp) (`agy acp`), el programa de Google sin modificar, con la cuenta de Google de la persona. La app de Antigravity no lo trae: se instala aparte (333 MB), y comparte con ella el inicio de sesión. No viaja en el instalador de Len Desktop.

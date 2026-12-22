@@ -57,6 +57,13 @@ export interface LocalPlusProps {
   readonly onClose: () => void;
 }
 
+/** What goes under that box. */
+export interface LocalBelowProps {
+  readonly chat: string | null;
+  /** Absent when no conversations are kept. */
+  readonly onNewChat?: () => void;
+}
+
 export type ChatHost = HostFrame & (
   | {
       readonly kind: "web";
@@ -77,7 +84,7 @@ export type ChatHost = HostFrame & (
       readonly files?: LocalFiles;
       readonly Plus?: ComponentType<LocalPlusProps>;
       /** Under the box to write in: how this conversation is answered. */
-      readonly Below?: ComponentType<{ readonly chat: string | null }>;
+      readonly Below?: ComponentType<LocalBelowProps>;
       readonly agent: {
         readonly name: string;
         readonly face: ReactNode;

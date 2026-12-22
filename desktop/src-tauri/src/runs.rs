@@ -5,7 +5,7 @@ use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
-    history::{is_name, now, Change, Edit, Ending, Folders, History, Sent, Step, Turn},
+    history::{is_name, now, Change, Context, Edit, Ending, Folders, History, Sent, Step, Turn},
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
 };
@@ -48,6 +48,7 @@ pub struct Choice {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Event {
+    Context(Context),
     Delta {
         text: String,
     },
@@ -195,6 +196,10 @@ impl Run {
                     Some(old) => old.clone_from(change),
                     None => kept.push(change.clone()),
                 }
+                false
+            }
+            Event::Context(context) => {
+                state.kept.context = Some(*context);
                 false
             }
             Event::Permission { .. }
@@ -406,6 +411,16 @@ impl Run {
                         state: step,
                     },
                 );
+            }
+            Some("usage_update") => {
+                let (used, size) = (update["used"].as_u64(), update["size"].as_u64());
+                let (Some(used @ 1..), Some(size @ 1..)) = (used, size) else {
+                    return;
+                };
+                let now = Context { used, size };
+                if state.kept.context != Some(now) {
+                    self.emit(&mut state, Event::Context(now));
+                }
             }
             _ => {}
         }
@@ -743,6 +758,18 @@ impl Runs {
         } else if folders.cwd.as_ref() != Some(&folder) && !folders.more.contains(&folder) {
             folders.more.push(folder);
         }
+        let mut chosen = self.0.chosen.lock().unwrap();
+        chosen.insert(id.to_owned(), folders);
+    }
+
+    /// Works in another one, while it hasn't begun.
+    pub fn move_to(&self, id: &str, folder: PathBuf) {
+        if self.0.history.has(id) {
+            return;
+        }
+        let mut folders = self.0.folders(id);
+        folders.more.retain(|f| *f != folder);
+        folders.cwd = Some(folder);
         let mut chosen = self.0.chosen.lock().unwrap();
         chosen.insert(id.to_owned(), folders);
     }

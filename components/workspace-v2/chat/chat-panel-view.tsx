@@ -988,7 +988,7 @@ function AgentChatView({
             onToggleSectionSelect={onToggleSectionSelect}
             attachedImage={chat.attachedImage}
             {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
-            {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} /> } : {})}
+            {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
             sideQuestions={asides}
             {...(local ? { canSteer: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}

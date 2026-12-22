@@ -6,6 +6,7 @@ use crate::{
     billing::{digest, Billing},
     claude::Parts,
     dialect::Dialect,
+    limits::{self, Limits},
     models::{Model, Offer},
     openlen,
 };
@@ -136,8 +137,12 @@ pub fn read(account: &Value, config: &Value, models: &Value) -> Result<Known, Co
     })
 }
 
-/// Asks a Codex opened only for this. No conversation begins.
-fn ask(cli: &Path, folder: &Path) -> Result<Known, Code> {
+/// A Codex opened only for what `ask` asks. No conversation begins.
+fn only_for<T>(
+    cli: &Path,
+    folder: &Path,
+    ask: impl FnOnce(&dyn Fn(&str, Value) -> Result<Value, Code>) -> Result<T, Code>,
+) -> Result<T, Code> {
     let launch = Launch {
         program: cli.into(),
         args: vec!["app-server".into()],
@@ -147,7 +152,7 @@ fn ask(cli: &Path, folder: &Path) -> Result<Known, Code> {
         check: Box::new(|_| Err("startFailed")),
     };
     let codex = Conn::open(&launch, &[], |_, _| {}).map_err(|_| "notInstalled")?;
-    let call = |method, params| {
+    let call = |method: &str, params: Value| {
         codex
             .call(method, params, LIMIT)
             .map_err(|fail| match fail {
@@ -158,13 +163,19 @@ fn ask(cli: &Path, folder: &Path) -> Result<Known, Code> {
     let me = json!({"name": "len_desktop", "title": "Len Desktop", "version": env!("CARGO_PKG_VERSION")});
     call("initialize", json!({"clientInfo": me}))?;
     codex.send(json!({"method": "initialized"}));
-    let known = read(
-        &call("account/read", json!({"refreshToken": false}))?,
-        &call("config/read", json!({"includeLayers": false}))?,
-        &call("model/list", json!({"limit": 100}))?,
-    );
+    let answer = ask(&call);
     codex.kill();
-    known
+    answer
+}
+
+fn ask(cli: &Path, folder: &Path) -> Result<Known, Code> {
+    only_for(cli, folder, |call| {
+        read(
+            &call("account/read", json!({"refreshToken": false}))?,
+            &call("config/read", json!({"includeLayers": false}))?,
+            &call("model/list", json!({"limit": 100}))?,
+        )
+    })
 }
 
 /// The person's Codex, asked again only when something of its account has changed.
@@ -179,6 +190,15 @@ impl Codex {
             folder,
             known: Mutex::default(),
         }
+    }
+
+    /// How much of the plan is used.
+    pub fn limits(&self) -> Result<Limits, Code> {
+        let cli = program().ok_or("notInstalled")?;
+        only_for(&cli, &self.folder, |call| {
+            let said = call("account/rateLimits/read", Value::Null)?;
+            Ok(limits::of_codex(&said))
+        })
     }
 
     pub fn known(&self) -> Result<(PathBuf, Known), Code> {

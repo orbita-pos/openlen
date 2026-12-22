@@ -10,6 +10,7 @@ use crate::{
     gemini::{self, Gemini},
     history::Turn,
     len::{Ask, Len, Piece},
+    limits::Limits,
     links,
     models::{self, Offer, Pick},
     openlen::Project,
@@ -88,6 +89,24 @@ pub fn read_models(
     let mut claude = hidden(claude::program().ok_or("notInstalled")?);
     claude.current_dir(&folder.0);
     models::ask(claude)
+}
+
+/// How much of the person's plan is used, asked only when they look.
+#[tauri::command(async)]
+pub fn read_limits(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    folder: State<'_, Folder>,
+) -> Result<Limits, Code> {
+    agents.of(agent).runs.last_account()?;
+    match agent {
+        Some(Who::Codex) => return agents.asks_codex.limits(),
+        Some(Who::Gemini) => return agents.asks_gemini.limits(),
+        _ => {}
+    }
+    let mut claude = hidden(claude::program().ok_or("notInstalled")?);
+    claude.current_dir(&folder.0);
+    models::limits(claude)
 }
 
 #[derive(Serialize)]
@@ -309,7 +328,8 @@ pub fn read_folders(agents: State<'_, Agents>, agent: Option<Who>, id: String) -
     runs.folders(&id)
 }
 
-/// The system's window to choose a folder for that conversation. `title` is only what the window says.
+/// The system's window to choose a folder for that conversation: one more or, `instead`, the one it works in. `title` is
+/// only what the window says.
 #[tauri::command(async)]
 pub fn pick_folder(
     window: WebviewWindow,
@@ -317,11 +337,16 @@ pub fn pick_folder(
     agent: Option<Who>,
     id: String,
     title: String,
+    instead: Option<bool>,
 ) -> Where {
     let runs = &agents.of(agent).runs;
     let ask = rfd::FileDialog::new().set_parent(&window).set_title(title);
     if let Some(folder) = ask.pick_folder() {
-        runs.add_folder(&id, folder);
+        if instead == Some(true) {
+            runs.move_to(&id, folder);
+        } else {
+            runs.add_folder(&id, folder);
+        }
     }
     runs.folders(&id)
 }

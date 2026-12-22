@@ -3,9 +3,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LocalFile, LocalFiles, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { DesktopApp } from "./App";
-import { createFolders, type Where } from "./folders";
+import { createFolders, type Folders, type Where } from "./folders";
 import { createModels, type Models } from "./models";
 import { loadText } from "./text";
+import { createUsage, type Limits, type Usage } from "./usage";
+import { resetOf } from "./usage-menu";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, Channel: class {} }));
@@ -19,6 +21,9 @@ let where: Where;
 let root: Root;
 let host: HTMLElement;
 let models: Models;
+let folders: Folders;
+let usage: Usage;
+const limits = vi.fn<() => Promise<Limits>>();
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -37,12 +42,14 @@ beforeEach(async () => {
     paste: async (chat, file) => ({ ...photo, url: `${photo.url}-${chat}`, name: file.name }),
     onDrag: (listener) => { drag = listener; return () => {}; },
   };
-  const folders = createFolders("trust");
+  folders = createFolders("trust");
+  limits.mockReset().mockResolvedValue({ plan: "pro", limits: [{ minutes: 300, of: null, used: 37.6, resets: null }, { minutes: 10080, of: "Fable", used: 91, resets: null }] });
+  usage = createUsage(limits);
   const text = await loadText("en");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   const history = { list: async () => [], read: async () => [], rename: async () => {}, remove: async () => "ok" as const, onOpen: folders.open };
-  await act(async () => root.render(<DesktopApp agent={{ runtime: { kind: "claude", start }, history, models, folders, files }} text={text} />));
+  await act(async () => root.render(<DesktopApp agent={{ runtime: { kind: "claude", start }, history, models, folders, files, usage }} text={text} />));
   await act(async () => models.refresh());
 });
 afterEach(() => {
@@ -122,4 +129,46 @@ it("says how much it asks only when it isn't everything, and offers automatic wi
   // Only in this chat: a new one asks again.
   expect(models.pickOf(chat)).toEqual({ model: "small", mode: "acceptEdits" });
   expect(models.pickOf("another").mode).toBeUndefined();
+});
+
+it("offers with the folder what can be done with it, and another one means another chat once this has begun", async () => {
+  const menu = () => click(below().querySelector('[aria-label^="Folder:"]')!);
+  const asked = () => invoke.mock.calls.filter(([c]) => c === "pick_folder").map(([, a]) => a as { id: string; instead?: boolean });
+  await menu();
+  await click(item("Change folder"));
+  expect(asked()).toEqual([expect.objectContaining({ instead: true })]);
+  expect(below().textContent).toContain("shop");
+  await send("hello");
+  where = { ...where, begun: true };
+  await act(async () => folders.look());
+  await menu();
+  expect(item("Remove")).toBeUndefined();
+  await click(item("Change folder"));
+  await act(async () => {});
+  expect(asked()).toHaveLength(2);
+  expect(asked()[1]!.id).not.toBe(asked()[0]!.id);
+});
+
+it("shows how full the chat is and how much of the plan is used, and leaves /compact in the box", async () => {
+  const button = () => below().querySelector<HTMLElement>(".usage-btn")!;
+  await click(button());
+  expect(limits).toHaveBeenCalledTimes(1);
+  expect(below().textContent).toContain("after the next answer");
+  expect(below().textContent).toContain("Plan limits · Pro");
+  expect([...below().querySelectorAll('[role="progressbar"]')].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-valuenow")])).toEqual([["5-hour limit", "38"], ["Weekly limit · Fable", "91"]]);
+  await act(async () => usage.set(folders.shown()!, { used: 570, size: 1000 }));
+  expect(button().getAttribute("aria-label")).toBe("Usage: 57 %");
+  await click([...below().querySelectorAll("button")].find((b) => b.textContent === "Compact the chat")!);
+  expect(box().value).toBe("/compact");
+  // What was just read still holds.
+  await click(button());
+  expect(limits).toHaveBeenCalledTimes(1);
+});
+
+it("says when a limit begins again: the hour today, and the day any other", () => {
+  const now = new Date(2026, 11, 22, 12, 0);
+  expect(resetOf(new Date(2026, 11, 22, 15, 50).getTime() / 1000, "en", now)).toMatch(/^3:50/);
+  expect(resetOf(new Date(2026, 11, 24, 15, 0).toISOString(), "en", now)).toMatch(/Thu.*3:00/);
+  expect(resetOf(new Date(2026, 11, 22, 11, 0).toISOString(), "en", now)).toBeNull();
+  expect(resetOf(null, "en", now)).toBeNull();
 });
