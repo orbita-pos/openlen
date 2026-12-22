@@ -16,6 +16,8 @@
     "allow-read-project",
     "allow-watch-openlen",
     "allow-connect-openlen",
-    "allow-skip-openlen"
+    "allow-skip-openlen",
+    "allow-accept-billing",
+    "allow-pays-apart"
   ]
 }

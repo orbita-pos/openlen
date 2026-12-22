@@ -9,25 +9,29 @@ export function Trouble({
   own,
   onSignIn,
   onCancel,
+  onAccept,
   onSolved,
 }: {
   readonly code: string;
   readonly own: DesktopText["own"];
-  readonly onSignIn: () => Promise<void>;
+  readonly onSignIn: (api: boolean) => Promise<void>;
   readonly onCancel: () => Promise<void>;
+  readonly onAccept?: () => Promise<void>;
   /** The account may be another now: ask for everything again. */
   readonly onSolved: () => void;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const words: Readonly<Record<string, string>> = own.ends;
-  const signIn = async () => {
+  const signIn = async (api: boolean) => {
     setFailed(null);
     setWaiting(true);
     try {
-      await onSignIn();
+      await onSignIn(api);
       onSolved();
     } catch (why) {
+      // Signed in, with something to say yes to.
+      if (why === "paidApart") return onSolved();
       setFailed(why === "cancelled" ? null : why === "signInFailed" || typeof why !== "string" ? own.signIn.failed : words[why] ?? own.signIn.failed);
     } finally {
       setWaiting(false);
@@ -41,10 +45,14 @@ export function Trouble({
         {waiting ? (
           <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onCancel()}>{own.signIn.cancel}</button>
         ) : out ? (
-          <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn()}>{own.signIn.start}</button>
+          <>
+            <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(false)}>{own.signIn.start}</button>
+            <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(true)}>{own.signIn.api}</button>
+          </>
         ) : (
           <>
             {code === "notInstalled" && <a href={INSTALL} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm">{own.signIn.install}</a>}
+            {code === "paidApart" && onAccept && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onAccept().then(onSolved, onSolved)}>{own.signIn.accept}</button>}
             <button type="button" className="nc-btn nc-btn-sm" onClick={onSolved}>{own.signIn.retry}</button>
           </>
         )}

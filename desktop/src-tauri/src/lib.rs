@@ -1,4 +1,5 @@
 pub mod acp;
+pub mod billing;
 pub mod claude;
 pub mod commands;
 pub mod history;
@@ -8,29 +9,6 @@ pub mod runs;
 pub mod sign_in;
 
 use serde_json::Value;
-
-/// Why this account can't be used, if it can't: only a personal Claude subscription, never an API key.
-pub fn refusal(a: &Value, override_present: bool) -> Option<acp::Code> {
-    if override_present {
-        Some("override")
-    } else if a["loggedIn"] != true {
-        Some("signedOut")
-    } else if a["authMethod"] == "claude.ai"
-        && a["apiProvider"] == "firstParty"
-        && matches!(
-            a["subscriptionType"].as_str(),
-            Some("pro" | "max" | "ultra")
-        )
-    {
-        None
-    } else {
-        Some("noSubscription")
-    }
-}
-
-pub fn eligible(a: &Value, override_present: bool) -> bool {
-    refusal(a, override_present).is_none()
-}
 
 pub fn option(p: &Value) -> Option<&str> {
     let name = &p["toolCall"]["_meta"]["claudeCode"]["toolName"];

@@ -2,6 +2,7 @@
 
 use crate::{
     acp::Code,
+    billing::Billing,
     claude,
     history::Turn,
     links,
@@ -10,6 +11,7 @@ use crate::{
     sign_in::SignIn,
 };
 use serde::Serialize;
+use std::sync::Arc;
 use tauri::{ipc::Channel, State, WebviewWindow};
 
 #[tauri::command(async)]
@@ -88,17 +90,30 @@ pub fn delete_thread(runs: State<'_, Runs>, id: String) -> Result<(), Code> {
     runs.delete(&runs.last_account()?, &id)
 }
 
-/// Claude Code's own sign-in, in the person's browser. Comes back when it is done, with whether the account serves.
+/// Claude Code's own sign-in, in the person's browser: with their Claude plan, or `api`, with Anthropic's Console.
+/// Comes back when it is done, with whether the account serves.
 #[tauri::command(async)]
-pub fn sign_in(runs: State<'_, Runs>, sign_in: State<'_, SignIn>) -> Result<(), Code> {
+pub fn sign_in(runs: State<'_, Runs>, sign_in: State<'_, SignIn>, api: bool) -> Result<(), Code> {
     let program = claude::program().ok_or("notInstalled")?;
-    sign_in.run(program.as_os_str(), &["auth", "login", "--claudeai"])?;
+    let with = if api { "--console" } else { "--claudeai" };
+    sign_in.run(program.as_os_str(), &["auth", "login", with])?;
     runs.account().map(|_| ())
 }
 
 #[tauri::command(async)]
 pub fn cancel_sign_in(sign_in: State<'_, SignIn>) {
     sign_in.cancel();
+}
+
+/// The person's yes to what `paidApart` said.
+#[tauri::command(async)]
+pub fn accept_billing(billing: State<'_, Arc<Billing>>) -> Result<(), Code> {
+    billing.accept()
+}
+
+#[tauri::command(async)]
+pub fn pays_apart(billing: State<'_, Arc<Billing>>) -> bool {
+    billing.is_apart()
 }
 
 /// Hears whether OpenLen waits for the person to sign in: `none`, `signIn` or `waiting`.

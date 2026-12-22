@@ -18,6 +18,8 @@ export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopTe
   const { runtime } = agent;
   const [trouble, setTrouble] = useState<string | null>(null);
   useEffect(() => agent.onTrouble?.(setTrouble), [agent]);
+  const [apart, setApart] = useState(false);
+  useEffect(() => agent.onApart?.(setApart), [agent]);
   const { openlen } = agent;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [link, setLink] = useState<LinkState>("none");
@@ -34,7 +36,7 @@ export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopTe
       runtime,
       ...(history ? { history } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
-        ? { notice: <Trouble key={trouble} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onSolved={() => setAsked((n) => n + 1)} /> }
+        ? { notice: <Trouble key={trouble} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
         : openlen && link !== "none"
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
@@ -66,7 +68,7 @@ export function DesktopApp({ agent, text }: { agent: LocalAgent; text: DesktopTe
                   pendingDraft={say}
                   onPendingDraftConsumed={() => setSay(null)}
                   placeholder={own.placeholder}
-                  disclaimer={own.disclaimer}
+                  disclaimer={apart ? own.disclaimerApart : own.disclaimer}
                   emptyState={{
                     title: own.title,
                     subtitle: own.subtitle,

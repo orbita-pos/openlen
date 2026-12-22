@@ -1,0 +1,82 @@
+use len_desktop::billing::{changers, way, Billing};
+use serde_json::{json, Value};
+
+fn plan() -> Value {
+    json!({"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max", "apiProvider": "firstParty",
+        "orgId": "o1", "email": "me@example.com"})
+}
+fn with(mut status: Value, changes: Value) -> Value {
+    for (k, v) in changes.as_object().unwrap() {
+        status[k] = v.clone();
+    }
+    status
+}
+fn names(all: &[&str]) -> Vec<String> {
+    changers(all.iter().map(|n| n.to_string()))
+}
+
+#[test]
+fn only_the_plan_goes_without_asking() {
+    assert_eq!(way(&plan(), &[]), Ok(None));
+    // What `claude auth status --json` says in each case (2.1.354).
+    let others = [
+        with(plan(), json!({"apiKeySource": "ANTHROPIC_API_KEY"})),
+        with(plan(), json!({"subscriptionType": null})),
+        with(plan(), json!({"subscriptionType": "enterprise"})),
+        json!({"loggedIn": true, "authMethod": "api_key", "apiProvider": "firstParty", "apiKeySource": "ANTHROPIC_API_KEY"}),
+        json!({"loggedIn": true, "authMethod": "none", "apiProvider": "firstParty", "apiKeySource": "apiKeyHelper"}),
+        json!({"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}),
+        json!({"loggedIn": true, "authMethod": "third_party", "apiProvider": "bedrock"}),
+    ];
+    let mut seen = vec![];
+    for status in &others {
+        let name = way(status, &[]).unwrap().expect("asks first");
+        assert!(!seen.contains(&name), "each one is asked about: {status}");
+        seen.push(name);
+    }
+}
+
+#[test]
+fn what_the_status_keeps_quiet_is_asked_too() {
+    for name in [
+        "ANTHROPIC_AUTH_TOKEN",
+        "anthropic_base_url",
+        "CLAUDE_CODE_USE_BEDROCK",
+    ] {
+        assert!(way(&plan(), &names(&[name])).unwrap().is_some(), "{name}");
+    }
+    assert!(names(&["ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "PATH"]).is_empty());
+}
+
+#[test]
+fn signed_out() {
+    let out = json!({"loggedIn": false, "authMethod": "none", "apiProvider": "firstParty"});
+    assert_eq!(way(&out, &[]), Err("signedOut"));
+    assert_eq!(way(&out, &names(&["ANTHROPIC_BASE_URL"])), Err("signedOut"));
+    assert!(way(&out, &names(&["ANTHROPIC_AUTH_TOKEN"]))
+        .unwrap()
+        .is_some());
+}
+
+#[test]
+fn one_yes_for_each_way_and_it_is_kept() {
+    let folder = std::env::temp_dir().join(format!("len-billing-{}", std::process::id()));
+    let file = folder.join("billing.json");
+    let key = || Some("key".to_string());
+    let billing = Billing::new(file.clone());
+    assert_eq!(billing.accept(), Err("stale"));
+    assert_eq!(billing.allow(None), Ok(()));
+    assert_eq!(billing.allow(key()), Err("paidApart"));
+    assert!(!billing.is_apart());
+    assert_eq!(billing.accept(), Ok(()));
+    assert_eq!(billing.allow(key()), Ok(()));
+    assert!(billing.is_apart());
+    assert_eq!(billing.allow(Some("cloud".into())), Err("paidApart"));
+    assert_eq!(billing.allow(None), Ok(()));
+    // Back on the plan: there is nothing left to say yes to.
+    assert_eq!(billing.accept(), Err("stale"));
+    let again = Billing::new(file);
+    assert_eq!(again.allow(key()), Ok(()));
+    assert_eq!(again.allow(Some("cloud".into())), Err("paidApart"));
+    std::fs::remove_dir_all(folder).unwrap();
+}

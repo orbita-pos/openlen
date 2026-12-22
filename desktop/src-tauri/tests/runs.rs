@@ -305,10 +305,10 @@ fn failures_say_why() {
 fn nothing_starts_without_a_confirmed_account() {
     let mut l = launch(&[]);
     l.program = "this-must-not-run".into();
-    l.check = Box::new(|| Err("override"));
+    l.check = Box::new(|| Err("paidApart"));
     let runs = with(l, Duration::from_secs(1));
     let mut t = Turn::start(&runs, "a", "1", "hello");
-    assert_eq!(t.end(), ended("failed", Some("override")));
+    assert_eq!(t.end(), ended("failed", Some("paidApart")));
 }
 
 #[test]

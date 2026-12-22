@@ -14,6 +14,8 @@ fn main() {
         "watch_openlen",
         "connect_openlen",
         "skip_openlen",
+        "accept_billing",
+        "pays_apart",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

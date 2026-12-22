@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-accept-billing"
+description = "Enables the accept_billing command without any pre-configured scope."
+commands.allow = ["accept_billing"]
+
+[[permission]]
+identifier = "deny-accept-billing"
+description = "Denies the accept_billing command without any pre-configured scope."
+commands.deny = ["accept_billing"]

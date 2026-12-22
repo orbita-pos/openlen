@@ -10,9 +10,13 @@ export interface LocalAgent {
   readonly history?: LocalHistory;
   /** Hears the code that keeps the agent from working, or null once it can. Returns how to stop listening. */
   onTrouble?(listener: (code: string | null) => void): () => void;
-  /** Rejects with a code. */
-  signIn?(): Promise<void>;
+  /** With the person's Claude plan or, `api`, with Anthropic's Console. Rejects with a code. */
+  signIn?(api: boolean): Promise<void>;
   cancelSignIn?(): Promise<void>;
+  /** The person's yes to an account that may be charged apart (`paidApart`). */
+  acceptBilling?(): Promise<void>;
+  /** Hears whether what is in use may be charged apart from their Claude plan. */
+  onApart?(listener: (apart: boolean) => void): () => void;
   readonly openlen?: OpenLen;
 }
 
@@ -46,10 +50,12 @@ function told<T>(first: T) {
 }
 
 /** What the person can solve from the window; the rest is said in the turn itself. */
-const SOLVABLE = new Set(["signedOut", "notInstalled"]);
+const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart"]);
 
 export function createClaude({ own, messages }: DesktopText): LocalAgent {
   const trouble = told<string | null>(null);
+  const apart = told(false);
+  const works = () => void invoke<boolean>("pays_apart").then(apart.tell, () => {});
   const shown = told<Draft | null>(null);
   const link = told<LinkState>("none");
   /** Each conversation's project, while the app is open. */
@@ -64,6 +70,7 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
   return {
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code) {
+        if (code === null) works();
         if (code !== null && SOLVABLE.has(code)) trouble.tell(code);
         else if (trouble.get() !== null && code === null) trouble.tell(null);
       },
@@ -75,7 +82,10 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
       about: (about) => sayAbout(own.openlen, about),
     }),
     history: {
-      ...createClaudeHistory(own.ends, cancelled, trouble.tell, label),
+      ...createClaudeHistory(own.ends, cancelled, (code) => {
+        trouble.tell(code);
+        if (code === null) works();
+      }, label),
       onOpen(id) {
         open = id;
         shown.tell(drafts.get(id) ?? null);
@@ -98,7 +108,9 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
       skip: () => invoke("skip_openlen"),
     },
     onTrouble: trouble.listen,
-    signIn: () => invoke("sign_in"),
+    onApart: apart.listen,
+    acceptBilling: () => invoke("accept_billing"),
+    signIn: (api) => invoke("sign_in", { api }),
     cancelSignIn: () => invoke("cancel_sign_in"),
   };
 }

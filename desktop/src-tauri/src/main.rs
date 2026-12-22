@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use len_desktop::{
+    billing::Billing,
     claude::{self, Parts},
     commands,
     history::History,
@@ -8,7 +9,7 @@ use len_desktop::{
     runs::Runs,
     sign_in::SignIn,
 };
-use std::{error::Error, time::Duration};
+use std::{error::Error, sync::Arc, time::Duration};
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
     AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
@@ -18,7 +19,7 @@ use tauri::{
 const GRACE: Duration = Duration::from_secs(8);
 
 /// In development, apart: those conversations belong to another folder of Claude's, and couldn't be gone on with here.
-fn runs(app: &AppHandle) -> Result<Runs, Box<dyn Error>> {
+fn runs(app: &AppHandle, billing: Arc<Billing>) -> Result<Runs, Box<dyn Error>> {
     let (data, paths) = (app.path().app_local_data_dir()?, app.path());
     let (parts, kept) = if cfg!(debug_assertions) {
         (Parts::of_the_repo(), "threads-dev")
@@ -27,7 +28,7 @@ fn runs(app: &AppHandle) -> Result<Runs, Box<dyn Error>> {
         (parts, "threads")
     };
     Ok(Runs::new(
-        claude::launch(parts),
+        claude::launch(parts, billing),
         GRACE,
         History::new(data.join(kept)),
     ))
@@ -59,10 +60,15 @@ fn main() {
             commands::read_project,
             commands::watch_openlen,
             commands::connect_openlen,
-            commands::skip_openlen
+            commands::skip_openlen,
+            commands::accept_billing,
+            commands::pays_apart
         ])
         .setup(|app| {
-            app.manage(runs(app.handle())?);
+            let kept = app.path().app_local_data_dir()?.join("billing.json");
+            let billing = Arc::new(Billing::new(kept));
+            app.manage(billing.clone());
+            app.manage(runs(app.handle(), billing)?);
             let dev = app.config().build.dev_url.clone();
             // The window shows this app and nothing else: a link in an answer opens in the person's browser.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())

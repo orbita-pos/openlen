@@ -1,17 +1,5 @@
-use len_desktop::{eligible, option};
+use len_desktop::option;
 use serde_json::json;
-
-#[test]
-fn billing() {
-    let mut account = json!({"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max","apiProvider":"firstParty"});
-    assert!(eligible(&account, false));
-    assert!(!eligible(&account, true));
-    for field in ["loggedIn", "authMethod", "subscriptionType", "apiProvider"] {
-        let old = account[field].take();
-        assert!(!eligible(&account, false));
-        account[field] = old;
-    }
-}
 
 #[test]
 fn only_list_projects() {

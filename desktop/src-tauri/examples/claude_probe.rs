@@ -1,4 +1,7 @@
-use len_desktop::{eligible, option};
+use len_desktop::{
+    billing::{changers, way},
+    option,
+};
 use serde_json::{json, Value};
 use std::{
     env,
@@ -32,13 +35,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .current_dir(cwd)
             .output()?;
         let account: Value = serde_json::from_slice(&status.stdout)?;
-        let overrides = env::vars_os().any(|(k, _)| {
-            let k = k.to_string_lossy().to_uppercase();
-            k.starts_with("ANTHROPIC_")
-                || k.starts_with("CLAUDE_CODE_USE_")
-                || k == "CLAUDE_CODE_OAUTH_TOKEN"
-        });
-        if !status.status.success() || !eligible(&account, overrides) {
+        let names = env::vars_os().map(|(k, _)| k.to_string_lossy().into_owned());
+        // Only with the plan: a probe never charges anybody apart.
+        if !status.status.success() || way(&account, &changers(names)) != Ok(None) {
             return Err("Suscripción no confirmada. Cero prompts.".into());
         }
         println!("Claude.ai: plan personal detectado");

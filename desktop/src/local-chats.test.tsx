@@ -159,16 +159,50 @@ it("signs in from the window, then asks for the chats", async () => {
   const press = (label: string) => click([...notice()!.querySelectorAll("button")].find((b) => b.textContent === label)!);
   expect(notice()!.textContent).toContain("isn't signed in");
   expect(notice()!.textContent).not.toMatch(/terminal|auth login/);
-  await press("Sign in");
+  await press("Sign in to Claude Code");
   expect(notice()!.textContent).toContain("in your browser");
   await press("Cancel");
   expect(cancelSignIn).toHaveBeenCalledOnce();
-  await press("Sign in");
+  await press("Sign in to Claude Code");
   await act(async () => settle.no("signInFailed"));
   expect(notice()!.textContent).toContain("Couldn't sign in");
-  await press("Sign in");
+  await press("Sign in to Claude Code");
   out = false;
   await act(async () => settle.ok());
   expect(notice()).toBeNull();
+  expect(rows().map((r) => r.textContent)).toEqual(["first"]);
+});
+
+it("signs in with the API, and uses it only once the person says yes", async () => {
+  const m = memory(["a", [turn("1", "first", "one")]]);
+  let tell: (code: string | null) => void = () => {};
+  let hear: (apart: boolean) => void = () => {};
+  let code: string | null = "signedOut";
+  const list = m.history.list.getMockImplementation()!;
+  m.history.list.mockImplementation(async () => {
+    await null;
+    tell(code);
+    if (code) throw code;
+    hear(true);
+    return list();
+  });
+  const signIn = vi.fn(async () => { code = "paidApart"; throw "paidApart"; });
+  const acceptBilling = vi.fn(async () => { code = null; });
+  await mount({
+    ...m, signIn, acceptBilling, cancelSignIn: async () => {},
+    onTrouble: (l) => { tell = l; return () => {}; },
+    onApart: (l) => { hear = l; return () => {}; },
+  });
+  const notice = () => host.querySelector("[data-trouble]");
+  const press = (label: string) => click([...notice()!.querySelectorAll("button")].find((b) => b.textContent === label)!);
+  await press("Use Anthropic's API (paid apart)");
+  expect(signIn).toHaveBeenCalledWith(true);
+  expect(notice()!.textContent).toContain("charged apart");
+  expect(host.textContent).not.toContain("What you use may be charged apart");
+  expect(acceptBilling).not.toHaveBeenCalled();
+  await press("Use it");
+  expect(acceptBilling).toHaveBeenCalledOnce();
+  expect(notice()).toBeNull();
+  expect(host.textContent).toContain("What you use may be charged apart");
   expect(rows().map((r) => r.textContent)).toEqual(["first"]);
 });

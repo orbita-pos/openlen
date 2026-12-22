@@ -2,23 +2,12 @@
 
 use crate::{
     acp::{hidden, Code, Launch, Ready},
-    refusal,
+    billing::{changers, digest, way, Billing},
 };
 use serde_json::Value;
-use sha2::{Digest, Sha256};
-use std::{env, path::PathBuf};
+use std::{env, path::PathBuf, sync::Arc};
 
 const ADAPTER: &str = "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js";
-
-/// Any of these would send the turns somewhere other than the person's subscription.
-fn overridden() -> bool {
-    env::vars_os().any(|(k, _)| {
-        let k = k.to_string_lossy().to_uppercase();
-        k.starts_with("ANTHROPIC_")
-            || k.starts_with("CLAUDE_CODE_USE_")
-            || k == "CLAUDE_CODE_OAUTH_TOKEN"
-    })
-}
 
 /// Where the parts are: in development, the ones of the repository; installed, the ones that came with the app.
 pub struct Parts {
@@ -77,21 +66,21 @@ fn find<const N: usize>(usual: [Option<PathBuf>; N]) -> Option<PathBuf> {
 }
 
 /// Whose conversations they are, without keeping their address.
-fn name_of(account: &Value) -> Result<String, Code> {
-    let of = |k: &str| account[k].as_str().filter(|v| !v.is_empty());
-    let (org, email) = (of("orgId"), of("email"));
-    if email.is_none() {
-        return Err("unknownAccount");
+fn name_of(account: &Value) -> String {
+    let of = |k: &str| account[k].as_str().unwrap_or_default();
+    match of("email").to_lowercase() {
+        // A key or a provider tells of nobody: they are those of this Claude Code with that way in.
+        none if none.is_empty() => digest(&[
+            of("authMethod"),
+            of("apiProvider"),
+            of("apiKeySource"),
+            of("configDirectory"),
+        ]),
+        email => digest(&[of("orgId"), &email]),
     }
-    let digest = Sha256::digest(format!(
-        "{}\n{}",
-        org.unwrap_or_default(),
-        email.unwrap_or_default().to_lowercase()
-    ));
-    Ok(digest[..16].iter().map(|b| format!("{b:02x}")).collect())
 }
 
-pub fn launch(parts: Parts) -> Launch {
+pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
     let (adapter, folder) = (parts.adapter.clone(), parts.cwd.clone());
     Launch {
         program: parts.node.into(),
@@ -110,11 +99,10 @@ pub fn launch(parts: Parts) -> Launch {
             // Signed out, it also exits with an error: what it says is what counts.
             let account: Value =
                 serde_json::from_slice(&status.stdout).map_err(|_| "unknownAccount" as Code)?;
-            if let Some(code) = refusal(&account, overridden()) {
-                return Err(code);
-            }
+            let names = env::vars_os().map(|(k, _)| k.to_string_lossy().into_owned());
+            billing.allow(way(&account, &changers(names))?)?;
             Ok(Ready {
-                account: name_of(&account)?,
+                account: name_of(&account),
                 env: vec![("CLAUDE_CODE_EXECUTABLE".into(), cli.into())],
             })
         }),
@@ -136,17 +124,17 @@ mod tests {
 
     #[test]
     fn one_name_per_account_that_says_nothing_of_it() {
-        let me = name_of(&json!({"orgId": "o1", "email": "Me@example.com"})).unwrap();
-        assert_eq!(
-            me,
-            name_of(&json!({"orgId": "o1", "email": "me@example.com"})).unwrap()
-        );
+        let me = name_of(&json!({"orgId": "o1", "email": "Me@example.com"}));
+        // The one that conversations already kept have.
+        assert_eq!(me, digest(&["o1", "me@example.com"]));
         assert_ne!(
             me,
-            name_of(&json!({"orgId": "o2", "email": "me@example.com"})).unwrap()
+            name_of(&json!({"orgId": "o2", "email": "me@example.com"}))
         );
         assert!(me.len() == 32 && !me.contains("me@"));
-        assert!(name_of(&json!({"orgId": "o1"})).is_err());
+        let key = name_of(&json!({"authMethod": "api_key", "apiProvider": "firstParty"}));
+        let cloud = name_of(&json!({"authMethod": "third_party", "apiProvider": "bedrock"}));
+        assert!(key != cloud && key != me);
     }
 
     #[test]

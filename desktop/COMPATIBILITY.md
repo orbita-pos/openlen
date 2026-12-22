@@ -6,14 +6,28 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 | Punto | Qué dicen | Len Desktop hoy |
 | --- | --- | --- |
-| Suscripción de la persona | Un tercero no puede ofrecer el inicio de sesión de Claude.ai ni enviar peticiones con planes Free, Pro, Max o Ultra de sus usuarios. Con el Agent SDK, clave de API salvo aprobación previa | **Choca.** Usa el SDK, ofrece «Iniciar sesión» y exige una suscripción |
+| Suscripción de la persona | Un tercero no puede ofrecer el inicio de sesión de Claude.ai ni enviar peticiones con planes Free, Pro, Max o Ultra de sus usuarios. Con el Agent SDK, clave de API salvo aprobación previa | **Zona gris.** Usa el SDK y ofrece abrir el inicio de sesión de Claude Code |
 | Excepción | No impiden que alguien inicie sesión con su plan en el Claude Code original, sin modificar | Dudoso. Se usa el Claude Code de la persona, pero a través del SDK |
-| Formas de acceso | Un producto que ejecuta Claude Code no puede quitar ni restringir ninguna, tampoco la clave de API | **Choca.** La aplicación se niega si hay una clave o un proveedor |
+| Formas de acceso | Un producto que ejecuta Claude Code no puede quitar ni restringir ninguna, tampoco la clave de API | Cumple desde la octava iteración: acepta todas y ofrece el plan o la API |
 | Repartir el SDK | Sus condiciones comerciales cubren usarlo en productos para clientes. No hay un permiso expreso para incluir su código en un instalador | Va dentro de `agent.mjs`. Hay que preguntarlo |
 | Credenciales | No se pueden recoger, guardar ni intermediar | Cumple. El acceso lo hace Claude Code y nada pasa por la aplicación |
 | Nombre | «Claude» o «Claude Agent», no «Claude Code» como nombre del agente. Sí se puede decir que se ejecuta Claude Code | El agente se llama «Claude». Revisar los textos antes de repartir |
 
-**Conclusión.** No repartirla con la suscripción sin una aprobación escrita de Anthropic. El camino que sí describen es la clave de API de cada persona, que paga aparte. «Linked billing» no sirve aquí: no admite suscripciones y pide un servidor propio que haga las peticiones.
+**Conclusión.** Con clave de API es el camino que Anthropic describe. Con la suscripción sigue sin haber garantía mientras no haya una aprobación escrita. «Linked billing» no sirve aquí: no admite suscripciones y pide un servidor propio que haga las peticiones.
+
+**Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
+
+## Octava iteración: cualquier forma de pagar Claude
+
+La aplicación ya no exige una suscripción personal (`billing.rs`).
+
+- **El plan de Claude** (Pro, Max, Ultra o Team) entra sin preguntar, como antes.
+- **Lo demás** (clave de API, Console, Enterprise, token, Bedrock, Vertex u otra dirección) también entra, pero la primera vez se avisa de que puede cobrarse aparte. Hasta el «sí» no se envía nada. El «sí» vale para esa forma concreta y se guarda en `billing.json` como una huella, sin claves ni correos. Mientras se use, el pie del chat lo dice.
+- **Sin sesión** se elige entre el plan (`--claudeai`) y la API (`--console`). Los dos los hace Claude Code en el navegador: ninguna clave pasa por la aplicación.
+
+**Comprobado.** Con el Claude Code real (2.1.354), una clave falsa, una configuración vacía y un servidor local en lugar de Anthropic: 0 peticiones antes del «sí» y 1 después, con la clave. Coste: cero. Rust 49 pruebas, ventana 31, y las tres pantallas a 1000 y 420 px.
+
+**Límites.** No se probó el inicio de sesión de Console con una cuenta real, ni Bedrock o Vertex. Si un token o una dirección están en el `settings.json` de Claude Code y no en el entorno, su estado no lo dice y no se avisa. Un chat que ya tiene su proceso abierto no vuelve a comprobar la cuenta hasta que ese proceso se cierra.
 
 ## Séptima iteración · F6, editar un proyecto de OpenLen
 
