@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), getProject: vi.fn(), deleteProject: vi.fn(), stopProject: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), getProject: vi.fn(), deleteProject: vi.fn(), stopProject: vi.fn(), shared: vi.fn() }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/projects/acceso", () => import("@/lib/projects/acceso-de-prueba"));
@@ -18,11 +18,14 @@ vi.mock("@/lib/projects", () => ({
 
 vi.mock("@/lib/agent/subagents/registry", () => ({ stopProject: mocks.stopProject }));
 
+vi.mock("@/lib/projects/chat-equipo", () => ({ proyectoCompartido: mocks.shared }));
+
+import { fijarAccesoDePrueba } from "@/lib/projects/acceso-de-prueba";
 import { DELETE, GET } from "./route";
 
 const load = async () =>
   (await (await GET(new Request("http://localhost/api/projects/p1"), { params: Promise.resolve({ id: "p1" }) })).json()) as {
-    project: { artifacts: unknown; themes: unknown };
+    project: { artifacts: unknown; themes: unknown; localTeam?: boolean; shared?: boolean };
   };
 
 beforeEach(() => {
@@ -44,6 +47,19 @@ describe("GET /api/projects/[id]", () => {
     expect((await load()).project.themes).toBe(true);
     vi.stubEnv("OPENLEN_THEMES", "0");
     expect((await load()).project.themes).toBe(false);
+  });
+});
+
+describe("Len's team on the owner's computer", () => {
+  afterEach(() => fijarAccesoDePrueba(null));
+  it("only the owner hears of it, with whether others are in the project", async () => {
+    mocks.shared.mockResolvedValue(true);
+    expect((await load()).project).not.toHaveProperty("localTeam");
+    expect(mocks.shared).not.toHaveBeenCalled();
+    vi.stubEnv("OPENLEN_LOCAL_TEAM", "1");
+    expect((await load()).project).toMatchObject({ localTeam: true, shared: true });
+    fijarAccesoDePrueba(() => ({ rol: "editor", duenoId: "owner" }));
+    expect((await load()).project).not.toHaveProperty("localTeam");
   });
 });
 

@@ -11,7 +11,8 @@ function row(o: Partial<SubagentRunRow> & Pick<SubagentRunRow, "id">): SubagentR
     projectId: "p1", chatRowId: "row1", turnId: "t1", personId: "u1", preset: "Explore", description: "Find", prompt: "Where?",
     status: "running", transcript: null, actions: [], finalText: null, diagnostic: null, usage: null, toolUses: 0, durationMs: null,
     chargedCenticredits: 0, createdAt: new Date(NOW - 60_000), settledAt: null, noticeDeliveredAt: null, forked: false, planMode: false,
-    worktreeCopyId: null, worktreeBranch: null, worktreeBase: null, worktreeOutcome: null,
+    worktreeCopyId: null, worktreeBranch: null, worktreeBase: null, worktreeOutcome: null, executor: "server", deviceId: null, offeredAt: null, claimedAt: null, heartbeatAt: null,
+    stopRequested: false, needsOk: false, launch: null, outcome: null,
     ...o,
   };
 }
@@ -163,4 +164,12 @@ describe("at boot, what the previous process left", () => {
     await closeSubagentsOfThePreviousProcess(s.io);
     expect(s.turns.map((t) => t.projectId).sort()).toEqual(["p1", "p2"]);
   });
+});
+
+it("leaves the tasks of the person's computer alone: it didn't restart", async () => {
+  const s = setup([row({ id: "d1", executor: "device" }), row({ id: "d2", executor: "device", status: "completed", settledAt: new Date(NOW - 20_000) })]);
+  expect(await closeSubagentsOfThePreviousProcess(s.io)).toBe(0);
+  expect(s.db.get("d1")!.status).toBe("running");
+  expect(s.db.get("d2")!.noticeDeliveredAt).toBeNull();
+  expect(s.turns).toEqual([]);
 });

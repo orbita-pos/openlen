@@ -10,6 +10,7 @@ import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { accesoAlProyecto } from "@/lib/projects/acceso";
 import { runById } from "@/lib/agent/subagents/store";
 import { stop } from "@/lib/agent/subagents/registry";
+import { requestStop } from "@/lib/agent/local-team/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,8 @@ export const POST = paraLaApp(async (
     return json({ error: "no_encontrado" }, 404);
   }
 
-  return json({ stopped: stop(id) });
+  // One on the person's computer is stopped by its window, at its next beat (lib/agent/local-team).
+  return json({ stopped: run.executor === "device" ? (await requestStop(id)) !== "no" : stop(id) });
 });
 
 export const OPTIONS = respuestaPrevia;

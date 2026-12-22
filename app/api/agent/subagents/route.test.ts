@@ -19,7 +19,7 @@ const RUN = {
   description: "Find the menu", prompt: "Where is it?", status: "completed", transcript: [{ role: "user", content: "secret" }],
   actions: [{ tool: "Read", summary: "/menu/index.html" }], finalText: "In /menu/index.html:12.", diagnostic: null, usage: null,
   toolUses: 3, durationMs: 4200, chargedCenticredits: 7, createdAt: new Date("2026-11-01T10:00:00Z"),
-  settledAt: new Date("2026-11-01T10:00:04Z"), noticeDeliveredAt: null, forked: false,
+  settledAt: new Date("2026-11-01T10:00:04Z"), noticeDeliveredAt: null, forked: false, executor: "server",
 };
 
 beforeEach(() => {
@@ -51,12 +51,17 @@ describe("GET /api/agent/subagents", () => {
     expect(mocks.runsOfRow).toHaveBeenCalledWith("p1", "row1");
     expect(body.runs).toEqual([
       {
-        id: "r1", preset: "Explore", description: "Find the menu", status: "completed",
+        id: "r1", preset: "Explore", executor: "server", description: "Find the menu", status: "completed",
         actions: [{ tool: "Read", summary: "/menu/index.html" }], finalText: "In /menu/index.html:12.",
         toolUses: 3, durationMs: 4200, createdAt: "2026-11-01T10:00:00.000Z", settledAt: "2026-11-01T10:00:04.000Z", forked: false, worktree: null,
       },
     ]);
     expect(mocks.runsByIds).not.toHaveBeenCalled();
+  });
+
+  it("one of the person's own computer comes with what it was asked", async () => {
+    mocks.runsOfRow.mockResolvedValue([{ ...RUN, executor: "device" }]);
+    expect(((await ask()).body.runs as { prompt?: string }[])[0]?.prompt).toBe("Where is it?");
   });
 
   it("ids: the runs a turn woke are read too (they hang from an earlier row), once each, in this project", async () => {

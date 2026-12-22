@@ -3,6 +3,8 @@
 // `aborted`, and every notice that never reached Len (these, and any settled one whose notice was lost) goes to
 // him in one server turn per project — as DeepSeek's harness tells the parent about a child that ended.
 //
+// The ones on the person's computer (`executor: "device"`) are not the restart's: lib/agent/local-team/deliver.ts.
+//
 // Pure: instrumentation.ts hands it the real store and `launchSubagentNoticeTurn`.
 
 import { HIDDEN_AGENT_TYPES } from "./agent-paths";
@@ -29,7 +31,7 @@ export interface BootIO {
 export async function closeSubagentsOfThePreviousProcess(io: BootIO): Promise<number> {
   const previous = (r: SubagentRunRow) => r.createdAt.getTime() < io.startedAt;
   const closedHere = new Set<string>();
-  for (const r of (await io.store.runningRuns()).filter((r) => previous(r) && !io.isLive(r.projectId, r.id))) {
+  for (const r of (await io.store.runningRuns()).filter((r) => r.executor !== "device" && previous(r) && !io.isLive(r.projectId, r.id))) {
     await io.store.settleRun(r.id, {
       status: "aborted",
       // What it told Len before (a woken run) stays on its card; the notice below says it left nothing new.
@@ -60,7 +62,7 @@ export async function closeSubagentsOfThePreviousProcess(io: BootIO): Promise<nu
     }
   }
   const byProject = new Map<string, SubagentRunRow[]>();
-  for (const r of (await io.store.undeliveredSettledRuns()).filter(owed)) {
+  for (const r of (await io.store.undeliveredSettledRuns()).filter((r) => r.executor !== "device" && owed(r))) {
     byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r]);
   }
   let told = 0;

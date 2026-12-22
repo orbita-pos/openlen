@@ -3406,8 +3406,25 @@ export const subagentRuns = pgTable(
     worktreeBase: text("worktreeBase"),
     /** How its copy came back into the draft (`WorktreeOutcome`, lib/agent/subagents/notice.ts). */
     worktreeOutcome: jsonb("worktreeOutcome").$type<import("@/lib/agent/subagents/notice").WorktreeOutcome>(),
+    /** Who works on it: this server, or an agent on the person's computer (lib/agent/local-team). */
+    executor: text("executor").$type<"server" | "device">().notNull().default("server"),
+    /** The one computer that may take it. */
+    deviceId: text("deviceId"),
+    /** Since when it can be taken; while it waits for the person's yes (`needsOk`), null. */
+    offeredAt: timestamp("offeredAt", { mode: "date", withTimezone: true }),
+    claimedAt: timestamp("claimedAt", { mode: "date", withTimezone: true }),
+    heartbeatAt: timestamp("heartbeatAt", { mode: "date", withTimezone: true }),
+    stopRequested: boolean("stopRequested").notNull().default(false),
+    needsOk: boolean("needsOk").notNull().default(false),
+    /** How to go on with Len when it ends, also after a restart. */
+    launch: jsonb("launch").$type<import("@/lib/agent/local-team/store").DeviceLaunch>(),
+    outcome: jsonb("outcome").$type<import("@/lib/agent/local-team/store").DeviceOutcome>(),
   },
-  (t) => [index("subagentRuns_projectId_status_idx").on(t.projectId, t.status), index("subagentRuns_chatRowId_idx").on(t.chatRowId)],
+  (t) => [
+    index("subagentRuns_projectId_status_idx").on(t.projectId, t.status),
+    index("subagentRuns_chatRowId_idx").on(t.chatRowId),
+    index("subagentRuns_deviceId_running_idx").on(t.deviceId).where(sqlOp`${t.status} = 'running'`),
+  ],
 );
 
 // La revisión de seguridad al publicar (lib/security-review, spec local

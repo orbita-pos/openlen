@@ -159,6 +159,9 @@ const mocks = vi.hoisted(() => {
   // Len's subagents (spec local 2026-11-01-subagentes-de-len): the launcher is checked by what the route hands it.
   createSubagentLauncher: vi.fn((_ctx: unknown, _io: unknown) => ({ launch: vi.fn(async () => ({ ok: true as const, id: "r1" })) })),
   launchSubagentNoticeTurn: vi.fn((_p: unknown) => {}),
+  chatHasForeignText: vi.fn(async () => false),
+  createDeviceRun: vi.fn(async (_r: unknown) => {}),
+  queueOwed: vi.fn(async (..._a: unknown[]) => {}),
   markNoticeDelivered: vi.fn(async (_id: string) => true),
   hayTurnoVivoEnElProyecto: vi.fn((_projectId: string) => false),
   addChangesToTurn: vi.fn(async () => false),
@@ -173,6 +176,8 @@ vi.mock("@/lib/agent/turnos-desde-el-servidor", () => ({
   },
   launchSubagentNoticeTurn: mocks.launchSubagentNoticeTurn,
 }));
+vi.mock("@/lib/agent/local-team/store", () => ({ chatHasForeignText: mocks.chatHasForeignText, requestStop: vi.fn(), createDeviceRun: mocks.createDeviceRun, countForAsk: async () => 0, hasRunningDeviceRun: async () => false }));
+vi.mock("@/lib/agent/local-team/deliver", () => ({ queueOwed: mocks.queueOwed }));
 vi.mock("@/lib/agent/subagents/run", () => ({ createSubagentLauncher: mocks.createSubagentLauncher }));
 vi.mock("@/lib/agent/subagents/store", () => ({
   createRun: vi.fn(),
@@ -5447,6 +5452,67 @@ describe("POST /api/agent — Len's subagents", () => {
     await readEvents(await corredor()("u1", { projectId: "p1", prompt: "", turnId: "66666666-6666-4666-8666-666666666661" }, { url: "http://x/api/agent", signal: new AbortController().signal }, { scheduled: { framing: "Background subagent r1 finished.", origin: { kind: "subagents" as const, ids: ["r1"] }, onReply: vi.fn(async () => {}) } }));
     expect(mocks.createSubagentLauncher).toHaveBeenCalled();
     expect(launcherArgs()[0]).not.toHaveProperty("originalTask");
+  });
+
+  describe("the agents on the person's computer", () => {
+    const TEAM = { deviceId: "3f0c1b9e-2a44-4c7e-9d5a-1b2c3d4e5f60", agents: ["gemini"] };
+    const ROW = "77777777-7777-4777-8777-777777777771";
+    const conEquipo = (extra: Record<string, unknown> = {}) =>
+      new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "lee mi carpeta", idioma: "es", esfuerzo: "low", mode: "dynamis", turnId: ROW, team: { ...TEAM, askRowId: "forged" }, ...extra }) });
+    type Device = { launch(o: Record<string, unknown>): Promise<unknown> };
+    const device = () => (launcherArgs()[0] as unknown as { device?: Device }).device;
+    const start = () => device()!.launch({ preset: "gemini", description: "Read", prompt: "Read", planMode: false });
+
+    it("switched off, one in the body changes nothing the model reads", async () => {
+      mocks.buildFunctionDeclarations.mockReturnValue([{ name: "Read" }, { name: "subagent" }] as never);
+      await readEvents(await POST(conEquipo({ team: undefined })));
+      const before = JSON.stringify([loopArgs().tools, loopArgs().messages]);
+      await readEvents(await POST(conEquipo()));
+      expect(JSON.stringify([loopArgs().tools, loopArgs().messages])).toBe(before);
+      expect(loopArgs().agentListing?.([]) ?? null).toBeNull();
+      expect(device()).toBeUndefined();
+      expect(mocks.queueOwed).not.toHaveBeenCalled();
+      // On, the declarations are the same bytes: the agent is told in a message.
+      vi.stubEnv("OPENLEN_LOCAL_TEAM", "1");
+      await readEvents(await POST(conEquipo()));
+      expect(before).toContain('"subagent"');
+      expect(JSON.stringify([loopArgs().tools, loopArgs().messages])).toBe(before);
+      expect(loopArgs().agentListing?.([])?.content).toContain("- gemini: Gemini on the person's computer");
+    });
+
+    it("its tasks are saved with how to go on, counted from this message's own row", async () => {
+      vi.stubEnv("OPENLEN_LOCAL_TEAM", "1");
+      mocks.runAgentLoop.mockImplementation(async () => { await start(); return cierre(); });
+      await readEvents(await POST(conEquipo()));
+      expect(mocks.createDeviceRun).toHaveBeenCalledWith(expect.objectContaining({
+        projectId: "p1", chatRowId: ROW, personId: "u1", needsOk: false, deviceId: TEAM.deviceId,
+        launch: expect.objectContaining({ team: { ...TEAM, askRowId: ROW }, conversationId: "c-len", mode: "dynamis", effort: "low", locale: "es" }),
+      }));
+    });
+
+    it("after a search in this very turn, the task waits for the person's yes", async () => {
+      vi.stubEnv("OPENLEN_LOCAL_TEAM", "1");
+      mocks.runAgentTool.mockResolvedValue({ response: { ok: true } });
+      mocks.runAgentLoop.mockImplementation(async (args: AgentLoopArgs) => { await args.runTool("web_search", { query: "x" }); await start(); return cierre(); });
+      await readEvents(await POST(conEquipo()));
+      expect(mocks.createDeviceRun).toHaveBeenCalledWith(expect.objectContaining({ needsOk: true }));
+    });
+
+    it("the turn that tells a result keeps the launch's, isn't told it twice, and no other server turn has any", async () => {
+      vi.stubEnv("OPENLEN_LOCAL_TEAM", "1");
+      const team = { ...TEAM, askRowId: "row0" };
+      const run = (scheduled: Record<string, unknown>) =>
+        corredor()("u1", { projectId: "p1", prompt: (scheduled.origin as { kind: string }).kind === "subagents" ? "" : "Make the PDF", turnId: crypto.randomUUID(), team: TEAM }, { url: "http://x/api/agent", signal: new AbortController().signal }, { scheduled: { framing: "x", onReply: vi.fn(async () => {}), ...scheduled } });
+      mocks.runAgentLoop.mockImplementation(async () => { await start(); return cierre(); });
+      await readEvents(await run({ origin: { kind: "subagents" as const, ids: ["r1"] }, team }));
+      expect(mocks.createDeviceRun).toHaveBeenCalledWith(expect.objectContaining({ launch: expect.objectContaining({ team }) }));
+      expect(mocks.queueOwed).toHaveBeenCalledWith("p1", "c-len", "p1:c-len", ["r1"]);
+      mocks.runAgentLoop.mockImplementation(async () => cierre());
+      mocks.createSubagentLauncher.mockClear();
+      await readEvents(await run({ origin: { kind: "scheduled" as const, taskId: "t1", title: "PDF", occurrenceAt: "2026-11-02T15:03:00.000Z" }, team }));
+      expect(mocks.createSubagentLauncher).toHaveBeenCalledTimes(1);
+      expect(device()).toBeUndefined();
+    });
   });
 
   it("passes a custom type's effort as the child's turn pin", async () => {

@@ -711,6 +711,7 @@ export default defineConfig({
       "lib/agent/subagente.test.ts",
       // Len's subagents (spec local 2026-11-01-subagentes-de-len). LISTA BLANCA.
       "lib/agent/subagents/**/*.test.ts",
+      "lib/agent/local-team/**/*.test.ts",
       // Code Mode / Programmatic Tool Calling (`run_code` in Len Odyssey) and Odyssey creation posture. LISTA BLANCA.
       "lib/agent/code-mode/**/*.test.ts",
       "lib/agent/odyssey-posture.test.ts",
@@ -969,6 +970,7 @@ export default defineConfig({
       "app/api/agent/encargo/route.test.ts",
       // Len's subagents: a turn's children, and stopping one.
       "app/api/agent/subagents/route.test.ts",
+      "app/api/agent/device-runs/**/*.test.ts",
       "app/api/agent/subagents/[id]/stop/route.test.ts",
       // «Empezar de cero» stops the children of the conversation that goes. LISTA BLANCA.
       "app/api/projects/[id]/chat/conversations/route.test.ts",

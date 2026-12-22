@@ -9,7 +9,8 @@ import { ALL_BUNDLED_AGENT_TYPES, CREATOR_AGENT_TYPE } from "./bundled-types";
 
 export interface ResolvedAgentType {
   readonly agent: AgentDefinition;
-  readonly scope: "bundled" | SkillScope;
+  /** `device`: an agent on the person's computer (lib/agent/local-team). */
+  readonly scope: "bundled" | "device" | SkillScope;
   readonly covers: SkillScope | null;
 }
 export interface AgentTypeSet {
@@ -22,7 +23,7 @@ export interface AgentTypeSet {
   names(): readonly string[];
 }
 
-export function resolveAgentTypes(o: { project: readonly StoredAgent[]; personal: readonly StoredAgent[]; bundled?: readonly AgentDefinition[] }): AgentTypeSet {
+export function resolveAgentTypes(o: { project: readonly StoredAgent[]; personal: readonly StoredAgent[]; bundled?: readonly AgentDefinition[]; device?: readonly AgentDefinition[] }): AgentTypeSet {
   const bundled: ResolvedAgentType[] = (o.bundled ?? ALL_BUNDLED_AGENT_TYPES).map((agent) => ({ agent, scope: "bundled", covers: null }));
   const byName = new Map<string, ResolvedAgentType>();
   const refused: { name: string; scope: SkillScope; error: string }[] = [];
@@ -41,6 +42,8 @@ export function resolveAgentTypes(o: { project: readonly StoredAgent[]; personal
       byName.set(stored.name, { agent: parsed.agent, scope, covers: (byName.get(stored.name)?.scope as SkillScope | undefined) ?? null });
     }
   }
+  // Over a person's own type of that name, only while they are there.
+  for (const agent of o.device ?? []) byName.set(agent.name, { agent, scope: "device", covers: null });
   const custom = [...byName.values()].sort((a, b) => a.agent.name.localeCompare(b.agent.name));
   const ours = new Map(bundled.map((t) => [t.agent.name, t]));
   // Started only by OpenLen (the «Crear» card): resolved by name, never listed.

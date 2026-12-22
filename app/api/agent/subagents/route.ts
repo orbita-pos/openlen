@@ -48,6 +48,9 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
   const runs = [...rows, ...woken.filter((r) => !seen.has(r.id))].map((r) => ({
     id: r.id,
     preset: r.preset,
+    executor: r.executor,
+    // What was asked of the person's own computer is theirs to read whole.
+    ...(r.executor === "device" ? { prompt: r.prompt } : {}),
     description: r.description,
     status: r.status,
     actions: r.actions,

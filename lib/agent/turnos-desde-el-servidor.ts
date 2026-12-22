@@ -22,6 +22,7 @@
  * fallo), Len lo dice en el hilo con el motivo, para que nunca se quede en
  * «trabajando».
  */
+import type { TurnTeam } from "@/lib/agent/local-team/enabled";
 import "server-only";
 
 import { hayTurnoVivoEnElProyecto, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
@@ -77,6 +78,9 @@ export interface ScheduledRequest {
   readonly ceilingCentis?: number;
   /** What the history keeps as this turn's message instead of `framing` (a tool's creation: a plain account). */
   readonly sentText?: string;
+  /** The agents on the person's computer (lib/agent/local-team) the launching turn had: beside the body, never in it,
+   *  so no client can write one. */
+  readonly team?: TurnTeam;
 }
 
 type Corredor = (
@@ -403,6 +407,7 @@ export function launchSubagentNoticeTurn(p: {
   /** The launching turn's effort and mode (its pins): the turn that carries their results runs as it did. */
   readonly effort?: string | null;
   readonly mode?: string;
+  readonly team?: TurnTeam;
   readonly takeNotices: () => readonly { readonly id: string; readonly text: string }[];
   readonly onStart: () => Promise<void>;
   readonly fail: (fallo: FalloDelTurno | null) => Promise<void>;
@@ -427,6 +432,7 @@ export function launchSubagentNoticeTurn(p: {
       filaId: p.filaId,
       extraBody: { ...(p.effort ? { esfuerzo: p.effort } : {}), ...(p.mode !== undefined ? { mode: p.mode } : {}) },
       ...(p.chat ? { chat: p.chat } : {}),
+      ...(p.team ? { team: p.team } : {}),
       reply: async () => {},
       fail: (fallo) => p.fail(fallo),
       onStart: p.onStart,
@@ -463,6 +469,8 @@ interface FramedTurn<O extends FramedOrigin> {
   readonly ceilingCentis?: number;
   /** `ScheduledRequest.sentText`. */
   readonly sentText?: string;
+  /** `ScheduledRequest.team`. */
+  readonly team?: TurnTeam;
   /** THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code, decision 5): where it was born. None →
    *  the chat a person wrote in last, of Len — or of the agent `extraBody.assistantId` names. */
   readonly chat?: ServerTurnChat;
@@ -526,6 +534,7 @@ function enqueueFramedTurn<O extends FramedOrigin>(
         ...(p.chatProjectId ? { chatProjectId: p.chatProjectId } : {}),
         ...(p.ceilingCentis !== undefined ? { ceilingCentis: p.ceilingCentis } : {}),
         ...(p.sentText !== undefined ? { sentText: p.sentText } : {}),
+        ...(p.team ? { team: p.team } : {}),
       };
       const errores = await runTurn(
         correr,

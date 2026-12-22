@@ -151,6 +151,15 @@ export async function register() {
             if (n > 0) console.info(`[subagents] ${n} notice(s) of the previous process handed to Len`);
           })
           .catch((err) => console.error("[subagents] could not close what the previous process left", err));
+        // The ones on the person's computer (lib/agent/local-team): off unless OPENLEN_LOCAL_TEAM says so.
+        void import("@/lib/agent/local-team/enabled")
+          .then(async ({ localTeamPossible }) => {
+            if (!localTeamPossible(process.env)) return;
+            const { deliverAfterRestart, startDeviceWatch } = await import("@/lib/agent/local-team/deliver");
+            startDeviceWatch();
+            await deliverAfterRestart();
+          })
+          .catch((err) => console.error("[local-team] could not start", err));
       }
     }, 10_000).unref?.();
   }

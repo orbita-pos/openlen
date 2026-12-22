@@ -3,6 +3,8 @@ import { auth } from "@/auth";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { localTeamEnabled } from "@/lib/agent/local-team/enabled";
+import { proyectoCompartido } from "@/lib/projects/chat-equipo";
 import { artifactsEnabled } from "@/lib/artifacts/enabled";
 import { themesEnabled } from "@/lib/themes/enabled";
 import { stopProject } from "@/lib/agent/subagents/registry";
@@ -36,7 +38,10 @@ export const GET = paraLaApp(async (
   if (acceso instanceof Response) return acceso;
   const project = await getProject(id, acceso.duenoId);
   if (!project) return json({ error: "not_found" }, 404);
-  return json({ project: { ...project, rol: acceso.rol, artifacts: artifactsEnabled(), themes: themesEnabled() } }, 200);
+  // Len's team works on the owner's own computer, and what it finds is read by everybody in the project.
+  const localTeam = acceso.rol === "dueno" && localTeamEnabled(userId, process.env);
+  const team = localTeam ? { localTeam, shared: await proyectoCompartido(id) } : {};
+  return json({ project: { ...project, ...team, rol: acceso.rol, artifacts: artifactsEnabled(), themes: themesEnabled() } }, 200);
 });
 
 // PATCH /api/projects/[id] — accepts title, status, and/or userBrief. Apply

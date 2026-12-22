@@ -26,6 +26,8 @@ import { creditsForTurnMode, creditsForUsage, type CreditRate } from "@/lib/cred
 import { creditRateForRole, roleForOperation } from "@/lib/generation/model-policy";
 import type { AppDeProyecto } from "@/lib/projects/types";
 import type { NivelEsfuerzo } from "@/lib/agent/esfuerzo";
+import { isLocalAgent } from "@/lib/agent/local-team/enabled";
+import type { DeviceLauncher } from "@/lib/agent/local-team/launcher";
 import { skillsEnabled } from "@/lib/agent/skills/enabled";
 import { renderSkillContent } from "@/lib/agent/skills/tool";
 import { gitEnabled } from "@/lib/git/enabled";
@@ -112,6 +114,8 @@ export interface LaunchContext {
   /** The launching session is read-only (the person's own assistant, spec local 2026-11-06-asistente-propio): its
    *  children are too, whatever their type — like plan mode, without plan mode's prompt. */
   readonly readOnly?: true;
+  /** The agents on the person's computer, in the turns that bring them. */
+  readonly device?: DeviceLauncher;
 }
 
 /** The brain a child talks to: Len's (`createAgentBrain`), with the child's tools. */
@@ -170,6 +174,8 @@ export interface RunnerIO {
   loopExtras?(session: AgentSession): Partial<Pick<AgentLoopArgs, "compaction" | "spill" | "lateDiagnostics">>;
   /** Writes what the run has before the process exits (exit-flush.ts); returns its unregister. */
   flushOnExit?(flush: () => Promise<void>): () => void;
+  /** Stops one on the person's computer (lib/agent/local-team/store.ts `requestStop`). */
+  stopDeviceRun?(id: string): Promise<"stopped" | "asked" | "no">;
   now(): number;
   newId(): string;
   log?(line: string): void;
@@ -743,6 +749,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
   async function resume(id: string, texts: readonly string[]): Promise<SendResult> {
     const first = await io.store.runOfCurrentConversation(ctx.projectId, ctx.chatRowId, id);
     if (!first) return { ok: false, code: "unavailable", message: unavailableError(id) };
+    if (first.executor === "device") return { ok: false, code: "unavailable", message: `Subagent ${id} works on the person's computer and can't be sent messages; start another task with what you want to add.` };
     // A hidden type (the «Crear» card's creator) reports to whoever launched it, never to Len: woken by a message it
     // would run without its output schema and its hand-back, and the card would never hear.
     if (HIDDEN_AGENT_TYPES.has(first.preset)) {
@@ -840,6 +847,16 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     return { ok: true, resumed: true, preset, description: row.description };
   }
 
+  /** On the person's computer: only saved here, so it takes none of this server's slots. */
+  async function launchOnDevice(o: LaunchOptions): ReturnType<SubagentsDeps["launch"]> {
+    if (o.isolation) return { ok: false, code: "no_isolation", message: "The agents on the person's computer work in the folder they chose: isolation is not for them." };
+    if (!ctx.device || !isLocalAgent(o.preset)) return { ok: false, code: "local_agent_gone", message: `"${o.preset}" is no longer available.` };
+    if (ctx.spend.over()) return { ok: false, code: "turn_budget_reached", message: TURN_BUDGET_REACHED };
+    const r = await ctx.device.launch({ preset: o.preset, description: o.description, prompt: o.prompt, planMode: ctx.planMode || ctx.readOnly === true });
+    if (r.ok) ctx.emit?.({ type: "subagent", id: r.id, preset: o.preset, description: o.description, status: "running" });
+    return r;
+  }
+
   /** Whether `id` is one of Len's children: a run of the project's current conversation. */
   const ofThisConversation = async (id: string) => (await io.store.runsOfCurrentConversation(ctx.projectId, ctx.chatRowId)).some((r) => r.id === id);
 
@@ -884,6 +901,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     typeNames: () => ctx.agentTypes.names(),
     async launch(o) {
       await ctx.refreshAgentTypes?.();
+      if (ctx.agentTypes.get(o.preset)?.scope === "device") return launchOnDevice(o);
       const type = childTypeOf(o.preset, ctx.agentTypes);
       const tools = type ? childToolsFor(ctx.declarations, type, ctx.planMode || ctx.readOnly === true) : [];
       if (!type || !tools.length) return { ok: false, code: "no_tools", message: `agent type "${o.preset}" leaves the subagent no tools to work with` };
@@ -969,13 +987,16 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     },
     send: ({ id, message }) => resume(id, [message]),
     async interrupt(id) {
-      return isLive(ctx.projectId, id) && (await ofThisConversation(id)) && stop(id);
+      if (isLive(ctx.projectId, id)) return (await ofThisConversation(id)) && stop(id);
+      const run = (await io.store.runsOfCurrentConversation(ctx.projectId, ctx.chatRowId)).find((r) => r.id === id);
+      if (run?.executor !== "device" || run.status !== "running") return false;
+      return ((await io.stopDeviceRun?.(id)) ?? "no") !== "no";
     },
     async list() {
       return (await io.store.runsOfCurrentConversation(ctx.projectId, ctx.chatRowId)).map((r) => ({
         id: r.id,
         label: r.description,
-        status: isLive(ctx.projectId, r.id) ? ("running" as const) : ("inactive" as const),
+        status: isLive(ctx.projectId, r.id) || (r.executor === "device" && r.status === "running") ? ("running" as const) : ("inactive" as const),
       }));
     },
   };

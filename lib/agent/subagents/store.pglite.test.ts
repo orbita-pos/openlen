@@ -174,11 +174,11 @@ describe("subagentRuns", () => {
     await store.createRun({ id: "r2", ...RUN, chatRowId: "row-old" });
     const light = [...(await store.runsOfCurrentConversation("p1", "row1")), ...(await store.runsOfRow("p1", "row1")), ...(await store.runsByIds("p1", ["r1", "r2"]))];
     expect(light).toHaveLength(4);
-    for (const r of light) {
+    for (const r of light as { prompt?: string | null }[]) {
       expect(r).not.toHaveProperty("transcript");
-      expect(r).not.toHaveProperty("prompt");
+      expect(r.prompt ?? null).toBeNull(); // only a task of the person's computer carries it
     }
-    expect(await store.runsOfCurrentConversation("p1", "row1")).toEqual([{ id: "r1", description: "Find the menu", preset: "Explore" }]);
+    expect(await store.runsOfCurrentConversation("p1", "row1")).toEqual([{ id: "r1", description: "Find the menu", preset: "Explore", status: "completed", executor: "server" }]);
     expect(await store.runOfCurrentConversation("p1", "row1", "r1")).toMatchObject({ id: "r1", transcript: SETTLED.transcript, prompt: "Where is it?", forked: false });
     expect(await store.runOfCurrentConversation("p1", "row1", "r2")).toBeNull();
     expect(await store.runOfCurrentConversation("p2", "row1", "r1")).toBeNull();

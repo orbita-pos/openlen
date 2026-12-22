@@ -92,6 +92,11 @@ export function queueNotice(projectId: string, n: QueuedNotice): void {
   wake(projectId);
 }
 
+/** Whether how that run ended already waits. */
+export function isQueued(projectId: string, id: string): boolean {
+  return state.notices.get(projectId)?.some((n) => n.id === id && !n.message) ?? false;
+}
+
 /** Whether a notice waits, without taking it (the closing turn decides whether to wake Len). */
 export function hasNotices(projectId: string): boolean {
   return (state.notices.get(projectId)?.length ?? 0) > 0;

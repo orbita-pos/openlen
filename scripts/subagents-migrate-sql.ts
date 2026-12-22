@@ -62,4 +62,15 @@ export const ALTER_SUBAGENT_RUNS: readonly string[] = [
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "worktreeBranch" text;`,
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "worktreeBase" text;`,
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "worktreeOutcome" jsonb;`,
+  // The ones that work on the person's computer (lib/agent/local-team).
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "executor" text NOT NULL DEFAULT 'server';`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "deviceId" text;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "offeredAt" timestamptz;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "claimedAt" timestamptz;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "heartbeatAt" timestamptz;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "stopRequested" boolean NOT NULL DEFAULT false;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "needsOk" boolean NOT NULL DEFAULT false;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "launch" jsonb;`,
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "outcome" jsonb;`,
+  `CREATE INDEX IF NOT EXISTS "subagentRuns_deviceId_running_idx" ON "subagentRuns" ("deviceId") WHERE "status" = 'running';`,
 ];

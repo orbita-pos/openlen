@@ -16,6 +16,8 @@ import { childMessages, createSubagentLauncher, type LaunchContext, type RunnerI
 import type { ConversationRun, SubagentRunRow } from "./store";
 import { createTurnSpend } from "./spend";
 import { NO_AGENT_TYPES, resolveAgentTypes, type AgentTypeSet } from "./agent-registry";
+import { agentListingMessage } from "./agent-listing";
+import { localAgentTypes } from "@/lib/agent/local-team/types";
 
 afterEach(() => { forgetAllSubagents(); vi.unstubAllEnvs(); });
 
@@ -77,6 +79,8 @@ function setup(
     lenSpent?: number;
     snapshots?: Record<string, string>[];
     touched?: Record<string, string[]>;
+    /** The agents on the person's computer (lib/agent/local-team). */
+    device?: LaunchContext["device"];
     /** Runs left out of the current conversation (an archived one). */
     archived?: string[];
     onCloseTerminal?: () => void;
@@ -130,6 +134,7 @@ function setup(
       finishes.push({ w, session, noticesBefore: takeNotices("p").length, liveBefore: isLive("p", id), terminalsBefore: [...terminals] });
       return { outcome: o.worktree?.outcome ?? { state: "brought", files: ["/src/a.ts"] }, changes: o.worktree?.changes ?? null };
     },
+    stopDeviceRun: async (id) => (rows.get(id)?.executor === "device" && rows.get(id)?.status === "running" ? "asked" : "no"),
     log: (line) => void logs.push(line),
     brain: (tools, _runId, signal, effort) => {
       brainEfforts.push(effort);
@@ -218,6 +223,7 @@ function setup(
     spend: createTurnSpend(o.spendCap ?? 10_000, () => lenSpent),
     emit: (ev) => void events.push(ev),
     isMember: false,
+    ...(o.device ? { device: o.device } : {}),
   };
   const launcher = createSubagentLauncher(ctx, io);
   const settled = async (id: string) => {
@@ -1483,5 +1489,49 @@ describe("an isolated child (phase 4)", () => {
     expect(s.sessions[0]!.artifactWatch).toBeDefined();
     s.sessions[0]!.artifactWatch!.add({ id: "a1", slug: "budget", title: "Budget" });
     expect(watched).toEqual([{ id: "a1", slug: "budget", title: "Budget" }]);
+  });
+});
+
+describe("an agent on the person's computer", () => {
+  const TEAM = { deviceId: "3f0c1b9e-2a44-4c7e-9d5a-1b2c3d4e5f60", agents: ["gemini"] as const, askRowId: "row-1" };
+  const types = () => resolveAgentTypes({ project: [], personal: [], device: localAgentTypes(TEAM) });
+
+  it("is announced while it is there, covers the person's own of that name, and is said to be gone", () => {
+    const own = { name: "gemini", text: "---\nname: gemini\ndescription: mine\n---\nx" } as never;
+    const set = resolveAgentTypes({ project: [], personal: [own], device: localAgentTypes(TEAM) });
+    expect(set.get("gemini")?.scope).toBe("device");
+    const said = agentListingMessage(set, [])!;
+    expect(said.content).toContain("- gemini: Gemini on the person's computer.");
+    expect(agentListingMessage(NO_AGENT_TYPES, [said])!.content).toContain("no longer available:\n- gemini");
+    expect(resolveAgentTypes({ project: [], personal: [], device: [] }).names()).toEqual(NO_AGENT_TYPES.names());
+  });
+
+  it("starting one saves it, calls no model and takes no slot", async () => {
+    const launch = vi.fn(async () => ({ ok: true as const, id: "d1" }));
+    const s = setup({ agentTypes: types(), device: { launch } });
+    expect(await s.launcher.launch({ description: "Read", prompt: "Read them", preset: "gemini" })).toEqual({ ok: true, id: "d1" });
+    expect(launch).toHaveBeenCalledWith({ preset: "gemini", description: "Read", prompt: "Read them", planMode: false });
+    expect(s.g.seen).toEqual([]);
+    expect(liveCount("p")).toBe(0);
+    expect(s.events).toEqual([{ type: "subagent", id: "d1", preset: "gemini", description: "Read", status: "running" }]);
+  });
+
+  it("never in a copy, nor over the turn's budget, nor without its computer", async () => {
+    const launch = vi.fn();
+    const o = { description: "Read", prompt: "Read them", preset: "gemini" };
+    expect(await setup({ agentTypes: types(), device: { launch } }).launcher.launch({ ...o, isolation: "worktree" })).toMatchObject({ code: "no_isolation" });
+    expect(await setup({ agentTypes: types(), device: { launch }, spendCap: 1, lenSpent: 5 }).launcher.launch(o)).toMatchObject({ code: "turn_budget_reached" });
+    expect(await setup({ agentTypes: types() }).launcher.launch(o)).toMatchObject({ code: "local_agent_gone" });
+    expect(launch).not.toHaveBeenCalled();
+  });
+
+  it("it can't be sent messages; it is listed as running and can be stopped", async () => {
+    const s = setup({ agentTypes: types() });
+    s.rows.set("d1", { id: "d1", projectId: "p", description: "Read", preset: "gemini", executor: "device", status: "running" });
+    expect(await s.launcher.send({ id: "d1", message: "more" })).toMatchObject({ ok: false, code: "unavailable", message: expect.stringContaining("start another task") });
+    expect(await s.launcher.list()).toEqual([{ id: "d1", label: "Read", status: "running" }]);
+    expect(await s.launcher.interrupt("d1")).toBe(true);
+    s.rows.set("d1", { ...s.rows.get("d1"), status: "completed" });
+    expect(await s.launcher.interrupt("d1")).toBe(false);
   });
 });

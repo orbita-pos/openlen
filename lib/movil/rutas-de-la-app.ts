@@ -43,6 +43,12 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/movil/entrega/route.ts", metodos: ["GET"] },
   { fichero: "app/api/movil/equipo/route.ts", metodos: ["GET", "POST"] },
   { fichero: "app/api/agent/encargo/route.ts", metodos: ["POST"] },
+  // Len Desktop's: the tasks Len gives to the agents on the person's computer (spec local 2026-12-22-equipo-de-len-desktop).
+  { fichero: "app/api/agent/device-runs/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/agent/device-runs/[id]/claim/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/agent/device-runs/[id]/beat/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/agent/device-runs/[id]/finish/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/agent/device-runs/[id]/allow/route.ts", metodos: ["POST"] },
   // Pieza 2: la foto que le mandas a Len en el chat.
   { fichero: "app/api/upload/route.ts", metodos: ["POST"] },
   { fichero: "app/api/voz/nota/route.ts", metodos: ["POST"] },

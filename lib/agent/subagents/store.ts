@@ -8,6 +8,8 @@ import { lacksSources, withSourcesFromResults, type WebResult } from "@/lib/agen
 import { db, schema } from "@/lib/db";
 import type { StoredChatTurn } from "@/lib/projects/types";
 
+import type { DeviceLaunch, DeviceOutcome } from "@/lib/agent/local-team/store";
+
 import type { SubagentStatus, SubagentStopReason, WorktreeOutcome } from "./notice";
 
 export type { SubagentStatus } from "./notice";
@@ -44,17 +46,28 @@ export interface SubagentRunRow {
   readonly worktreeBranch: string | null;
   readonly worktreeBase: string | null;
   readonly worktreeOutcome: WorktreeOutcome | null;
+  /** The ones on the person's computer (lib/agent/local-team). */
+  readonly executor: "server" | "device";
+  readonly deviceId: string | null;
+  readonly offeredAt: Date | null;
+  readonly claimedAt: Date | null;
+  readonly heartbeatAt: Date | null;
+  readonly stopRequested: boolean;
+  readonly needsOk: boolean;
+  readonly launch: DeviceLaunch | null;
+  readonly outcome: DeviceOutcome | null;
 }
 
 export type NewSubagentRun = Pick<SubagentRunRow, "id" | "projectId" | "chatRowId" | "turnId" | "personId" | "preset" | "description" | "prompt" | "forked" | "planMode">;
 
 /** What Len's list of his children needs of each (`list_agents`, `interrupt_agent`). */
-export type ConversationRun = Pick<SubagentRunRow, "id" | "description" | "preset">;
+export type ConversationRun = Pick<SubagentRunRow, "id" | "description" | "preset" | "status" | "executor">;
 
 /** A card's run: all but what only a wake reads (its transcript, which holds a fork's whole inherited conversation,
- *  and its task) and the usage. */
-export type CardRun = Omit<SubagentRunRow, "transcript" | "prompt" | "usage">;
-const { transcript: _transcript, prompt: _prompt, usage: _usage, ...CARD_COLUMNS } = getTableColumns(t);
+ *  and its task) and the usage. The task, only of the ones done on the person's own computer: their card shows it. */
+export type CardRun = Omit<SubagentRunRow, "transcript" | "prompt" | "usage"> & { readonly prompt: string | null };
+const { transcript: _transcript, prompt: _prompt, usage: _usage, ...COLUMNS } = getTableColumns(t);
+const CARD_COLUMNS = { ...COLUMNS, prompt: sql<string | null>`case when ${t.executor} = 'device' then ${t.prompt} end` };
 
 export interface SettledRun {
   readonly status: SubagentStopReason;
@@ -175,7 +188,7 @@ function sameChatAs(chatRowId: string) {
 export async function runsOfCurrentConversation(projectId: string, chatRowId: string): Promise<ConversationRun[]> {
   const m = schema.projectChatMessages;
   return (await db
-    .select({ id: t.id, description: t.description, preset: t.preset })
+    .select({ id: t.id, description: t.description, preset: t.preset, status: t.status, executor: t.executor })
     .from(t)
     .innerJoin(m, eq(m.id, t.chatRowId))
     .where(and(eq(t.projectId, projectId), sameChatAs(chatRowId)))

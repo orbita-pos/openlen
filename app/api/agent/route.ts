@@ -43,6 +43,11 @@ import { SUBAGENT_TOOL, subagentsEnabled } from "@/lib/agent/subagents/enabled";
 import { agentListingMessage } from "@/lib/agent/subagents/agent-listing";
 import { SUGGEST_CONNECTORS_TOOL } from "@/lib/mcp-connectors/tool-names";
 import { connectorToolsMessage } from "@/lib/mcp-connectors/tools-delta";
+import { localTeamPossible } from "@/lib/agent/local-team/enabled";
+import { isForeignCall } from "@/lib/agent/local-team/foreign-text";
+import { createDeviceLauncher } from "@/lib/agent/local-team/launcher";
+import { teamOfTurn } from "@/lib/agent/local-team/of-turn";
+import { localAgentTypes } from "@/lib/agent/local-team/types";
 import { createSubagentLauncher, type RunnerIO } from "@/lib/agent/subagents/run";
 import { createTurnSpend } from "@/lib/agent/subagents/spend";
 import { hasNotices, liveCount, noticeTurnPending, setNoticeTurnPending, takeNotices, waitForNoticeOrIdle } from "@/lib/agent/subagents/registry";
@@ -950,12 +955,21 @@ async function correrTurno(
   const gitRemote = gitEnabled() && deps.gitHasRemote ? await deps.gitHasRemote(projectId).catch(() => false) : false;
   // Not for the person's own assistant in phase 1: a child's notice wakes Len in the project chat (lib/assistants/agent.ts).
   const subagentsOn = subagentsEnabled(process.env) && proyectoDelChat === projectId && !asistente;
+  // THE AGENTS ON THE PERSON'S COMPUTER (spec local 2026-12-22-equipo-de-len-desktop-design): the ones Len Desktop sent with
+  // the owner's message, or the launching turn's when this one tells their results. null → the turn is as always.
+  const teamDelTurno = teamOfTurn({
+    body, userId: quien, rowId: turnIdDelCliente ?? turnoId, env: process.env, isMember: miembro, assistant: Boolean(asistente),
+    ownChat: proyectoDelChat === projectId, subagentsOn, byPerson: !lanzadoPorElServidor,
+    ...(opts.scheduled?.origin.kind === "subagents" && opts.scheduled.team ? { fromServer: opts.scheduled.team } : {}),
+  });
+  /** Len read strangers' words in this turn: it isn't in the saved conversation yet. */
+  let readStrangers = false;
   const loadAgentTypes = async () => {
     const [projectTypes, personalTypes] = subagentsOn ? await Promise.all([
       conPlazo(async () => (await deps.agentStore?.list("project", projectId)) ?? [], MEMORIA_TIMEOUT_MS, []).catch(() => []),
       conPlazo(async () => (await deps.agentStore?.list("personal", quien)) ?? [], MEMORIA_TIMEOUT_MS, []).catch(() => []),
     ]) : [[], []];
-    return resolveAgentTypes({ project: projectTypes, personal: personalTypes });
+    return resolveAgentTypes({ project: projectTypes, personal: personalTypes, device: localAgentTypes(teamDelTurno) });
   };
   let agentTypes = await loadAgentTypes();
   // «CREAR» CARDS (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): `tool-suggestions` and Len's
@@ -1062,6 +1076,7 @@ async function correrTurno(
   };
   const runToolWithAgentTypes: typeof runAgentTool = async (session, d, name, args) => {
     const result = await runAgentTool(session, d, name, args);
+    if (teamDelTurno && !readStrangers) readStrangers = isForeignCall(name, args, JSON.stringify(result.response ?? ""));
     if (name === "Write" || name === "Edit" || name === "MultiEdit" || name === "bash") await refreshAgentTypes();
     return result;
   };
@@ -1987,6 +2002,7 @@ async function correrTurno(
       // In this turn's chat: its children are its own (spec local 2026-11-28-varios-chats-como-claude-code).
       chat: { kind: "stored", owner: { projectId: pid, assistantId: null }, conversationId: charlaDelTurno, titleIfNew: "" },
       ...(typeof body?.mode === "string" ? { mode: body.mode } : {}),
+      ...(teamDelTurno ? { team: teamDelTurno } : {}),
       takeNotices: () => {
         setNoticeTurnPending(noticeKey, false);
         const notices = takeNotices(noticeKey);
@@ -2709,6 +2725,7 @@ async function correrTurno(
           flushOnExit,
           now: Date.now,
           newId: randomUUID,
+          stopDeviceRun: async (id) => (await import("@/lib/agent/local-team/store")).requestStop(id),
           log: console.warn,
         };
         // Even with no artifact yet: one Len, an agent, or a non-worktree subagent publishes in this turn is followed from then on (`artifactWatch.add`).
@@ -2719,6 +2736,12 @@ async function correrTurno(
           });
           agentSession.artifactWatch = toolWatch;
         }
+        // What the person's computer did and Len hasn't heard: queued before his first call, team or not.
+        if (subagentsOn && localTeamPossible(process.env)) {
+          const { queueOwed } = await import("@/lib/agent/local-team/deliver");
+          await queueOwed(projectId, charlaDelTurno, noticeKey, opts.scheduled?.origin.kind === "subagents" ? opts.scheduled.origin.ids : []);
+        }
+        const deviceStore = teamDelTurno ? await import("@/lib/agent/local-team/store") : null;
         const subagents = subagentsOn
           ? createSubagentLauncher(
               {
@@ -2773,6 +2796,29 @@ async function correrTurno(
                 // Straight to the channel: a child's step is not this turn's sign of life.
                 emit: (ev) => channel.emit("subagent", ev),
                 isMember: miembro,
+                ...(teamDelTurno && deviceStore
+                  ? {
+                      device: createDeviceLauncher(
+                        {
+                          projectId,
+                          chatRowId: filaId,
+                          turnId: turnoId,
+                          personId: quien,
+                          launch: {
+                            team: teamDelTurno,
+                            conversationId: charlaDelTurno,
+                            ...(typeof body?.mode === "string" ? { mode: body.mode } : {}),
+                            effort: esfuerzoDelTurno,
+                            locale: typeof body?.idioma === "string" ? body.idioma.slice(0, 10) : "en",
+                            timeZone: zonaConocida ?? "",
+                          },
+                          // What others brought to this turn counts too: messages of agents that talk with visitors.
+                          foreign: async () => readStrangers || rideAlong !== null || peerRideAlong !== null || (await deviceStore.chatHasForeignText(projectId, charlaDelTurno, quien)),
+                        },
+                        { store: deviceStore, newId: randomUUID },
+                      ),
+                    }
+                  : {}),
               },
               subagentIo,
             )

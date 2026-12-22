@@ -195,7 +195,9 @@ export function parentGoneError(): string {
   return "direct parent is not live; the message was not delivered";
 }
 
-export type LaunchRefusal = "too_many_subagents" | "turn_budget_reached" | "subagents_disabled" | "no_tools" | "worktree_failed";
+export type LaunchRefusal = "too_many_subagents" | "turn_budget_reached" | "subagents_disabled" | "no_tools" | "worktree_failed"
+  /** The agents on the person's computer (lib/agent/local-team). */
+  | "no_isolation" | "local_agents_in_plan_mode" | "local_agent_busy" | "local_team_limit" | "local_agent_gone";
 
 /** What `send` answers: delivered into a running child's inbox (`resumed: false`), or it woke from its transcript. */
 export type SendResult =
