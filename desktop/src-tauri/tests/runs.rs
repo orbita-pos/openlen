@@ -8,6 +8,7 @@ use std::{
     sync::{
         atomic::{AtomicU32, Ordering},
         mpsc::{channel, Receiver},
+        Arc, Mutex,
     },
     time::{Duration, Instant},
 };
@@ -26,6 +27,7 @@ fn ready(account: &'static str, env: &[(&str, &str)]) -> Check {
     Box::new(move || {
         Ok(Ready {
             account: account.into(),
+            way: None,
             env: env.clone(),
         })
     })
@@ -602,4 +604,46 @@ fn another_chat_still_waiting_is_offered_again() {
     runs.link().accept().unwrap();
     // One is done: nobody is in the browser for the other.
     assert_eq!((next(), next()), ("waiting", "signIn"));
+}
+
+/// Changes who pays between two messages of the same chat, and says what each one's process was.
+fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
+    let now = Arc::new(Mutex::new(Ok(None)));
+    let asked = now.clone();
+    let mut l = launch(&[]);
+    l.check = Box::new(move || {
+        asked.lock().unwrap().clone().map(|way| Ready {
+            account: "me".into(),
+            way,
+            env: vec![],
+        })
+    });
+    let runs = with(l, Duration::from_secs(1));
+    let mut first = Turn::start(&runs, "a", "1", "pid");
+    first.end();
+    *now.lock().unwrap() = then;
+    let second = Turn::start(&runs, "a", "2", "pid");
+    (runs, second, first.text())
+}
+
+#[test]
+fn an_open_chat_asks_who_pays_before_each_message() {
+    let (_runs, mut t, _) = paid_by(Err("paidApart"));
+    assert_eq!(t.end(), ended("failed", Some("paidApart")));
+    assert!(t.text().is_empty());
+}
+
+#[test]
+fn an_open_chat_changes_process_with_who_pays() {
+    let (runs, mut t, before) = paid_by(Ok(Some("key".into())));
+    assert_eq!(t.end(), ended("ok", None));
+    assert_ne!(t.text(), before);
+    assert!(!alive(&before));
+    // It is the same conversation.
+    let mut t = Turn::start(&runs, "a", "3", "seen");
+    t.end();
+    assert!(t.text().contains("session/resume") && !t.text().contains("session/new"));
+    let (_runs, mut t, before) = paid_by(Ok(None));
+    t.end();
+    assert_eq!(t.text(), before);
 }

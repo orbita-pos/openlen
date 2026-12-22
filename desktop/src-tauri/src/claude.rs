@@ -2,10 +2,14 @@
 
 use crate::{
     acp::{hidden, Code, Launch, Ready},
-    billing::{changers, digest, way, Billing},
+    billing::{changers, digest, set_by, way, Billing},
 };
 use serde_json::Value;
-use std::{env, path::PathBuf, sync::Arc};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 const ADAPTER: &str = "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js";
 
@@ -65,6 +69,27 @@ fn find<const N: usize>(usual: [Option<PathBuf>; N]) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Every settings file Claude Code may read in that folder: the person's, the folder's and their organization's.
+fn settings(config: Option<&str>, folder: &Path) -> Vec<PathBuf> {
+    let mut files = vec![];
+    // Its own are in the folder or at the root of its repository; one too many only asks once more.
+    for at in folder.ancestors() {
+        files.push(at.join(".claude/settings.json"));
+        files.push(at.join(".claude/settings.local.json"));
+    }
+    if let Some(config) = config.map(Path::new) {
+        files.push(config.join("settings.json"));
+        files.push(config.join("remote-settings.json"));
+    }
+    if let Some(programs) = env::var_os("ProgramFiles") {
+        let managed = PathBuf::from(programs).join("ClaudeCode");
+        files.push(managed.join("managed-settings.json"));
+        let more = std::fs::read_dir(managed.join("managed-settings.d"));
+        files.extend(more.into_iter().flatten().flatten().map(|f| f.path()));
+    }
+    files
+}
+
 /// Whose conversations they are, without keeping their address.
 fn name_of(account: &Value) -> String {
     let of = |k: &str| account[k].as_str().unwrap_or_default();
@@ -99,10 +124,14 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
             // Signed out, it also exits with an error: what it says is what counts.
             let account: Value =
                 serde_json::from_slice(&status.stdout).map_err(|_| "unknownAccount" as Code)?;
-            let names = env::vars_os().map(|(k, _)| k.to_string_lossy().into_owned());
-            billing.allow(way(&account, &changers(names))?)?;
+            let here = env::vars_os().filter(|(_, v)| !v.is_empty());
+            let here = here.map(|(k, _)| k.to_string_lossy().into_owned());
+            let files = settings(account["configDirectory"].as_str(), &folder);
+            let way = way(&account, &changers(here.chain(set_by(files))))?;
+            billing.allow(way.clone())?;
             Ok(Ready {
                 account: name_of(&account),
+                way,
                 env: vec![("CLAUDE_CODE_EXECUTABLE".into(), cli.into())],
             })
         }),

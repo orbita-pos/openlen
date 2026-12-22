@@ -25,9 +25,20 @@ La aplicación ya no exige una suscripción personal (`billing.rs`).
 - **Lo demás** (clave de API, Console, Enterprise, token, Bedrock, Vertex u otra dirección) también entra, pero la primera vez se avisa de que puede cobrarse aparte. Hasta el «sí» no se envía nada. El «sí» vale para esa forma concreta y se guarda en `billing.json` como una huella, sin claves ni correos. Mientras se use, el pie del chat lo dice.
 - **Sin sesión** se elige entre el plan (`--claudeai`) y la API (`--console`). Los dos los hace Claude Code en el navegador: ninguna clave pasa por la aplicación.
 
-**Comprobado.** Con el Claude Code real (2.1.354), una clave falsa, una configuración vacía y un servidor local en lugar de Anthropic: 0 peticiones antes del «sí» y 1 después, con la clave. Coste: cero. Rust 49 pruebas, ventana 31, y las tres pantallas a 1000 y 420 px.
+**Comprobado.** Con el Claude Code real (2.1.354), una clave falsa, una configuración vacía y un servidor local en lugar de Anthropic: 0 peticiones antes del «sí» y 1 después, con la clave. Coste: cero. Rust 52 pruebas, ventana 31, y las tres pantallas a 1000 y 420 px.
 
-**Límites.** No se probó el inicio de sesión de Console con una cuenta real, ni Bedrock o Vertex. Si un token o una dirección están en el `settings.json` de Claude Code y no en el entorno, su estado no lo dice y no se avisa. Un chat que ya tiene su proceso abierto no vuelve a comprobar la cuenta hasta que ese proceso se cierra.
+**Los dos casos que quedaban sin aviso.**
+
+- **En los archivos de configuración.** Claude Code no dice en su estado si un token, una dirección o la carpeta de trabajo cambian quién cobra. La aplicación mira qué ajustes ponen esos archivos (los de la persona, la carpeta y la organización) y avisa igual. Solo se queda con los nombres, nunca con los valores.
+- **Con un chat abierto.** Claude Code aplica esos cambios sin reiniciarse. Ahora se comprueba antes de cada mensaje (unos 0,3 s). Si cambia quién paga, se avisa; tras el «sí», el mismo chat sigue con un proceso nuevo.
+
+**Comprobado con el Claude Code real y servidores locales**, con la salida a internet cerrada: token en el archivo, cambio con el chat abierto, Bedrock y Vertex. Cada vez, 0 peticiones antes del «sí» y respuesta después. Coste: cero.
+
+**Un gasto que no controlamos.** Tras cada mensaje, Claude Code pide a un modelo un título para la conversación. Aquí no se ve. `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` no lo apaga a través del SDK (medido: 4 peticiones para 2 mensajes con y sin él).
+
+**Con una cuenta real**, en una configuración aparte y sin enviar ningún mensaje: «Iniciar sesión en Claude Code» entró con el plan sin avisos. «Usar la API de Anthropic» entró por Console (`authMethod: api_key`, `apiKeySource: /login managed key`), salió el aviso y «Usarla» guardó el permiso.
+
+**Límites.** No se envió un mensaje pagado con Console, ni se probaron cuentas reales de Bedrock o Vertex. Las políticas de empresa que llegan por el registro de Windows no se miran. Si cambia el valor de una clave pero no la forma de pagar, no se vuelve a preguntar.
 
 ## Séptima iteración · F6, editar un proyecto de OpenLen
 

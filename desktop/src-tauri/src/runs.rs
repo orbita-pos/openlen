@@ -432,6 +432,7 @@ struct Live {
     turn: Slot,
     session: String,
     account: String,
+    way: Option<String>,
 }
 
 impl Thread {
@@ -655,12 +656,16 @@ impl Shared {
             return;
         }
         let id = &run.key.thread_id;
-        if live.as_ref().is_none_or(|l| l.conn.is_closed()) {
-            *live = None;
-            let ready = match self.check() {
-                Ok(ready) => ready,
-                Err(code) => return run.end("failed", Some(code), None),
-            };
+        // Before each message: Claude Code takes a new account or new settings with the chat open.
+        let ready = match self.check() {
+            Ok(ready) => ready,
+            Err(code) => return run.end("failed", Some(code), None),
+        };
+        let same = |l: &Live| l.account == ready.account && l.way == ready.way;
+        if live.as_ref().is_none_or(|l| l.conn.is_closed() || !same(l)) {
+            if let Some(old) = live.take() {
+                old.conn.close(CLOSE);
+            }
             let resume = match self.history.session(&ready.account, id) {
                 Ok(session) => session,
                 Err(code) => return run.end("failed", Some(code), None),
@@ -834,6 +839,7 @@ impl Shared {
             turn,
             session: id,
             account: ready.account.clone(),
+            way: ready.way.clone(),
         })
     }
 

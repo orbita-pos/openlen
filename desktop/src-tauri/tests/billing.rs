@@ -1,4 +1,4 @@
-use len_desktop::billing::{changers, way, Billing};
+use len_desktop::billing::{changers, set_by, way, Billing};
 use serde_json::{json, Value};
 
 fn plan() -> Value {
@@ -79,4 +79,32 @@ fn one_yes_for_each_way_and_it_is_kept() {
     assert_eq!(again.allow(key()), Ok(()));
     assert_eq!(again.allow(Some("cloud".into())), Err("paidApart"));
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn what_the_settings_files_set() {
+    let folder = std::env::temp_dir().join(format!("len-settings-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = |name: &str, text: &str| {
+        let path = folder.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let files = [
+        file("a.json", "\u{feff}{\"env\": {\"ANTHROPIC_AUTH_TOKEN\": \"hush\", \"ANTHROPIC_API_KEY\": \"\", \"FOO\": \"1\"}}"),
+        file("b.json", r#"{"apiKeyHelper": "get-key", "env": {"CLAUDE_CODE_USE_VERTEX": 1}}"#),
+        file("c.json", "{ not json"),
+        file("d.json", r#"{"model": "opus", "env": {"ANTHROPIC_MODEL": "x"}}"#),
+        folder.join("none.json"),
+    ];
+    let found = changers(set_by(files).into_iter());
+    std::fs::remove_dir_all(folder).unwrap();
+    assert_eq!(
+        found,
+        [
+            "ANTHROPIC_AUTH_TOKEN",
+            "APIKEYHELPER",
+            "CLAUDE_CODE_USE_VERTEX"
+        ]
+    );
 }

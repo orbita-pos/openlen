@@ -13,6 +13,29 @@ use std::{
     },
 };
 
+/// The setting that gets a key from a command of the person's.
+const HELPER: &str = "APIKEYHELPER";
+
+/// What Claude Code's settings files put in its environment. It applies them itself, even with a chat open, and its
+/// status doesn't tell. A file that can't be read counts for nothing, as with Claude Code.
+pub fn set_by(files: impl IntoIterator<Item = PathBuf>) -> Vec<String> {
+    let mut names = vec![];
+    for file in files {
+        let text = fs::read_to_string(file).unwrap_or_default();
+        let read = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}'));
+        let settings = read.unwrap_or_default();
+        let env = settings["env"].as_object().into_iter().flatten();
+        names.extend(
+            env.filter(|(_, v)| !v.is_null() && *v != "")
+                .map(|(k, _)| k.clone()),
+        );
+        if settings["apiKeyHelper"].is_string() {
+            names.push(HELPER.into());
+        }
+    }
+    names
+}
+
 /// The variables that change who is charged. Claude Code doesn't tell all of them in its status. Names, never values.
 pub fn changers(names: impl Iterator<Item = String>) -> Vec<String> {
     let mut found: Vec<_> = names
@@ -22,9 +45,11 @@ pub fn changers(names: impl Iterator<Item = String>) -> Vec<String> {
             n.starts_with("ANTHROPIC_") && !n.contains("MODEL")
                 || n.starts_with("CLAUDE_CODE_USE_")
                 || n == "CLAUDE_CODE_OAUTH_TOKEN"
+                || n == HELPER
         })
         .collect();
     found.sort();
+    found.dedup();
     found
 }
 

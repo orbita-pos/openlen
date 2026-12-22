@@ -29,6 +29,8 @@ pub type Check = Box<dyn Fn() -> Result<Ready, Code> + Send + Sync>;
 pub struct Ready {
     /// Whose account it is, so that nobody reads another's conversations. Never their address.
     pub account: String,
+    /// What pays, when it isn't the person's own plan: a process is only good for the one it began with.
+    pub way: Option<String>,
     pub env: Vec<(OsString, OsString)>,
 }
 
