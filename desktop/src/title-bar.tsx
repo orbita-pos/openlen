@@ -19,11 +19,13 @@ export interface NativeWindow {
 export type Words = DesktopText["own"]["window"];
 
 /** The window's own bar. `slot` receives the part that speaks of the open conversation. */
-export function TitleBar({ slot, words, locale, native, chat, project, changes, terminal }: {
+export function TitleBar({ slot, words, locale, native, folder = true, chat, project, changes, terminal }: {
   readonly slot: (el: HTMLElement | null) => void;
   readonly words: Words;
   readonly locale: string;
   readonly native?: NativeWindow;
+  /** False when nobody works in a folder of this computer. */
+  readonly folder?: boolean;
   /** The one on screen. */
   readonly chat: () => string | null;
   readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
@@ -50,7 +52,7 @@ export function TitleBar({ slot, words, locale, native, chat, project, changes, 
             <SquareTerminal size={17} />
           </button>
         )}
-        {native && (
+        {native && folder && (
           <button type="button" className="bar-btn" aria-label={words.folder} title={words.folder} onClick={() => void native.openFolder(chat())}>
             <Folder size={17} />
           </button>
@@ -63,7 +65,7 @@ export function TitleBar({ slot, words, locale, native, chat, project, changes, 
 }
 
 /** The open conversation, on the bar: the list, a new one, and its name with what can be done to it. */
-export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRename, onDelete, words }: LocalBarProps & { readonly words: Words }) {
+export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRename, onDelete, extra, words }: LocalBarProps & { readonly words: Words }) {
   const name = title || words.newChat;
   return (
     <>
@@ -82,6 +84,7 @@ export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRenam
       ) : (
         <h1 className="m-0 min-w-0 truncate px-2 text-[14.5px] font-medium fg" data-tauri-drag-region="">{name}</h1>
       )}
+      {extra && <div className="nc ml-auto flex shrink-0">{extra}</div>}
     </>
   );
 }

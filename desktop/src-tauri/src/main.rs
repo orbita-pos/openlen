@@ -6,6 +6,7 @@ use len_desktop::{
     commands::{self, Drag, Drags},
     files::Files,
     history::History,
+    len::{self, Credential, Len},
     links,
     runs::Runs,
     sign_in::SignIn,
@@ -41,7 +42,12 @@ fn main() {
     let mut builder = tauri::Builder::default();
     if !cfg!(debug_assertions) {
         // Two of them would write the same conversations: opening it again brings the one there is.
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            // The browser gives the sign-in back by opening the app again.
+            if let Some(url) = len::way_back(&args) {
+                let app = app.clone();
+                std::thread::spawn(move || app.state::<Len>().back(&url));
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -81,14 +87,31 @@ fn main() {
             commands::write_terminal,
             commands::size_terminal,
             commands::painted_terminal,
-            commands::close_terminal
+            commands::close_terminal,
+            commands::watch_len,
+            commands::sign_in_len,
+            commands::cancel_len,
+            commands::sign_out_len,
+            commands::forget_len,
+            commands::open_len,
+            commands::ask_len,
+            commands::stop_len
         ])
         .setup(|app| {
             let kept = app.path().app_local_data_dir()?.join("billing.json");
             let billing = Arc::new(Billing::new(kept));
             app.manage(billing.clone());
             app.manage(runs(app.handle(), billing)?);
+            let vault = Credential::new(&format!("OpenLen/{}", app.config().identifier));
+            app.manage(Len::new(len::home(), Box::new(vault)));
             let dev = app.config().build.dev_url.clone();
+            let (on_web, dev_too) = (app.handle().clone(), dev.clone());
+            let elsewhere = move |url: &tauri::Url| {
+                let path = len_desktop::of_openlen(url, dev_too.as_ref())?;
+                on_web.state::<Len>().open(&path);
+                Some(())
+            };
+            let opened = elsewhere.clone();
             // The window shows this app and nothing else: a link in an answer opens in the person's browser.
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Len Desktop")
@@ -96,9 +119,13 @@ fn main() {
                 .min_inner_size(420.0, 480.0)
                 // Its own bar, with the window's buttons: `title-bar.tsx`.
                 .decorations(false)
-                .on_navigation(move |url| len_desktop::own_page(url, dev.as_ref()))
-                .on_new_window(|url, _| {
-                    links::open(&url);
+                .on_navigation(move |url| {
+                    elsewhere(url).is_none() && len_desktop::own_page(url, dev.as_ref())
+                })
+                .on_new_window(move |url, _| {
+                    if opened(&url).is_none() {
+                        links::open(&url);
+                    }
                     NewWindowResponse::Deny
                 })
                 .on_page_load(|window, page| {
@@ -106,6 +133,7 @@ fn main() {
                     if page.event() == PageLoadEvent::Started {
                         window.state::<SignIn>().cancel();
                         window.state::<Terminals>().close_all();
+                        window.state::<Len>().stop_all();
                         window.state::<Runs>().leave_window(window.label());
                     }
                 })

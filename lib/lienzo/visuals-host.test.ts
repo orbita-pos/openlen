@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORIGENES_DE_LA_APP } from "@/lib/movil/cors";
+import { DESKTOP_ORIGIN, ORIGENES_DE_LA_APP } from "@/lib/movil/cors";
 import { etiquetaDelHost, isVisualsHost } from "./prefijo";
 import { phoneAppFrameOrigins, visualFrameParentOrigins, visualFrameUrl } from "./visuals-host";
 
@@ -31,6 +31,7 @@ describe("visualFrameParentOrigins", () => {
       "https://openlen.com",
       "https://localhost",
       "capacitor://localhost",
+      DESKTOP_ORIGIN,
     ]);
   });
 
@@ -38,6 +39,7 @@ describe("visualFrameParentOrigins", () => {
     expect(visualFrameParentOrigins({ hostDeLaPeticion: "lienzo-visuals.localhost:3000" }, DEV)).toEqual([
       "https://openlen.com",
       ...ORIGENES_DE_LA_APP,
+      DESKTOP_ORIGIN,
       "http://localhost:3000",
       "http://127.0.0.1:3000",
     ]);
@@ -46,7 +48,7 @@ describe("visualFrameParentOrigins", () => {
   it("no duplicates when the app itself is localhost", () => {
     expect(
       visualFrameParentOrigins({ hostDeLaPeticion: "lienzo-visuals.localhost:3000" }, { NODE_ENV: "development", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" }),
-    ).toEqual(["http://localhost:3000", ...ORIGENES_DE_LA_APP, "http://127.0.0.1:3000"]);
+    ).toEqual(["http://localhost:3000", ...ORIGENES_DE_LA_APP, DESKTOP_ORIGIN, "http://127.0.0.1:3000"]);
   });
 });
 
@@ -71,12 +73,12 @@ describe("isVisualsHost", () => {
 // The phone app may frame the visuals host (spec local 2026-11-22-visuales-de-verdad, §1): the packaged app always; its
 // Vite dev server (`http://localhost:5173`) only outside production, as the web's own localhost origins.
 describe("phoneAppFrameOrigins", () => {
-  it("🔴 in production, only the packaged app's origins", () => {
-    expect(phoneAppFrameOrigins({ hostDeLaPeticion: "lienzo-visuals.openlen.app" }, PROD)).toEqual(["https://localhost", "capacitor://localhost"]);
+  it("🔴 in production, only the packaged apps' origins", () => {
+    expect(phoneAppFrameOrigins({ hostDeLaPeticion: "lienzo-visuals.openlen.app" }, PROD)).toEqual(["https://localhost", "capacitor://localhost", DESKTOP_ORIGIN]);
   });
 
   it("locally, or a local request in production, all of them, the dev server too", () => {
-    expect(phoneAppFrameOrigins({ hostDeLaPeticion: "lienzo-visuals.localhost:3000" }, DEV)).toEqual([...ORIGENES_DE_LA_APP]);
-    expect(phoneAppFrameOrigins({ hostDeLaPeticion: "lienzo-visuals.localhost:3000" }, PROD)).toEqual([...ORIGENES_DE_LA_APP]);
+    expect(phoneAppFrameOrigins({ hostDeLaPeticion: "lienzo-visuals.localhost:3000" }, DEV)).toEqual([...ORIGENES_DE_LA_APP, DESKTOP_ORIGIN]);
+    expect(phoneAppFrameOrigins({ hostDeLaPeticion: "lienzo-visuals.localhost:3000" }, PROD)).toEqual([...ORIGENES_DE_LA_APP, DESKTOP_ORIGIN]);
   });
 });

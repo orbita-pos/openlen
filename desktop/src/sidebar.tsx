@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Search, SquarePen, X } from "lucide-react";
 import { ChatRows, type ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
-import { LenFace } from "@/components/workspace-v2/chat/len-face";
+import { EnginePicker } from "./engine";
+import { ProjectPicker } from "./len-projects";
 import type { Words } from "./title-bar";
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The window's side, from top to bottom: whose app it is, what it does, and the chats. */
+/** The window's side, from top to bottom: who answers, what it does, and the chats. */
 export function Sidebar({ onCreate, onHide: _, sessions, words, ...rows }: ChatSessionsListProps & {
   readonly words: Words;
 }) {
@@ -15,10 +16,10 @@ export function Sidebar({ onCreate, onHide: _, sessions, words, ...rows }: ChatS
   const found = search?.trim() ? (sessions ?? []).filter((s) => plain(s.title).includes(plain(search.trim()))) : sessions;
   return (
     <nav className="side nc flex h-full min-h-0 flex-col text-[14px]" aria-label={words.chats}>
-      <div className="side-brand flex shrink-0 items-center gap-2.5 px-4 fg" data-tauri-drag-region="">
-        <LenFace size={24} />
-        <span className="text-[16px] font-semibold tracking-[-0.01em]" data-tauri-drag-region="">Len</span>
+      <div className="side-brand flex shrink-0 items-center px-2" data-tauri-drag-region="">
+        <EnginePicker />
       </div>
+      <ProjectPicker />
       <div className="flex shrink-0 flex-col gap-0.5 px-2">
         <button type="button" data-chat-new="" className="side-row" onClick={onCreate}>
           <SquarePen size={17} />

@@ -24,7 +24,7 @@ vi.mock("@/lib/apps/entorno", () => ({ entornoPublicoDeLaApp: mocks.env }));
 
 import { OPTIONS, POST } from "./route";
 import { etiquetaDeLienzo } from "@/lib/lienzo/host";
-import { ORIGENES_DE_LA_APP } from "@/lib/movil/cors";
+import { DESKTOP_ORIGIN, ORIGENES_DE_LA_APP } from "@/lib/movil/cors";
 
 const ID = "4f9c10cb-8781-48f1-b291-c5d146579f09";
 const SECRET = "s3cr3t";
@@ -80,6 +80,12 @@ describe("POST /api/movil/canvas", () => {
     });
     expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ html: "<p>menu</p><!--vista-->", pagina: "menu" }));
     expect(mocks.env).not.toHaveBeenCalled();
+  });
+
+  it("Len Desktop: only its window may frame it, and the answer says so", async () => {
+    const res = await POST(ask({ projectId: ID, desktop: true }));
+    expect(await res.json()).toEqual({ url: `https://${LABEL}.openlen.app/?__lienzo=DOC1`, desktop: true });
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ framedBy: [DESKTOP_ORIGIN] }));
   });
 
   it("answers the phone app's origin (CORS), like every route the app calls", async () => {

@@ -39,6 +39,8 @@ beforeEach(() => {
   mocks.plan.mockResolvedValue("max");
 });
 
+const read = () => GET(new Request("http://x/api/agent/esfuerzo"));
+
 describe("PUT /api/agent/esfuerzo", () => {
   it("guarda un nivel del vocabulario", async () => {
     const res = await PUT(pide({ esfuerzo: "xhigh" }));
@@ -84,13 +86,13 @@ describe("PUT /api/agent/esfuerzo", () => {
 
 describe("GET /api/agent/esfuerzo", () => {
   it("sin preferencia contesta `auto` y dice a qué resuelve", async () => {
-    const res = await GET();
+    const res = await read();
     expect(await res.json()).toMatchObject({ esfuerzo: "auto", resuelveA: NIVEL_POR_DEFECTO });
   });
 
   it("con preferencia guardada, la devuelve", async () => {
     mocks.guardado.mockResolvedValue("low");
-    expect(await (await GET()).json()).toMatchObject({ esfuerzo: "low" });
+    expect(await (await read()).json()).toMatchObject({ esfuerzo: "low" });
   });
 
   // El selector «Len / Len Dynamis» sólo se pinta si esto dice que sí: con la
@@ -101,16 +103,16 @@ describe("GET /api/agent/esfuerzo", () => {
     vi.stubEnv("OPENLEN_SANDBOX_ONLY_USERS", "");
     vi.stubEnv("OPENLEN_ODYSSEY_ONLY_USERS", "");
     mocks.plan.mockResolvedValueOnce("max");
-    expect(await (await GET()).json()).toMatchObject({ dynamis: true, dynamisLocked: false });
+    expect(await (await read()).json()).toMatchObject({ dynamis: true, dynamisLocked: false });
     mocks.plan.mockResolvedValueOnce("ultra");
-    expect(await (await GET()).json()).toMatchObject({ dynamis: true, dynamisLocked: false });
+    expect(await (await read()).json()).toMatchObject({ dynamis: true, dynamisLocked: false });
     mocks.plan.mockResolvedValueOnce("pro");
-    expect(await (await GET()).json()).toMatchObject({ dynamis: true, dynamisLocked: true });
+    expect(await (await read()).json()).toMatchObject({ dynamis: true, dynamisLocked: true });
     mocks.plan.mockResolvedValueOnce("free");
-    expect(await (await GET()).json()).toMatchObject({ dynamis: true, dynamisLocked: true });
+    expect(await (await read()).json()).toMatchObject({ dynamis: true, dynamisLocked: true });
     // Encendida por defecto desde N45: apagarla es el literal "0".
     vi.stubEnv("OPENLEN_TERMINAL", "0");
-    expect(await (await GET()).json()).toMatchObject({ dynamis: false, dynamisLocked: false });
+    expect(await (await read()).json()).toMatchObject({ dynamis: false, dynamisLocked: false });
     vi.unstubAllEnvs();
   });
 
@@ -119,7 +121,7 @@ describe("GET /api/agent/esfuerzo", () => {
   it("aparcado: con la terminal encendida pero sin OPENLEN_DYNAMIS=1, no lo ofrece", async () => {
     vi.stubEnv("OPENLEN_TERMINAL", "1");
     vi.stubEnv("OPENLEN_DYNAMIS", "");
-    expect(await (await GET()).json()).toMatchObject({ dynamis: false });
+    expect(await (await read()).json()).toMatchObject({ dynamis: false });
     vi.unstubAllEnvs();
   });
 
@@ -129,16 +131,16 @@ describe("GET /api/agent/esfuerzo", () => {
     it("is offered to the account the deployment lists, and to nobody else", async () => {
       vi.stubEnv("OPENLEN_LEN_MINI", "");
       vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "u0, u1");
-      expect(await (await GET()).json()).toMatchObject({ mini: true });
+      expect(await (await read()).json()).toMatchObject({ mini: true });
       mocks.auth.mockResolvedValue({ user: { id: "u2" } });
-      expect(await (await GET()).json()).toMatchObject({ mini: false });
+      expect(await (await read()).json()).toMatchObject({ mini: false });
       vi.unstubAllEnvs();
     });
 
     it("is not offered when the deployment has not switched it on", async () => {
       vi.stubEnv("OPENLEN_LEN_MINI", "");
       vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "");
-      expect(await (await GET()).json()).toMatchObject({ mini: false });
+      expect(await (await read()).json()).toMatchObject({ mini: false });
       vi.unstubAllEnvs();
     });
 
@@ -146,14 +148,14 @@ describe("GET /api/agent/esfuerzo", () => {
       vi.stubEnv("OPENLEN_LEN_MINI", "1");
       vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "");
       mocks.plan.mockResolvedValueOnce("free");
-      expect(await (await GET()).json()).toMatchObject({ mini: true });
+      expect(await (await read()).json()).toMatchObject({ mini: true });
       vi.unstubAllEnvs();
     });
 
     it("OPENLEN_LEN_MINI=0 is off for everyone, the list included", async () => {
       vi.stubEnv("OPENLEN_LEN_MINI", "0");
       vi.stubEnv("OPENLEN_LEN_MINI_ONLY_USERS", "u1");
-      expect(await (await GET()).json()).toMatchObject({ mini: false });
+      expect(await (await read()).json()).toMatchObject({ mini: false });
       vi.unstubAllEnvs();
     });
   });

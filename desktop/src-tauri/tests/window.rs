@@ -1,4 +1,4 @@
-use len_desktop::{links::is_web, own_page};
+use len_desktop::{links::is_web, of_openlen, own_page};
 use tauri::Url;
 
 fn page(url: &str) -> bool {
@@ -21,6 +21,20 @@ fn only_its_own_pages() {
         "data:text/html,x",
     ] {
         assert!(!page(other), "{other}");
+    }
+}
+
+#[test]
+fn the_webs_own_links_are_openlens() {
+    let path = |u: &str| of_openlen(&Url::parse(u).unwrap(), None);
+    let project = path("http://tauri.localhost/new?project=p1");
+    assert_eq!(project.as_deref(), Some("/new?project=p1"));
+    for other in [
+        "http://tauri.localhost/",
+        "http://tauri.localhost/index.html",
+        "https://openlen.com/new",
+    ] {
+        assert_eq!(path(other), None, "{other}");
     }
 }
 

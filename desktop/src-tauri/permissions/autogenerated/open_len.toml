@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-len"
+description = "Enables the open_len command without any pre-configured scope."
+commands.allow = ["open_len"]
+
+[[permission]]
+identifier = "deny-open-len"
+description = "Denies the open_len command without any pre-configured scope."
+commands.deny = ["open_len"]

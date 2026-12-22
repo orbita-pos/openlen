@@ -29,6 +29,14 @@ fn main() {
         "size_terminal",
         "painted_terminal",
         "close_terminal",
+        "watch_len",
+        "sign_in_len",
+        "cancel_len",
+        "sign_out_len",
+        "forget_len",
+        "open_len",
+        "ask_len",
+        "stop_len",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

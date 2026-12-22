@@ -27,7 +27,7 @@ export interface WebParts {
   readonly AssetPicker: typeof ReplaceAssetModal;
 }
 
-/** What a local host's own bar shows and moves of the open conversation. */
+/** What a window's own bar shows and moves of the open conversation. */
 export interface LocalBarProps {
   /** Empty until the conversation has a name. */
   readonly title: string;
@@ -38,6 +38,16 @@ export interface LocalBarProps {
   /** Absent until the conversation is kept. */
   readonly onRename?: (title: string) => Promise<void>;
   readonly onDelete?: () => Promise<"ok" | "busy" | "error">;
+  /** What the chat's header has besides that (Len's scheduled tasks). */
+  readonly extra?: ReactNode;
+}
+
+/** What a host whose window has a bar and a side of its own puts in the panel's place. The web has neither. */
+export interface HostFrame {
+  /** Instead of the chat's header. */
+  readonly Bar?: ComponentType<LocalBarProps>;
+  /** Instead of the «Chats» column's own content. */
+  readonly Sidebar?: ComponentType<ChatSessionsListProps>;
 }
 
 /** What the «+» of a local host's box opens. */
@@ -47,8 +57,14 @@ export interface LocalPlusProps {
   readonly onClose: () => void;
 }
 
-export type ChatHost =
-  | { readonly kind: "web"; readonly person: string | null | undefined; readonly parts: WebParts }
+export type ChatHost = HostFrame & (
+  | {
+      readonly kind: "web";
+      readonly person: string | null | undefined;
+      readonly parts: WebParts;
+      /** False where a side question can't be asked: it takes the web's own session. */
+      readonly sideQuestions?: boolean;
+    }
   | {
       /** No server behind: whatever needs one is not offered, and nothing is asked over the network. */
       readonly kind: "local";
@@ -57,10 +73,6 @@ export type ChatHost =
       readonly history?: LocalHistory;
       /** Over the conversation: what the person has to do before the agent can work. */
       readonly notice?: ReactNode;
-      /** Instead of the chat's header, for a host whose window has a bar of its own. */
-      readonly Bar?: ComponentType<LocalBarProps>;
-      /** Instead of the «Chats» column's own content. */
-      readonly Sidebar?: ComponentType<ChatSessionsListProps>;
       /** What can be attached; without it, nothing. */
       readonly files?: LocalFiles;
       readonly Plus?: ComponentType<LocalPlusProps>;
@@ -72,7 +84,8 @@ export type ChatHost =
         /** The heading over a permission it asks for. */
         readonly asks: string;
       };
-    };
+    }
+);
 
 const Host = createContext<ChatHost | null>(null);
 export const ChatHostProvider = Host.Provider;

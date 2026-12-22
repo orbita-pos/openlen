@@ -91,6 +91,26 @@ const OWN = {
         unpublish: "Ask to take the site offline",
       },
     },
+    len: {
+      choose: "Who you talk to",
+      back: "Back to Claude",
+      about: { claude: "On this computer", len: "Your pages and apps" },
+      title: "Talk to Len",
+      says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
+      signIn: "Sign in to OpenLen",
+      waiting: "Finish signing in in your browser.",
+      again: "Open the browser again",
+      cancel: "Cancel",
+      failed: "Couldn't sign in. Try again.",
+      signOut: "Sign out",
+      projects: "Your projects",
+      newProject: "New project",
+      loading: "Loading…",
+      unreachable: "OpenLen can't be reached.",
+      retry: "Try again",
+      browser: "Open in the browser",
+      noPage: "The page can't be shown here yet. You can open it in the browser.",
+    },
     models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max" } },
     modes: {
       title: "Permission mode",
@@ -230,6 +250,26 @@ const OWN = {
         unpublish: "Pedir que se retire el sitio",
       },
     },
+    len: {
+      choose: "Con quién hablas",
+      back: "Volver a Claude",
+      about: { claude: "En este ordenador", len: "Tus páginas y apps" },
+      title: "Habla con Len",
+      says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",
+      signIn: "Entrar en OpenLen",
+      waiting: "Termina de entrar en tu navegador.",
+      again: "Abrir otra vez el navegador",
+      cancel: "Cancelar",
+      failed: "No se pudo entrar. Inténtalo de nuevo.",
+      signOut: "Cerrar sesión",
+      projects: "Tus proyectos",
+      newProject: "Proyecto nuevo",
+      loading: "Cargando…",
+      unreachable: "No se puede conectar con OpenLen.",
+      retry: "Reintentar",
+      browser: "Abrir en el navegador",
+      noPage: "La página todavía no se puede ver aquí. Puedes abrirla en el navegador.",
+    },
     models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" } },
     modes: {
       title: "Modo de permisos",
@@ -286,6 +326,8 @@ const OWN = {
 export interface DesktopText {
   readonly locale: keyof typeof OWN;
   readonly messages: AbstractIntlMessages;
+  /** The web's own, as they are: Len speaks there too. */
+  readonly lenMessages: AbstractIntlMessages;
   readonly own: (typeof OWN)[keyof typeof OWN];
 }
 
@@ -300,6 +342,6 @@ export async function loadText(language: string): Promise<DesktopText> {
   );
   // The chats' list speaks of Len on the web; here somebody else answers and keeps them.
   const panel = messages.panelsChat as { chats: Record<string, string> };
-  messages.panelsChat = { ...panel, chats: { ...panel.chats, ...OWN[locale].chats } };
-  return { locale, messages, own: OWN[locale] };
+  const claudes = { ...messages, panelsChat: { ...panel, chats: { ...panel.chats, ...OWN[locale].chats } } };
+  return { locale, messages: claudes, lenMessages: messages, own: OWN[locale] };
 }

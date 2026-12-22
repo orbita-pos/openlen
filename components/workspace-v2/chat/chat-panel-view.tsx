@@ -330,6 +330,8 @@ function AgentChatView({
   const host = useChatHost();
   const local = host?.kind === "local" ? host : null;
   const web = host?.kind === "web" ? host : null;
+  const Bar = host?.Bar;
+  const asides = !local && web?.sideQuestions !== false;
   // What the hooks below read from the server: nothing, in a local host.
   const serverProjectId = local ? null : projectId;
   // Who answers, when it isn't Len.
@@ -600,7 +602,7 @@ function AgentChatView({
   const chatsSidebarStored = useChatsSidebarOpen();
   const overlayChats = isMobile || chatsOverlay || flotante;
   const [chatsOverlayOpen, setChatsOverlayOpen] = useState(false);
-  const ChatsList = local?.Sidebar ?? ChatSessionsList;
+  const ChatsList = host?.Sidebar ?? ChatSessionsList;
   const listed = !local || local.history !== undefined;
   const sidebarShown = !plegado && listed && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
   const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
@@ -716,7 +718,7 @@ function AgentChatView({
     }
   };
   const enviar = async () => {
-    const btw = !soloLectura && !local ? parseBtwCommand(chat.draft) : null;
+    const btw = !soloLectura && asides ? parseBtwCommand(chat.draft) : null;
     if (btw !== null) {
       const quoteTexts = quotes.map((q) => q.text);
       chat.setDraft("");
@@ -758,7 +760,7 @@ function AgentChatView({
     <div
       ref={panelRef}
       className={`nc relative flex h-full min-h-0 flex-col bg-side ${flotante && !sidebarShown ? "rounded-[22px]" : ""} ${assistant ? "assistant-tint" : ""}`}
-      {...(local && chat.turns.length === 0 ? { "data-chat-empty": "" } : {})}
+      {...((local || Bar) && chat.turns.length === 0 ? { "data-chat-empty": "" } : {})}
       // Her color tints her chat (§2.4): her owner's bubbles, the send button and this header (tokens.css).
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
@@ -790,14 +792,15 @@ function AgentChatView({
             {herActivity === "thinking" || herActivity === "working" || herActivity === "talking" ? t(`ownAssistant.place.status.${herActivity}`) : t("ownAssistant.place.yours")}
           </p>
         </div>
-      ) : local?.Bar ? (
-        <local.Bar
+      ) : Bar ? (
+        <Bar
           title={chats.sessions?.find((s) => s.id === chats.open.id)?.title ?? ""}
           chatsShown={sidebarShown}
           {...(listed ? { onToggleChats: sidebarShown ? hideChats : showChats, onNewChat: () => void chats.create() } : {})}
           {...(chats.sessions?.some((s) => s.id === chats.open.id)
             ? { onRename: (title: string) => chats.rename(chats.open.id!, title), onDelete: () => chats.remove(chats.open.id!) }
             : {})}
+          {...(local ? {} : { extra: <ScheduledTasksMenu scheduled={scheduled} onOpenChat={(id) => void chats.openChat(id)} /> })}
         />
       ) : (
         <ChatHeader
@@ -921,7 +924,7 @@ function AgentChatView({
           scrollRef={chat.scrollRef}
           quoteLabel={t("selection.quote")}
           sideQuestionLabel={t("selection.sideQuestion")}
-          allowSideQuestion={!soloLectura && !local}
+          allowSideQuestion={!soloLectura && asides}
           onQuote={addQuote}
           onSideQuestion={(snippet) => sideQuestion.openPanel([snippet])}
         />
@@ -946,7 +949,7 @@ function AgentChatView({
             onClear={() => void chat.clearGoal()}
           />
         )}
-        {!soloLectura && !local && (
+        {!soloLectura && asides && (
           <SideQuestionPanel
             state={sideQuestion.state}
             mainBusy={chat.busy}
@@ -986,7 +989,8 @@ function AgentChatView({
             attachedImage={chat.attachedImage}
             {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
             {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} /> } : {})}
-            {...(local ? { canSteer: false, sideQuestions: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
+            sideQuestions={asides}
+            {...(local ? { canSteer: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
             attachedImages={chat.attachedImages}
             onRemoveImage={(url) => chat.setAttachedImages((prev) => prev.filter((i) => i.url !== url))}

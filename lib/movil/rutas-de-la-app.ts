@@ -88,6 +88,12 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/visual-frame-url/route.ts", metodos: ["GET"] },
   // The logos of the sites Len looked at, in the phone's chat.
   { fichero: "app/api/site-logo/route.ts", metodos: ["GET"] },
+  // What the shared chat panel asks for beside a turn: Len Desktop mounts that panel with this same key.
+  { fichero: "app/api/agent/esfuerzo/route.ts", metodos: ["GET", "PUT"] },
+  { fichero: "app/api/projects/[id]/chat/route.ts", metodos: ["GET", "POST", "PATCH"] },
+  { fichero: "app/api/projects/[id]/chat/feedback/route.ts", metodos: ["GET", "POST", "DELETE"] },
+  { fichero: "app/api/projects/[id]/skills/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/mention-index/route.ts", metodos: ["GET"] },
   // An agent's tool on the phone (spec local 2026-11-22-artifacts-de-len, §2–§4): the list of an agent's tools, its
   // page's data.* reaching the person's database through the app's bridge, the stream every open screen follows it with (the
   // phone reads it with a fetch reader and the key in a header), opening one on the phone's own label, and the person deleting it.

@@ -15,7 +15,8 @@
 // it like the Code lens (lib/projects/acceso.ts).
 import { createHash } from "node:crypto";
 
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
 import { realDeps, type AgentSession } from "@/lib/agent/tools";
 import { cargarFicherosDeLaTerminal } from "@/lib/agent/herramientas-de-ficheros";
@@ -36,9 +37,9 @@ function isListed(ruta: string): boolean {
   return !esDeLaPlataforma(ruta) && !ruta.startsWith("/.openlen/") && !ruta.startsWith("/tmp/");
 }
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+export const GET = paraLaApp(async (req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> => {
   const { id } = await params;
-  const userId = (await auth())?.user?.id;
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const acceso = await exigirAcceso(id, userId, "ver");
   if (acceso instanceof Response) return acceso;
@@ -79,4 +80,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     body = { kind: "page", hash, files: listed, pages };
   }
   return json(body, 200, { etag });
-}
+});
+
+export const OPTIONS = respuestaPrevia;

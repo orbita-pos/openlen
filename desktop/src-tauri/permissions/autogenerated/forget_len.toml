@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-forget-len"
+description = "Enables the forget_len command without any pre-configured scope."
+commands.allow = ["forget_len"]
+
+[[permission]]
+identifier = "deny-forget-len"
+description = "Denies the forget_len command without any pre-configured scope."
+commands.deny = ["forget_len"]

@@ -4,6 +4,7 @@ pub mod claude;
 pub mod commands;
 pub mod files;
 pub mod history;
+pub mod len;
 pub mod links;
 pub mod models;
 pub mod openlen;
@@ -25,6 +26,15 @@ pub fn option(p: &Value) -> Option<&str> {
         .iter()
         .find(|o| o["kind"] == kind)?["optionId"]
         .as_str()
+}
+
+/// A link the shared chat writes for the web («/new?project=…»): here it is a page of OpenLen's, not of this app.
+pub fn of_openlen(url: &tauri::Url, dev: Option<&tauri::Url>) -> Option<String> {
+    let path = url.path();
+    (own_page(url, dev) && path != "/" && path != "/index.html").then(|| {
+        url.query()
+            .map_or(path.to_owned(), |q| format!("{path}?{q}"))
+    })
 }
 
 /// The app's own pages: the bundled one and, only in development, Vite's.

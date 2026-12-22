@@ -9,12 +9,14 @@ import "@/app/[locale]/new/tokens.css";
 import "./desktop.css";
 import { DesktopApp } from "./App";
 import { createClaude } from "./claude";
+import { bridgeFetch, createLen } from "./len";
 import { loadText } from "./text";
 import { followTheme } from "./themes";
 import { nativeWindow } from "./native-window";
 
 followTheme();
+window.fetch = bridgeFetch(window.fetch.bind(window));
 
 const text = await loadText(navigator.language);
 document.documentElement.lang = text.locale;
-createRoot(document.getElementById("root")!).render(<DesktopApp agent={createClaude(text)} text={text} native={nativeWindow} />);
+createRoot(document.getElementById("root")!).render(<DesktopApp agent={createClaude(text)} text={text} native={nativeWindow} len={createLen()} />);

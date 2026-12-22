@@ -17,6 +17,18 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Décima iteración: hablar con Len
+
+- Arriba de la barra lateral se elige con quién se habla, **Claude** o **Len** (`engine.tsx`, `len:engine`). Claude lleva la mascota de Claude Code (`claude-face.tsx`), porque Jesús la pidió: es de Anthropic, y antes de repartir la aplicación hay que pedirles permiso o cambiarla. La vista que no se ve sigue montada: su turno no se corta. Con Len el panel es el de la web, con su host `web`; lo nuevo del compartido son `Bar`, `Sidebar` y `sideQuestions` opcionales en ese host, que la web no usa.
+- **La sesión** es la del teléfono (`/movil/entrar` → `openlen://entrar` → `POST /api/movil/llave`). Se entra en el navegador de la persona; el instalador registra `openlen:` y la app abierta recibe la vuelta por la instancia única. Sólo vale la vuelta que trae la palabra que esta app acaba de dar (32 bytes al azar), y una vez. La llave se guarda en el Administrador de credenciales de Windows.
+- **La red** (`len.rs`, `len.ts`): la ventana sigue sin conexión propia. Lo que el chat pide a `/api/…` lo lleva Rust con la llave, siempre a `https://openlen.com`, sin seguir redirecciones; la página nunca ve la llave ni puede nombrar otra dirección ni la ruta que la da. La respuesta vuelve a trozos. Un 401 de `/api/projects` o `/api/agent` cierra la sesión; los demás no, porque hay rutas que sólo aceptan la de la web.
+- **Proyectos** (`len-projects.tsx`): el último abierto aquí, si no el más reciente, si no uno en blanco. La lista, «Proyecto nuevo» y cerrar sesión salen del nombre del proyecto.
+- **La página al lado** (`len-view.tsx`) es el borrador en el lienzo, y se vuelve a pedir cuando Len cambia algo. Hace falta que el servidor deje enmarcarla (`DESKTOP_ORIGIN`, `lib/movil/cors.ts`); con uno de antes se ofrece abrirla en el navegador. El marco no puede llamar a la app.
+- Con Len la barra enseña la página y el tema. Carpeta, terminal y archivos cambiados son de Claude, que trabaja en este ordenador.
+- Un enlace del chat a la web («/new?…», «/api/billing/…») se abre en el navegador (`of_openlen`).
+- **Sólo en la web:** las preguntas al margen, los avisos del proyecto (Len Watch, tareas que avisan, A/B), las tarjetas «Crear» y soltar archivos con Len (se eligen o se pegan). Los logos de las fuentes salen como inicial.
+- **Hasta desplegar el servidor** no hay página al lado, votos, esfuerzo guardado, menú de skills, `@` ni turnos más antiguos: esas rutas todavía no aceptan la llave. El chat, los proyectos y publicar sí.
+
 ## Novena iteración: el diseño, con los temas de OpenLen
 
 - La ventana ya no lleva la barra de Windows: tiene la suya (`title-bar.tsx`), con la lista de chats, chat nuevo, el nombre del chat, la página del proyecto (sólo si hay proyecto), la carpeta de Claude, el tema y los tres botones de ventana. Se mueve arrastrándola y se maximiza con doble clic.

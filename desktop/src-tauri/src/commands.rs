@@ -7,6 +7,7 @@ use crate::{
     claude,
     files::{Files, Shown},
     history::Turn,
+    len::{Ask, Len, Piece},
     links,
     models::{self, Offer, Pick},
     openlen::Project,
@@ -14,6 +15,7 @@ use crate::{
     sign_in::SignIn,
     terminal::Terminals,
 };
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use std::{
     path::PathBuf,
@@ -21,7 +23,7 @@ use std::{
 };
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
-    State, WebviewWindow,
+    AppHandle, Manager, State, WebviewWindow,
 };
 
 #[tauri::command(async)]
@@ -287,4 +289,75 @@ pub fn connect_openlen(runs: State<'_, Runs>) -> Result<(), Code> {
 #[tauri::command(async)]
 pub fn skip_openlen(runs: State<'_, Runs>) {
     runs.link().hush();
+}
+
+/// Hears whether the person is signed in to OpenLen: `in`, `out`, `waiting` or `failed`.
+#[tauri::command(async)]
+pub fn watch_len(len: State<'_, Len>, states: Channel<&'static str>) {
+    len.watch(move |state| {
+        let _ = states.send(state);
+    });
+}
+
+#[tauri::command(async)]
+pub fn sign_in_len(len: State<'_, Len>, locale: String) -> Result<(), Code> {
+    links::open(&len.sign_in(&locale)?);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn cancel_len(len: State<'_, Len>) {
+    len.cancel();
+}
+
+#[tauri::command(async)]
+pub fn sign_out_len(len: State<'_, Len>) {
+    len.sign_out();
+}
+
+#[tauri::command(async)]
+pub fn forget_len(len: State<'_, Len>) {
+    len.forget();
+}
+
+/// A page of OpenLen's in the person's browser.
+#[tauri::command(async)]
+pub fn open_len(len: State<'_, Len>, path: String) {
+    len.open(&path);
+}
+
+/// A request of the chat with Len. `body` comes in base64.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // As in `start_run`.
+pub fn ask_len(
+    app: AppHandle,
+    id: u32,
+    method: String,
+    path: String,
+    headers: Vec<(String, String)>,
+    body: String,
+    answer: Channel<InvokeResponseBody>,
+) -> Result<(), Code> {
+    let body = STANDARD.decode(body).map_err(|_| "unknown")?;
+    let ask = Ask {
+        method,
+        path,
+        headers,
+        body,
+    };
+    // A turn of Len's can take many minutes: not on a thread the other commands need.
+    std::thread::spawn(move || {
+        app.state::<Len>().ask(id, ask, |piece| {
+            let _ = answer.send(match piece {
+                Piece::Bytes(bytes) => InvokeResponseBody::Raw(bytes),
+                said => InvokeResponseBody::Json(serde_json::to_string(&said).unwrap_or_default()),
+            });
+        });
+    });
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn stop_len(len: State<'_, Len>, id: u32) {
+    len.stop(id);
 }
