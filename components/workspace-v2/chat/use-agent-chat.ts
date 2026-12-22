@@ -51,6 +51,9 @@ import { MAX_PHOTOS_PER_MESSAGE } from "@/lib/projects/chat-photos";
 import { MAX_FILES_PER_MESSAGE, type AttachedFile } from "@/lib/projects/chat-files";
 import { liveMentions, sameMention } from "@/lib/mentions/in-text";
 import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
+import { createWebRuntime, stopWebTurn } from "./runtime/web";
+import { consumeTurn, singleStop } from "./runtime/turn";
+import type { LocalRuntime, PermissionAsked, Run } from "./runtime/types";
 import type { AgentErrorCode, AgentStreamEvent } from "@/lib/agent/loop";
 import { accionesAlRecargar, historialParaElAgente, type HistoryEntry } from "@/lib/chat/historial-del-agente";
 import { todosFrom } from "@/lib/agent/todo-list";
@@ -253,6 +256,8 @@ export interface DesignTurn {
   /** El borrador de `draft_reply` (plans/len-resultados/): una tarjeta
    *  que sólo manda si el usuario toca. Local, como `confirm`: no se guarda. */
   respuesta?: RespuestaPreparada;
+  /** What a local agent waits for the person to allow (Len Desktop). Never stored. */
+  permissions?: readonly PermissionAsked[];
   /** Agent-mode: the turn finished without any `html` event (answer-only or
    *  settings-only) — no document changed, so the footer suppresses the
    *  Applied/Undo affordances. F2-T11: persisted, so a restored turn suppresses
@@ -300,6 +305,7 @@ const STOP_FALLBACK_MS = 20_000;
 let agentKilledThisSession = false;
 
 export interface AgentChatOptions {
+  runtime?: LocalRuntime;
   projectId: string;
   projectHtml: string;
   page?: string | null;
@@ -363,6 +369,7 @@ export interface PendingAttachments extends PideNacer {
 }
 
 export function useAgentChat({
+  runtime,
   page = null,
   projectId,
   projectHtml,
@@ -580,17 +587,20 @@ export function useAgentChat({
   // cierre del servidor (`error` cancelled + `done`), que es quien sabe si
   // cambió algo: rojo si no, el ámbar de C7 si sí.
   const agentStreamOpenRef = useRef(false);
+  const webRun = useRef<ReturnType<typeof createWebRuntime> | null>(null);
+  const localRun = useRef<Run | null>(null);
+  const localThread = useRef<string | null>(null);
+  useEffect(() => () => {
+    const run = localRun.current;
+    localRun.current = null;
+    if (run) void run.cancel().catch(() => {});
+  }, []);
   const stopFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // La red de seguridad saltó: el turno se sigue desde su fila, no se da por
   // cancelado sin saberlo.
   const stopFellBackRef = useRef(false);
   const requestStop = useCallback((turnoId: string) => {
-    void fetch("/api/agent/cancelar", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ turnoId }),
-      keepalive: true,
-    }).catch(() => {});
+    stopWebTurn(turnoId);
     // Si el servidor no cierra el turno a tiempo (una herramienta larga entre
     // dos llamadas al modelo, la red), se deja de esperar y se sigue la fila.
     if (agentStreamOpenRef.current && !stopFallbackRef.current) {
@@ -617,6 +627,7 @@ export function useAgentChat({
   // etiqueta acaba mintiendo. Si la lectura falla se queda `auto` con el
   // defecto — el mando sigue usable y el servidor resuelve igual.
   useEffect(() => {
+    if (runtime) return;
     let vivo = true;
     fetch("/api/agent/esfuerzo")
       .then((r) => (r.ok ? r.json() : null))
@@ -649,7 +660,7 @@ export function useAgentChat({
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [runtime]);
 
   // THE MODES THE PICKER LISTS, in its order (Len, Len mini, Len Odyssey). Odyssey stays where it was, locked or not
   // (the picker turns it into the upgrade link). With only Len there is nothing to pick, and no picker.
@@ -875,6 +886,7 @@ export function useAgentChat({
    *  50, hasta que el servidor dice que no queda nada (`hasMore`). Un fallo
    *  deja volver a intentarlo al subir otra vez. */
   const loadOlder = useCallback(async () => {
+    if (runtime) return;
     if (olderRef.current !== "idle") return;
     const first = turnsRef.current.find((t) => t.appliedAt !== undefined && t.status !== "error" && t.status !== "streaming");
     if (!first?.appliedAt) return;
@@ -896,7 +908,7 @@ export function useAgentChat({
     } catch {
       olderRef.current = "idle";
     }
-  }, [projectId, assistantId]);
+  }, [projectId, assistantId, runtime]);
 
   const updateTurn = useCallback((id: string, patch: Partial<DesignTurn>) => {
     setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
@@ -961,14 +973,14 @@ export function useAgentChat({
   // la convergencia con otra pestaña— se sigue desde su fila. Uno a la vez: el
   // compositor sólo puede corregir o parar uno.
   useEffect(() => {
-    if (reenganche) return;
+    if (runtime || reenganche) return;
     const pendiente = turns.find((x) => x.enServidor && x.status === "streaming");
     if (pendiente) {
       // Un turno que esta pestaña no empezó: nadie le ha pulsado ■ todavía.
       stopRequestedRef.current = false;
       setReenganche(pendiente.id);
     }
-  }, [turns, reenganche]);
+  }, [turns, reenganche, runtime]);
 
   // LEN 2.1 · RELEER LA FILA cada ~3 s hasta que el turno cierra (decisión de
   // Jesús, 30/09: releer la fila, sin un stream que reenganchar). Al cerrar se
@@ -1060,7 +1072,7 @@ export function useAgentChat({
     async (turn: StoredChatTurn) => {
       // The person's own assistant: the server writes its rows, in its conversation; a browser append would put a row
       // it never opened into Len's.
-      if (assistantId) return;
+      if (assistantId || runtime) return;
       try {
         await fetch(`/api/projects/${projectId}/chat`, {
           method: "POST",
@@ -1072,7 +1084,7 @@ export function useAgentChat({
         /* soft — a missed append only costs this turn from the transcript */
       }
     },
-    [projectId, assistantId],
+    [projectId, assistantId, runtime],
   );
 
   // Classic ai-design network+SSE leg — extracted out of `send()` so it has
@@ -1405,7 +1417,7 @@ export function useAgentChat({
       const textoDelTurno = roundTextFor(ordenDelEncargo, prompt, goalKnownRef.current);
       // Con un turno aún trabajando en el servidor, otro turno sobre la misma
       // página serían dos agentes editándola a la vez: se corrige o se para.
-      if ((!prompt && ordenDelEncargo !== "resume") || sending || reenganche) return;
+      if ((!prompt && ordenDelEncargo !== "resume") || sending || reenganche || localRun.current) return;
       if (ordenDelEncargo) {
         setGoalChip(false);
         setGoalStoppedForCredits(false);
@@ -1483,17 +1495,6 @@ export function useAgentChat({
       onClearScope?.();
       setSending(true);
 
-      // EL HISTORIAL, CON LA FORMA QUE DE VERDAD TUVO — ver
-      // `lib/chat/historial-del-agente.ts`, que es también lo que el arnés de
-      // evals manda para reproducir una conversación.
-      // Los mensajes entre personas no son turnos de Len (el servidor los
-      // pliega en su sobre, `lib/agent/plegar-equipo.ts`).
-      const turnosDeLen = turnsRef.current.filter((t) => t.tipo !== "persona");
-      const { history } = historialParaElAgente(turnosDeLen, turnPage);
-      // Sólo para el camino de reserva (`ai-design`), que aún tiene su ventana:
-      // Len (A11) ve la charla entera desde la base y no lo necesita.
-      const historyTotal = turnosDeLen.filter((t) => t.status === "applied" || t.status === "reverted").length;
-
       // Snapshot the scope at send time — if the user clears or re-picks
       // mid-stream, the in-flight request keeps the original target. Shared
       // by both the agent and ai-design branches (F2 Task 8 parity).
@@ -1511,6 +1512,71 @@ export function useAgentChat({
       // request keeps the one that was set when Send fired.
       const turnImage = imgs[0] ? { url: imgs[0].url, alt: imgs[0].alt } : null;
       const turnImages = imgs.map((f) => ({ url: f.url, alt: f.alt }));
+
+      // Local sessions own their history. Never enter the server's recovery,
+      // persistence, billing or ai-design paths, including on a failed start.
+      if (runtime) {
+        const key = {
+          threadId: conversationRef.current ?? (localThread.current ??= turnId),
+          runId: turnId,
+          projectId,
+        };
+        let run: Run | undefined;
+        // One card per tool id, in the order they started.
+        const tools = new Map<string, AgentAction>();
+        const showTools = () => updateTurn(turnId, { actions: [...tools.values()] });
+        let asked: readonly PermissionAsked[] = [];
+        try {
+          const current = singleStop(runtime.start(key, prompt));
+          run = current;
+          localRun.current = current;
+          const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {
+            if (event.kind === "tool") {
+              // Its title is the agent's own, never one of Len's tools that happens to be called the same.
+              tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "" });
+              showTools();
+            } else if (event.kind === "delta") appendReasoning(turnId, event.text);
+            else {
+              asked = asked.filter((x) => x.id !== event.id);
+              if (event.kind === "permission") asked = [...asked, event];
+              updateTurn(turnId, { permissions: asked });
+            }
+          });
+          if (!end || localRun.current !== current) return;
+          updateTurn(turnId, end.reason === "ok"
+            ? { status: "applied", appliedAt: Date.now(), noDocChange: true }
+            : { status: "error", errorText: end.reason === "cancelled" ? t("errors.cancelled") : end.message || t("errors.generic") });
+        } catch (error) {
+          console.error("[local agent]", error);
+          if (!run || localRun.current === run) {
+            if (run) void run.cancel().catch(() => {});
+            updateTurn(turnId, { status: "error", errorText: t("errors.generic") });
+          }
+        } finally {
+          if (!run || localRun.current === run) {
+            // A tool the end caught working didn't finish.
+            if ([...tools.values()].some((x) => x.status === "running")) {
+              for (const [id, x] of tools) if (x.status === "running") tools.set(id, { ...x, status: "error" });
+              showTools();
+            }
+            if (asked.length > 0) updateTurn(turnId, { permissions: [] });
+            localRun.current = null;
+            setSending(false);
+          }
+        }
+        return;
+      }
+
+      // EL HISTORIAL, CON LA FORMA QUE DE VERDAD TUVO — ver
+      // `lib/chat/historial-del-agente.ts`, que es también lo que el arnés de
+      // evals manda para reproducir una conversación.
+      // Los mensajes entre personas no son turnos de Len (el servidor los
+      // pliega en su sobre, `lib/agent/plegar-equipo.ts`).
+      const turnosDeLen = turnsRef.current.filter((t) => t.tipo !== "persona");
+      const { history } = historialParaElAgente(turnosDeLen, turnPage);
+      // Sólo para el camino de reserva (`ai-design`), que aún tiene su ventana:
+      // Len (A11) ve la charla entera desde la base y no lo necesita.
+      const historyTotal = turnosDeLen.filter((t) => t.status === "applied" || t.status === "reverted").length;
 
       // Agent mode (flag-gated) — talk to /api/agent instead of ai-design.
       // Same SSE reader/line-parse shape as below, different event dispatch:
@@ -1624,10 +1690,10 @@ export function useAgentChat({
           scanController.start();
           // Pieza 7: la elección del modo plan que viaja con ESTE turno.
           planSentRef.current = planWantedRef.current;
-          const res = await fetch("/api/agent", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
+          const web = createWebRuntime(requestStop);
+          webRun.current = web;
+          const res = await web.start(
+            JSON.stringify({
               projectId,
               prompt,
               history,
@@ -1694,8 +1760,8 @@ export function useAgentChat({
               // WHAT THE VISUALS SHARED (spec local 2026-11-22-visuales-de-verdad): data, in its own field.
               ...(estadosVisuales ? { visualStates: estadosVisuales } : {}),
             }),
-            signal: abort.signal,
-          });
+            abort.signal,
+          );
 
           if (!res.ok || !res.body) {
             const errPayload = await res
@@ -1717,539 +1783,510 @@ export function useAgentChat({
             updateTurn(turnId, { status: "error", errorText: t(texto.key, texto.values) });
             return;
           }
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder();
-          let sseBuf = "";
-
-          agentOuter: while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            sseBuf += decoder.decode(value, { stream: true });
-            let nl: number;
-            while ((nl = sseBuf.indexOf("\n\n")) >= 0) {
-              const block = sseBuf.slice(0, nl);
-              sseBuf = sseBuf.slice(nl + 2);
-              let evName = "message";
-              let dataStr = "";
-              for (const line of block.split("\n")) {
-                if (line.startsWith("event: ")) {
-                  evName = line.slice(7).trim();
-                } else if (line.startsWith("data: ")) {
-                  dataStr += line.slice(6);
-                }
+          agentOuter: for await (const { evName, payload } of web.frames(res.body)) {
+            if (evName === "turno") {
+              const id = strField(payload, "turnoId");
+              // The chat the server ran it in: a panel that had none adopts it, without remounting.
+              const chatDelTurno = strField(payload, "conversationId");
+              if (chatDelTurno && conversationRef.current !== chatDelTurno) {
+                conversationRef.current = chatDelTurno;
+                newChatDraftRef.current = false;
+                onConversationRef.current?.(chatDelTurno);
               }
-              if (!dataStr) continue;
-              let payload: unknown;
-              try {
-                payload = JSON.parse(dataStr);
-              } catch {
-                continue;
+              if (id) {
+                turnoIdRef.current = id;
+                // ■ pulsado antes de saber a qué turno iba (N40): ahora sí
+                // se le puede pedir al servidor.
+                web.identify(id);
               }
-
-              if (evName === "turno") {
-                const id = strField(payload, "turnoId");
-                // The chat the server ran it in: a panel that had none adopts it, without remounting.
-                const chatDelTurno = strField(payload, "conversationId");
-                if (chatDelTurno && conversationRef.current !== chatDelTurno) {
-                  conversationRef.current = chatDelTurno;
-                  newChatDraftRef.current = false;
-                  onConversationRef.current?.(chatDelTurno);
-                }
-                if (id) {
-                  turnoIdRef.current = id;
-                  // ■ pulsado antes de saber a qué turno iba (N40): ahora sí
-                  // se le puede pedir al servidor.
-                  if (stopRequestedRef.current) requestStop(id);
-                }
-                // UNA APP QUE NACE: el servidor le puso el esqueleto ANTES de
-                // este evento (app/api/agent/route.ts). Se recarga el proyecto
-                // ya, para que el turno entero se vea como app (sus pasos, el
-                // lienzo, el pie) y no sólo al acabar, o nunca si falla.
-                // A tool and a game are apps too: the same reload (spec local 2026-11-05-modo-juego-design, §8.6).
-                if (naceComoConEsqueleto(opciones?.naceComo)) onChatChangeRef.current?.();
-              } else if (evName === "direccion") {
-                // LO QUE ESCRIBISTE A MEDIA FAENA, de vuelta por el stream. Se
-                // pega al texto del turno para que quede EN LA CONVERSACION: si
-                // no, escribes, desaparece, y ves al Agente cambiar de rumbo
-                // sin saber por que.
-                const texto = strField(payload, "texto");
-                if (texto) {
-                  correcciones.push(texto);
-                  setTurns((prev) =>
-                    prev.map((t) =>
-                      t.id === turnId ? { ...t, userText: `${t.userText}\n↳ ${texto}` } : t,
-                    ),
-                  );
-                }
-              } else if (evName === "peer_message") {
-                // PASO 2B: a message from another chat session arrived mid-turn while this chat was working.
-                // Kept separate from human `correcciones` / `userText` so it renders in its own peer bubble.
-                const fromChatId = strField(payload, "fromChatId");
-                const fromTitle = strField(payload, "fromTitle");
-                const fromProjectId = strField(payload, "fromProjectId");
-                const fromProjectTitle = strField(payload, "fromProjectTitle");
-                const summary = strField(payload, "summary");
-                const text = strField(payload, "text");
-                if (fromChatId && text) {
-                  const item: LivePeerMessage = {
-                    fromChatId,
-                    fromTitle: fromTitle || fromChatId,
-                    ...(fromProjectId ? { fromProjectId } : {}),
-                    ...(fromProjectTitle ? { fromProjectTitle } : {}),
-                    ...(summary ? { summary } : {}),
-                    text,
-                  };
-                  setTurns((prev) =>
-                    prev.map((t) =>
-                      t.id === turnId ? { ...t, peerMessages: [...(t.peerMessages ?? []), item] } : t,
-                    ),
-                  );
-                }
-              } else if (evName === "retry") {
-                // EL INTENTO FALLIDO NO EXISTIÓ (`lib/agent/loop.ts`, reintentos):
-                // se retira lo que llegó a escribir y la barra dice que reintenta.
-                const p = payload as { attempt?: unknown; maxAttempts?: unknown; delayMs?: unknown; discardChars?: unknown };
-                const discard = typeof p.discardChars === "number" && p.discardChars > 0 ? p.discardChars : 0;
-                const attempt = typeof p.attempt === "number" ? p.attempt : 1;
-                const maxAttempts = typeof p.maxAttempts === "number" ? p.maxAttempts : 5;
-                const until = Date.now() + (typeof p.delayMs === "number" && p.delayMs > 0 ? p.delayMs : 0);
-                if (discard > 0) {
-                  accumulatedReasoning = accumulatedReasoning.slice(0, Math.max(0, accumulatedReasoning.length - discard));
-                }
+              // UNA APP QUE NACE: el servidor le puso el esqueleto ANTES de
+              // este evento (app/api/agent/route.ts). Se recarga el proyecto
+              // ya, para que el turno entero se vea como app (sus pasos, el
+              // lienzo, el pie) y no sólo al acabar, o nunca si falla.
+              // A tool and a game are apps too: the same reload (spec local 2026-11-05-modo-juego-design, §8.6).
+              if (naceComoConEsqueleto(opciones?.naceComo)) onChatChangeRef.current?.();
+            } else if (evName === "direccion") {
+              // LO QUE ESCRIBISTE A MEDIA FAENA, de vuelta por el stream. Se
+              // pega al texto del turno para que quede EN LA CONVERSACION: si
+              // no, escribes, desaparece, y ves al Agente cambiar de rumbo
+              // sin saber por que.
+              const texto = strField(payload, "texto");
+              if (texto) {
+                correcciones.push(texto);
                 setTurns((prev) =>
                   prev.map((t) =>
-                    t.id === turnId
-                      ? {
-                          ...t,
-                          assistantReasoning:
-                            discard > 0 ? t.assistantReasoning.slice(0, Math.max(0, t.assistantReasoning.length - discard)) : t.assistantReasoning,
-                          retrying: { attempt, maxAttempts, until },
-                        }
-                      : t,
+                    t.id === turnId ? { ...t, userText: `${t.userText}\n↳ ${texto}` } : t,
                   ),
                 );
-                reintentando = true;
-              } else if (evName === "plan") {
-                // PIEZA 7: el modo con el que empezó el turno, y cada cambio
-                // (aceptar entrar, aprobar el plan). La elección que viajó ya
-                // está aplicada.
-                const active = (payload as { active?: unknown } | null)?.active;
-                if (typeof active === "boolean") {
-                  setPlanKnown(active);
-                  const enviada = planSentRef.current;
-                  if (enviada !== null) {
-                    planSentRef.current = null;
-                    setPlanWanted((w) => (w === enviada ? null : w));
-                  }
-                }
-              } else if (evName === "goal") {
-                // PIEZA 8: el encargo con el que empezó el turno, y cada cambio
-                // (crearlo, completarlo, atascarlo, pausarlo).
-                const p = payload as { goal?: unknown; activation?: unknown } | null;
-                setGoalKnown(p?.goal === null ? null : goalViewOf(p?.goal, p?.activation));
-              } else if (evName === "question") {
-                // PIEZA 3: Len pregunta y ESPERA (`ask_user_question`, 120 s). La
-                // tarjeta se contesta con un toque y la respuesta vuelve al
-                // turno vivo (`POST /api/agent/responder`).
-                const preguntas = questionsFrom((payload as { questions?: unknown } | null)?.questions);
-                if (preguntas) updateTurn(turnId, { pendingQuestions: preguntas });
-              } else if (evName === "compaction_start") {
-                // LA COMPACTACIÓN (`lib/agent/compaction/`, como DeepSeek): Len
-                // resume lo más viejo para seguir; la barra lo dice mientras dura.
-                compactando = true;
-                updateTurn(turnId, { compacting: true });
-              } else if (evName === "compaction") {
-                // Acabó. Si fue para recuperarse de un desborde a media vuelta,
-                // lo que el intento llegó a escribir no existió, como en `retry`.
-                const p = payload as { discardChars?: unknown; summarized?: unknown; preTokens?: unknown };
-                // A11 · si resumió, la línea «Conversación resumida» del turno.
-                const resumido = p.summarized === true && typeof p.preTokens === "number" && Number.isFinite(p.preTokens) ? p.preTokens : null;
-                const discard = typeof p.discardChars === "number" && p.discardChars > 0 ? p.discardChars : 0;
-                if (discard > 0) {
-                  accumulatedReasoning = accumulatedReasoning.slice(0, Math.max(0, accumulatedReasoning.length - discard));
-                }
-                compactando = false;
-                setTurns((prev) =>
-                  prev.map((t) =>
-                    t.id === turnId
-                      ? {
-                          ...t,
-                          assistantReasoning:
-                            discard > 0 ? t.assistantReasoning.slice(0, Math.max(0, t.assistantReasoning.length - discard)) : t.assistantReasoning,
-                          compacting: undefined,
-                          ...(resumido !== null ? { compactedTokens: resumido } : {}),
-                        }
-                      : t,
-                  ),
-                );
-              } else if (evName === "text") {
-                if (reintentando) {
-                  reintentando = false;
-                  updateTurn(turnId, { retrying: undefined });
-                }
-                if (compactando) {
-                  compactando = false;
-                  updateTurn(turnId, { compacting: undefined });
-                }
-                const text = strField(payload, "text");
-                if (text) {
-                  appendReasoning(turnId, text);
-                  accumulatedReasoning += text;
-                }
-              } else if (evName === "action") {
-                if (reintentando) {
-                  reintentando = false;
-                  updateTurn(turnId, { retrying: undefined });
-                }
-                if (compactando) {
-                  compactando = false;
-                  updateTurn(turnId, { compacting: undefined });
-                }
-                const p = payload as {
-                  tool?: unknown;
-                  status?: unknown;
-                  summary?: unknown;
+              }
+            } else if (evName === "peer_message") {
+              // PASO 2B: a message from another chat session arrived mid-turn while this chat was working.
+              // Kept separate from human `correcciones` / `userText` so it renders in its own peer bubble.
+              const fromChatId = strField(payload, "fromChatId");
+              const fromTitle = strField(payload, "fromTitle");
+              const fromProjectId = strField(payload, "fromProjectId");
+              const fromProjectTitle = strField(payload, "fromProjectTitle");
+              const summary = strField(payload, "summary");
+              const text = strField(payload, "text");
+              if (fromChatId && text) {
+                const item: LivePeerMessage = {
+                  fromChatId,
+                  fromTitle: fromTitle || fromChatId,
+                  ...(fromProjectId ? { fromProjectId } : {}),
+                  ...(fromProjectTitle ? { fromProjectTitle } : {}),
+                  ...(summary ? { summary } : {}),
+                  text,
                 };
-                const tool = typeof p.tool === "string" ? p.tool : "";
-                // 🔴 ESTA LISTA ES BLANCA Y CAE A `done`, o sea que un estado
-                // nuevo del servidor se pinta VERDE sin que nada chille. Al
-                // añadir `warning` (2026-09-04) había que tocarla aquí o el
-                // arreglo entero —que existe para que «con problemas» deje de
-                // salir con tick— no habría llegado a la pantalla.
-                const status =
-                  p.status === "running" ||
-                  p.status === "done" ||
-                  p.status === "warning" ||
-                  p.status === "error"
-                    ? p.status
-                    : "done";
-                // Cap to the transcript's persisted limit (chat route's
-                // ActionSchema) — a model-written editar_pagina resumen can run
-                // long, and an over-limit summary would 400 the whole
-                // persistTurn and silently drop the turn on reload.
-                const summary =
-                  typeof p.summary === "string" ? p.summary.slice(0, 200) : "";
-                // EL HECHO QUE EL SERVIDOR YA CONOCÍA. `cambio` sale de comparar
-                // el documento por hash antes y después (`calcularCambio`), y
-                // hasta hoy sólo se le contaba al modelo. Sin él, un turno que
-                // no movió un byte pintaba «Aplicado · Deshacer» igual, porque
-                // `updatedHtml` se emite siempre que la herramienta va bien.
-                const cambio = strField(payload, "cambio");
-                if (cambio === "cambio") huboCambioReal = true;
-                else if (cambio === "sin_cambio" && huboCambioReal === null) {
-                  huboCambioReal = false;
+                setTurns((prev) =>
+                  prev.map((t) =>
+                    t.id === turnId ? { ...t, peerMessages: [...(t.peerMessages ?? []), item] } : t,
+                  ),
+                );
+              }
+            } else if (evName === "retry") {
+              // EL INTENTO FALLIDO NO EXISTIÓ (`lib/agent/loop.ts`, reintentos):
+              // se retira lo que llegó a escribir y la barra dice que reintenta.
+              const p = payload as { attempt?: unknown; maxAttempts?: unknown; delayMs?: unknown; discardChars?: unknown };
+              const discard = typeof p.discardChars === "number" && p.discardChars > 0 ? p.discardChars : 0;
+              const attempt = typeof p.attempt === "number" ? p.attempt : 1;
+              const maxAttempts = typeof p.maxAttempts === "number" ? p.maxAttempts : 5;
+              const until = Date.now() + (typeof p.delayMs === "number" && p.delayMs > 0 ? p.delayMs : 0);
+              if (discard > 0) {
+                accumulatedReasoning = accumulatedReasoning.slice(0, Math.max(0, accumulatedReasoning.length - discard));
+              }
+              setTurns((prev) =>
+                prev.map((t) =>
+                  t.id === turnId
+                    ? {
+                        ...t,
+                        assistantReasoning:
+                          discard > 0 ? t.assistantReasoning.slice(0, Math.max(0, t.assistantReasoning.length - discard)) : t.assistantReasoning,
+                        retrying: { attempt, maxAttempts, until },
+                      }
+                    : t,
+                ),
+              );
+              reintentando = true;
+            } else if (evName === "plan") {
+              // PIEZA 7: el modo con el que empezó el turno, y cada cambio
+              // (aceptar entrar, aprobar el plan). La elección que viajó ya
+              // está aplicada.
+              const active = (payload as { active?: unknown } | null)?.active;
+              if (typeof active === "boolean") {
+                setPlanKnown(active);
+                const enviada = planSentRef.current;
+                if (enviada !== null) {
+                  planSentRef.current = null;
+                  setPlanWanted((w) => (w === enviada ? null : w));
                 }
-                const edits = (payload as { edits?: unknown } | null)?.edits;
-                const ops = (payload as { ops?: unknown } | null)?.ops;
-                const observacion = (payload as { observacion?: unknown } | null)?.observacion;
-                // EL RECUENTO DE COBERTURA («1 de 2 páginas»). Los dos juntos o
-                // ninguno: la tarjeta sólo lo pinta cuando tiene los dos, y un
-                // turno guardado antes de hoy no los trae y se pinta igual.
-                const pMiradas = (payload as { paginasMiradas?: unknown } | null)?.paginasMiradas;
-                const pTocadas = (payload as { paginasTocadas?: unknown } | null)?.paginasTocadas;
-                // EL MOTIVO DEL FALLO. El servidor ya lo acota (`TOPE_MOTIVO`);
-                // se recorta otra vez aquí por lo mismo que el `summary`: un
-                // campo largo haría 400 a `persistTurn` y el turno entero
-                // desaparecería al recargar, en silencio.
-                const motivo = (payload as { motivo?: unknown } | null)?.motivo;
-                // N41 · el motivo del DUEÑO de una roja: un código que la
-                // tarjeta traduce. Pasa por la puerta que valida el código.
-                const ownerReason = ownerReasonFrom((payload as { ownerReason?: unknown } | null)?.ownerReason);
-                const valores = (payload as { valores?: unknown } | null)?.valores;
-                // La pregunta de `ask_user_question` (antes `preguntar`), sólo de
-                // pantalla (plans/new-chat/); con sus opciones y, si se contestó
-                // dentro del turno, la respuesta (pieza 3).
-                const pregunta = (payload as { pregunta?: unknown } | null)?.pregunta;
-                const preguntas = questionsFrom((payload as { preguntas?: unknown } | null)?.preguntas);
-                const respuesta = (payload as { respuesta?: unknown } | null)?.respuesta;
-                // Alinear con DeepSeek: la pregunta descartada, «cancelada».
-                const descartada = (payload as { dismissed?: unknown } | null)?.dismissed === true;
-                // La lista de progreso (spec local 2026-10-15), limpia.
-                const todos = todosFrom((payload as { todos?: unknown } | null)?.todos);
-                // Lo que entregó `present`, limpio (spec local 2026-10-26-len-skills).
-                const delivered = deliveredFrom((payload as { delivered?: unknown } | null)?.delivered);
-                // Inline map and places card (`search_places`, spec local 2026-12-02).
-                const placesMap = placesMapFrom((payload as { placesMap?: unknown } | null)?.placesMap);
-                // The pages he looked at, cleaned.
-                const sources = sourcesFrom((payload as { sources?: unknown } | null)?.sources);
-                // Lo que vio Len: las capturas del paso, limpias.
-                const screenshots = screenshotsFrom((payload as { screenshots?: unknown } | null)?.screenshots);
-                // The visit's recording (`use_page record: true`), cleaned.
-                const recording = recordingFrom((payload as { recording?: unknown } | null)?.recording);
-                // The run a `subagent` call started: its card follows it (spec local 2026-11-01-subagentes-de-len).
-                const subagent = subagentRefFrom((payload as { subagent?: unknown } | null)?.subagent);
-                // LOS VISUALES: el visual de `show_widget`, limpio, en el punto
-                // donde empezó a escribirse (o en el que va el texto ahora).
-                const widget = tool === SHOW_WIDGET && status !== "running" ? widgetFrom((payload as { widget?: unknown } | null)?.widget) : null;
-                const textOffset = tool === SHOW_WIDGET && status !== "running" ? widgetOffsets.card(accumulatedReasoning.length) : null;
-                if (tool === SHOW_WIDGET && status !== "running") updateTurn(turnId, { liveWidget: undefined });
-                // Su tarjeta llegó: ya no espera.
-                if (asksTheOwner(tool) && status !== "running") updateTurn(turnId, { pendingQuestions: undefined, answeredLive: undefined });
-                // Len's `set_theme`, or his `publish` installing a theme: the workspace reads its themes again and repaints.
-                if (themesChangedBy(tool, status)) reloadWorkspaceThemes();
-                if (tool) {
-                  const action: AgentAction = {
-                    tool,
-                    status,
-                    summary,
-                    // Cuelgan de la ACCIÓN porque es lo único del turno que se
-                    // guarda como JSON — ver el comentario en `AgentAction`.
-                    ...(typeof edits === "number" && Number.isFinite(edits) ? { edits } : {}),
-                    ...(Array.isArray(ops) && ops.length ? { ops: ops as OpDescrita[] } : {}),
-                    ...(typeof observacion === "string" && observacion.trim()
-                      ? { observacion }
-                      : {}),
-                    ...(typeof pMiradas === "number" &&
-                    Number.isFinite(pMiradas) &&
-                    typeof pTocadas === "number" &&
-                    Number.isFinite(pTocadas)
-                      ? { paginasMiradas: pMiradas, paginasTocadas: pTocadas }
-                      : {}),
-                    ...(typeof motivo === "string" && motivo.trim()
-                      ? { motivo: motivo.slice(0, 200) }
-                      : {}),
-                    ...(ownerReason ? { ownerReason } : {}),
-                    ...(typeof pregunta === "string" && pregunta.trim()
-                      ? { pregunta: pregunta.slice(0, 600) }
-                      : {}),
-                    ...(preguntas ? { preguntas } : {}),
-                    ...(typeof respuesta === "string" && respuesta.trim()
-                      ? { respuesta: respuesta.slice(0, 200) }
-                      : {}),
-                    ...(descartada ? { dismissed: true as const } : {}),
-                    ...(todos ? { todos } : {}),
-                    ...(delivered ? { delivered } : {}),
-                    ...(placesMap ? { placesMap } : {}),
-                    ...(sources ? { sources } : {}),
-                    ...(subagent ? { subagent } : {}),
-                    ...(screenshots ? { screenshots } : {}),
-                    ...(recording ? { recording } : {}),
-                    ...(widget && textOffset !== null ? { widget, textOffset } : {}),
-                    ...(typeof valores === "string" && valores.trim()
-                      ? { valores: valores.slice(0, 200) }
-                      : {}),
-                  };
-                  upsertAction(turnId, action);
-                  finalActions = upsertActionInto(finalActions, action);
-                }
+              }
+            } else if (evName === "goal") {
+              // PIEZA 8: el encargo con el que empezó el turno, y cada cambio
+              // (crearlo, completarlo, atascarlo, pausarlo).
+              const p = payload as { goal?: unknown; activation?: unknown } | null;
+              setGoalKnown(p?.goal === null ? null : goalViewOf(p?.goal, p?.activation));
+            } else if (evName === "question") {
+              // PIEZA 3: Len pregunta y ESPERA (`ask_user_question`, 120 s). La
+              // tarjeta se contesta con un toque y la respuesta vuelve al
+              // turno vivo (`POST /api/agent/responder`).
+              const preguntas = questionsFrom((payload as { questions?: unknown } | null)?.questions);
+              if (preguntas) updateTurn(turnId, { pendingQuestions: preguntas });
+            } else if (evName === "compaction_start") {
+              // LA COMPACTACIÓN (`lib/agent/compaction/`, como DeepSeek): Len
+              // resume lo más viejo para seguir; la barra lo dice mientras dura.
+              compactando = true;
+              updateTurn(turnId, { compacting: true });
+            } else if (evName === "compaction") {
+              // Acabó. Si fue para recuperarse de un desborde a media vuelta,
+              // lo que el intento llegó a escribir no existió, como en `retry`.
+              const p = payload as { discardChars?: unknown; summarized?: unknown; preTokens?: unknown };
+              // A11 · si resumió, la línea «Conversación resumida» del turno.
+              const resumido = p.summarized === true && typeof p.preTokens === "number" && Number.isFinite(p.preTokens) ? p.preTokens : null;
+              const discard = typeof p.discardChars === "number" && p.discardChars > 0 ? p.discardChars : 0;
+              if (discard > 0) {
+                accumulatedReasoning = accumulatedReasoning.slice(0, Math.max(0, accumulatedReasoning.length - discard));
+              }
+              compactando = false;
+              setTurns((prev) =>
+                prev.map((t) =>
+                  t.id === turnId
+                    ? {
+                        ...t,
+                        assistantReasoning:
+                          discard > 0 ? t.assistantReasoning.slice(0, Math.max(0, t.assistantReasoning.length - discard)) : t.assistantReasoning,
+                        compacting: undefined,
+                        ...(resumido !== null ? { compactedTokens: resumido } : {}),
+                      }
+                    : t,
+                ),
+              );
+            } else if (evName === "text") {
+              if (reintentando) {
+                reintentando = false;
+                updateTurn(turnId, { retrying: undefined });
+              }
+              if (compactando) {
+                compactando = false;
+                updateTurn(turnId, { compacting: undefined });
+              }
+              const text = strField(payload, "text");
+              if (text) {
+                appendReasoning(turnId, text);
+                accumulatedReasoning += text;
+              }
+            } else if (evName === "action") {
+              if (reintentando) {
+                reintentando = false;
+                updateTurn(turnId, { retrying: undefined });
+              }
+              if (compactando) {
+                compactando = false;
+                updateTurn(turnId, { compacting: undefined });
+              }
+              const p = payload as {
+                tool?: unknown;
+                status?: unknown;
+                summary?: unknown;
+              };
+              const tool = typeof p.tool === "string" ? p.tool : "";
+              // 🔴 ESTA LISTA ES BLANCA Y CAE A `done`, o sea que un estado
+              // nuevo del servidor se pinta VERDE sin que nada chille. Al
+              // añadir `warning` (2026-09-04) había que tocarla aquí o el
+              // arreglo entero —que existe para que «con problemas» deje de
+              // salir con tick— no habría llegado a la pantalla.
+              const status =
+                p.status === "running" ||
+                p.status === "done" ||
+                p.status === "warning" ||
+                p.status === "error"
+                  ? p.status
+                  : "done";
+              // Cap to the transcript's persisted limit (chat route's
+              // ActionSchema) — a model-written editar_pagina resumen can run
+              // long, and an over-limit summary would 400 the whole
+              // persistTurn and silently drop the turn on reload.
+              const summary =
+                typeof p.summary === "string" ? p.summary.slice(0, 200) : "";
+              // EL HECHO QUE EL SERVIDOR YA CONOCÍA. `cambio` sale de comparar
+              // el documento por hash antes y después (`calcularCambio`), y
+              // hasta hoy sólo se le contaba al modelo. Sin él, un turno que
+              // no movió un byte pintaba «Aplicado · Deshacer» igual, porque
+              // `updatedHtml` se emite siempre que la herramienta va bien.
+              const cambio = strField(payload, "cambio");
+              if (cambio === "cambio") huboCambioReal = true;
+              else if (cambio === "sin_cambio" && huboCambioReal === null) {
+                huboCambioReal = false;
+              }
+              const edits = (payload as { edits?: unknown } | null)?.edits;
+              const ops = (payload as { ops?: unknown } | null)?.ops;
+              const observacion = (payload as { observacion?: unknown } | null)?.observacion;
+              // EL RECUENTO DE COBERTURA («1 de 2 páginas»). Los dos juntos o
+              // ninguno: la tarjeta sólo lo pinta cuando tiene los dos, y un
+              // turno guardado antes de hoy no los trae y se pinta igual.
+              const pMiradas = (payload as { paginasMiradas?: unknown } | null)?.paginasMiradas;
+              const pTocadas = (payload as { paginasTocadas?: unknown } | null)?.paginasTocadas;
+              // EL MOTIVO DEL FALLO. El servidor ya lo acota (`TOPE_MOTIVO`);
+              // se recorta otra vez aquí por lo mismo que el `summary`: un
+              // campo largo haría 400 a `persistTurn` y el turno entero
+              // desaparecería al recargar, en silencio.
+              const motivo = (payload as { motivo?: unknown } | null)?.motivo;
+              // N41 · el motivo del DUEÑO de una roja: un código que la
+              // tarjeta traduce. Pasa por la puerta que valida el código.
+              const ownerReason = ownerReasonFrom((payload as { ownerReason?: unknown } | null)?.ownerReason);
+              const valores = (payload as { valores?: unknown } | null)?.valores;
+              // La pregunta de `ask_user_question` (antes `preguntar`), sólo de
+              // pantalla (plans/new-chat/); con sus opciones y, si se contestó
+              // dentro del turno, la respuesta (pieza 3).
+              const pregunta = (payload as { pregunta?: unknown } | null)?.pregunta;
+              const preguntas = questionsFrom((payload as { preguntas?: unknown } | null)?.preguntas);
+              const respuesta = (payload as { respuesta?: unknown } | null)?.respuesta;
+              // Alinear con DeepSeek: la pregunta descartada, «cancelada».
+              const descartada = (payload as { dismissed?: unknown } | null)?.dismissed === true;
+              // La lista de progreso (spec local 2026-10-15), limpia.
+              const todos = todosFrom((payload as { todos?: unknown } | null)?.todos);
+              // Lo que entregó `present`, limpio (spec local 2026-10-26-len-skills).
+              const delivered = deliveredFrom((payload as { delivered?: unknown } | null)?.delivered);
+              // Inline map and places card (`search_places`, spec local 2026-12-02).
+              const placesMap = placesMapFrom((payload as { placesMap?: unknown } | null)?.placesMap);
+              // The pages he looked at, cleaned.
+              const sources = sourcesFrom((payload as { sources?: unknown } | null)?.sources);
+              // Lo que vio Len: las capturas del paso, limpias.
+              const screenshots = screenshotsFrom((payload as { screenshots?: unknown } | null)?.screenshots);
+              // The visit's recording (`use_page record: true`), cleaned.
+              const recording = recordingFrom((payload as { recording?: unknown } | null)?.recording);
+              // The run a `subagent` call started: its card follows it (spec local 2026-11-01-subagentes-de-len).
+              const subagent = subagentRefFrom((payload as { subagent?: unknown } | null)?.subagent);
+              // LOS VISUALES: el visual de `show_widget`, limpio, en el punto
+              // donde empezó a escribirse (o en el que va el texto ahora).
+              const widget = tool === SHOW_WIDGET && status !== "running" ? widgetFrom((payload as { widget?: unknown } | null)?.widget) : null;
+              const textOffset = tool === SHOW_WIDGET && status !== "running" ? widgetOffsets.card(accumulatedReasoning.length) : null;
+              if (tool === SHOW_WIDGET && status !== "running") updateTurn(turnId, { liveWidget: undefined });
+              // Su tarjeta llegó: ya no espera.
+              if (asksTheOwner(tool) && status !== "running") updateTurn(turnId, { pendingQuestions: undefined, answeredLive: undefined });
+              // Len's `set_theme`, or his `publish` installing a theme: the workspace reads its themes again and repaints.
+              if (themesChangedBy(tool, status)) reloadWorkspaceThemes();
+              if (tool) {
+                const action: AgentAction = {
+                  tool,
+                  status,
+                  summary,
+                  // Cuelgan de la ACCIÓN porque es lo único del turno que se
+                  // guarda como JSON — ver el comentario en `AgentAction`.
+                  ...(typeof edits === "number" && Number.isFinite(edits) ? { edits } : {}),
+                  ...(Array.isArray(ops) && ops.length ? { ops: ops as OpDescrita[] } : {}),
+                  ...(typeof observacion === "string" && observacion.trim()
+                    ? { observacion }
+                    : {}),
+                  ...(typeof pMiradas === "number" &&
+                  Number.isFinite(pMiradas) &&
+                  typeof pTocadas === "number" &&
+                  Number.isFinite(pTocadas)
+                    ? { paginasMiradas: pMiradas, paginasTocadas: pTocadas }
+                    : {}),
+                  ...(typeof motivo === "string" && motivo.trim()
+                    ? { motivo: motivo.slice(0, 200) }
+                    : {}),
+                  ...(ownerReason ? { ownerReason } : {}),
+                  ...(typeof pregunta === "string" && pregunta.trim()
+                    ? { pregunta: pregunta.slice(0, 600) }
+                    : {}),
+                  ...(preguntas ? { preguntas } : {}),
+                  ...(typeof respuesta === "string" && respuesta.trim()
+                    ? { respuesta: respuesta.slice(0, 200) }
+                    : {}),
+                  ...(descartada ? { dismissed: true as const } : {}),
+                  ...(todos ? { todos } : {}),
+                  ...(delivered ? { delivered } : {}),
+                  ...(placesMap ? { placesMap } : {}),
+                  ...(sources ? { sources } : {}),
+                  ...(subagent ? { subagent } : {}),
+                  ...(screenshots ? { screenshots } : {}),
+                  ...(recording ? { recording } : {}),
+                  ...(widget && textOffset !== null ? { widget, textOffset } : {}),
+                  ...(typeof valores === "string" && valores.trim()
+                    ? { valores: valores.slice(0, 200) }
+                    : {}),
+                };
+                upsertAction(turnId, action);
+                finalActions = upsertActionInto(finalActions, action);
+              }
 
-              } else if (evName === "subagent") {
-                // LEN'S SUBAGENTS: a child started, took a step or ended; its card reads it.
-                subagentsLive.event(projectId, payload);
-              } else if (evName === "mcp_approval") {
-                // «CONECTAR» (spec local 2026-11-06-conectores-mcp, §5.3): sanitized field by field, it comes from the stream.
-                const card = mcpApprovalFrom((payload as { card?: unknown } | null)?.card);
-                if (card) updateTurn(turnId, { mcpApproval: card });
-              } else if (evName === "tool_card") {
-                // «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): Len's `propose_action`; the
-                // card shows under this answer at once, sanitized by the store.
-                toolCardsLive.event(projectId, (payload as { card?: unknown } | null)?.card);
-              } else if (evName === "terminal") {
-                // F6a · un comando de la terminal de Len, para la lente
-                // «Terminal» del lienzo. No toca el turno ni su tarjeta: la
-                // tarjeta de `bash` ya llegó como `action`.
-                const command = strField(payload, "command");
-                const salida = strField(payload, "salida");
-                const exitCode = (payload as { exitCode?: unknown } | null)?.exitCode;
-                // La #10 · lo que cambió en los ficheros, para la lente y la tarjeta.
-                const cambios = leerCambiosDelComando((payload as { cambios?: unknown } | null)?.cambios);
-                if (command) {
-                  terminalEnVivo.empujar(projectId, {
-                    command,
-                    salida,
-                    exitCode: typeof exitCode === "number" ? exitCode : -1,
-                    turnId,
-                    ...(cambios ? { cambios } : {}),
-                  });
-                }
-              } else if (evName === "cambios") {
-                // Lo que cambió en el turno, fichero a fichero (la forma de
-                // DeepSeek): para la tarjeta de su pie y la lente «Cambios».
-                // Vive lo que la pestaña; al recargar no hay tarjeta.
-                const ficheros = (payload as { ficheros?: unknown } | null)?.ficheros;
-                const validos = Array.isArray(ficheros) ? ficheros.filter(esFicheroCambiado) : [];
-                if (validos.length > 0) cambiosEnVivo.guardar(projectId, { turnId, pedido: prompt, ficheros: validos });
-              } else if (evName === "deshacible") {
-                // F2 de las apps web: Deshacer lo hará el servidor, entero.
-                const id = (payload as { turnId?: unknown } | null)?.turnId;
-                if (typeof id === "string" && id) deshacerEnServidor = id;
-              } else if (evName === "ficheros") {
-                // LA CARPETA (pieza 9 de Len 2.5): lo que cambió de la carpeta
-                // una herramienta, con la versión de su «antes».
-                ficherosTocados.push(...ficherosDelEvento(payload));
-                notifyFolderChanged(projectId);
-              } else if (evName === "page_preview") {
-                // Sólo la página que el dueño tiene delante, y marcada como no
-                // confiable, como el goteo del chat viejo (`html_chunk`).
-                const html = strField(payload, "html");
+            } else if (evName === "subagent") {
+              // LEN'S SUBAGENTS: a child started, took a step or ended; its card reads it.
+              subagentsLive.event(projectId, payload);
+            } else if (evName === "mcp_approval") {
+              // «CONECTAR» (spec local 2026-11-06-conectores-mcp, §5.3): sanitized field by field, it comes from the stream.
+              const card = mcpApprovalFrom((payload as { card?: unknown } | null)?.card);
+              if (card) updateTurn(turnId, { mcpApproval: card });
+            } else if (evName === "tool_card") {
+              // «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): Len's `propose_action`; the
+              // card shows under this answer at once, sanitized by the store.
+              toolCardsLive.event(projectId, (payload as { card?: unknown } | null)?.card);
+            } else if (evName === "terminal") {
+              // F6a · un comando de la terminal de Len, para la lente
+              // «Terminal» del lienzo. No toca el turno ni su tarjeta: la
+              // tarjeta de `bash` ya llegó como `action`.
+              const command = strField(payload, "command");
+              const salida = strField(payload, "salida");
+              const exitCode = (payload as { exitCode?: unknown } | null)?.exitCode;
+              // La #10 · lo que cambió en los ficheros, para la lente y la tarjeta.
+              const cambios = leerCambiosDelComando((payload as { cambios?: unknown } | null)?.cambios);
+              if (command) {
+                terminalEnVivo.empujar(projectId, {
+                  command,
+                  salida,
+                  exitCode: typeof exitCode === "number" ? exitCode : -1,
+                  turnId,
+                  ...(cambios ? { cambios } : {}),
+                });
+              }
+            } else if (evName === "cambios") {
+              // Lo que cambió en el turno, fichero a fichero (la forma de
+              // DeepSeek): para la tarjeta de su pie y la lente «Cambios».
+              // Vive lo que la pestaña; al recargar no hay tarjeta.
+              const ficheros = (payload as { ficheros?: unknown } | null)?.ficheros;
+              const validos = Array.isArray(ficheros) ? ficheros.filter(esFicheroCambiado) : [];
+              if (validos.length > 0) cambiosEnVivo.guardar(projectId, { turnId, pedido: prompt, ficheros: validos });
+            } else if (evName === "deshacible") {
+              // F2 de las apps web: Deshacer lo hará el servidor, entero.
+              const id = (payload as { turnId?: unknown } | null)?.turnId;
+              if (typeof id === "string" && id) deshacerEnServidor = id;
+            } else if (evName === "ficheros") {
+              // LA CARPETA (pieza 9 de Len 2.5): lo que cambió de la carpeta
+              // una herramienta, con la versión de su «antes».
+              ficherosTocados.push(...ficherosDelEvento(payload));
+              notifyFolderChanged(projectId);
+            } else if (evName === "page_preview") {
+              // Sólo la página que el dueño tiene delante, y marcada como no
+              // confiable, como el goteo del chat viejo (`html_chunk`).
+              const html = strField(payload, "html");
+              const evPage =
+                payload && typeof payload === "object" && typeof (payload as { page?: unknown }).page === "string"
+                  ? (payload as { page: string }).page
+                  : null;
+              if (html && evPage === turnPage) {
+                previewPainted = true;
+                onLocalUpdate(html, evPage, true);
+              }
+            } else if (evName === "widget_preview") {
+              // LOS VISUALES: lo que lleva escrito un `show_widget`. El punto
+              // del texto es el de su PRIMER trozo, y se conserva.
+              const p = payload as { callIndex?: unknown; title?: unknown; loadingMessages?: unknown; code?: unknown } | null;
+              const code = typeof p?.code === "string" ? p.code : "";
+              if (code) {
+                const callIndex = typeof p?.callIndex === "number" ? p.callIndex : 0;
+                const textOffset = widgetOffsets.preview(callIndex, accumulatedReasoning.length);
+                updateTurn(turnId, {
+                  liveWidget: {
+                    title: typeof p?.title === "string" ? p.title : null,
+                    loadingMessages: Array.isArray(p?.loadingMessages)
+                      ? p.loadingMessages.filter((m): m is string => typeof m === "string")
+                      : [],
+                    code,
+                    textOffset,
+                  },
+                });
+              }
+            } else if (evName === "html") {
+              const html = strField(payload, "html");
+              if (html) {
+                latestAgentHtml = html;
+                // F4-T4: the html event carries its OWN page (loop.ts —
+                // outcome.page from session.page at write time), because
+                // trabajar_en_pagina can move the active document mid-turn:
+                // a later html event in the same turn may target a
+                // different page than the one the turn started on. Paint
+                // whichever slot the server says, not turnPage — any
+                // non-string payload.page (shouldn't happen; loop.ts always
+                // sends null or a string) falls back to home rather than
+                // silently dropping the paint.
                 const evPage =
-                  payload && typeof payload === "object" && typeof (payload as { page?: unknown }).page === "string"
+                  payload &&
+                  typeof payload === "object" &&
+                  typeof (payload as { page?: unknown }).page === "string"
                     ? (payload as { page: string }).page
                     : null;
-                if (html && evPage === turnPage) {
-                  previewPainted = true;
-                  onLocalUpdate(html, evPage, true);
+                paginasTocadas.push(evPage);
+                if (evPage === turnPage) {
+                  previewPainted = false;
+                  savedTurnPageHtml = html;
                 }
-              } else if (evName === "widget_preview") {
-                // LOS VISUALES: lo que lleva escrito un `show_widget`. El punto
-                // del texto es el de su PRIMER trozo, y se conserva.
-                const p = payload as { callIndex?: unknown; title?: unknown; loadingMessages?: unknown; code?: unknown } | null;
-                const code = typeof p?.code === "string" ? p.code : "";
-                if (code) {
-                  const callIndex = typeof p?.callIndex === "number" ? p.callIndex : 0;
-                  const textOffset = widgetOffsets.preview(callIndex, accumulatedReasoning.length);
+                // EL NOMBRE DEL CAMPO NO ES UNA CONVENCIÓN: es el del evento
+                // del bucle. Tipado contra él a propósito — si allí se
+                // renombra, esto deja de compilar en vez de quedarse mudo, que
+                // es como un botón se apaga sin que nadie se entere.
+                const vp = (payload as Partial<EventoHtmlDelAgente> | null)?.versionPrevia;
+                if (versionPrevia === null && typeof vp === "string" && vp) {
+                  versionPrevia = vp;
+                }
+                scanController.applyDuring(() => onLocalUpdate(html, evPage));
+              }
+            } else if (evName === "confirm") {
+              // The publish gate — attach a confirm card to this turn. It
+              // stays interactive after the turn's `done` finalizes it (the
+              // user's tap is the only thing that publishes). F2-T11:
+              // intentionally never persisted — see the `persistTurn`
+              // comment below for the decision.
+              const c = payload as {
+                action?: unknown;
+                subdominio?: unknown;
+                idiomas?: unknown;
+                republicar?: unknown;
+                condicion?: unknown;
+                turnosMaximos?: unknown;
+              };
+              // La misma lectura que la llamada: con ella llega también lo
+              // que publicar hará con los datos (`cambiosDeDatos`).
+              const tarjeta = tarjetaDeConfirmacion(payload as Record<string, unknown>);
+              if (tarjeta?.tipo === "publicar" && tarjeta.confirm.subdominio) {
+                updateTurn(turnId, { confirm: tarjeta.confirm });
+              }
+              // «Instalar» a tool: sanitized field by field, it comes from the stream.
+              if (c.action === "install") {
+                const i = payload as Partial<ToolInstallConfirm>;
+                if (typeof i.title === "string" && (i.placement === "rail" || i.placement === "project")) {
+                  updateTurn(turnId, { install: { action: "install", placement: i.placement, title: i.title } });
+                }
+              }
+              // El borrador de respuesta (plans/len-resultados/). Se sanea
+              // campo a campo: viene del stream, y un botón desconocido no
+              // se pinta.
+              if (c.action === "responder") {
+                const r = payload as Partial<RespuestaPreparada>;
+                if (
+                  (r.para === "chat" || r.para === "formulario") &&
+                  typeof r.id === "string" &&
+                  typeof r.texto === "string" &&
+                  Array.isArray(r.botones)
+                ) {
                   updateTurn(turnId, {
-                    liveWidget: {
-                      title: typeof p?.title === "string" ? p.title : null,
-                      loadingMessages: Array.isArray(p?.loadingMessages)
-                        ? p.loadingMessages.filter((m): m is string => typeof m === "string")
-                        : [],
-                      code,
-                      textOffset,
+                    respuesta: {
+                      action: "responder",
+                      para: r.para,
+                      id: r.id,
+                      con: typeof r.con === "string" ? r.con : null,
+                      texto: r.texto,
+                      botones: r.botones.filter((b): b is RespuestaPreparada["botones"][number] =>
+                        ["enviar", "correo", "whatsapp", "copiar"].includes(String(b)),
+                      ),
+                      correo: typeof r.correo === "string" ? r.correo : null,
+                      whatsapp: typeof r.whatsapp === "string" ? r.whatsapp : null,
                     },
                   });
                 }
-              } else if (evName === "html") {
-                const html = strField(payload, "html");
-                if (html) {
-                  latestAgentHtml = html;
-                  // F4-T4: the html event carries its OWN page (loop.ts —
-                  // outcome.page from session.page at write time), because
-                  // trabajar_en_pagina can move the active document mid-turn:
-                  // a later html event in the same turn may target a
-                  // different page than the one the turn started on. Paint
-                  // whichever slot the server says, not turnPage — any
-                  // non-string payload.page (shouldn't happen; loop.ts always
-                  // sends null or a string) falls back to home rather than
-                  // silently dropping the paint.
-                  const evPage =
-                    payload &&
-                    typeof payload === "object" &&
-                    typeof (payload as { page?: unknown }).page === "string"
-                      ? (payload as { page: string }).page
-                      : null;
-                  paginasTocadas.push(evPage);
-                  if (evPage === turnPage) {
-                    previewPainted = false;
-                    savedTurnPageHtml = html;
-                  }
-                  // EL NOMBRE DEL CAMPO NO ES UNA CONVENCIÓN: es el del evento
-                  // del bucle. Tipado contra él a propósito — si allí se
-                  // renombra, esto deja de compilar en vez de quedarse mudo, que
-                  // es como un botón se apaga sin que nadie se entere.
-                  const vp = (payload as Partial<EventoHtmlDelAgente> | null)?.versionPrevia;
-                  if (versionPrevia === null && typeof vp === "string" && vp) {
-                    versionPrevia = vp;
-                  }
-                  scanController.applyDuring(() => onLocalUpdate(html, evPage));
-                }
-              } else if (evName === "confirm") {
-                // The publish gate — attach a confirm card to this turn. It
-                // stays interactive after the turn's `done` finalizes it (the
-                // user's tap is the only thing that publishes). F2-T11:
-                // intentionally never persisted — see the `persistTurn`
-                // comment below for the decision.
-                const c = payload as {
-                  action?: unknown;
-                  subdominio?: unknown;
-                  idiomas?: unknown;
-                  republicar?: unknown;
-                  condicion?: unknown;
-                  turnosMaximos?: unknown;
-                };
-                // La misma lectura que la llamada: con ella llega también lo
-                // que publicar hará con los datos (`cambiosDeDatos`).
-                const tarjeta = tarjetaDeConfirmacion(payload as Record<string, unknown>);
-                if (tarjeta?.tipo === "publicar" && tarjeta.confirm.subdominio) {
-                  updateTurn(turnId, { confirm: tarjeta.confirm });
-                }
-                // «Instalar» a tool: sanitized field by field, it comes from the stream.
-                if (c.action === "install") {
-                  const i = payload as Partial<ToolInstallConfirm>;
-                  if (typeof i.title === "string" && (i.placement === "rail" || i.placement === "project")) {
-                    updateTurn(turnId, { install: { action: "install", placement: i.placement, title: i.title } });
-                  }
-                }
-                // El borrador de respuesta (plans/len-resultados/). Se sanea
-                // campo a campo: viene del stream, y un botón desconocido no
-                // se pinta.
-                if (c.action === "responder") {
-                  const r = payload as Partial<RespuestaPreparada>;
-                  if (
-                    (r.para === "chat" || r.para === "formulario") &&
-                    typeof r.id === "string" &&
-                    typeof r.texto === "string" &&
-                    Array.isArray(r.botones)
-                  ) {
-                    updateTurn(turnId, {
-                      respuesta: {
-                        action: "responder",
-                        para: r.para,
-                        id: r.id,
-                        con: typeof r.con === "string" ? r.con : null,
-                        texto: r.texto,
-                        botones: r.botones.filter((b): b is RespuestaPreparada["botones"][number] =>
-                          ["enviar", "correo", "whatsapp", "copiar"].includes(String(b)),
-                        ),
-                        correo: typeof r.correo === "string" ? r.correo : null,
-                        whatsapp: typeof r.whatsapp === "string" ? r.whatsapp : null,
-                      },
-                    });
-                  }
-                }
-              } else if (evName === "done") {
-                llegoElDone = true;
-                // Terminal — always finalizes the turn, even when it trails
-                // an `error` event (the loop can emit both in one turn).
-                // `mutoDurable`: alguna herramienta ya escribió en la base.
-                if ((payload as { mutoDurable?: unknown } | null)?.mutoDurable === true) {
-                  mutoDurable = true;
-                }
-                // SE QUEDÓ SIN CUERDA. El bucle agotó un tope y redactó un
-                // cierre elegante, así que NO hay evento `error` y el turno
-                // llegaba aquí pintado de verde sobre una faena a medias.
-                const tope = (payload as { topeAlcanzado?: unknown } | null)?.topeAlcanzado;
-                // `budget_limit` (Len 2.1): el techo de DINERO del turno.
-                if (tope === "turn_limit" || tope === "tool_limit" || tope === "budget_limit") topeAlcanzado = tope;
-                const cc = (payload as { centicredits?: unknown } | null)?.centicredits;
-                if (typeof cc === "number" && Number.isFinite(cc) && cc >= 0) centicredits = cc;
-                const ms = (payload as { durationMs?: unknown } | null)?.durationMs;
-                if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) durationMs = ms;
-                // PIEZA 8: el encargo como queda y lo que sigue (la ronda que el
-                // servidor ya abrió, o que paró por el saldo).
-                const d = payload as { goal?: unknown; goalActivation?: unknown } | null;
-                if (d?.goal !== undefined) {
-                  goalTrasElTurno = goalViewOf(d.goal, d.goalActivation);
-                  setGoalKnown(goalTrasElTurno);
-                }
-                rondaTrasElTurno = roundAfterDone(payload);
-                if (rondaTrasElTurno && "stopped" in rondaTrasElTurno) setGoalStoppedForCredits(true);
-                break agentOuter;
-              } else if (evName === "error") {
-                const code = (payload as { code?: unknown } | null)?.code;
-                // The person's own assistant never falls back: Len off is an error it says.
-                if (code === "agent_off" && !assistantId) {
-                  // F4 Task 7 — kill-switch: the route refused before doing
-                  // any work and this is its only event (no `done` follows).
-                  // Never show this to the user — flag it and stop reading;
-                  // the fallback runs once the loop below exits.
-                  fellBackToAiDesign = true;
-                  agentKilledThisSession = true;
-                  break agentOuter;
-                }
-                // Do NOT break — a `done` may still follow to close the turn.
-                // F2-T10: prefer the localized string for a known `code`;
-                // fall back to the server's Spanish `message` (exact prior
-                // behavior) when the code is absent or unrecognized.
-                errorMessage =
-                  creditWallText(code, payload, locale, tAgent) ??
-                  (isAgentErrorCode(code)
-                    ? tAgent(`errors.${code}`)
-                    : strField(payload, "message") || t("errors.generic"));
-                // El ■ de quien mira: se dice con la misma palabra que el ■
-                // de un turno reenganchado (N38).
-                if (code === "cancelled" && stopRequestedRef.current) errorMessage = t("errors.cancelled");
               }
+            } else if (evName === "done") {
+              llegoElDone = true;
+              // Terminal — always finalizes the turn, even when it trails
+              // an `error` event (the loop can emit both in one turn).
+              // `mutoDurable`: alguna herramienta ya escribió en la base.
+              if ((payload as { mutoDurable?: unknown } | null)?.mutoDurable === true) {
+                mutoDurable = true;
+              }
+              // SE QUEDÓ SIN CUERDA. El bucle agotó un tope y redactó un
+              // cierre elegante, así que NO hay evento `error` y el turno
+              // llegaba aquí pintado de verde sobre una faena a medias.
+              const tope = (payload as { topeAlcanzado?: unknown } | null)?.topeAlcanzado;
+              // `budget_limit` (Len 2.1): el techo de DINERO del turno.
+              if (tope === "turn_limit" || tope === "tool_limit" || tope === "budget_limit") topeAlcanzado = tope;
+              const cc = (payload as { centicredits?: unknown } | null)?.centicredits;
+              if (typeof cc === "number" && Number.isFinite(cc) && cc >= 0) centicredits = cc;
+              const ms = (payload as { durationMs?: unknown } | null)?.durationMs;
+              if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) durationMs = ms;
+              // PIEZA 8: el encargo como queda y lo que sigue (la ronda que el
+              // servidor ya abrió, o que paró por el saldo).
+              const d = payload as { goal?: unknown; goalActivation?: unknown } | null;
+              if (d?.goal !== undefined) {
+                goalTrasElTurno = goalViewOf(d.goal, d.goalActivation);
+                setGoalKnown(goalTrasElTurno);
+              }
+              rondaTrasElTurno = roundAfterDone(payload);
+              if (rondaTrasElTurno && "stopped" in rondaTrasElTurno) setGoalStoppedForCredits(true);
+              break agentOuter;
+            } else if (evName === "error") {
+              const code = (payload as { code?: unknown } | null)?.code;
+              // The person's own assistant never falls back: Len off is an error it says.
+              if (code === "agent_off" && !assistantId) {
+                // F4 Task 7 — kill-switch: the route refused before doing
+                // any work and this is its only event (no `done` follows).
+                // Never show this to the user — flag it and stop reading;
+                // the fallback runs once the loop below exits.
+                fellBackToAiDesign = true;
+                agentKilledThisSession = true;
+                break agentOuter;
+              }
+              // Do NOT break — a `done` may still follow to close the turn.
+              // F2-T10: prefer the localized string for a known `code`;
+              // fall back to the server's Spanish `message` (exact prior
+              // behavior) when the code is absent or unrecognized.
+              errorMessage =
+                creditWallText(code, payload, locale, tAgent) ??
+                (isAgentErrorCode(code)
+                  ? tAgent(`errors.${code}`)
+                  : strField(payload, "message") || t("errors.generic"));
+              // El ■ de quien mira: se dice con la misma palabra que el ■
+              // de un turno reenganchado (N38).
+              if (code === "cancelled" && stopRequestedRef.current) errorMessage = t("errors.cancelled");
             }
           }
 
@@ -2443,6 +2480,7 @@ export function useAgentChat({
         } finally {
           if (previewPainted) onLocalUpdate(savedTurnPageHtml ?? preEditHtml, turnPage);
           if (abortRef.current === abort) {
+            webRun.current = null;
             abortRef.current = null;
             agentStreamOpenRef.current = false;
             if (stopFallbackRef.current) {
@@ -2491,6 +2529,7 @@ export function useAgentChat({
       assistantId,
       reenganche,
       requestStop,
+      runtime,
       runAiDesignTurn,
       scopedSelection,
       seguirEnElServidor,
@@ -2603,7 +2642,20 @@ export function useAgentChat({
     }
   }, [projectId]);
 
+  /** The person's answer to a local agent's permission. Rejects when it no longer waits for one. */
+  const decidePermission = useCallback(async (id: string, optionId: string) => {
+    if (!localRun.current) throw new Error("No local run");
+    await localRun.current.decide(id, optionId);
+  }, []);
+
   const handleCancel = useCallback(() => {
+    // The run that is live decides, not the runtime of this render.
+    const run = localRun.current;
+    if (run) {
+      void run.cancel().catch(() => {});
+      return;
+    }
+    if (runtime) return;
     // 🔴 PARAR ES UNA PETICIÓN, NO CERRAR LA CONEXIÓN (Len 2.1). El servidor
     // ya no corta el turno cuando el cliente se va —así sobrevive a una
     // pestaña cerrada o a la red caída—, de modo que el ■ tiene que pedírselo
@@ -2616,7 +2668,8 @@ export function useAgentChat({
     stopRequestedRef.current = true;
     // Sin `turnoId` todavía, la petición sale en cuanto llegue (ver el evento
     // `turno` en `send`).
-    if (turnoId) requestStop(turnoId);
+    if (webRun.current && agentStreamOpenRef.current) webRun.current.cancel();
+    else if (turnoId) requestStop(turnoId);
     // 🔴 N40: un turno del Agente leído por su stream NO se aborta. El
     // servidor lo cierra (`error` cancelled + `done`) y ese cierre decide
     // rojo o ámbar por el camino de siempre. Abortar aquí era decidirlo a
@@ -2626,7 +2679,7 @@ export function useAgentChat({
     // ai-design: abortar lleva al `catch` de su turno, que lo marca
     // «Cancelado.» y deshace lo que goteaba en el lienzo.
     abortRef.current?.abort();
-  }, [requestStop]);
+  }, [requestStop, runtime]);
 
   const handleUndo = useCallback(
     async (turn: DesignTurn) => {
@@ -2763,6 +2816,7 @@ export function useAgentChat({
   const submit = useCallback(
     (overrideText?: string, onAccepted?: () => void) => {
       if (sending || reenganche) {
+        if (runtime) return;
         const rawDraft = draft.trim();
         const texto = (overrideText ?? draft).trim();
         if (!texto) return;
@@ -2794,7 +2848,7 @@ export function useAgentChat({
       }
       void send(nextPrompt, undefined, { comentarios });
     },
-    [comentarios, correct, draft, reenganche, send, sending],
+    [comentarios, correct, draft, reenganche, runtime, send, sending],
   );
 
   /** LA LISTA DE PROGRESO (spec local 2026-10-15) and A VISUAL'S «↗» (`sendPrompt`): that text goes as the owner's
@@ -2802,12 +2856,12 @@ export function useAgentChat({
   const continueWith = useCallback(
     (text: string) => {
       if (sending || reenganche) {
-        void correct(text.trim());
+        if (!runtime) void correct(text.trim());
         return;
       }
       void send(text);
     },
-    [correct, reenganche, send, sending],
+    [correct, reenganche, runtime, send, sending],
   );
 
   /**
@@ -2901,6 +2955,7 @@ export function useAgentChat({
   }, []);
 
   const changeEsfuerzo = useCallback((e: EsfuerzoAgente) => {
+    if (runtime) return;
     // OPTIMISTA A PROPÓSITO, y aquí sí es correcto: la preferencia sólo
     // afecta a turnos FUTUROS, así que un guardado que falle no deja nada
     // a medias — el siguiente turno viajaría con el nivel que se ve en
@@ -2912,7 +2967,7 @@ export function useAgentChat({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ esfuerzo: e }),
     }).catch(() => {});
-  }, []);
+  }, [runtime]);
 
   // PIEZA 7 · la ficha «Plan» y la opción del «+»: eligen lo contrario de lo que
   // se ve; volver a lo que ya era deshace la elección.
@@ -2997,6 +3052,7 @@ export function useAgentChat({
     submit,
     handleRetry,
     handleCancel,
+    decidePermission,
     handleUndo,
     handlePublished,
     handleInstalled,

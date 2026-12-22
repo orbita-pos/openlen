@@ -1,0 +1,879 @@
+//! The turns of the local conversations. One agent process per conversation, so that closing one that doesn't answer
+//! never touches another. Every turn ends exactly once, and nothing follows its end.
+
+use crate::{
+    acp::{Code, Conn, Fail, Launch, Ready},
+    history::{is_name, now, Ending, History, Step, Turn},
+    openlen::{self, About, Draft, Link, Tracker},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    io,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc, Mutex, OnceLock, Weak,
+    },
+    time::Duration,
+};
+
+const START: Duration = Duration::from_secs(60);
+/// For the agent to write its history down once nobody needs it.
+const CLOSE: Duration = Duration::from_millis(1500);
+/// While it writes, how often what it has said is put on disk.
+const SAVE: Duration = Duration::from_secs(1);
+const AUTH_REQUIRED: i64 = -32000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Key {
+    pub thread_id: String,
+    pub run_id: String,
+    pub project_id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Choice {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Event {
+    Delta {
+        text: String,
+    },
+    Tool {
+        id: String,
+        label: String,
+        state: &'static str,
+    },
+    Permission {
+        id: String,
+        title: String,
+        /// What exactly it would do, as the agent sent it.
+        detail: Option<String>,
+        options: Vec<Choice>,
+        /// When it is for one of OpenLen's tools.
+        openlen: Option<About>,
+    },
+    /// How the draft of the OpenLen project is now.
+    Project {
+        draft: Draft,
+    },
+    /// The permission no longer waits for anybody.
+    Settled {
+        id: String,
+    },
+    End {
+        reason: &'static str,
+        code: Option<Code>,
+        /// The agent's own words, when it gave any.
+        detail: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Update {
+    pub key: Key,
+    pub seq: u64,
+    pub event: Event,
+}
+
+struct Asked {
+    request: Value,
+    /// Each option, and whether it lets the agent go on.
+    options: Vec<(String, bool)>,
+    call: Option<String>,
+}
+
+#[derive(Default)]
+struct State {
+    seq: u64,
+    over: bool,
+    stopping: bool,
+    /// The agent owns the turn from here on: only it, or its death, ends it.
+    prompted: bool,
+    /// The words are on the wire: a stop before this would arrive ahead of them and be ignored.
+    sent: bool,
+    asked: HashMap<String, Asked>,
+    asks: u64,
+    tools: HashMap<String, (String, &'static str)>,
+    spoke: bool,
+    gap: bool,
+    message: Option<String>,
+    /// The turn as it will be read after a restart.
+    kept: Turn,
+    dirty: bool,
+}
+
+/// Where a turn is written down: known once the account is.
+struct Place {
+    account: String,
+    session: Mutex<Option<String>>,
+}
+
+struct Run {
+    key: Key,
+    window: String,
+    sink: Box<dyn Fn(Update) + Send + Sync>,
+    state: Mutex<State>,
+    agent: OnceLock<(Arc<Conn>, String)>,
+    history: Arc<History>,
+    place: OnceLock<Place>,
+    /// Its conversation's. Taken after `state`, never before.
+    openlen: Arc<Mutex<Tracker>>,
+}
+
+impl Run {
+    /// Under the state's lock, so the sequence is the order they leave in.
+    fn emit(&self, state: &mut State, event: Event) {
+        let last = match &event {
+            Event::Delta { text } => {
+                state.kept.answer.push_str(text);
+                false
+            }
+            Event::Tool {
+                id,
+                label,
+                state: step,
+            } => {
+                let step = Step {
+                    id: id.clone(),
+                    label: label.clone(),
+                    state: (*step).to_owned(),
+                };
+                match state.kept.tools.iter_mut().find(|t| t.id == *id) {
+                    Some(old) => *old = step,
+                    None => state.kept.tools.push(step),
+                }
+                false
+            }
+            Event::End {
+                reason,
+                code,
+                detail,
+            } => {
+                state.kept.ended = Some(now());
+                state.kept.end = Some(Ending {
+                    reason: (*reason).to_owned(),
+                    code: code.map(str::to_owned),
+                    detail: detail.clone(),
+                });
+                true
+            }
+            Event::Permission { .. } | Event::Project { .. } | Event::Settled { .. } => false,
+        };
+        // Before the page hears of it: one that asks again right after the end finds the whole turn.
+        state.dirty = true;
+        if last {
+            self.save(state);
+        }
+        let seq = state.seq;
+        state.seq += 1;
+        (self.sink)(Update {
+            key: self.key.clone(),
+            seq,
+            event,
+        });
+    }
+
+    /// A disk that fails doesn't stop the conversation: it only won't be there tomorrow.
+    fn save(&self, state: &mut State) {
+        let Some(place) = self.place.get() else {
+            return;
+        };
+        let session = place.session.lock().unwrap().clone();
+        let written = self.history.save(
+            &place.account,
+            &self.key.thread_id,
+            session.as_deref(),
+            self.openlen.lock().unwrap().project(),
+            &state.kept,
+        );
+        if let Err(e) = written {
+            eprintln!("history: {e}");
+        }
+        state.dirty = false;
+    }
+
+    /// From here on the turn is written down.
+    fn keep(&self, account: &str, session: Option<String>) {
+        let place = self.place.get_or_init(|| Place {
+            account: account.to_owned(),
+            session: Mutex::default(),
+        });
+        *place.session.lock().unwrap() = session;
+        let mut state = self.state.lock().unwrap();
+        if !state.over {
+            self.save(&mut state);
+        }
+    }
+
+    fn forget_session(&self) {
+        if let Some(place) = self.place.get() {
+            *place.session.lock().unwrap() = None;
+        }
+    }
+
+    fn end(&self, reason: &'static str, code: Option<Code>, detail: Option<String>) {
+        let mut state = self.state.lock().unwrap();
+        if state.over {
+            return;
+        }
+        state.asked.clear();
+        self.show(&mut state, Tracker::finish);
+        state.over = true;
+        self.emit(
+            &mut state,
+            Event::End {
+                reason,
+                code,
+                detail,
+            },
+        );
+    }
+
+    /// Tells the window how the project is, when what just happened changed it.
+    fn show(&self, state: &mut State, change: impl FnOnce(&mut Tracker) -> Option<Draft>) {
+        let draft = change(&mut self.openlen.lock().unwrap());
+        if let Some(draft) = draft {
+            self.emit(state, Event::Project { draft });
+        }
+    }
+
+    fn is_over(&self) -> bool {
+        self.state.lock().unwrap().over
+    }
+
+    fn ended_by_agent(&self, result: Result<Value, Fail>) {
+        let stopping = self.state.lock().unwrap().stopping;
+        match result {
+            Ok(r) => match r["stopReason"].as_str() {
+                Some("end_turn") => self.end("ok", None, None),
+                Some("cancelled") => self.end("cancelled", None, None),
+                Some("refusal") => self.end("failed", Some("refused"), None),
+                Some("max_tokens" | "max_turn_requests") => self.end("limit", Some("limit"), None),
+                _ => self.end("failed", Some("agent"), None),
+            },
+            Err(_) if stopping => self.end("cancelled", None, None),
+            Err(fail) => {
+                let (code, detail) = explain(fail, "agent");
+                self.end("failed", Some(code), detail);
+            }
+        }
+    }
+
+    fn update(&self, update: &Value) {
+        // A subagent's words and steps are its own, not the answer's.
+        if update["_meta"]["claudeCode"]["parentToolUseId"].is_string() {
+            return;
+        }
+        let mut state = self.state.lock().unwrap();
+        if state.over {
+            return;
+        }
+        match update["sessionUpdate"].as_str() {
+            Some("agent_message_chunk") => {
+                let Some(text) = update["content"]["text"].as_str().filter(|t| !t.is_empty())
+                else {
+                    return;
+                };
+                let message = update["messageId"].as_str().map(str::to_owned);
+                if message.is_some() && message != state.message {
+                    state.gap = state.spoke;
+                    state.message = message;
+                }
+                let gap = state.gap && state.spoke;
+                state.gap = false;
+                state.spoke = true;
+                let text = if gap {
+                    format!("\n\n{text}")
+                } else {
+                    text.to_owned()
+                };
+                self.emit(&mut state, Event::Delta { text });
+            }
+            Some("tool_call" | "tool_call_update") => {
+                self.show(&mut state, |t| t.seen(update));
+                let Some(id) = update["toolCallId"].as_str() else {
+                    return;
+                };
+                let before = state.tools.get(id).cloned();
+                let label = match (update["title"].as_str(), &before) {
+                    (Some(title), _) if !title.is_empty() => title.to_owned(),
+                    (_, Some((label, _))) => label.clone(),
+                    _ => return,
+                };
+                let step = match update["status"].as_str() {
+                    Some("completed") => "done",
+                    Some("failed") => "failed",
+                    Some(_) => "running",
+                    None => before.as_ref().map_or("running", |b| b.1),
+                };
+                let now = (label.clone(), step);
+                if before.as_ref() == Some(&now) {
+                    return;
+                }
+                state.tools.insert(id.to_owned(), now);
+                state.gap = true;
+                self.emit(
+                    &mut state,
+                    Event::Tool {
+                        id: id.to_owned(),
+                        label,
+                        state: step,
+                    },
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// False when nobody can answer it any more.
+    fn ask(&self, request: &Value, params: &Value) -> bool {
+        let mut state = self.state.lock().unwrap();
+        if state.over || state.stopping {
+            return false;
+        }
+        let offered = params["options"].as_array().into_iter().flatten();
+        let allows: Vec<bool> = offered
+            .clone()
+            .map(|o| o["kind"].as_str().is_some_and(|k| k.starts_with("allow")))
+            .collect();
+        let options: Vec<Choice> = offered
+            .filter_map(|o| {
+                Some(Choice {
+                    id: o["optionId"].as_str()?.to_owned(),
+                    label: o["name"].as_str()?.to_owned(),
+                })
+            })
+            .collect();
+        if options.is_empty() {
+            return false;
+        }
+        let call = &params["toolCall"];
+        let title = call["title"].as_str().unwrap_or("").to_owned();
+        let input = &call["rawInput"];
+        let same = input["command"].as_str() == Some(&title);
+        let detail = (input.is_object() && !same)
+            .then(|| serde_json::to_string_pretty(input).unwrap_or_default());
+        let openlen = self.openlen.lock().unwrap().asked(call);
+        state.asks += 1;
+        let id = format!("p{}", state.asks);
+        state.asked.insert(
+            id.clone(),
+            Asked {
+                request: request.clone(),
+                options: options.iter().map(|o| o.id.clone()).zip(allows).collect(),
+                call: call["toolCallId"].as_str().map(str::to_owned),
+            },
+        );
+        self.emit(
+            &mut state,
+            Event::Permission {
+                id,
+                title,
+                detail,
+                options,
+                openlen,
+            },
+        );
+        true
+    }
+
+    fn withdraw(&self, request: &Value) {
+        let mut state = self.state.lock().unwrap();
+        let found = state
+            .asked
+            .iter()
+            .find(|(_, a)| a.request == *request)
+            .map(|(id, _)| id.clone());
+        if let Some(id) = found {
+            state.asked.remove(&id);
+            self.emit(&mut state, Event::Settled { id });
+        }
+    }
+}
+
+fn outcome(request: &Value, option: Option<&str>) -> Value {
+    let outcome = match option {
+        Some(id) => json!({"outcome": "selected", "optionId": id}),
+        None => json!({"outcome": "cancelled"}),
+    };
+    json!({"id": request, "result": {"outcome": outcome}})
+}
+
+fn explain(fail: Fail, otherwise: Code) -> (Code, Option<String>) {
+    match fail {
+        Fail::Exited => ("exited", None),
+        Fail::Timeout => ("startFailed", None),
+        Fail::Rpc {
+            code: AUTH_REQUIRED,
+            ..
+        } => ("signedOut", None),
+        // The adapter's words for Claude's own death: it lives on, without the session.
+        Fail::Rpc { message, .. } if message.contains("process exited") => ("exited", None),
+        Fail::Rpc { message, .. } => (otherwise, Some(message).filter(|m| !m.is_empty())),
+    }
+}
+
+#[derive(Default)]
+struct Thread {
+    /// Held for a whole turn: the next one waits until the agent has let go of this one.
+    live: Mutex<Option<Live>>,
+    current: Mutex<Option<Arc<Run>>>,
+    openlen: Arc<Mutex<Tracker>>,
+}
+struct Live {
+    conn: Arc<Conn>,
+    turn: Slot,
+    session: String,
+    account: String,
+}
+
+impl Thread {
+    fn is_working(&self) -> bool {
+        let current = self.current.lock().unwrap();
+        current.as_ref().is_some_and(|r| !r.is_over())
+    }
+
+    /// Its process goes once the turn it may be in has ended; the next message opens another.
+    fn close(self: Arc<Self>) {
+        std::thread::spawn(move || {
+            let live = self.live.lock().unwrap().take();
+            if let Some(live) = live {
+                live.conn.close(CLOSE);
+            }
+        });
+    }
+}
+
+/// Whose turn it is in one connection. Empty between turns: what arrives then belongs to nobody.
+type Slot = Arc<Mutex<Option<Arc<Run>>>>;
+
+struct Shared {
+    launch: Launch,
+    grace: Duration,
+    history: Arc<History>,
+    account: Mutex<Option<String>>,
+    threads: Mutex<HashMap<String, Arc<Thread>>>,
+    conns: Mutex<Vec<Weak<Conn>>>,
+    link: Link,
+    closing: AtomicBool,
+}
+
+#[derive(Clone)]
+pub struct Runs(Arc<Shared>);
+
+impl Runs {
+    /// `grace` is how long an agent has to stop when asked, before its process is closed.
+    pub fn new(launch: Launch, grace: Duration, history: History) -> Runs {
+        Runs(Arc::new(Shared {
+            launch,
+            grace,
+            history: Arc::new(history),
+            account: Mutex::default(),
+            threads: Mutex::default(),
+            conns: Mutex::default(),
+            link: Link::default(),
+            closing: AtomicBool::new(false),
+        }))
+    }
+
+    pub fn start(
+        &self,
+        window: &str,
+        key: Key,
+        text: String,
+        sink: impl Fn(Update) + Send + Sync + 'static,
+    ) -> Result<(), Code> {
+        if self.0.closing.load(Ordering::SeqCst) {
+            return Err("closing");
+        }
+        if !is_name(&key.thread_id) {
+            return Err("stale");
+        }
+        let thread = self
+            .0
+            .threads
+            .lock()
+            .unwrap()
+            .entry(key.thread_id.clone())
+            .or_default()
+            .clone();
+        let run = Arc::new(Run {
+            window: window.to_owned(),
+            sink: Box::new(sink),
+            state: Mutex::new(State {
+                kept: Turn {
+                    id: key.run_id.clone(),
+                    text: text.clone(),
+                    started: now(),
+                    ..Turn::default()
+                },
+                ..State::default()
+            }),
+            agent: OnceLock::new(),
+            history: self.0.history.clone(),
+            place: OnceLock::new(),
+            openlen: thread.openlen.clone(),
+            key,
+        });
+        {
+            let mut current = thread.current.lock().unwrap();
+            if current.as_ref().is_some_and(|r| !r.is_over()) {
+                return Err("busy");
+            }
+            *current = Some(run.clone());
+        }
+        self.0.link.heard(&text);
+        let shared = self.0.clone();
+        std::thread::spawn(move || shared.turn(&thread, &run, &text));
+        Ok(())
+    }
+
+    fn find(&self, window: &str, key: &Key) -> Option<Arc<Run>> {
+        let thread = self
+            .0
+            .threads
+            .lock()
+            .unwrap()
+            .get(&key.thread_id)
+            .cloned()?;
+        let run = thread.current.lock().unwrap().clone()?;
+        (run.window == window && run.key == *key).then_some(run)
+    }
+
+    pub fn history(&self) -> &History {
+        &self.0.history
+    }
+
+    /// The person's sign-in to OpenLen.
+    pub fn link(&self) -> &Link {
+        &self.0.link
+    }
+
+    /// Who the agent would answer as right now.
+    pub fn account(&self) -> Result<String, Code> {
+        self.0.check().map(|ready| ready.account)
+    }
+
+    /// The same, as it was last seen: enough to open what was just listed, without asking again.
+    pub fn last_account(&self) -> Result<String, Code> {
+        let last = self.0.account.lock().unwrap().clone();
+        last.map_or_else(|| self.account(), Ok)
+    }
+
+    pub fn is_working(&self, thread: &str) -> bool {
+        let thread = self.0.threads.lock().unwrap().get(thread).cloned();
+        thread.is_some_and(|t| t.is_working())
+    }
+
+    /// Forgets a conversation, and closes its agent.
+    pub fn delete(&self, account: &str, id: &str) -> Result<(), Code> {
+        let mut threads = self.0.threads.lock().unwrap();
+        if threads.get(id).is_some_and(|t| t.is_working()) {
+            return Err("busy");
+        }
+        self.0.history.delete(account, id)?;
+        if let Some(thread) = threads.remove(id) {
+            thread.close();
+        }
+        Ok(())
+    }
+
+    pub fn cancel(&self, window: &str, key: &Key) {
+        if let Some(run) = self.find(window, key) {
+            self.0.stop(&run);
+        }
+    }
+
+    /// The page that was listening is gone: its turns stop and their agents close. The conversations stay, on disk.
+    pub fn leave_window(&self, window: &str) {
+        let threads: Vec<_> = self.0.threads.lock().unwrap().values().cloned().collect();
+        for thread in threads {
+            let run = thread.current.lock().unwrap().clone();
+            if let Some(run) = run.filter(|r| r.window == window) {
+                self.0.stop(&run);
+                thread.close();
+            }
+        }
+    }
+
+    pub fn decide(&self, window: &str, key: &Key, id: &str, option: &str) -> Result<(), Code> {
+        let run = self.find(window, key).ok_or("stale")?;
+        let (conn, _) = run.agent.get().ok_or("stale")?;
+        let asked = {
+            let mut state = run.state.lock().unwrap();
+            let offered = state
+                .asked
+                .get(id)
+                .is_some_and(|a| a.options.iter().any(|(o, _)| o == option));
+            if !offered {
+                return Err("stale");
+            }
+            let asked = state.asked.remove(id).expect("just seen");
+            run.emit(&mut state, Event::Settled { id: id.to_owned() });
+            if let Some(call) = &asked.call {
+                let allowed = asked.options.iter().any(|(o, yes)| o == option && *yes);
+                run.show(&mut state, |t| t.answered(call, allowed));
+            }
+            asked
+        };
+        conn.send(outcome(&asked.request, Some(option)));
+        Ok(())
+    }
+
+    /// Ends every agent process and starts no more.
+    pub fn shutdown(&self) {
+        self.0.closing.store(true, Ordering::SeqCst);
+        let conns = std::mem::take(&mut *self.0.conns.lock().unwrap());
+        let closing: Vec<_> = conns
+            .iter()
+            .filter_map(Weak::upgrade)
+            .map(|c| std::thread::spawn(move || c.close(CLOSE)))
+            .collect();
+        for c in closing {
+            let _ = c.join();
+        }
+    }
+}
+
+impl Shared {
+    fn check(&self) -> Result<Ready, Code> {
+        let ready = (self.launch.check)();
+        *self.account.lock().unwrap() = ready.as_ref().ok().map(|r| r.account.clone());
+        ready
+    }
+
+    fn turn(&self, thread: &Thread, run: &Arc<Run>, text: &str) {
+        let mut live = thread.live.lock().unwrap();
+        if run.is_over() {
+            return;
+        }
+        let id = &run.key.thread_id;
+        if live.as_ref().is_none_or(|l| l.conn.is_closed()) {
+            *live = None;
+            let ready = match self.check() {
+                Ok(ready) => ready,
+                Err(code) => return run.end("failed", Some(code), None),
+            };
+            let resume = match self.history.session(&ready.account, id) {
+                Ok(session) => session,
+                Err(code) => return run.end("failed", Some(code), None),
+            };
+            if let Some(project) = self.history.project(&ready.account, id) {
+                run.openlen.lock().unwrap().restore(project);
+            }
+            run.keep(&ready.account, resume.clone());
+            match self.open(&ready, resume) {
+                Ok(new) => *live = Some(new),
+                Err((code, detail)) => {
+                    if code == "resumeFailed" {
+                        // Said out loud, and the next message starts a new session.
+                        run.forget_session();
+                    }
+                    return run.end("failed", Some(code), detail);
+                }
+            }
+        }
+        let agent = live.as_ref().expect("opened");
+        run.keep(&agent.account, Some(agent.session.clone()));
+        {
+            let mut state = run.state.lock().unwrap();
+            if state.over {
+                return;
+            }
+            let _ = run.agent.set((agent.conn.clone(), agent.session.clone()));
+            state.prompted = true;
+        }
+        *agent.turn.lock().unwrap() = Some(run.clone());
+        let (tx, rx) = mpsc::channel();
+        let (slot, mine) = (agent.turn.clone(), run.clone());
+        agent.conn.request(
+            "session/prompt",
+            json!({"sessionId": agent.session, "prompt": [{"type": "text", "text": text}]}),
+            Box::new(move |result| {
+                // On the reader's thread, before it reads what came after.
+                slot.lock().unwrap().take();
+                let failed = result.is_err();
+                mine.ended_by_agent(result);
+                let _ = tx.send(failed);
+            }),
+        );
+        let stopping = {
+            let mut state = run.state.lock().unwrap();
+            state.sent = true;
+            state.stopping && !state.over
+        };
+        if stopping {
+            agent.stop();
+        }
+        let failed = loop {
+            match rx.recv_timeout(SAVE) {
+                Ok(failed) => break failed,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break true,
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+            }
+            let mut state = run.state.lock().unwrap();
+            if state.dirty && !state.over {
+                run.save(&mut state);
+            }
+        };
+        if failed {
+            // Its adapter may have outlived Claude and lost the session: the next message opens another and goes on.
+            if let Some(broken) = live.take() {
+                broken.conn.close(CLOSE);
+                self.link.check();
+            }
+        }
+    }
+
+    fn open(&self, ready: &Ready, resume: Option<String>) -> Result<Live, (Code, Option<String>)> {
+        let launch = &self.launch;
+        let turn: Slot = Arc::default();
+        let session: Arc<OnceLock<String>> = Arc::default();
+        let (slot, ours, link) = (turn.clone(), session.clone(), self.link.clone());
+        let conn = Conn::open(launch, &ready.env, move |conn, message| {
+            let run = slot.lock().unwrap().clone();
+            let params = &message["params"];
+            let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
+            match (message["method"].as_str(), message.get("id")) {
+                (Some("session/update"), None) => {
+                    if let Some(run) = run.filter(|_| mine) {
+                        run.update(&params["update"]);
+                    }
+                }
+                (Some("elicitation/create"), Some(id)) => {
+                    let shown = link.ask(conn, id, params);
+                    if !shown {
+                        conn.send(json!({"id": id, "result": {"action": "decline"}}));
+                    }
+                }
+                (Some("elicitation/complete"), None) => link.over(conn, params),
+                (Some("$/cancel_request"), None) => {
+                    link.over(conn, params);
+                    if let Some(run) = run {
+                        run.withdraw(&params["requestId"]);
+                    }
+                }
+                (Some("session/request_permission"), Some(id)) => {
+                    let shown = run.is_some_and(|run| run.ask(id, params));
+                    if !shown {
+                        conn.send(outcome(id, None));
+                    }
+                }
+                (_, Some(id)) => conn.send(
+                    json!({"id": id, "error": {"code": -32601, "message": "Method not found"}}),
+                ),
+                _ => {}
+            }
+        })
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::NotFound => ("notInstalled", None),
+            _ => ("startFailed", Some(e.to_string())),
+        })?;
+        {
+            let mut conns = self.conns.lock().unwrap();
+            conns.retain(|c| c.strong_count() > 0);
+            conns.push(Arc::downgrade(&conn));
+        }
+        if self.closing.load(Ordering::SeqCst) {
+            return Err(("closing", None));
+        }
+        let call = |method, params, code| {
+            conn.call(method, params, START)
+                .map_err(|fail| explain(fail, code))
+        };
+        let hello = call(
+            "initialize",
+            json!({
+                "protocolVersion": 1,
+                "clientCapabilities": {"elicitation": {"url": {}}},
+                "clientInfo": {"name": "len-desktop", "version": env!("CARGO_PKG_VERSION")},
+            }),
+            "startFailed",
+        )?;
+        if hello["protocolVersion"] != 1 {
+            return Err(("startFailed", None));
+        }
+        let cwd = launch.cwd.to_string_lossy();
+        // Given here, OpenLen is there in any folder and nobody's own configuration is touched.
+        let servers = json!([openlen::server()]);
+        let id = match resume {
+            Some(id) => {
+                call(
+                    "session/resume",
+                    json!({"sessionId": id, "cwd": cwd, "mcpServers": servers}),
+                    "resumeFailed",
+                )?;
+                id
+            }
+            None => call(
+                "session/new",
+                json!({"cwd": cwd, "mcpServers": servers}),
+                "startFailed",
+            )?["sessionId"]
+                .as_str()
+                .ok_or(("startFailed", None))?
+                .to_owned(),
+        };
+        // Whatever mode the person's settings start in, here the agent asks for what their own rules don't already allow:
+        // this window has no undo and shows no diff yet.
+        call(
+            "session/set_mode",
+            json!({"sessionId": id, "modeId": "default"}),
+            "startFailed",
+        )?;
+        let _ = session.set(id.clone());
+        Ok(Live {
+            conn,
+            turn,
+            session: id,
+            account: ready.account.clone(),
+        })
+    }
+
+    fn stop(&self, run: &Arc<Run>) {
+        let (asked, sent) = {
+            let mut state = run.state.lock().unwrap();
+            if state.over || state.stopping {
+                return;
+            }
+            state.stopping = true;
+            if !state.prompted {
+                drop(state);
+                return run.end("cancelled", None, None);
+            }
+            (std::mem::take(&mut state.asked), state.sent)
+        };
+        let Some((conn, session)) = run.agent.get().cloned() else {
+            return;
+        };
+        // Armed before writing anything: an agent that has stopped reading would block the write.
+        let (late, waiting, grace) = (conn.clone(), run.clone(), self.grace);
+        std::thread::spawn(move || {
+            std::thread::sleep(grace);
+            if !waiting.is_over() {
+                late.kill();
+            }
+        });
+        // The stop goes first: an agent that hears only "cancelled" to its question may end the turn as if it were done.
+        if sent {
+            conn.send(json!({"method": "session/cancel", "params": {"sessionId": session}}));
+        }
+        for a in asked.values() {
+            conn.send(outcome(&a.request, None));
+        }
+    }
+}
+
+impl Live {
+    fn stop(&self) {
+        self.conn
+            .send(json!({"method": "session/cancel", "params": {"sessionId": self.session}}));
+    }
+}

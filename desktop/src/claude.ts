@@ -1,0 +1,104 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type { LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
+import type { DesktopText } from "./text";
+
+/** What the window needs of an agent that lives on this computer. */
+export interface LocalAgent {
+  readonly runtime: LocalRuntime;
+  readonly history?: LocalHistory;
+  /** Hears the code that keeps the agent from working, or null once it can. Returns how to stop listening. */
+  onTrouble?(listener: (code: string | null) => void): () => void;
+  /** Rejects with a code. */
+  signIn?(): Promise<void>;
+  cancelSignIn?(): Promise<void>;
+  readonly openlen?: OpenLen;
+}
+
+/** The person's OpenLen, as far as the agent's tools have shown it. */
+export interface OpenLen {
+  /** Hears the project of the conversation on screen, or null. */
+  onProject(listener: (draft: Draft | null) => void): () => void;
+  /** Hears whether OpenLen waits for the person to sign in. */
+  onLink(listener: (state: LinkState) => void): () => void;
+  /** Opens OpenLen's sign-in in the browser. */
+  connect(): Promise<void>;
+  skip(): Promise<void>;
+}
+
+/** One value and who wants to know it. */
+function told<T>(first: T) {
+  const listeners = new Set<(value: T) => void>();
+  let now = first;
+  return {
+    get: () => now,
+    tell(value: T) {
+      now = value;
+      for (const listener of listeners) listener(value);
+    },
+    listen(listener: (value: T) => void) {
+      listeners.add(listener);
+      listener(now);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+/** What the person can solve from the window; the rest is said in the turn itself. */
+const SOLVABLE = new Set(["signedOut", "notInstalled"]);
+
+export function createClaude({ own, messages }: DesktopText): LocalAgent {
+  const trouble = told<string | null>(null);
+  const shown = told<Draft | null>(null);
+  const link = told<LinkState>("none");
+  /** Each conversation's project, while the app is open. */
+  const drafts = new Map<string, Draft>();
+  let open: string | null = null;
+  const states = new Channel<LinkState>();
+  states.onmessage = link.tell;
+  // Without it there is only no offer to connect: the conversation goes on.
+  void invoke("watch_openlen", { states }).catch(() => {});
+  const label = (step: string) => sayStep(own.openlen, step);
+  const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
+  return {
+    runtime: createClaudeRuntime(own.ends, {
+      onEnd(code) {
+        if (code !== null && SOLVABLE.has(code)) trouble.tell(code);
+        else if (trouble.get() !== null && code === null) trouble.tell(null);
+      },
+      onProject(threadId, draft) {
+        drafts.set(threadId, draft);
+        if (threadId === open) shown.tell(draft);
+      },
+      label,
+      about: (about) => sayAbout(own.openlen, about),
+    }),
+    history: {
+      ...createClaudeHistory(own.ends, cancelled, trouble.tell, label),
+      onOpen(id) {
+        open = id;
+        shown.tell(drafts.get(id) ?? null);
+        if (drafts.has(id)) return;
+        invoke<Pick<Draft, "id" | "title" | "editor"> | null>("read_project", { id }).then(
+          (project) => {
+            if (!project || drafts.has(id)) return;
+            const draft: Draft = { ...project, state: "open", capture: null, note: null, link: null };
+            drafts.set(id, draft);
+            if (open === id) shown.tell(draft);
+          },
+          () => {},
+        );
+      },
+    },
+    openlen: {
+      onProject: shown.listen,
+      onLink: link.listen,
+      connect: () => invoke("connect_openlen"),
+      skip: () => invoke("skip_openlen"),
+    },
+    onTrouble: trouble.listen,
+    signIn: () => invoke("sign_in"),
+    cancelSignIn: () => invoke("cancel_sign_in"),
+  };
+}

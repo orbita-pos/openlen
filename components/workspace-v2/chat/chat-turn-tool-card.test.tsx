@@ -13,6 +13,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), use
 import { storedTurnFromRow } from "@/lib/projects/stored-turn";
 import type { EtiquetasDeRespuesta } from "../agent-reply-card";
 import { toolCardsLive } from "../tools/use-tool-cards";
+import { ToolSuggestionCards } from "../tools/tool-suggestion-card";
+import { ChatHostProvider } from "./chat-host";
 import { LenTurn } from "./chat-turn";
 import { restoreTurn } from "./use-agent-chat";
 
@@ -26,6 +28,8 @@ afterEach(() => {
 });
 
 const nothing = () => {};
+// The web's cards reach the turn through its host (`new-chat-panel.tsx`).
+const web = { kind: "web" as const, person: null, parts: { Notices: () => null, ToolCards: ToolSuggestionCards, AssetPicker: () => null } };
 function paintTurn(id: string): HTMLElement {
   const turn = restoreTurn(
     storedTurnFromRow({ id, userText: "¿qué me harías?", assistantReasoning: "Te propongo una herramienta.", status: "applied", createdAt: new Date(0), attachedImage: null, actions: null }),
@@ -36,7 +40,7 @@ function paintTurn(id: string): HTMLElement {
   roots.push(root);
   act(() =>
     root.render(
-      <LenTurn
+      <ChatHostProvider value={web}><LenTurn
         turn={turn}
         next={undefined}
         isLast
@@ -52,7 +56,7 @@ function paintTurn(id: string): HTMLElement {
         onDismissQuestion={nothing}
         onRate={async () => true}
         onClearRate={async () => true}
-      />,
+      /></ChatHostProvider>,
     ),
   );
   return host;

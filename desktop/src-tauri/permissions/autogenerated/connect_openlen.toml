@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connect-openlen"
+description = "Enables the connect_openlen command without any pre-configured scope."
+commands.allow = ["connect_openlen"]
+
+[[permission]]
+identifier = "deny-connect-openlen"
+description = "Denies the connect_openlen command without any pre-configured scope."
+commands.deny = ["connect_openlen"]

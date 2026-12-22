@@ -1,0 +1,12 @@
+/* The web loads these three with next/font; here they come with the app. */
+:root {
+  --font-inter: "Inter";
+  --font-jetbrains-mono: "JetBrains Mono";
+  --font-instrument: "Instrument Serif";
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}

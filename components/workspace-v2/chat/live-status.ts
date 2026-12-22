@@ -166,6 +166,8 @@ export type LiveStatus =
     }
   /** El turno dejó una tarjeta de publicar sin tocar: te toca aprobarla. */
   | { readonly kind: "waiting"; readonly face: FaceState; readonly reason: "publish"; readonly question: null }
+  /** A local agent waits, inside its turn, for the person to allow a step (Len Desktop). */
+  | { readonly kind: "waiting"; readonly face: FaceState; readonly reason: "permission"; readonly question: null; readonly live: true }
   /** Acabó bien. */
   | { readonly kind: "done"; readonly face: FaceState }
   /** Lo paraste tú (o se cortó): lo que hizo, hecho está. */
@@ -189,7 +191,7 @@ export function isRunning(status: LiveStatus): boolean {
     status.kind === "retrying" ||
     status.kind === "compacting" ||
     // Pieza 3: esperando tu respuesta DENTRO del turno, el turno sigue abierto.
-    (status.kind === "waiting" && status.reason === "question" && status.live === true)
+    (status.kind === "waiting" && status.reason !== "publish" && status.live === true)
   );
 }
 
@@ -276,6 +278,7 @@ export function liveStatus(
         ...(intent ? { intent } : {}),
       };
     }
+    if (latest.permissions?.length) return { kind: "waiting", face: "preguntando", reason: "permission", question: null, live: true };
     const startedAt = latest.startedAt ?? null;
     const running = [...(latest.actions ?? [])].reverse().find((a) => a.status === "running");
     if (running) {

@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "incremental": false,
+    "types": ["vite/client"],
+    "plugins": [],
+    "paths": { "@/*": ["../*"] }
+  },
+  "include": ["../global.d.ts", "../components/llamada/cara.d.ts", "../lib/document/tailwind-interno.d.ts", "src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "exclude": ["node_modules", "dist", "src-tauri"]
+}

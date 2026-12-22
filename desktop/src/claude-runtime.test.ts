@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import type { LocalEvent, Run } from "@/components/workspace-v2/chat/runtime/types";
+
+const native = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  Channel: class { onmessage: (update: unknown) => void = () => {}; },
+}));
+vi.mock("@tauri-apps/api/core", () => native);
+
+const key = { threadId: "a", runId: "1", projectId: "local" };
+const words = { exited: "It closed. Send again to go on.", limit: "Limit reached.", unknown: "Something failed." };
+let send: (update: unknown) => void;
+beforeEach(() => {
+  native.invoke.mockReset();
+  native.invoke.mockImplementation(async (command: string, args: { updates: { onmessage: typeof send } }) => {
+    if (command === "start_run") send = (update) => args.updates.onmessage(update);
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+const start = () => createClaudeRuntime(words).start(key, "hi");
+async function all(run: Run) {
+  const events: LocalEvent[] = [];
+  for await (const event of run.events) events.push(event);
+  return events;
+}
+const update = (seq: number, event: object, of = key) => send({ key: of, seq, event });
+const ok = { kind: "end", reason: "ok", code: null, detail: null };
+
+it("asks for the turn with its key and its words, and nothing else", async () => {
+  const run = start();
+  update(0, ok);
+  expect(await all(run)).toEqual([{ kind: "end", reason: "ok" }]);
+  expect(native.invoke).toHaveBeenCalledWith("start_run", { key, text: "hi", updates: expect.anything() });
+});
+
+it("keeps what arrives before anybody reads, in order", async () => {
+  const run = start();
+  update(0, { kind: "delta", text: "Hel" });
+  update(1, { kind: "tool", id: "t", label: "Read a.txt", state: "running" });
+  update(2, { kind: "delta", text: "lo" });
+  update(3, ok);
+  expect((await all(run)).map((e) => e.kind)).toEqual(["delta", "tool", "delta", "end"]);
+});
+
+it("partialThenFullNoDuplicate: a repeated update or another turn's is not shown", async () => {
+  const run = start();
+  update(0, { kind: "delta", text: "one" });
+  update(0, { kind: "delta", text: "one" });
+  update(1, { kind: "delta", text: "not mine" }, { ...key, runId: "2" });
+  update(1, { kind: "delta", text: "two" });
+  update(2, ok);
+  update(3, { kind: "delta", text: "late" });
+  expect(await all(run)).toEqual([{ kind: "delta", text: "one" }, { kind: "delta", text: "two" }, { kind: "end", reason: "ok" }]);
+});
+
+it("says why it ended: the agent's own words first, then ours", async () => {
+  for (const [end, message] of [
+    [{ reason: "failed", code: "exited", detail: null }, words.exited],
+    [{ reason: "failed", code: "agent", detail: "Usage limit reached" }, "Usage limit reached"],
+    [{ reason: "limit", code: "limit", detail: null }, words.limit],
+    [{ reason: "failed", code: "new-code", detail: null }, words.unknown],
+  ] as const) {
+    const run = start();
+    update(0, { kind: "end", ...end });
+    expect(await all(run)).toEqual([{ kind: "end", reason: end.reason, message }]);
+  }
+});
+
+it("a start that is refused ends the turn", async () => {
+  native.invoke.mockRejectedValue("busy");
+  expect(await all(start())).toEqual([{ kind: "end", reason: "failed", message: words.unknown }]);
+});
+
+it("stops after the start has arrived, and decides with the exact option", async () => {
+  let started!: () => void;
+  native.invoke.mockImplementationOnce(() => new Promise<void>((r) => { started = r; }));
+  const run = start();
+  const stopping = run.cancel();
+  await Promise.resolve();
+  expect(native.invoke).toHaveBeenCalledTimes(1);
+  started();
+  await stopping;
+  expect(native.invoke).toHaveBeenLastCalledWith("cancel_run", { key });
+  await run.decide("p1", "allow_once");
+  expect(native.invoke).toHaveBeenLastCalledWith("decide_permission", { key, id: "p1", option: "allow_once" });
+});
+
+it("paints what was kept: whole, stopped, failed or cut by a sudden close", async () => {
+  const kept = (id: string, end: unknown) => ({ id, text: `q${id}`, answer: `a${id}`, tools: [{ id: "t", label: "Read a", state: "running" }], started: 1000, ended: end ? 3000 : null, end });
+  native.invoke.mockImplementation(async (command: string) =>
+    command === "read_thread"
+      ? [kept("1", { reason: "ok", code: null, detail: null }), kept("2", { reason: "cancelled", code: null, detail: null }), kept("3", { reason: "failed", code: "exited", detail: null }), kept("4", null)]
+      : undefined);
+  const turns = await createClaudeHistory({ unknown: "?", exited: "Closed", interrupted: "Cut" }, "Stopped").read("a");
+  expect(turns.map((t) => [t.status, t.errorText])).toEqual([["applied", undefined], ["error", "Stopped"], ["error", "Closed"], ["error", "Cut"]]);
+  expect(turns[0]).toMatchObject({ userText: "q1", assistantReasoning: "a1", durationMs: 2000, actions: [{ tool: "local", label: "Read a", status: "error" }] });
+});
+
+it("says why the chats can't be listed, and that one at work isn't deleted", async () => {
+  native.invoke.mockImplementation(async (command: string) => { throw command === "delete_thread" ? "busy" : "signedOut"; });
+  const onList = vi.fn();
+  const history = createClaudeHistory({ unknown: "?" }, "Stopped", onList);
+  await expect(history.list()).rejects.toBe("signedOut");
+  expect(onList).toHaveBeenCalledWith("signedOut");
+  await expect(history.remove("a")).resolves.toBe("busy");
+});

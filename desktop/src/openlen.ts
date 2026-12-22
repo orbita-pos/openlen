@@ -1,0 +1,42 @@
+import type { DesktopText } from "./text";
+
+/** `openlen.rs`'s Draft: the project and how its draft is, as its tools said. */
+export interface Draft {
+  readonly id: string;
+  readonly title: string | null;
+  readonly editor: string | null;
+  readonly state: "open" | "saving" | "saved" | "looking" | "seen" | "conflict" | "readOnly" | "unknown" | "approval" | "published";
+  readonly capture: string | null;
+  readonly note: string | null;
+  readonly link: string | null;
+}
+
+/** `openlen.rs`'s About: what a permission is for. */
+export interface About {
+  readonly tool: string;
+  readonly title: string | null;
+  readonly path: string | null;
+  readonly before: string | null;
+  readonly after: string | null;
+  readonly other: boolean;
+}
+
+export type LinkState = "none" | "signIn" | "waiting";
+export type OpenLenWords = DesktopText["own"]["openlen"];
+
+const nameOf = (words: OpenLenWords, tool: string) => (Object.hasOwn(words.steps, tool) ? words.steps[tool as keyof OpenLenWords["steps"]] : null);
+
+/** One of OpenLen's steps in the reader's words; anybody else's, as it came. */
+export function sayStep(words: OpenLenWords, label: string): string {
+  const tool = /^openlen: (\w+)$/.exec(label)?.[1];
+  return (tool && nameOf(words, tool)) || label;
+}
+
+export function sayAbout(words: OpenLenWords, { tool, title, path, before, after, other }: About) {
+  const where = [title && `«${title}»`, path].filter(Boolean).join(" · ");
+  const change = [before !== null && `${words.was}:\n${before}`, after !== null && (before === null ? after : `${words.becomes}:\n${after}`)];
+  return {
+    title: [nameOf(words, tool) ?? tool, where].filter(Boolean).join(": ") + (other ? `\n${words.other}` : ""),
+    detail: change.filter(Boolean).join("\n\n") || null,
+  };
+}

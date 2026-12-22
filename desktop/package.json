@@ -1,0 +1,21 @@
+{
+  "name": "len-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "installer": "node scripts/bundle-agent.mjs && tauri build --config src-tauri/tauri.installer.conf.json"
+  },
+  "devDependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.119.0",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

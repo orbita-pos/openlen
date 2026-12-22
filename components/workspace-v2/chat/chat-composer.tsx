@@ -96,7 +96,13 @@ export function ChatComposer({
   onMentionsChange,
   quotes = [],
   onRemoveQuote,
+  canSteer = true,
+  sideQuestions = true,
 }: {
+  /** What is written while a turn runs corrects it. Without it, it waits in the box and the button stays the stop. */
+  canSteer?: boolean;
+  /** `/btw` asks aside; without it, it is text like any other. */
+  sideQuestions?: boolean;
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
@@ -110,7 +116,7 @@ export function ChatComposer({
   sectionSelectMode: boolean;
   onToggleSectionSelect?: (active: boolean) => void;
   attachedImage: AttachedImage | null;
-  onAttachImage: () => void;
+  onAttachImage?: () => void;
   onClearAttachedImage: () => void;
   /** Los PDF adjuntos (26/10): Len los lee con Read cuando decide. Sin
    *  `onAttachPdf` no se ofrece adjuntar uno. */
@@ -130,7 +136,8 @@ export function ChatComposer({
   effort: EsfuerzoAgente;
   effortLevels: readonly NivelEsfuerzo[];
   effortResolvesTo: NivelEsfuerzo;
-  onEffortChange: (e: EsfuerzoAgente) => void;
+  /** Without it, no effort control. */
+  onEffortChange?: (e: EsfuerzoAgente) => void;
   mode: AgentMode;
   /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
   modes?: readonly AgentMode[];
@@ -197,7 +204,9 @@ export function ChatComposer({
   // Con comentarios esperando se puede mandar sin escribir nada más.
   const hasContent = value.trim().length > 0 || comments.length > 0;
   const typed = value.trim().length > 0;
-  const isBtw = parseBtwCommand(value) !== null;
+  const isBtw = sideQuestions && parseBtwCommand(value) !== null;
+  const onlyStop = busy && !canSteer;
+  const hasPlus = Boolean(onAttachImage || onAttachPdf || onTogglePlan || onToggleGoal || onToggleSectionSelect);
   const sendOverrideLabel = etiquetaEnviar ?? (isBtw ? t("sideQuestion.ask") : undefined);
   const images = attachedImages ?? (attachedImage ? [attachedImage] : []);
   // A message waits for its uploads: what's still uploading would be left behind.
@@ -237,7 +246,7 @@ export function ChatComposer({
   useEffect(() => setSecretoPendiente(null), [value]);
   /** Mandar (o dirigir), salvo que lleve una clave y el servidor guarde secretos. */
   const enviar = async () => {
-    if (uploading) return;
+    if (uploading || onlyStop) return;
     if (secretGuard) {
       const found = findSecretsInText(value);
       if (found.length > 0 && (await secretGuard.available())) {
@@ -394,7 +403,7 @@ export function ChatComposer({
               }
             },
             rows: 1,
-            placeholder: busy
+            placeholder: busy && canSteer
               ? t("composer.placeholderRunning")
               : goalChip && onToggleGoal
                 ? t("newChat.goal.placeholder")
@@ -423,7 +432,7 @@ export function ChatComposer({
           );
         })()}
         <div className={compacta ? "contents" : "nc-tools relative mt-1 flex items-center gap-1"}>
-          <div className="relative order-1" ref={plus.refContenedor} onKeyDown={plus.alPulsarTecla}>
+          {hasPlus && <div className="relative order-1" ref={plus.refContenedor} onKeyDown={plus.alPulsarTecla}>
             <button
               type="button"
               ref={plus.refDisparador}
@@ -445,7 +454,7 @@ export function ChatComposer({
                 aria-label={t("newChat.composer.plus")}
                 className="nc-pop nc-card-in absolute bottom-[calc(100%+8px)] left-0 z-20 w-[290px] max-w-[calc(100vw-3rem)]"
               >
-                <PlusOption
+                {onAttachImage && <PlusOption
                   icon={<ImageIcon size={15} />}
                   title={t("composer.attachImage")}
                   hint={t("composer.attachImageTitle")}
@@ -455,7 +464,7 @@ export function ChatComposer({
                     setPlusOpen(false);
                     onAttachImage();
                   }}
-                />
+                />}
                 {onAttachPdf && (
                   <PlusOption
                     icon={<FileText size={15} />}
@@ -511,7 +520,7 @@ export function ChatComposer({
                 )}
               </div>
             )}
-          </div>
+          </div>}
           {onToggleSectionSelect && (
             <button
               type="button"
@@ -547,7 +556,7 @@ export function ChatComposer({
               />
             )}
             {/* Len mini thinks at one fixed low effort (the server sets it): there is nothing to choose, so no control. */}
-            {!(onModeChange !== undefined && mode === "mini") && (
+            {onEffortChange && !(onModeChange !== undefined && mode === "mini") && (
               <MandoEsfuerzo
                 esfuerzo={effort}
                 niveles={effortLevels}
@@ -570,25 +579,25 @@ export function ChatComposer({
               mensaje al equipo); parado = enviar. */}
           <button
             type="button"
-            onClick={busy && !typed ? onStop : () => void enviar()}
+            onClick={busy && (!typed || onlyStop) ? onStop : () => void enviar()}
             // Sending, as opposed to stopping or waiting: what her place tints with her color (tokens.css).
-            data-send={hasContent && !(bloqueado && typed) && !(busy && !typed) ? "send" : "other"}
+            data-send={hasContent && !(bloqueado && typed) && !(busy && !typed) && !onlyStop ? "send" : "other"}
             disabled={(!busy && !hasContent) || (bloqueado && typed) || (uploading && typed)}
-            aria-label={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
-            title={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
+            aria-label={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed && !onlyStop ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
+            title={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed && !onlyStop ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
             className={`order-4 ml-1 flex shrink-0 items-center justify-center gap-1.5 rounded-full transition active:scale-95 disabled:cursor-default disabled:active:scale-100 motion-reduce:active:scale-100 ${
               compacta ? "h-8 min-w-8" : "h-9 min-w-9"
             } ${
               bloqueado && typed
                 ? "bg-[var(--nc-soft-2)] fg-faint"
-                : busy && typed && !sendOverrideLabel
+                : busy && typed && !sendOverrideLabel && !onlyStop
                   ? "bg-[var(--fg)] px-3 text-[13px] font-medium text-[color:var(--bg-elev)]"
                   : busy || hasContent
                     ? "bg-[var(--fg)] text-[color:var(--bg-elev)]"
                     : "bg-[var(--nc-soft-2)] fg-faint"
             }`}
           >
-            {busy && !typed ? (
+            {busy && (!typed || onlyStop) ? (
               <Square size={12} className="fill-current" />
             ) : (
               <>

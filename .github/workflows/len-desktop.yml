@@ -1,0 +1,85 @@
+name: len-desktop
+
+# The chat is the web's own source, so a change there can break the desktop window too.
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "components/workspace-v2/chat/**"
+      - ".github/workflows/len-desktop.yml"
+  # The installer, only when somebody asks for it. It is an artifact of the run: nothing here publishes it.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE: "24.14.1"
+  RUST: "1.95.0"
+
+jobs:
+  window:
+    name: window
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Without the 300 MB copy of Claude Code: the person's own is the one used.
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-audit --no-fund
+      - run: npx tsc --noEmit
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop
+
+  agent:
+    name: agent and installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST }}
+          components: clippy, rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/src-tauri/target
+          key: len-desktop-${{ env.RUST }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Tauri's own program is an optional package of its CLI, so these come with them; the installer leaves Claude Code out.
+      - run: npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+      # Tauri asks for the built page at compile time.
+      - run: npm run build
+        working-directory: desktop
+      - run: cargo fmt --check
+        working-directory: desktop/src-tauri
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: desktop/src-tauri
+      - run: cargo test --locked
+        working-directory: desktop/src-tauri
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run installer
+        working-directory: desktop
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: len-desktop-unsigned
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

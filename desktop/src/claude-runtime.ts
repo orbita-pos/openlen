@@ -1,0 +1,128 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type { Key, LocalEvent, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import type { StoredChatTurn } from "@/lib/projects/types";
+import type { About, Draft } from "./openlen";
+
+type End = { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; code: string | null; detail: string | null };
+type Asked = Extract<LocalEvent, { kind: "permission" }>;
+type NativeEvent =
+  | Exclude<LocalEvent, { kind: "end" } | { kind: "permission" }>
+  | (Asked & { readonly openlen?: About | null })
+  | { kind: "project"; draft: Draft }
+  | End;
+/** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
+interface Update { readonly key: Key; readonly seq: number; readonly event: NativeEvent }
+
+/** Each of Rust's codes in the reader's language. */
+export type Words = Readonly<Record<string, string>> & { readonly unknown: string };
+const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && Object.hasOwn(words, code) ? words[code]! : words.unknown);
+
+/** What the runtime tells the window besides the conversation, and how it names OpenLen's tools. */
+export interface Ears {
+  /** Why each turn ended badly, or null. */
+  readonly onEnd?: (code: string | null) => void;
+  readonly onProject?: (threadId: string, draft: Draft) => void;
+  readonly label?: (label: string) => string;
+  readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
+}
+
+/** Claude Code, run by the app itself. */
+export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l) => l, about }: Ears = {}): LocalRuntime {
+  const say = sayer(words);
+  return {
+    kind: "claude",
+    start(key, text) {
+      const queue: LocalEvent[] = [];
+      let wake = () => {};
+      let next = 0;
+      let over = false;
+      const push = (event: LocalEvent) => {
+        if (over) return;
+        over = event.kind === "end";
+        queue.push(event);
+        wake();
+      };
+      const updates = new Channel<Update>();
+      updates.onmessage = ({ key: of, seq, event }) => {
+        if (of.runId !== key.runId || of.threadId !== key.threadId || seq < next) return;
+        next = seq + 1;
+        if (event.kind === "project") return onProject?.(key.threadId, event.draft);
+        if (event.kind === "tool") return push({ ...event, label: label(event.label) });
+        if (event.kind === "permission") {
+          const { openlen, ...asked } = event;
+          return push(openlen && about ? { ...asked, ...about(openlen) } : asked);
+        }
+        if (event.kind !== "end") return push(event);
+        const { reason, code, detail } = event;
+        onEnd?.(code);
+        push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
+      };
+      const started = invoke<void>("start_run", { key, text, updates }).catch((code: unknown) => {
+        push({ kind: "end", reason: "failed", message: say(code) });
+      });
+      return {
+        events: (async function* () {
+          for (;;) {
+            const event = queue.shift();
+            if (!event) {
+              await new Promise<void>((resolve) => { wake = resolve; });
+              continue;
+            }
+            yield event;
+            if (event.kind === "end") return;
+          }
+        })(),
+        async cancel() {
+          // Rust can't stop what it hasn't heard of yet.
+          await started;
+          await invoke("cancel_run", { key });
+        },
+        decide: (id, option) => invoke("decide_permission", { key, id, option }),
+      };
+    },
+  };
+}
+
+/** `history.rs`'s Turn. */
+interface Kept {
+  readonly id: string;
+  readonly text: string;
+  readonly answer: string;
+  readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed" }[];
+  readonly started: number;
+  readonly ended: number | null;
+  readonly end: { readonly reason: End["reason"]; readonly code: string | null; readonly detail: string | null } | null;
+}
+
+/** The conversations Rust keeps on this computer. `onList` hears why they can't be listed, or null. */
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l): LocalHistory {
+  const say = sayer(words);
+  const restore = ({ id, text, answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
+    id,
+    userText: text,
+    assistantReasoning: answer,
+    appliedAt: ended ?? started,
+    ...(ended === null ? {} : { durationMs: ended - started }),
+    ...(tools.length === 0
+      ? {}
+      : { actions: tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "" })) }),
+    ...(end?.reason === "ok"
+      ? { status: "applied", noDocChange: true }
+      : { status: "error", errorText: end === null ? say("interrupted") : end.reason === "cancelled" ? cancelled : end.detail || say(end.code) }),
+  });
+  return {
+    async list() {
+      try {
+        const list = await invoke<{ id: string; title: string; active: number }[]>("list_threads");
+        onList(null);
+        return list.map((t) => ({ id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString() }));
+      } catch (code) {
+        onList(typeof code === "string" ? code : "unknown");
+        throw code;
+      }
+    },
+    read: async (id) => (await invoke<Kept[]>("read_thread", { id })).map(restore),
+    rename: (id, title) => invoke("rename_thread", { id, title }),
+    remove: (id) => invoke("delete_thread", { id }).then(() => "ok" as const, (code) => (code === "busy" ? "busy" : "error")),
+  };
+}

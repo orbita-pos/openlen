@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-watch-openlen"
+description = "Enables the watch_openlen command without any pre-configured scope."
+commands.allow = ["watch_openlen"]
+
+[[permission]]
+identifier = "deny-watch-openlen"
+description = "Denies the watch_openlen command without any pre-configured scope."
+commands.deny = ["watch_openlen"]

@@ -21,6 +21,8 @@ import type { WebSource } from "@/lib/agent/web/sources";
 
 export interface AgentAction {
   tool: string;
+  /** A local agent's own name for the step, shown as it is (Len Desktop). */
+  label?: string;
   /**
    * `warning` entró el 2026-09-04, y NO es un `error` reciclado.
    *

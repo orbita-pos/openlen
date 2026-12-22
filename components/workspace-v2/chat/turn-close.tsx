@@ -66,8 +66,8 @@ export function TurnClose({
   onUndo?: (turn: DesignTurn) => void;
   onRetry: (turn: DesignTurn) => void;
   /** Devuelve si el servidor guardó el voto: «Gracias» sólo entonces. */
-  onRate: (rating: "up" | "down", reasons?: readonly FeedbackReason[], note?: string | null) => Promise<boolean>;
-  onClearRate: () => Promise<boolean>;
+  onRate?: (rating: "up" | "down", reasons?: readonly FeedbackReason[], note?: string | null) => Promise<boolean>;
+  onClearRate?: () => Promise<boolean>;
   /** El proyecto es una app: «No cambió nada de la app», «Revisa la app». */
   esApp?: boolean;
   /** There is no page here (an assistant's place, the person's space): nothing is said about one not changing. */
@@ -117,6 +117,7 @@ export function TurnClose({
   ].filter((x): x is string => x !== null);
 
   const up = async () => {
+    if (!onRate || !onClearRate) return;
     setSaid(null);
     if (vote?.rating === "up") {
       if (!(await onClearRate())) setSaid("failed");
@@ -126,6 +127,7 @@ export function TurnClose({
     tell(await onRate("up"));
   };
   const down = async () => {
+    if (!onRate || !onClearRate) return;
     setSaid(null);
     if (vote?.rating === "down" && !form) {
       if (!(await onClearRate())) setSaid("failed");
@@ -209,7 +211,7 @@ export function TurnClose({
           </span>
         )}
         {/* What only shows on hover goes last: hidden, it leaves no hole in the line. */}
-        <FeedbackButtons vote={vote} onUp={up} onDown={down} />
+        {onRate && <FeedbackButtons vote={vote} onUp={up} onDown={down} />}
         {stats.length > 0 && <span className="nc-fb px-1.5 tabular-nums">{stats.join(" · ")}</span>}
         {typeof turn.compactedTokens === "number" && (
           // A11 · como el «Compacted» de Claude Code: aquí se resumió la
@@ -236,7 +238,7 @@ export function TurnClose({
         // memoria o los ajustes no vuelve con él. Se dice.
         <p className="text-[12.5px] leading-snug fg-faint">{t("undo.notUndone", { rutas: turn.noSeDeshizo.join(", ") })}</p>
       )}
-      {form && (
+      {form && onRate && (
         <FeedbackForm
           initial={vote}
           onSend={async (reasons, note) => {

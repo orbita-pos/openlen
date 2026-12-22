@@ -1,0 +1,122 @@
+//! What the page can ask for. It names a conversation and its words; never a program, a folder or an argument.
+
+use crate::{
+    acp::Code,
+    claude,
+    history::Turn,
+    links,
+    openlen::Project,
+    runs::{Key, Runs, Update},
+    sign_in::SignIn,
+};
+use serde::Serialize;
+use tauri::{ipc::Channel, State, WebviewWindow};
+
+#[tauri::command(async)]
+pub fn start_run(
+    window: WebviewWindow,
+    runs: State<'_, Runs>,
+    key: Key,
+    text: String,
+    updates: Channel<Update>,
+) -> Result<(), Code> {
+    runs.start(window.label(), key, text, move |update| {
+        // A page that is gone: `leave_window` stops its turns.
+        let _ = updates.send(update);
+    })
+}
+
+#[tauri::command(async)]
+pub fn cancel_run(window: WebviewWindow, runs: State<'_, Runs>, key: Key) {
+    runs.cancel(window.label(), &key);
+}
+
+#[tauri::command(async)]
+pub fn decide_permission(
+    window: WebviewWindow,
+    runs: State<'_, Runs>,
+    key: Key,
+    id: String,
+    option: String,
+) -> Result<(), Code> {
+    runs.decide(window.label(), &key, &id, &option)
+}
+
+#[derive(Serialize)]
+pub struct Listed {
+    id: String,
+    title: String,
+    active: u64,
+    working: bool,
+}
+
+/// The conversations of the account in use, or why there is none to use.
+#[tauri::command(async)]
+pub fn list_threads(runs: State<'_, Runs>) -> Result<Vec<Listed>, Code> {
+    let account = runs.account()?;
+    let all = runs.history().list(&account).into_iter();
+    Ok(all
+        .map(|t| Listed {
+            working: runs.is_working(&t.id),
+            id: t.id,
+            title: t.title,
+            active: t.active,
+        })
+        .collect())
+}
+
+#[tauri::command(async)]
+pub fn read_thread(runs: State<'_, Runs>, id: String) -> Result<Vec<Turn>, Code> {
+    let account = runs.last_account()?;
+    runs.history().read(&account, &id).ok_or("stale")
+}
+
+/// The OpenLen project that conversation was about.
+#[tauri::command(async)]
+pub fn read_project(runs: State<'_, Runs>, id: String) -> Result<Option<Project>, Code> {
+    let account = runs.last_account()?;
+    Ok(runs.history().project(&account, &id))
+}
+
+#[tauri::command(async)]
+pub fn rename_thread(runs: State<'_, Runs>, id: String, title: String) -> Result<(), Code> {
+    runs.history().rename(&runs.last_account()?, &id, &title)
+}
+
+#[tauri::command(async)]
+pub fn delete_thread(runs: State<'_, Runs>, id: String) -> Result<(), Code> {
+    runs.delete(&runs.last_account()?, &id)
+}
+
+/// Claude Code's own sign-in, in the person's browser. Comes back when it is done, with whether the account serves.
+#[tauri::command(async)]
+pub fn sign_in(runs: State<'_, Runs>, sign_in: State<'_, SignIn>) -> Result<(), Code> {
+    let program = claude::program().ok_or("notInstalled")?;
+    sign_in.run(program.as_os_str(), &["auth", "login", "--claudeai"])?;
+    runs.account().map(|_| ())
+}
+
+#[tauri::command(async)]
+pub fn cancel_sign_in(sign_in: State<'_, SignIn>) {
+    sign_in.cancel();
+}
+
+/// Hears whether OpenLen waits for the person to sign in: `none`, `signIn` or `waiting`.
+#[tauri::command(async)]
+pub fn watch_openlen(runs: State<'_, Runs>, states: Channel<&'static str>) {
+    runs.link().watch(move |state| {
+        let _ = states.send(state);
+    });
+}
+
+/// Opens OpenLen's own sign-in page in the person's browser. The page never names the address.
+#[tauri::command(async)]
+pub fn connect_openlen(runs: State<'_, Runs>) -> Result<(), Code> {
+    links::open(&runs.link().accept()?);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn skip_openlen(runs: State<'_, Runs>) {
+    runs.link().hush();
+}

@@ -116,7 +116,7 @@ export function LiveBar({
       verb = status.reason === "question" ? t("newChat.live.waitingAnswer") : t("newChat.live.waitingApproval");
       // Pieza 3: dentro del turno no está «en pausa»: Len sigue al contestar.
       meta =
-        status.reason === "question" && status.live
+        status.reason !== "publish" && status.live
           ? speaker
             ? t("ownAssistant.speaker.yourTurnLive", { name: speaker.name })
             : t("newChat.live.yourTurnLive")

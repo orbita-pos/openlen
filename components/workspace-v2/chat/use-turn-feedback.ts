@@ -8,10 +8,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FeedbackRating, FeedbackReason, TurnFeedback } from "@/lib/chat/feedback-reasons";
 
-export function useTurnFeedback(projectId: string) {
+export function useTurnFeedback(projectId: string | null) {
   const [votes, setVotes] = useState<Readonly<Record<string, TurnFeedback>>>({});
 
   useEffect(() => {
+    if (!projectId) return;
     let alive = true;
     fetch(`/api/projects/${projectId}/chat/feedback`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -26,6 +27,7 @@ export function useTurnFeedback(projectId: string) {
 
   const save = useCallback(
     async (turnId: string, next: TurnFeedback | null): Promise<boolean> => {
+      if (!projectId) return false;
       let before: TurnFeedback | undefined;
       setVotes((v) => {
         before = v[turnId];

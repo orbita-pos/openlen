@@ -23,7 +23,10 @@ export function ChatHeader({
   onOpenChat,
   onShowChats,
   showChatsLabel,
+  title,
 }: {
+  /** Who this chat is with, when it isn't Len. */
+  title?: string;
   /** Opens a scheduled run's chat from the clock. */
   onOpenChat?: (conversationId: string) => void;
   /** The «Chats» column is hidden: this shows it again (absent while it shows). */
@@ -59,7 +62,7 @@ export function ChatHeader({
       {/* Una sola frase con la parte en negrita marcada: el orden lo pone cada
           idioma («Chat con Len», «Len とチャット»). */}
       <span className="fg-muted">
-        {t.rich("newChat.header.line", { b: (chunks) => <b className="font-semibold fg">{chunks}</b> })}
+        {title ? <b className="font-semibold fg">{title}</b> : t.rich("newChat.header.line", { b: (chunks) => <b className="font-semibold fg">{chunks}</b> })}
       </span>
       <span className="ml-auto" />
       {scheduled && <ScheduledTasksMenu scheduled={scheduled} {...(onOpenChat ? { onOpenChat } : {})} />}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rename-thread"
+description = "Enables the rename_thread command without any pre-configured scope."
+commands.allow = ["rename_thread"]
+
+[[permission]]
+identifier = "deny-rename-thread"
+description = "Denies the rename_thread command without any pre-configured scope."
+commands.deny = ["rename_thread"]

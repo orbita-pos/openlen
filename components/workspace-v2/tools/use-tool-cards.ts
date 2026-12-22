@@ -86,20 +86,21 @@ async function load(projectId: string): Promise<void> {
   }
 }
 
-/** Keeps the project's cards fresh while the chat is open. */
-export function useToolCards(projectId: string, busy: boolean): void {
-  const working = useSyncExternalStore(toolCardsLive.subscribe, () => toolCardsLive.working(projectId), () => false);
+/** Keeps the project's cards fresh while the chat is open; without a project on the server, it asks nothing. */
+export function useToolCards(projectId: string | null, busy: boolean): void {
+  const working = useSyncExternalStore(toolCardsLive.subscribe, () => projectId !== null && toolCardsLive.working(projectId), () => false);
   useEffect(() => {
-    void load(projectId);
+    if (projectId) void load(projectId);
   }, [projectId]);
   useEffect(() => {
+    if (!projectId) return;
     const every = setInterval(() => void load(projectId), working ? LOOK_WHILE_WORKING_MS : LOOK_EVERY_MS);
     return () => clearInterval(every);
   }, [projectId, working]);
   // A turn that ends may be the one that proposed a card, or changed one.
   const wasBusy = useRef(busy);
   useEffect(() => {
-    if (wasBusy.current && !busy) void load(projectId);
+    if (projectId && wasBusy.current && !busy) void load(projectId);
     wasBusy.current = busy;
   }, [busy, projectId]);
 }

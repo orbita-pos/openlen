@@ -1,0 +1,223 @@
+//! The conversations kept on this computer: one file each, in the app's private folder. What the person wrote, what the
+//! agent answered and the names of its steps; never what those steps read, nor a permission.
+
+use crate::{acp::Code, openlen::Project};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const VERSION: u32 = 1;
+const TITLE: usize = 60;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Step {
+    pub id: String,
+    pub label: String,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Ending {
+    pub reason: String,
+    pub code: Option<String>,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Turn {
+    pub id: String,
+    pub text: String,
+    pub answer: String,
+    pub tools: Vec<Step>,
+    pub started: u64,
+    pub ended: Option<u64>,
+    /// Absent: still going, or the app died with it.
+    pub end: Option<Ending>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Thread {
+    version: u32,
+    id: String,
+    account: String,
+    title: String,
+    /// The agent's own name for the conversation, to go on with it.
+    session: Option<String>,
+    active: u64,
+    /// The OpenLen project it is about.
+    #[serde(default)]
+    project: Option<Project>,
+    turns: Vec<Turn>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Entry {
+    pub id: String,
+    pub title: String,
+    pub active: u64,
+}
+
+/// Milliseconds since 1970, as the page counts them.
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// The page names the conversations, and each name is a file here.
+pub fn is_name(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+fn short(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= TITLE {
+        return line;
+    }
+    let cut: String = line.chars().take(TITLE - 1).collect();
+    format!("{}…", cut.trim_end())
+}
+
+pub struct History {
+    dir: PathBuf,
+    /// One change at a time: each one reads the file and writes it whole.
+    turn: Mutex<()>,
+}
+
+impl History {
+    pub fn new(dir: PathBuf) -> History {
+        History {
+            dir,
+            turn: Mutex::new(()),
+        }
+    }
+
+    fn file(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.json"))
+    }
+
+    fn load(&self, path: &Path) -> Option<Thread> {
+        let thread: Thread = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+        (thread.version == VERSION).then_some(thread)
+    }
+
+    fn store(&self, thread: &Thread) -> io::Result<()> {
+        fs::create_dir_all(&self.dir)?;
+        let path = self.file(&thread.id);
+        let draft = path.with_extension("tmp");
+        let file = fs::File::create(&draft)?;
+        serde_json::to_writer(io::BufWriter::new(&file), thread)?;
+        file.sync_all()?;
+        // Swapped in whole: a power cut leaves the one before.
+        fs::rename(draft, path)
+    }
+
+    fn own(&self, account: &str, id: &str) -> Option<Thread> {
+        if !is_name(id) {
+            return None;
+        }
+        self.load(&self.file(id)).filter(|t| t.account == account)
+    }
+
+    /// The agent's session to go on with. An error when the conversation isn't this account's, or can't be read.
+    pub fn session(&self, account: &str, id: &str) -> Result<Option<String>, Code> {
+        let _turn = self.turn.lock().unwrap();
+        let path = self.file(id);
+        if !path.exists() {
+            return Ok(None);
+        }
+        let thread = self.load(&path).ok_or("unreadable")?;
+        if thread.account != account {
+            return Err("otherAccount");
+        }
+        Ok(thread.session)
+    }
+
+    /// Writes a turn down, in its place if it was already there.
+    pub fn save(
+        &self,
+        account: &str,
+        id: &str,
+        session: Option<&str>,
+        project: Option<&Project>,
+        turn: &Turn,
+    ) -> io::Result<()> {
+        let _turn = self.turn.lock().unwrap();
+        let path = self.file(id);
+        let mut thread = match self.load(&path) {
+            Some(t) if t.account == account => t,
+            // Never over what belongs to somebody else or can't be understood.
+            _ if path.exists() => return Err(io::ErrorKind::PermissionDenied.into()),
+            _ => Thread {
+                version: VERSION,
+                id: id.to_owned(),
+                account: account.to_owned(),
+                title: short(&turn.text),
+                session: None,
+                active: 0,
+                project: None,
+                turns: Vec::new(),
+            },
+        };
+        thread.session = session.map(str::to_owned);
+        if project.is_some() {
+            thread.project = project.cloned();
+        }
+        thread.active = now();
+        match thread.turns.iter_mut().find(|t| t.id == turn.id) {
+            Some(old) => old.clone_from(turn),
+            None => thread.turns.push(turn.clone()),
+        }
+        self.store(&thread)
+    }
+
+    /// This account's conversations, the latest first.
+    pub fn list(&self, account: &str) -> Vec<Entry> {
+        let _turn = self.turn.lock().unwrap();
+        let files = fs::read_dir(&self.dir).into_iter().flatten().flatten();
+        let mut list: Vec<Entry> = files
+            .map(|f| f.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .filter_map(|p| self.load(&p))
+            .filter(|t| t.account == account)
+            .map(|t| Entry {
+                id: t.id,
+                title: t.title,
+                active: t.active,
+            })
+            .collect();
+        list.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.id.cmp(&b.id)));
+        list
+    }
+
+    pub fn read(&self, account: &str, id: &str) -> Option<Vec<Turn>> {
+        let _turn = self.turn.lock().unwrap();
+        self.own(account, id).map(|t| t.turns)
+    }
+
+    pub fn project(&self, account: &str, id: &str) -> Option<Project> {
+        let _turn = self.turn.lock().unwrap();
+        self.own(account, id)?.project
+    }
+
+    /// An empty title gives it back the first words of the conversation.
+    pub fn rename(&self, account: &str, id: &str, title: &str) -> Result<(), Code> {
+        let _turn = self.turn.lock().unwrap();
+        let mut thread = self.own(account, id).ok_or("stale")?;
+        thread.title = match short(title) {
+            t if t.is_empty() => thread.turns.first().map_or(t, |f| short(&f.text)),
+            t => t,
+        };
+        self.store(&thread).map_err(|_| "notSaved")
+    }
+
+    pub fn delete(&self, account: &str, id: &str) -> Result<(), Code> {
+        let _turn = self.turn.lock().unwrap();
+        self.own(account, id).ok_or("stale")?;
+        fs::remove_file(self.file(id)).map_err(|_| "notSaved")
+    }
+}

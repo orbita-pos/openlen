@@ -1,0 +1,81 @@
+// An ACP agent for the tests: what it does is in the prompt. No account, no network.
+import { createInterface } from "node:readline";
+import { spawn } from "node:child_process";
+
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
+const session = process.env.FAKE_SESSION ?? "s1";
+const update = (u, sessionId = session) => send({ method: "session/update", params: { sessionId, update: u } });
+const say = (text, meta) => update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, ...meta });
+const seen = [];
+let prompt = null;
+let gone = false;
+let mode = "auto";
+const end = (stopReason = "end_turn") => { const id = prompt; prompt = null; send({ id, result: { stopReason } }); };
+const options = [
+  { optionId: "once", name: "Yes", kind: "allow_once" },
+  { optionId: "no", name: "No", kind: "reject_once" },
+];
+const ask = (id) =>
+  send({ id, method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId: "t9", title: "rm -rf build", rawInput: { command: "rm -rf build" } } } });
+
+const turns = {
+  hello() {
+    update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "echo" } });
+    update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } });
+    say("Hel"); say("lo");
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "Read", status: "pending" });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", title: "Read a.txt" });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" });
+    say("not ours", { _meta: { claudeCode: { parentToolUseId: "t1" } } });
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "child" } }, "another-session");
+    say("bye");
+    end();
+  },
+  ask() { say("may I?"); ask("p1"); },
+  withdraw() { ask("p1"); setTimeout(() => { send({ method: "$/cancel_request", params: { requestId: "p1" } }); end(); }, 100); },
+  hang() { say("half"); },
+  deaf() { say("half"); },
+  die() { ask("p1"); setTimeout(() => process.exit(1), 100); },
+  fail() { send({ id: prompt, error: { code: -32603, message: "Usage limit reached" } }); },
+  // Claude dies and its adapter doesn't: the session is gone from it, and it says so to every message after.
+  lost() { say("half"); gone = true; send({ id: prompt, error: { code: -32603, message: "Internal error: The Claude Agent process exited unexpectedly. Please start a new session." } }); },
+  signedout() { send({ id: prompt, error: { code: -32000, message: "Authentication required" } }); },
+  refuse() { end("refusal"); },
+  limit() { end("max_turn_requests"); },
+  child() { const c = spawn(process.execPath, ["-e", "setInterval(()=>{},1e3)"], { stdio: "ignore" }); say(`${process.pid} ${c.pid}`); },
+  pid() { say(`${process.pid}`); end(); },
+  seen() { say(JSON.stringify({ seen, mode })); end(); },
+};
+// OpenLen's tools, as Claude Code's adapter reports them.
+const openlen = (tool, id, more) => update({ sessionUpdate: "tool_call_update", _meta: { claudeCode: { toolName: `mcp__openlen__${tool}` } }, toolCallId: id, title: `openlen: ${tool}`, ...more });
+const edit = { project_id: "p1", path: "/index.html", old_string: "a", new_string: "b" };
+turns.open = () => { openlen("get_project", "g", { status: "completed", rawInput: { project_id: "p1" }, content: [{ type: "content", content: { type: "text", text: JSON.stringify({ id: "p1", title: "Bakery", editor_url: "https://openlen.com/new?project=p1" }) } }] }); end(); };
+turns.write = () => { openlen("edit_file", "w", { rawInput: edit }); send({ id: "p1", method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId: "w", title: "openlen: edit_file", rawInput: edit, _meta: { claudeCode: { toolName: "mcp__openlen__edit_file" } } } } }); };
+turns.servers = () => { say(JSON.stringify({ servers, client })); end(); };
+turns.signin = () => { send({ id: 77, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server openlen", url: "https://openlen.com/api/oauth/authorize?x=1", elicitationId: "mcp-oauth-1" } }); send({ id: 78, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server other", url: "https://evil.example/", elicitationId: "mcp-oauth-2" } }); };
+turns["about openlen"] = () => end();
+let servers, client, turn = "";
+
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const m = JSON.parse(line);
+  if (m.method) seen.push(m.method);
+  if (m.params?.mcpServers) servers = m.params.mcpServers;
+  if (m.method === "initialize") client = m.params.clientCapabilities;
+  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } });
+  if (m.method === "session/new") {
+    if (process.env.FAKE_SIGNED_OUT) return send({ id: m.id, error: { code: -32000, message: "Authentication required" } });
+    return setTimeout(() => send({ id: m.id, result: { sessionId: session } }), Number(process.env.FAKE_SLOW ?? 0));
+  }
+  if (m.method === "session/resume" && process.env.FAKE_NO_RESUME) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } });
+  if (m.method === "session/resume") return send({ id: m.id, result: {} });
+  if (m.method === "session/set_mode") { mode = m.params.modeId; return send({ id: m.id, result: {} }); }
+  if (m.method === "session/prompt") { if (gone) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } }); prompt = m.id; turn = m.params.prompt[0].text; return turns[turn](); }
+  if (m.method === "session/cancel") {
+    if (turn === "deaf" || prompt === null) return;
+    end("cancelled");
+    return say("LATE");
+  }
+  if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
+  if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
+  if (m.id === "p1" && prompt !== null) { say(` ${m.result.outcome.optionId ?? m.result.outcome.outcome}`); if (turn === "ask") end(); }
+});

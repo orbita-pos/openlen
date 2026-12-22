@@ -556,6 +556,8 @@ export interface StoredChatTurn {
      *  anteriores sólo traen los tres viejos y siguen siendo válidas. */
     status: "running" | "done" | "warning" | "error";
     summary: string;
+    /** A local agent's own name for the step (Len Desktop); the server never writes it. */
+    label?: string;
     /** Cuántas ediciones aplicó esta llamada. */
     edits?: number;
     /** Lo que vio el crítico con visión. Se PERSISTE, y ésa es la mitad que

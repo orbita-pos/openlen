@@ -1,0 +1,268 @@
+# Len Desktop · referencia del 21 de diciembre de 2026
+
+## Condiciones de Anthropic para repartir la aplicación
+
+Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen legal. Fuentes: [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance), [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) y [Linked billing](https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing).
+
+| Punto | Qué dicen | Len Desktop hoy |
+| --- | --- | --- |
+| Suscripción de la persona | Un tercero no puede ofrecer el inicio de sesión de Claude.ai ni enviar peticiones con planes Free, Pro, Max o Ultra de sus usuarios. Con el Agent SDK, clave de API salvo aprobación previa | **Choca.** Usa el SDK, ofrece «Iniciar sesión» y exige una suscripción |
+| Excepción | No impiden que alguien inicie sesión con su plan en el Claude Code original, sin modificar | Dudoso. Se usa el Claude Code de la persona, pero a través del SDK |
+| Formas de acceso | Un producto que ejecuta Claude Code no puede quitar ni restringir ninguna, tampoco la clave de API | **Choca.** La aplicación se niega si hay una clave o un proveedor |
+| Repartir el SDK | Sus condiciones comerciales cubren usarlo en productos para clientes. No hay un permiso expreso para incluir su código en un instalador | Va dentro de `agent.mjs`. Hay que preguntarlo |
+| Credenciales | No se pueden recoger, guardar ni intermediar | Cumple. El acceso lo hace Claude Code y nada pasa por la aplicación |
+| Nombre | «Claude» o «Claude Agent», no «Claude Code» como nombre del agente. Sí se puede decir que se ejecuta Claude Code | El agente se llama «Claude». Revisar los textos antes de repartir |
+
+**Conclusión.** No repartirla con la suscripción sin una aprobación escrita de Anthropic. El camino que sí describen es la clave de API de cada persona, que paga aparte. «Linked billing» no sirve aquí: no admite suscripciones y pide un servidor propio que haga las peticiones.
+
+## Séptima iteración · F6, editar un proyecto de OpenLen
+
+Claude edita un borrador con las herramientas de OpenLen y la ventana enseña al lado cómo queda. La conexión la pone la aplicación: cada sesión de ACP lleva el MCP de OpenLen, así que funciona en cualquier carpeta y no toca la configuración de nadie. La clave la guarda Claude Code, nunca la aplicación.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas de Rust, `fmt` y `clippy -D warnings` | 46 correctas: 10 de `tests/openlen.rs` y 28 de turnos, sin avisos |
+| Pruebas de Desktop | 30 correctas, 6 de `project-preview.test.tsx` |
+| Claude real contra un OpenLen de prueba | Listó, leyó, cambió el título y miró el resultado en un solo turno |
+| El mismo turno, con la página cambiada «desde la web» entre leer y escribir | El primer cambio dio conflicto y no escribió. Claude volvió a leer, pidió permiso otra vez y conservó el cambio ajeno |
+| Cerrar, abrir y pedir la publicación | El chat volvió con su proyecto, sin imagen. «Yes» a Claude dejó el panel en «En la web todavía no ha cambiado nada» y el enlace para aprobar |
+| Claude real contra `mcp.openlen.com`, sin sesión | Sale «Conecta OpenLen». «Ahora no» lo quita, y vuelve al nombrar OpenLen |
+| Conexión real, autorizada por la persona | Funciona. Con ella, Claude cambió el título de un borrador de prueba, la ventana enseñó la captura real, y al reabrir el chat lo restauró. Cada cambio se leyó también por otra conexión. El proyecto siguió sin publicar |
+| Web: chat, herramientas, asistente y espacio | 1053 correctas en 120 archivos |
+| Web: TypeScript y ESLint | Sin errores. Los 3 avisos ya existían |
+| Web: 6 capturas contra la referencia de F0 | 0 píxeles distintos y mismo texto. En la primera pasada Chromium se cerró en 4 de ellas y hubo que repetirlas |
+| Web: detener, red caída, error, 413 y «Len apagado» | Mismo texto final en los 5 |
+
+**Decisiones.**
+
+- **El estado sale de lo que contestan las herramientas**, nunca de lo que Claude dice. `openlen.rs` lo sigue por chat y solo cuenta las herramientas `mcp__openlen__`.
+- Un cambio que se permitió y se cortó sin respuesta queda como «puede estar guardado o no». Uno que nadie permitió, no.
+- Permitir a Claude que publique no es publicar: falta la aprobación en OpenLen, y el panel lo dice.
+- La tarjeta de permiso nombra el proyecto y el archivo, enseña el antes y el después, y avisa si no es el proyecto de ese chat.
+- La imagen llega dentro de la respuesta. No se usa su dirección, que caduca a los 10 minutos, ni se guarda. Un cambio nuevo la quita.
+- Con el chat se guardan solo el identificador, el título y el enlace del proyecto.
+- «Ver cómo queda» escribe la petición en la caja y la persona la manda: gasta su cuota.
+- En la web solo cambian un aviso opcional al abrir un chat local y a qué chat local llega un borrador.
+
+**Límites.**
+
+- La prueba real fue sobre un borrador sin publicar. No se ha comprobado con un proyecto publicado que su sitio siga igual, ni un conflicto en el OpenLen real, ni una publicación real.
+- Al guardar, OpenLen añade al `<head>` etiquetas para compartir sacadas del título. Si después se cambia el título, esas etiquetas se quedan con el anterior.
+- El límite real de acceso es el que se concede al autorizar en OpenLen. La aplicación avisa, no lo sustituye.
+- «Yes, and don't ask again» es de Claude Code y vale para esa herramienta en todos los proyectos. Desde entonces no sale la tarjeta, ni su aviso de otro proyecto.
+- Los textos de los botones de permiso vienen de Claude Code, en inglés.
+- El build de producción de la web no se repitió en esta fase.
+- `LEN_MCP_URL` cambia la dirección solo en compilaciones de desarrollo.
+
+## Sexta iteración · F7 y F8, historial, recuperación, inicio de sesión e instalador
+
+Se hizo antes que F6 (editar un proyecto de OpenLen), porque sin esto la aplicación no se podía usar fuera del repositorio.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas de Rust, `fmt` y `clippy -D warnings` | 30 correctas, 22 de ellas de turnos, sin avisos |
+| Pruebas de Desktop | 24 correctas |
+| Matar Claude a media respuesta (real, versión final) | Lo escrito se queda, se explica, y el siguiente mensaje recordó la palabra del primero en 2 s |
+| Matar la aplicación a media respuesta (real) | Ningún proceso suelto. Al abrirla de nuevo, el mismo chat con sus 4 turnos, el último marcado como interrumpido, y Claude seguía recordando |
+| Recargar la ventana (real) | Los mismos 5 turnos, sin repetidos |
+| Sin Node en el PATH | La versión final arranca Claude con el Node que lleva dentro |
+| Iniciar sesión, con una carpeta de Claude vacía | Abre `claude auth login` oculto, espera, se cancela y se cierra con la ventana. **No se completó un inicio de sesión real** |
+| Enlaces | `https` se abre en el navegador del sistema. `file:///…calc.exe` no abre nada |
+| Instalador NSIS | 27,6 MB, para el usuario actual, sin firmar. **Se generó pero no se ejecutó**: la prueba usó el programa y los recursos ya compilados |
+| Web: chat, herramientas, asistente y espacio | 1053 correctas en 120 archivos, las mismas que en F5 |
+| Web: 6 capturas contra la referencia de F0 | Mismo texto en las 6. Cinco idénticas y una con 1 píxel que cambia un nivel de color (119 a 120). La primera pasada dio además 12 píxeles en otra, que al repetirla dio 0 |
+| Web: detener, red caída, error, 413 y «Len apagado» | Mismo texto final en los 5 |
+| Web: TypeScript, ESLint y build de producción | Sin errores. 433 páginas, `/new` 192 kB y 732 kB de primera carga (731 en F5) |
+
+**Fallos que salieron al probar.**
+
+- Si moría Claude pero no su adaptador, el chat quedaba roto para siempre («Resource not found»). El agente de mentira no lo enseñaba. Ahora, tras cualquier turno que acaba en error, el siguiente mensaje abre otro proceso y reanuda la misma sesión.
+- Lo último que Claude escribía antes de una pausa no llegaba al disco. Ahora se guarda cada segundo mientras haya algo nuevo.
+
+**Decisiones, y qué cambia del plan.**
+
+- **Un JSON por chat en vez de SQLite.** Son pocos datos que se leen enteros, y cada escritura sustituye el fichero de una vez. Ahorra una dependencia en C y las migraciones.
+- **El historial lo escribe Rust** con los mismos eventos que ve la ventana, así que no se pierde si la página cae.
+- Se guarda lo que escribió la persona, la respuesta y el nombre de cada paso. No se guardan permisos ni lo que leyeron las herramientas. Va sin cifrar.
+- Los chats llevan un resumen de la cuenta, no el correo, y otra cuenta no los ve.
+- La lista «Chats» es la de la web (`chat-sessions-list.tsx`), alimentada por `use-local-chats.ts`. Un chat que está trabajando sigue aunque se abra otro.
+- Al abrir la aplicación vuelve el último chat. Al recargar, el que estaba abierto.
+- El inicio de sesión corre en un job object que no arrastra a sus hijos: cancelar no cierra el navegador de la persona.
+- Instalada, Claude trabaja en `Documentos\Len Desktop`. En desarrollo, en el repositorio, con sus chats aparte (`threads-dev`).
+- El instalador lleva Node y el adaptador en un fichero (`scripts/bundle-agent.mjs`). Claude Code es el de la persona, y se busca en `~/.local/bin`, WinGet, npm global y el PATH.
+- La prueba de Playwright con transporte simulado que pedía F8 no se hizo: las de Vitest cubren el mismo panel, y la ventana real se maneja por CDP.
+
+**Límites.**
+
+- **No repartir todavía.** Ver «Condiciones de Anthropic». Falta también firmar el instalador: sin firma, Windows avisa al abrirlo.
+- Sin probar en un Windows limpio, ni instalar ni desinstalar.
+- El flujo de GitHub (`.github/workflows/len-desktop.yml`) no se ha ejecutado.
+- Si el navegador no devuelve solo el inicio de sesión y pide pegar un código, la ventana no tiene dónde. Hay que cancelar y repetir.
+- La carpeta de trabajo no se puede elegir.
+
+## Quinta iteración · F5, conversación real con Claude Code
+
+La ventana habla con Claude Code por ACP, sin terminal a la vista y con la suscripción de la persona. El agente simulado queda solo para las pruebas.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas de Rust contra un agente ACP de mentira (`tests/fake-agent.mjs`), `fmt` y `clippy -D warnings` | 18 correctas, 15 de ellas de turnos, sin avisos |
+| Pruebas de Desktop | 17 correctas: puente, permiso en pantalla y textos de cada final |
+| Turno 1 real | Respuesta con ñ y emoji en 4 s |
+| Turno 2 real | Recordó la palabra del primero y escribió una tabla |
+| Turno 3 real | Pidió permiso para escribir un archivo. Mientras esperaba no existía. Con «No» no se creó, y siguió con texto |
+| Detener ese turno | 94 ms |
+| Red durante los tres turnos | Ninguna petición fuera de la ventana y su IPC. Nada a `/api/agent`, así que ningún crédito de Len |
+| Recargar mientras Claude arranca | Sus procesos terminan en unos 2 s y la ventana sigue |
+| Cerrar la ventana | Los cuatro procesos (node y claude) terminaron |
+| Con una variable `ANTHROPIC_*` en el entorno | Se niega antes de enviar nada y lo explica |
+| Web: chat, herramientas, asistente y espacio | 1053 correctas en 120 archivos |
+| Web: 6 capturas contra la referencia de F0 y las 5 escenas contra F4 | 0 píxeles distintos y mismo texto |
+| Web: TypeScript y ESLint | Sin errores. Los 4 avisos ya existían |
+| Web: build de producción en la copia de D: | Salida 0, 433 páginas, `/new` 192 kB y 731 kB, como en F4 |
+
+**Cuota.** Los tres turnos fueron cuatro respuestas de claude-opus-5-6, el modelo que la persona tiene elegido. La primera escribió 79 716 tokens en caché (instrucciones, reglas del repositorio y herramientas) y las siguientes los leyeron de ahí. No se midió cuánto resta eso de la suscripción. El adaptador tiene una consulta `quota/status` que la app aún no usa.
+
+**Cómo queda partido.** `acp.rs` lleva el proceso y su JSON-RPC. `runs.rs` lleva los turnos: un proceso por conversación, un solo final por turno y permisos atados a ventana, conversación, turno y solicitud. `claude.rs` decide programa, carpeta y cuenta. `commands.rs` son las tres órdenes que la página puede dar. `claude-runtime.ts` es el puente, y `runtime/permission-card.tsx` la tarjeta compartida.
+
+**Decisiones.**
+
+- El agente y todo lo que arranca van en un job object de Windows: el sistema los cierra aunque la aplicación muera.
+- Al detener, Claude tiene 8 s para cerrar el turno. Si no contesta se cierra su proceso, y el siguiente mensaje reanuda la misma conversación.
+- La sesión empieza en modo normal aunque los ajustes digan `auto`: pregunta por todo lo que las reglas de la persona no permitan ya. Esas reglas y sus hooks se aplican, así que algunos comandos corren sin preguntar.
+- Las opciones del permiso salen tal cual las manda Claude, en inglés y en su orden.
+- Los pasos llevan el nombre que les da Claude, nunca el de una herramienta de Len que se llame igual.
+- Recargar la ventana cierra los procesos de sus conversaciones.
+
+**Límites de entonces.** El inicio de sesión, la reanudación con Claude real, los enlaces, el historial y el instalador. Resueltos en la sexta iteración.
+
+## Cuarta iteración · F4, el mismo panel en una ventana Tauri
+
+El agente es simulado. Esto prueba la ventana y el panel, no una conversación real.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas de Desktop (`npm test` en `desktop`) | 9 correctas. Montar el panel y hacer un turno entero no llama a ninguna ruta web |
+| Pruebas de Rust, `cargo fmt` y `clippy -D warnings` | 3 correctas, sin avisos |
+| Frontend | Trozo principal de 231 kB comprimidos, sin next-auth ni el router de Next. El mapa y el visor de PDF van aparte |
+| Ventana real, con Vite y con el binario debug de ficheros incrustados | Acentos, Mayús+Intro, Intro, tabla, lista, código, seguimiento del scroll, detener, tema claro y oscuro |
+| Aislamiento en ese binario | La CSP bloquea fetch a otro origen. Navegar fuera, abrir ventanas y pedir `window.close` por IPC se rechazan |
+| Cerrar a mitad de un turno | El proceso termina |
+| Web: chat, herramientas, asistente y espacio | 911 correctas. Tras el último cambio del compositor se repitieron las 222 de los 35 archivos que lo usan |
+| Web: MCP y contratos del hook | 760 correctas |
+| Web: 6 capturas contra la referencia de F0 | 0 píxeles distintos y mismo texto |
+| Web: detener, red caída, error, 413 y «Len apagado» | Mismo texto final en los 5 |
+| Web: TypeScript, ESLint y build de producción | Sin errores. 433 páginas, `/new` 192 kB y 731 kB de primera carga |
+
+En «red caída» y «Len apagado» el contador apuntó además `GET /api/agent/esfuerzo`, la lectura que el panel hace al montar. Medido desde antes de cargar la página, ocurre una sola vez: con la máquina lenta cayó justo después de instalarse el contador. Varias capturas necesitaron repetirse porque Chromium se cerraba. La memoria de la página se midió y es estable, y pasaron al liberar memoria del sistema.
+
+**Cómo queda partido.** `chat-panel-view.tsx` es la vista compartida, `new-chat-panel.tsx` es el contenedor web (sesión, avisos y selector de imágenes) y `chat-host.tsx` dice en qué entorno se está. Desktop monta la vista con un entorno local, y su conversación vive solo en memoria.
+
+**Lo que Desktop oculta** porque depende del servidor: fotos, archivos, menciones, skills, `/btw`, modos y esfuerzo, plan, objetivos, tareas programadas, valoraciones, deshacer, lista de chats y corregir a mitad de turno.
+
+**Corregido al mirar la ventana.**
+
+- El CSS pide «Inter» y el paquete la llama «Inter Variable», así que salía la fuente del sistema.
+- Vite incrustaba las fuentes pequeñas como `data:` y la CSP las bloqueaba.
+- La caja ofrecía corregir el rumbo mientras el agente trabaja, algo que en local no se puede.
+
+**Pendiente para F5.** Tarjeta de permisos. Cierre garantizado desde Rust si el agente no responde al cancelar. Registrar la causa de los errores locales. Nombres de herramientas, porque `Read` saldría como «Leyendo la página». Los enlaces de una respuesta no abren nada. El historial y la lista de chats son de F7, y el instalador de F8 (`bundle.active` está en `false`).
+
+No se añadió `@inariwatch/capture`: Desktop no ejecuta Node, solo lo usa para compilar.
+
+Para abrirla, desde la raíz y con sus dependencias instaladas. La primera compilación de Rust tardó unos 8 minutos.
+
+```powershell
+npm.cmd --prefix desktop install
+$env:CARGO_TARGET_DIR = "D:\len-desktop-target"
+npm.cmd --prefix desktop run tauri dev
+```
+
+## Tercera iteración · cierre de F0 y comparación de F2 y F3
+
+Dos copias aisladas en D:, la original (`len-test-ca879665b-3488`) y otra igual salvo los archivos del chat (`len-after-3489`). Mismo next.config.ts, limitado a una CPU. Servidor simulado de `/dev/chat`, sin créditos ni modelo.
+
+| Comprobación | Original | Con F2 y F3 |
+| --- | --- | --- |
+| Build de producción | Salida 0, 433 páginas, `/new` 191 kB y 729 kB de primera carga | Salida 0, 433 páginas, `/new` 192 kB y 730 kB |
+| Panel antiguo, nuevo y ai-design a 1440×900 y 390×844 | 6 capturas | 0 píxeles distintos y mismo texto en las 6 |
+| Detener, red caída, error, 413 y «Len apagado → ai-design» | Texto final y rutas llamadas | Idénticos en los 5 |
+| Vitest de chat y MCP | 1327 correctas, 4 omitidas, antes de añadir pruebas | 1341 correctas, 0 omitidas, 159 archivos |
+| Contratos del hook, con solapamiento | | 87 correctas |
+| TypeScript y ESLint | | Salida 0. Los dos avisos de use-agent-chat.ts ya existían |
+
+La captura sustituye la antigüedad y la duración de cada turno («hace N»), que cambian en cada corrida, y espera a que carguen las fotos. Control negativo del comparador: nuevo frente a clásico da 30 931 píxeles distintos.
+
+El build con los cambios muestra un aviso de `jose` en el Edge Runtime que la referencia no da. Llega del middleware de autenticación, ajeno a estos cambios, y se atribuye al enlace de `node_modules` fuera de la raíz de esa copia (no se ha repetido con dependencias propias). El de `replay-scenes` al copiar trazas sale en ambos.
+
+**Corregido en la revisión, cada caso con una prueba que falló antes.**
+
+- Regresión web de F3: si la primera petición de parar se perdía por la red, volver a pulsar ■ no la repetía hasta pasados 20 s. Ahora, con el turno identificado, cada pulsación vuelve a pedirlo, como antes. Antes del identificador sigue saliendo una sola. Las tres pruebas web de paridad pasan también contra el hook original.
+- Detener decidía por el runtime del último render y no por la ejecución viva. Un turno local quedaba sin parar si el panel perdía el runtime a mitad.
+
+**Pendiente para F4 y F5, visto en la revisión.** En local, las fotos, los archivos y las menciones salen del compositor, pero `start(key, text)` no los recibe: ocultarlos o ampliar el contrato en F4. Si un agente local no cierra tras cancelar, el turno sigue ocupado, porque la espera máxima de 20 s solo existe en la web: F5 debe garantizar el cierre desde Rust. El `catch` local muestra un error genérico y no registra la causa.
+
+**Memoria.** Con 16 GB, un Next dev en frío llega a unos 5 GB y deja a Chromium sin memoria virtual (se cierra sin mensaje o da `spawn UNKNOWN`). Compilar una vez, reiniciar con `--max-old-space-size=2200` y capturar después. Las capturas, los textos y los scripts (`len-reference.cjs`, `len-scenes.cjs`, `len-compare.py`) están en `.cache`, fuera de Git.
+
+## Segunda iteración · chat compartido
+
+Ejecución individual en el árbol de trabajo. Los cambios se dejaron sin commit. La fase 1 usa Rust de forma independiente y en esta iteración se usó un doble de agente para evitar consumo real.
+
+| Prueba | Resultado |
+| --- | --- |
+| Caracterización previa del hook | Dos pruebas verdes en el código original. Dos conversaciones, recarga, UTF-8 fragmentado, detener antes del ID y error seguido de cierre |
+| Lector SSE | Rojo por módulo ausente. Verde al extraer el lector y preservar eventos desconocidos, campos extra y errores de conexión |
+| Ejecución local | El envío con el doble falló inicialmente por la ruta web. Los casos de doble parada y carga de historial también detectaron fallos, corregidos en el controlador |
+| Regresión de adjuntos | La prueba existente detectó una espera antes de la instantánea. La selección y los adjuntos se capturan en el mismo tramo síncrono |
+| Vitest de chat y MCP | 1335 correctas, 4 omitidas. PostgreSQL de prueba local, máximo dos workers |
+| Pruebas específicas del hook y de contratos entre módulos | 85 correctas, con solapamiento respecto a la suite anterior |
+| TypeScript | npm run typecheck con tsBuildInfoFile aislado en .cache, salida 0 |
+
+**Decisiones.** La interfaz local de texto devuelve un flujo tipado. El transporte web conserva la respuesta HTTP y la forma de cada evento SSE para que el hook pueda mantener sus errores, reenganche, créditos, confirmaciones y ruta clásica. El hook conserva el único estado visual de turnos. El código nativo no se importa en Next. Los turnos locales no se reenvían a Len al fallar.
+
+**Límite de F3.** La ausencia de tráfico web se ha verificado en el hook con texto local y cancelación. El panel completo aún tiene servicios Next, historial, habilidades y sondeos propios. Mantener el runtime local sin activar en producción hasta aislarlos en F4. La presentación de permisos, las herramientas ACP reales y el cierre del proceso corresponden a F5.
+
+Para repetir desde la raíz en un entorno con la base local de pruebas disponible:
+
+```powershell
+npm.cmd run typecheck -- --tsBuildInfoFile .cache/len-typecheck.tsbuildinfo
+npm.cmd test -- components/workspace-v2/chat lib/mcp --minWorkers=1 --maxWorkers=2
+npm.cmd test -- credits-client.test motivo-llega-a-la-tarjeta undo-turn.test adjuntos-por-turno carpeta-cambiada desktop-parity runtime/turn runtime/web-stream --minWorkers=1 --maxWorkers=1
+```
+
+Windows, base ca879665b. Los cambios anteriores en infra/MCP_OAUTH_RUNBOOK.md, lib/len-bench/conductor.ts, lib/len-bench/sesion.ts, package.json y scripts/len-bench.ts quedaron fuera del trabajo. El [plan local](../docs/superpowers/plans/2026-12-21-len-desktop.md) está en una carpeta ignorada por Git.
+
+## F0 · lectura y pruebas existentes
+
+- `npm run typecheck -- --incremental false` terminó con código 0.
+- `npm test -- components/workspace-v2/chat lib/mcp` ejecutó también mcp-connectors. 1287 pruebas pasaron, 44 quedaron omitidas y 9 suites de PostgreSQL fallaron al conectar a localhost en el sandbox. Al repetir solo las 9 con acceso a PostgreSQL local, sus 40 pruebas pasaron. Resultado combinado de dos ejecuciones: 1327 correctas, 4 omitidas. Registros locales en .cache/len-f0-{tests,types,pg}.log.
+- Entonces quedaban pendientes el build aislado, la referencia visual y las pruebas de paridad. Se cerraron en la segunda y la tercera iteración.
+
+## F1 · prueba personal
+
+Cargo 1.95.0, Claude Code 2.1.352 y claude-agent-acp 0.119.0. El MCP openlen ya figuraba conectado en la carpeta de este repositorio. La cuenta inicialmente desconectada pasó a claude.ai, firstParty y Pro tras el inicio de sesión del usuario.
+
+Rust inició el adaptador vía Node y stdio. ACP 1 anunció loadSession. Una única solicitud real devolvió un fragmento de texto, una llamada list_projects completada y end_turn. No se guardaron respuestas ni nombres de proyectos. El programa comprueba la identidad de la herramienta y el estado, sin validar el número de proyectos. La consulta puede enviar metadatos del listado a Claude. No se solicitó escritura. La prueba no mide facturación, reanudación efectiva ni latencia de streaming prolongado.
+
+### Repetición desde la raíz en PowerShell
+
+El primer comando solo hace falta si falta el adaptador. Se omite el binario opcional para usar la instalación personal del CLI. El ejemplo usa la carpeta raíz como cwd para heredar la configuración local del MCP.
+
+```powershell
+npm.cmd install --prefix .cache/len-probe --ignore-scripts --omit=optional --no-audit --no-fund @agentclientprotocol/claude-agent-acp@0.119.0
+Set-Location desktop/src-tauri
+$env:CARGO_TARGET_DIR = "$PWD/target"
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo run --locked --example claude_probe -- initialize
+cargo run --locked --example claude_probe -- account
+```
+
+Solo para una nueva consulta que consume cuota del proveedor, desde desktop/src-tauri:
+
+```powershell
+cargo run --locked --example claude_probe -- read
+```
+
+El ejemplo rechaza solicitudes de permiso distintas de list_projects. Este control solo se aplica cuando Claude solicita permiso. No sustituye al aislamiento de herramientas o a las restricciones del servidor. Se ejecuta con los permisos ya concedidos al CLI en el proyecto. La integración final deberá comprobar capacidades y permisos en cada contexto. No redistribuir la caché ni asumir que otro directorio hereda este MCP.

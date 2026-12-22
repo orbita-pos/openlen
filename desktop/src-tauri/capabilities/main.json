@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The main window can talk to its local agent and its own conversations, and nothing else of the system.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-start-run",
+    "allow-cancel-run",
+    "allow-decide-permission",
+    "allow-list-threads",
+    "allow-read-thread",
+    "allow-rename-thread",
+    "allow-delete-thread",
+    "allow-sign-in",
+    "allow-cancel-sign-in",
+    "allow-read-project",
+    "allow-watch-openlen",
+    "allow-connect-openlen",
+    "allow-skip-openlen"
+  ]
+}

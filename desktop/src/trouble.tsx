@@ -1,0 +1,54 @@
+import { useState } from "react";
+import type { DesktopText } from "./text";
+
+const INSTALL = "https://code.claude.com/docs/en/setup";
+
+/** Why the agent can't work yet, and what to do about it without leaving the window. */
+export function Trouble({
+  code,
+  own,
+  onSignIn,
+  onCancel,
+  onSolved,
+}: {
+  readonly code: string;
+  readonly own: DesktopText["own"];
+  readonly onSignIn: () => Promise<void>;
+  readonly onCancel: () => Promise<void>;
+  /** The account may be another now: ask for everything again. */
+  readonly onSolved: () => void;
+}) {
+  const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const words: Readonly<Record<string, string>> = own.ends;
+  const signIn = async () => {
+    setFailed(null);
+    setWaiting(true);
+    try {
+      await onSignIn();
+      onSolved();
+    } catch (why) {
+      setFailed(why === "cancelled" ? null : why === "signInFailed" || typeof why !== "string" ? own.signIn.failed : words[why] ?? own.signIn.failed);
+    } finally {
+      setWaiting(false);
+    }
+  };
+  const out = code === "signedOut";
+  return (
+    <div className="nc shrink-0 px-4 py-2" data-trouble={code}>
+      <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 text-[14px] fg" role="status">
+        <span className="min-w-0 flex-1">{waiting ? own.signIn.waiting : failed ?? (out ? own.signIn.title : words[code] ?? own.ends.unknown)}</span>
+        {waiting ? (
+          <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onCancel()}>{own.signIn.cancel}</button>
+        ) : out ? (
+          <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn()}>{own.signIn.start}</button>
+        ) : (
+          <>
+            {code === "notInstalled" && <a href={INSTALL} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm">{own.signIn.install}</a>}
+            <button type="button" className="nc-btn nc-btn-sm" onClick={onSolved}>{own.signIn.retry}</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

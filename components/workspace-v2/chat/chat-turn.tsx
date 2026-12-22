@@ -23,7 +23,8 @@ import { InstallConfirmCard } from "../tools/install-confirm-card";
 import { AssistantCreateCard } from "../assistant/create-card";
 import { McpApprovalCardView } from "./mcp-approval-card";
 import { SkillProposalsCard } from "./skill-proposals-card";
-import { ToolSuggestionCards } from "../tools/tool-suggestion-card";
+import { useChatHost } from "./chat-host";
+import { PermissionCard } from "./runtime/permission-card";
 import { AgentReplyCard, type EtiquetasDeRespuesta } from "../agent-reply-card";
 import { mismaPagina } from "../panels/undo-turn";
 import { cambiosEnVivo, type CambiosDeUnTurno } from "@/lib/workspace-v2/cambios-en-vivo";
@@ -456,11 +457,12 @@ export function LenTurn({
   goalRunsOn = false,
   onContinue,
   onVisualState,
+  onDecide,
   speaker,
 }: {
   /** Who answers when it isn't Len: the person's own assistant, its name and its figure (spec local
-   *  2026-11-06-asistente-propio). Absent = Len. */
-  speaker?: { readonly name: string; readonly face: ReactNode };
+   *  2026-11-06-asistente-propio). Absent = Len. `plain`: only the name changes, the answer is laid out as Len's. */
+  speaker?: { readonly name: string; readonly face: ReactNode; readonly plain?: boolean };
   turn: DesignTurn;
   /** El turno siguiente, si lo hay: su mensaje es la respuesta a una pregunta. */
   next: DesignTurn | undefined;
@@ -482,8 +484,8 @@ export function LenTurn({
   /** Lote 7-8: «Pedir cambios» en la revisión del plan (descartar y escribir). */
   onDismissQuestion: (turnId: string) => void;
   /** Devuelve si el servidor guardó el voto: «Gracias» sólo entonces. */
-  onRate: (rating: "up" | "down", reasons?: readonly FeedbackReason[], note?: string | null) => Promise<boolean>;
-  onClearRate: () => Promise<boolean>;
+  onRate?: (rating: "up" | "down", reasons?: readonly FeedbackReason[], note?: string | null) => Promise<boolean>;
+  onClearRate?: () => Promise<boolean>;
   /** El proyecto es una app (ver `ChangesCard`). */
   esApp?: boolean;
   /** No page here (an assistant's place, the person's space): see `TurnClose`. */
@@ -495,8 +497,12 @@ export function LenTurn({
   /** What an inline visual shared about itself (updateModelContext): its latest state, by widget_id (spec local
    *  2026-11-22-visuales-de-verdad). */
   onVisualState?: (widgetId: string, state: string) => void;
+  /** The answer to a local agent's permission (Len Desktop). */
+  onDecide?: (id: string, optionId: string) => Promise<void>;
 }) {
   const t = useTranslations("panelsChat");
+  const host = useChatHost();
+  const ToolCards = host?.kind === "web" ? host.parts.ToolCards : null;
   // LAS RUTAS DE ESTE TURNO ABREN SU FICHERO (la #9): las de sus pasos y las que
   // Len nombra entre comillas de código, si el turno las leyó o las cambió.
   const turnsWithChanges = useSyncExternalStore(
@@ -539,7 +545,7 @@ export function LenTurn({
   // Nada que enseñar todavía: la barra viva dice «Pensando». Una pregunta que
   // espera SÍ es algo (va fuera de los pasos, en su tarjeta): si Len empieza
   // preguntando, sin texto ni pasos antes, sin esto no se pintaba nada.
-  if (streaming && !hasSteps && text.length === 0 && !liveQuestions && !(todos && todos.length > 0) && !turn.liveWidget) return null;
+  if (streaming && !hasSteps && text.length === 0 && !liveQuestions && !(todos && todos.length > 0) && !turn.liveWidget && !turn.permissions?.length) return null;
 
   return (
     <TurnSources.Provider value={sources}>
@@ -552,7 +558,7 @@ export function LenTurn({
       )}
       {hasSteps && <StepsCard turn={turn} projectId={projectId} onOpenFile={openFile} esApp={esApp} {...(speaker ? { speakerName: speaker.name } : {})} />}
       {/* LOS VISUALES (spec local 2026-10-16): el texto con sus visuales donde los puso Len. */}
-      {speaker && text.length > 0 ? (
+      {speaker && !speaker.plain && text.length > 0 ? (
         // What she says is a bubble, as what her owner says is (tokens.css tints the owner's); with an edge, because
         // the light theme's bubble and ground are ~1.1:1. Its time goes under it.
         <div className="flex max-w-[88%] flex-col items-start gap-1 self-start">
@@ -632,17 +638,20 @@ export function LenTurn({
           onCancelled={() => onConfirmSettled(turn.id)}
         />
       )}
+      {host?.kind === "local" && onDecide && turn.permissions?.map((asked) => (
+        <PermissionCard key={asked.id} asked={asked} heading={host.agent.asks} onDecide={onDecide} />
+      ))}
       {/* «CONECTAR» (spec local 2026-11-06-conectores-mcp, §5.3): a server Len added to ~/.len/mcp.json waits for you. */}
       {turn.mcpApproval && <McpApprovalCardView card={turn.mcpApproval} />}
       {/* «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): the card Len proposed in this answer. */}
-      <ToolSuggestionCards projectId={projectId} rowId={turn.id} />
+      {ToolCards && <ToolCards projectId={projectId} rowId={turn.id} />}
       {turn.respuesta && <AgentReplyCard respuesta={turn.respuesta} labels={labels} />}
       <TurnClose
         turn={turn}
         currentPage={currentPage}
         vote={vote}
         onUndo={onUndo}
-        {...(speaker ? {} : { when })}
+        {...(speaker && !speaker.plain ? {} : { when })}
         copyText={text}
         sources={sources}
         onRetry={onRetry}

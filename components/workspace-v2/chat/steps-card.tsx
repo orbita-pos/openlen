@@ -318,6 +318,7 @@ const isArtifactFile = (path: string) => /^\/?\.len\/artifacts\//.test(path);
 
 /** A step's name, in the reader's language. */
 function stepLabel(action: AgentAction, t: ReturnType<typeof useTranslations<"wsPage">>, esApp: boolean): string {
+  if (action.label) return action.label;
   // El nombre de hoy: una fila guardada antes del 2026-10-06 trae el de antes
   // (como `agent-action-card.tsx`).
   const tool = currentToolName(action.tool);
@@ -367,7 +368,7 @@ function StepRow({
   const row = (
     <>
       <Icon size={16} className={`shrink-0 ${tone === "bad" ? "nc-bad" : tone === "warn" ? "nc-warn" : ""}`} />
-      <span className={`max-w-full shrink-0 break-words ${action.status === "running" ? "nc-shimmer" : "fg"}`}>{label}</span>
+      <span className={`${action.label ? "min-w-0 truncate" : "max-w-full shrink-0 break-words"} ${action.status === "running" ? "nc-shimmer" : "fg"}`}>{label}</span>
       <span className={`min-w-0 flex-1 truncate ${tone === "warn" ? "nc-warn" : "fg-muted"}${action.tool === "bash" ? " font-mono text-[12px]" : ""}`}>
         {action.status === "error" && action.tool !== "bash" ? [t("agent.failed"), reason].filter(Boolean).join(" · ") : detail}
       </span>

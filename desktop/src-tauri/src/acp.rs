@@ -1,0 +1,278 @@
+//! One ACP agent process: JSON-RPC over its stdio, and the certainty that it dies with us.
+
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    ffi::OsString,
+    io::{self, BufRead, BufReader, Write},
+    path::PathBuf,
+    process::{Child, ChildStdin, Command, ExitStatus, Stdio},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc, Arc, Mutex,
+    },
+    time::{Duration, Instant},
+};
+
+/// Why a turn could not start or end well. The interface puts the words.
+pub type Code = &'static str;
+
+pub struct Launch {
+    pub program: OsString,
+    pub args: Vec<OsString>,
+    pub cwd: PathBuf,
+    /// Runs before every process: nothing starts when the account isn't the one the person agreed to.
+    pub check: Check,
+}
+pub type Check = Box<dyn Fn() -> Result<Ready, Code> + Send + Sync>;
+
+pub struct Ready {
+    /// Whose account it is, so that nobody reads another's conversations. Never their address.
+    pub account: String,
+    pub env: Vec<(OsString, OsString)>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Fail {
+    Exited,
+    Timeout,
+    Rpc { code: i64, message: String },
+}
+type Answer = Box<dyn FnOnce(Result<Value, Fail>) + Send>;
+
+/// A command with no console window of its own: the app has no visible terminal.
+pub fn hidden(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
+pub struct Conn {
+    input: Mutex<Option<ChildStdin>>,
+    /// `None` once the process has closed its side.
+    waiting: Mutex<Option<HashMap<u64, Answer>>>,
+    next: AtomicU64,
+    tree: Tree,
+}
+
+impl Conn {
+    /// `on_message` gets the agent's notifications and requests, in order, on the reader's thread.
+    pub fn open(
+        launch: &Launch,
+        env: &[(OsString, OsString)],
+        on_message: impl Fn(&Arc<Conn>, Value) + Send + 'static,
+    ) -> io::Result<Arc<Conn>> {
+        let mut child = hidden(&launch.program)
+            .args(&launch.args)
+            .current_dir(&launch.cwd)
+            .envs(env.iter().map(|(k, v)| (k, v)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            // It may name private paths and nobody reads it.
+            .stderr(Stdio::null())
+            .spawn()?;
+        let input = child.stdin.take();
+        let output = child.stdout.take().expect("piped");
+        let conn = Arc::new(Conn {
+            input: Mutex::new(input),
+            waiting: Mutex::new(Some(HashMap::new())),
+            next: AtomicU64::new(1),
+            tree: Tree::hold(child, true)?,
+        });
+        // Weak: a connection nobody uses is dropped, and its process with it.
+        let weak = Arc::downgrade(&conn);
+        std::thread::spawn(move || {
+            let mut lines = BufReader::new(output).split(b'\n');
+            while let Some(Ok(line)) = lines.next() {
+                let Some(conn) = weak.upgrade() else { return };
+                let Ok(message) = serde_json::from_slice::<Value>(&line) else {
+                    continue;
+                };
+                if message.get("method").is_some() {
+                    on_message(&conn, message);
+                } else {
+                    conn.answered(message);
+                }
+            }
+            if let Some(conn) = weak.upgrade() {
+                conn.closed();
+            }
+        });
+        Ok(conn)
+    }
+
+    fn answered(&self, mut message: Value) {
+        let Some(id) = message["id"].as_u64() else {
+            return;
+        };
+        let answer = self
+            .waiting
+            .lock()
+            .unwrap()
+            .as_mut()
+            .and_then(|w| w.remove(&id));
+        if let Some(answer) = answer {
+            answer(match message.get("error") {
+                Some(e) => Err(Fail::Rpc {
+                    code: e["code"].as_i64().unwrap_or(0),
+                    message: e["message"].as_str().unwrap_or("").to_owned(),
+                }),
+                None => Ok(message["result"].take()),
+            });
+        }
+    }
+
+    fn closed(&self) {
+        let waiting = self.waiting.lock().unwrap().take();
+        for (_, answer) in waiting.into_iter().flatten() {
+            answer(Err(Fail::Exited));
+        }
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.waiting.lock().unwrap().is_none()
+    }
+
+    /// A failed write is not reported here: the process is gone, and the reader says so to whoever waits.
+    pub fn send(&self, mut message: Value) {
+        message["jsonrpc"] = json!("2.0");
+        if let Some(input) = self.input.lock().unwrap().as_mut() {
+            let _ = writeln!(input, "{message}").and_then(|()| input.flush());
+        }
+    }
+
+    pub fn request(&self, method: &str, params: Value, answer: Answer) {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let mut waiting = self.waiting.lock().unwrap();
+        let Some(open) = waiting.as_mut() else {
+            drop(waiting);
+            return answer(Err(Fail::Exited));
+        };
+        open.insert(id, answer);
+        drop(waiting);
+        self.send(json!({"id": id, "method": method, "params": params}));
+    }
+
+    pub fn call(&self, method: &str, params: Value, limit: Duration) -> Result<Value, Fail> {
+        let (tx, rx) = mpsc::channel();
+        self.request(
+            method,
+            params,
+            Box::new(move |r| {
+                let _ = tx.send(r);
+            }),
+        );
+        rx.recv_timeout(limit).unwrap_or(Err(Fail::Timeout))
+    }
+
+    pub fn kill(&self) {
+        self.tree.kill();
+    }
+
+    /// Closing its input lets the agent finish writing its own history; whatever is left after `limit` is killed.
+    pub fn close(&self, limit: Duration) {
+        if let Ok(mut input) = self.input.try_lock() {
+            input.take();
+        }
+        let until = Instant::now() + limit;
+        while !self.is_closed() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        self.kill();
+    }
+}
+
+/// The agent and everything it starts. On Windows a job object: the system ends all of it when our handle goes, even
+/// if this app is killed.
+pub struct Tree {
+    child: Mutex<Child>,
+    #[cfg(windows)]
+    job: std::os::windows::io::OwnedHandle,
+}
+
+impl Tree {
+    /// `whole`: with everything it starts. Otherwise only itself: what it opens for the person (their browser) stays.
+    #[cfg(windows)]
+    pub fn hold(mut child: Child, whole: bool) -> io::Result<Tree> {
+        use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+        use windows_sys::Win32::System::JobObjects::*;
+        // SAFETY: the handles are valid for the calls, `job` owns the one it is given, and `limits` is the struct and
+        // the size that this information class asks for.
+        let job = unsafe {
+            let raw = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if raw.is_null() {
+                Err(io::Error::last_os_error())
+            } else {
+                let job = OwnedHandle::from_raw_handle(raw);
+                let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                    | if whole {
+                        0
+                    } else {
+                        JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK
+                    };
+                let set = SetInformationJobObject(
+                    raw,
+                    JobObjectExtendedLimitInformation,
+                    std::ptr::from_ref(&limits).cast(),
+                    std::mem::size_of_val(&limits) as u32,
+                ) != 0;
+                if set && AssignProcessToJobObject(raw, child.as_raw_handle()) != 0 {
+                    Ok(job)
+                } else {
+                    Err(io::Error::last_os_error())
+                }
+            }
+        };
+        match job {
+            Ok(job) => Ok(Tree {
+                child: Mutex::new(child),
+                job,
+            }),
+            Err(e) => {
+                let _ = child.kill();
+                Err(e)
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    pub fn hold(child: Child, _whole: bool) -> io::Result<Tree> {
+        Ok(Tree {
+            child: Mutex::new(child),
+        })
+    }
+
+    /// Whether it ended, and how.
+    pub fn ended(&self) -> io::Result<Option<ExitStatus>> {
+        self.child.lock().unwrap().try_wait()
+    }
+
+    pub fn kill(&self) {
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            // SAFETY: the job's handle is ours and still open.
+            unsafe {
+                windows_sys::Win32::System::JobObjects::TerminateJobObject(
+                    self.job.as_raw_handle(),
+                    1,
+                )
+            };
+        }
+        let mut child = self.child.lock().unwrap();
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        self.kill();
+    }
+}

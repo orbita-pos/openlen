@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skip-openlen"
+description = "Enables the skip_openlen command without any pre-configured scope."
+commands.allow = ["skip_openlen"]
+
+[[permission]]
+identifier = "deny-skip-openlen"
+description = "Denies the skip_openlen command without any pre-configured scope."
+commands.deny = ["skip_openlen"]
