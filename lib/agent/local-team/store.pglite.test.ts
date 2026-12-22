@@ -186,3 +186,14 @@ it("knows whether a chat, its children or its agents read strangers' words", asy
   await store.finishRun("r1", "u1", DEVICE, { ...DONE, outcome: { files: [], refused: [], fetched: true } });
   expect(await has()).toBe(true);
 });
+
+it("with the team off on the server, what was left ends at once, and a late beat doesn't bring it back", async () => {
+  await make("r1");
+  await store.claimRun("r1", "u1", DEVICE);
+  await runs.createRun({ id: "s1", ...RUN, preset: "Explore" });
+  expect(await store.closeAll()).toBe(1);
+  expect(await runs.runById("r1")).toMatchObject({ status: "aborted", diagnostic: store.TURNED_OFF });
+  expect(await runs.runById("s1")).toMatchObject({ status: "running" });
+  expect(await store.beat("r1", "u1", DEVICE, [])).toBe("gone");
+  expect(await store.closeAll()).toBe(0);
+});

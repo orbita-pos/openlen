@@ -25,6 +25,7 @@ Len puede dar un encargo a Gemini en el ordenador de la persona. Apagado por def
 - La carpeta la elige la persona en la ventana del sistema; ni la página ni Len pueden nombrar otra. Un encargo a la vez, ocho por mensaje, 30 minutos cada uno, ninguno con más del 90 % del plan gastado ni con una cuenta que se cobre aparte.
 - Si en el chat hay texto que escribieron otras personas, el encargo espera el sí de la persona, que lo lee entero.
 - Sin latido durante dos minutos, el encargo se cierra y Len se entera con el siguiente mensaje.
+- Cerrar la sesión de OpenLen o apagar el equipo en el servidor detiene al agente. La consulta del plan y la de la cuenta tienen 15 s (`acp::say`); sin respuesta sobre el plan, el encargo empieza igual.
 
 Probado con agentes de mentira y una base Postgres en memoria (`src/team-flow.test.tsx`). 
 

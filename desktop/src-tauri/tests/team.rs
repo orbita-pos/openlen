@@ -1,7 +1,7 @@
 //! What the app keeps for Len's team, whatever the window asks.
 
 use len_desktop::{
-    acp::{Launch, Ready},
+    acp::{hidden, say, Launch, Ready},
     commands::Who,
     dialect::Dialect,
     history::History,
@@ -253,6 +253,32 @@ fn once_done_its_agent_is_closed_and_the_conversation_stays() {
         });
         assert!(gone, "{id}: its agent is still open");
         assert!(t.runs.history().has(id));
+    }
+}
+
+#[test]
+fn a_command_that_never_answers_is_closed_in_time() {
+    let node = |code: &str| {
+        let mut command = hidden("node");
+        command.args(["-e", code]);
+        command
+    };
+    let limit = Duration::from_secs(10);
+    let said = say(
+        &mut node("console.log('x'.repeat(200000)); process.exitCode = 3"),
+        limit,
+    );
+    let said = said.unwrap();
+    assert_eq!((said.stdout.len(), said.status.code()), (200_001, Some(3)));
+    for code in [
+        "setInterval(() => {}, 1e3)",
+        // It says all it had to say, and stays.
+        "require('fs').closeSync(1); setInterval(() => {}, 1e3)",
+    ] {
+        let started = std::time::Instant::now();
+        let late = say(&mut node(code), Duration::from_secs(1)).unwrap_err();
+        assert_eq!(late.kind(), std::io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }
 

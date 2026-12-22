@@ -136,6 +136,8 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
   const show = (next: readonly TeamRun[]) => { runs = next; tell(); };
   const change = (id: string, some: (run: TeamRun) => Partial<TeamRun>) => show(runs.map((r) => (r.id === id ? { ...r, ...some(r) } : r)));
   const drop = (id: string) => show(runs.filter((r) => r.id !== id));
+  /** What waited for a yes nobody can give any more. */
+  const forget = () => { if (runs.some((r) => r.state === "needsOk")) show(runs.filter((r) => r.state !== "needsOk")); };
   const keep = (project: string, state: TeamState) => { teams.set(project, state); tell(); return state; };
   const anyOn = () => [...teams.values()].some((s) => s.team.on);
   const device = () => teams.values().next().value?.device;
@@ -174,6 +176,7 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     polling = true;
     try {
       const res = await ask(`/api/agent/device-runs?device=${device()}`);
+      if (res.status === 404) forget(); // The team is off on the server.
       if (!res.ok) return;
       const { runs: offered } = (await res.json()) as { runs: Offered[] };
       if (offered.length > 0) active = now();
@@ -208,8 +211,11 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     const end = await new Promise<End>((resolve) => {
       const updates = new Channel<{ event: Said }>();
       updates.onmessage = ({ event }) => (event.kind === "end" ? resolve(event) : hear(work, folder, event));
-      invoke("start_team_run", { project: work.project, agent: "gemini", id: work.id, text: prompt, updates }).catch((code: unknown) =>
-        resolve({ kind: "end", reason: "failed", code: typeof code === "string" ? code : null, detail: null }));
+      invoke("start_team_run", { project: work.project, agent: "gemini", id: work.id, text: prompt, updates }).then(
+        // Told to stop while Rust was still looking at the plan: there was nothing to stop yet.
+        () => (work.stopped ? halt(work) : undefined),
+        (code: unknown) => resolve({ kind: "end", reason: "failed", code: typeof code === "string" ? code : null, detail: null }),
+      );
     });
     clearInterval(beats);
     change(work.id, () => ({ state: "sending", asked: [] }));
@@ -244,8 +250,9 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
   async function beat(work: Work) {
     try {
       const res = await post(work.id, "beat", { steps: stepsOf(work) });
-      if (res.status === 410) work.gone = true;
-      if (res.status === 410 || (res.ok && ((await res.json()) as { stop: boolean }).stop)) await halt(work);
+      // 410: it is over there. 404: the team is off on the server.
+      if (res.status === 410 || res.status === 404) work.gone = true;
+      if (work.gone || (res.ok && ((await res.json()) as { stop: boolean }).stop)) await halt(work);
     } catch { /* The next one says it. */ }
   }
 
@@ -279,6 +286,11 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
 
   onState((state) => {
     signedIn = state === "in";
+    if (state === "out") {
+      // Nobody would hear what it says, and it would go on spending the plan.
+      forget();
+      for (const work of working.values()) void halt(work).catch(() => {});
+    }
     schedule(true);
   });
 

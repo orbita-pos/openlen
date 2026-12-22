@@ -266,6 +266,50 @@ it("one the server no longer offers stops asking", async () => {
   expect(w.team.runs()).toEqual([]);
 });
 
+const CANCEL = { agent: "gemini", key: { threadId: "r1", runId: "r1", projectId: "team" } };
+
+it("with the team off on the server the agent stops, and nothing is left waiting", async () => {
+  const w = await atWork();
+  w.answers.beat = () => reply({ error: "not_found" }, 404);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(w.invoked("cancel_run")).toEqual([CANCEL]);
+  w.say({ ...ok, reason: "cancelled" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(w.sent("finish")).toEqual([]);
+  expect(w.team.runs()).toEqual([]);
+});
+
+it("signing out of OpenLen stops the agent, and forgets what waited for a yes", async () => {
+  const w = await atWork();
+  w.sign("out");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(w.invoked("cancel_run")).toEqual([CANCEL]);
+
+  const asks = world();
+  asks.offered = [{ ...OFFER, needsOk: true }];
+  await asks.team.read("p1");
+  asks.team.body("p1");
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(asks.team.runs()).toHaveLength(1);
+  asks.sign("out");
+  expect(asks.team.runs()).toEqual([]);
+});
+
+it("one stopped before its agent had begun is stopped as soon as it begins", async () => {
+  const w = world();
+  w.offered = [OFFER];
+  let begin = () => {};
+  w.rust.start_team_run = () => new Promise<void>((resolve) => { begin = resolve; });
+  await w.team.read("p1");
+  w.team.body("p1");
+  await vi.advanceTimersByTimeAsync(2_000);
+  await w.team.stop("r1");
+  expect(w.invoked("cancel_run")).toHaveLength(1);
+  begin();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(w.invoked("cancel_run")).toHaveLength(2);
+});
+
 it("turning the team off stops what works in that project", async () => {
   const w = await atWork();
   await w.team.set("p2", { on: false, agents: [], mode: "default" });

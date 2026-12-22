@@ -2,7 +2,7 @@
 //! ACP by itself. Its credentials are never read; only its own command says whose account it is.
 
 use crate::{
-    acp::{hidden, Code, Conn, Fail, Launch, Ready},
+    acp::{hidden, say, Code, Conn, Fail, Launch, Ready},
     billing::{digest, Billing},
     dialect::Dialect,
     limits::{self, Limits},
@@ -13,6 +13,7 @@ use std::{
     env,
     ffi::OsString,
     fs,
+    io::ErrorKind,
     path::{Component, Path, PathBuf},
     process::Command,
     sync::{Arc, Mutex},
@@ -20,6 +21,8 @@ use std::{
 };
 
 const LIMIT: Duration = Duration::from_secs(30);
+/// Its short questions take two to four seconds. Without an answer nothing waits for them any longer.
+const SAYS: Duration = Duration::from_secs(15);
 /// Asking whose account it is takes two seconds: not before every message.
 const FRESH: Duration = Duration::from_secs(5 * 60);
 const EFFORTS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
@@ -201,11 +204,11 @@ impl Gemini {
             return Ok((account.clone(), way.clone()));
         }
         *known = None;
-        let said = self
-            .command(cli)
-            .args(["login", "--status"])
-            .output()
-            .map_err(|_| "notInstalled" as Code)?;
+        let mut asked = self.command(cli);
+        let said = say(asked.args(["login", "--status"]), SAYS).map_err(|e| match e.kind() {
+            ErrorKind::TimedOut => "startFailed" as Code,
+            _ => "notInstalled",
+        })?;
         if !said.status.success() {
             return Err("signedOut");
         }
@@ -240,7 +243,7 @@ impl Gemini {
     pub fn limits(&self) -> Result<Limits, Code> {
         let cli = program().ok_or("notInstalled")?;
         let mut asked = self.command(&cli);
-        let said = asked.args(["usage", "--json"]).output();
+        let said = say(asked.args(["usage", "--json"]), SAYS);
         let said = said.map_err(|_| "startFailed" as Code)?.stdout;
         let said = serde_json::from_slice(&said).unwrap_or_default();
         Ok(limits::of_gemini(&said))

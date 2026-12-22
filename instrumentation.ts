@@ -154,7 +154,8 @@ export async function register() {
         // The ones on the person's computer (lib/agent/local-team): off unless OPENLEN_LOCAL_TEAM says so.
         void import("@/lib/agent/local-team/enabled")
           .then(async ({ localTeamPossible }) => {
-            if (!localTeamPossible(process.env)) return;
+            // Off, what was left at work would say «working» for ever on its card.
+            if (!localTeamPossible(process.env)) return void (await (await import("@/lib/agent/local-team/store")).closeAll());
             const { deliverAfterRestart, startDeviceWatch } = await import("@/lib/agent/local-team/deliver");
             startDeviceWatch();
             await deliverAfterRestart();

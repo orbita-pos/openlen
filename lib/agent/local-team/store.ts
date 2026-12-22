@@ -51,6 +51,7 @@ export interface PendingRun {
 export const COMPUTER_GONE = "Interrupted: the person's computer stopped answering.";
 export const NOT_CLAIMED = "The computer didn't answer.";
 export const NOT_APPROVED = "The person didn't approve this task.";
+export const TURNED_OFF = "Interrupted: Len's team was turned off in OpenLen.";
 export const STOPPED = "The person stopped it.";
 
 const CLAIM_MS = 60_000;
@@ -151,6 +152,11 @@ export async function requestStop(id: string): Promise<"stopped" | "asked" | "no
   const stopped = await db.update(t).set(ended(STOPPED, new Date())).where(and(its, isNull(t.claimedAt))).returning({ id: t.id });
   if (stopped.length > 0) return "stopped";
   return (await changed({ stopRequested: true }, its)) ? "asked" : "no";
+}
+
+/** With the team off on this server no computer can answer: every one that was left ends; how many. */
+export async function closeAll(): Promise<number> {
+  return (await db.update(t).set(ended(TURNED_OFF, new Date())).where(and(isDevice, isRunning)).returning({ id: t.id })).length;
 }
 
 /** Closes the ones nobody answers for; how many. Len isn't woken: he hears with the next message. */

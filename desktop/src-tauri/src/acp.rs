@@ -7,7 +7,7 @@ use std::{
     ffi::OsString,
     io::{self, BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, Command, ExitStatus, Stdio},
+    process::{Child, ChildStdin, Command, ExitStatus, Output, Stdio},
     sync::{
         atomic::{AtomicU64, Ordering},
         mpsc, Arc, Mutex,
@@ -63,6 +63,38 @@ pub fn hidden(program: impl AsRef<std::ffi::OsStr>) -> Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// What a short command says. One that takes longer than `limit` is closed, and says nothing.
+pub fn say(command: &mut Command, limit: Duration) -> io::Result<Output> {
+    let until = Instant::now() + limit;
+    let command = command.stdin(Stdio::null()).stderr(Stdio::null());
+    let mut child = command.stdout(Stdio::piped()).spawn()?;
+    let mut out = child.stdout.take().expect("piped");
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut said = vec![];
+        let _ = io::Read::read_to_end(&mut out, &mut said);
+        let _ = tx.send(said);
+    });
+    let stdout = rx.recv_timeout(limit);
+    while let Ok(stdout) = &stdout {
+        if let Some(status) = child.try_wait()? {
+            let (stdout, stderr) = (stdout.clone(), vec![]);
+            return Ok(Output {
+                status,
+                stdout,
+                stderr,
+            });
+        }
+        if Instant::now() >= until {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(io::ErrorKind::TimedOut.into())
 }
 
 pub struct Conn {
