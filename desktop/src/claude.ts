@@ -6,6 +6,7 @@ import { createFiles } from "./files";
 import { createFolders, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
+import { createTerminals, type Terminals } from "./terminals";
 import type { DesktopText } from "./text";
 
 /** What the window needs of an agent that lives on this computer. */
@@ -26,6 +27,7 @@ export interface LocalAgent {
   readonly changes?: Changes;
   readonly files?: LocalFiles;
   readonly folders?: Folders;
+  readonly terminals?: Terminals;
 }
 
 /** The person's OpenLen, as far as the agent's tools have shown it. */
@@ -78,6 +80,9 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
   const models = createModels(() => invoke<Offer>("read_models"));
   const changes = createChanges();
   const folders = createFolders(own.plus.trust);
+  const terminals = createTerminals(own.terminal.failed);
+  /** Written to since the app opened. */
+  const begun = new Set<string>();
   const kept = createClaudeHistory(own.ends, cancelled, (code) => {
     trouble.tell(code);
     if (code !== null) return;
@@ -89,6 +94,7 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
     changes,
     files: createFiles(),
     folders,
+    terminals,
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code) {
         folders.look();
@@ -101,7 +107,10 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
         if (threadId === open) shown.tell(draft);
       },
       label,
-      pick: models.use,
+      pick(threadId) {
+        begun.add(threadId);
+        return models.use(threadId);
+      },
       onChange: changes.add,
       onMode: models.setMode,
       about: (about) => sayAbout(own.openlen, about),
@@ -114,11 +123,15 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
           models.forget(id);
           changes.forget(id);
           folders.forget(id);
+          terminals.forget(id);
         }
         return result;
       },
       onOpen(id) {
+        // A new conversation left without a word is gone, and nobody could go back to its terminal.
+        if (open !== null && open !== id && !begun.has(open) && !folders.of(open)?.begun) terminals.forget(open);
         open = id;
+        terminals.open(id);
         changes.open(id);
         folders.open(id);
         shown.tell(drafts.get(id) ?? null);

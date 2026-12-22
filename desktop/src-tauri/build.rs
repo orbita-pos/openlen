@@ -24,6 +24,11 @@ fn main() {
         "read_folders",
         "pick_folder",
         "leave_folder",
+        "open_terminal",
+        "write_terminal",
+        "size_terminal",
+        "painted_terminal",
+        "close_terminal",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

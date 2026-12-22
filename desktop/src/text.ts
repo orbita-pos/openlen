@@ -106,6 +106,14 @@ const OWN = {
       leave: "Remove",
       trust: "Choose a folder you trust: Claude will follow its settings",
     },
+    terminal: {
+      title: "Terminal",
+      add: "New terminal",
+      hide: "Hide the terminal",
+      end: "Close",
+      size: "Width of the terminal",
+      failed: "The terminal could not be opened. Check that this chat's folder is still there.",
+    },
     changes: {
       title: "Changed files",
       close: "Close changes",
@@ -236,6 +244,14 @@ const OWN = {
       choose: "Elegir otra carpeta",
       leave: "Quitar",
       trust: "Elige una carpeta de confianza: Claude seguirá sus ajustes",
+    },
+    terminal: {
+      title: "Terminal",
+      add: "Terminal nueva",
+      hide: "Ocultar la terminal",
+      end: "Cerrar",
+      size: "Ancho de la terminal",
+      failed: "No se pudo abrir la terminal. Comprueba que la carpeta de este chat sigue en su sitio.",
     },
     changes: {
       title: "Archivos cambiados",

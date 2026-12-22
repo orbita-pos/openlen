@@ -17,6 +17,8 @@ import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-
 import type { DesktopText } from "./text";
 import { Sidebar } from "./sidebar";
 import { ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
+import { TerminalPanel } from "./terminal-panel";
+import { useTerminals } from "./terminals";
 import { useTheme } from "./themes";
 import { Trouble } from "./trouble";
 
@@ -38,9 +40,26 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
   useEffect(() => openlen?.onLink(setLink), [openlen]);
   const theme = useTheme();
   const files = useChanges(agent.changes);
+  const { terminals } = agent;
+  const terminal = useTerminals(terminals);
+  useEffect(() => {
+    if (!terminals) return;
+    // The key under Escape, whatever the keyboard has on it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Backquote" || !e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      e.preventDefault();
+      terminals.toggle();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [terminals]);
   // One at a time beside the chat.
   const [side, setSide] = useState<"project" | "changes" | null>("project");
-  const turn = (to: "project" | "changes") => setSide((s) => (s === to ? null : to));
+  const turn = (to: "project" | "changes") => {
+    // The terminal is over whichever it was.
+    if (terminal) terminals?.toggle();
+    setSide((s) => (s === to && !terminal ? null : to));
+  };
   // The chat's part of the title bar is drawn by the open conversation, wherever in the tree it is.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const Bar = useMemo(() => {
@@ -94,12 +113,12 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}>
       <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
-        <TitleBar slot={setSlot} words={own.window} locale={locale} native={native} chat={() => agent.folders?.shown() ?? null} project={draft ? { shown: side === "project", onToggle: () => turn("project") } : null} changes={agent.changes ? { count: files.length, shown: side === "changes", onToggle: () => turn("changes") } : null} />
+        <TitleBar slot={setSlot} words={own.window} locale={locale} native={native} chat={() => agent.folders?.shown() ?? null} project={draft ? { shown: !terminal && side === "project", onToggle: () => turn("project") } : null} terminal={terminals ? { shown: terminal !== null, name: own.terminal.title, onToggle: terminals.toggle } : null} changes={agent.changes ? { count: files.length, shown: !terminal && side === "changes", onToggle: () => turn("changes") } : null} />
         <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
           <ChatHostProvider value={host}>
             <div className="flex min-h-0 flex-1 flex-col min-[900px]:flex-row">
-              {draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
-              {side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
+              {!terminal && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
+              {!terminal && side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
               <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="">
                 {theme && <Scene key={theme.id} theme={theme} />}
                 <ChatPanelView
@@ -118,6 +137,7 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
                   }}
                 />
               </div>
+              {terminals && terminal && <TerminalPanel terminals={terminals} view={terminal} look={theme?.id} words={own.terminal} />}
             </div>
           </ChatHostProvider>
         </ToastProvider>

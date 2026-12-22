@@ -38,6 +38,8 @@ copyFileSync(process.execPath, join(out, "node.exe"));
 const packages = new Set(
   Object.keys(metafile.inputs).map((file) => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file.replaceAll("\\", "/"))?.[1]).filter(Boolean),
 );
+// The terminal's, that the page carries.
+for (const name of ["xterm", "addon-fit"]) packages.add(`node_modules/@xterm/${name}`);
 const notices = [...packages].sort().map((dir) => {
   const at = join(desktop, dir);
   const { name, version, license } = JSON.parse(readFileSync(join(at, "package.json"), "utf8"));

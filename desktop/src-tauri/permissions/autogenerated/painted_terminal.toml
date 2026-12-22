@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-painted-terminal"
+description = "Enables the painted_terminal command without any pre-configured scope."
+commands.allow = ["painted_terminal"]
+
+[[permission]]
+identifier = "deny-painted-terminal"
+description = "Denies the painted_terminal command without any pre-configured scope."
+commands.deny = ["painted_terminal"]

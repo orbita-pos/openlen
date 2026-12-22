@@ -9,6 +9,7 @@ use len_desktop::{
     links,
     runs::Runs,
     sign_in::SignIn,
+    terminal::{shell, Terminals},
 };
 use std::{error::Error, sync::Arc, time::Duration};
 use tauri::{
@@ -47,7 +48,9 @@ fn main() {
             }
         }));
     }
+    let (shell, args) = shell();
     builder
+        .manage(Terminals::new(shell, args))
         .manage(SignIn::default())
         .manage(Drags::default())
         .invoke_handler(tauri::generate_handler![
@@ -73,7 +76,12 @@ fn main() {
             commands::watch_drags,
             commands::read_folders,
             commands::pick_folder,
-            commands::leave_folder
+            commands::leave_folder,
+            commands::open_terminal,
+            commands::write_terminal,
+            commands::size_terminal,
+            commands::painted_terminal,
+            commands::close_terminal
         ])
         .setup(|app| {
             let kept = app.path().app_local_data_dir()?.join("billing.json");
@@ -97,6 +105,7 @@ fn main() {
                     // Nobody is left to hear its turns nor to answer what they ask.
                     if page.event() == PageLoadEvent::Started {
                         window.state::<SignIn>().cancel();
+                        window.state::<Terminals>().close_all();
                         window.state::<Runs>().leave_window(window.label());
                     }
                 })
@@ -128,6 +137,7 @@ fn main() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<SignIn>().cancel();
+                app.state::<Terminals>().close_all();
                 app.state::<Runs>().shutdown();
             }
         });

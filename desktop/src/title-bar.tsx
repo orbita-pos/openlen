@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, X } from "lucide-react";
+import { ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, SquareTerminal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
@@ -19,7 +19,7 @@ export interface NativeWindow {
 export type Words = DesktopText["own"]["window"];
 
 /** The window's own bar. `slot` receives the part that speaks of the open conversation. */
-export function TitleBar({ slot, words, locale, native, chat, project, changes }: {
+export function TitleBar({ slot, words, locale, native, chat, project, changes, terminal }: {
   readonly slot: (el: HTMLElement | null) => void;
   readonly words: Words;
   readonly locale: string;
@@ -27,6 +27,7 @@ export function TitleBar({ slot, words, locale, native, chat, project, changes }
   /** The one on screen. */
   readonly chat: () => string | null;
   readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
+  readonly terminal: { readonly shown: boolean; readonly name: string; readonly onToggle: () => void } | null;
   readonly changes: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
 }) {
   return (
@@ -42,6 +43,11 @@ export function TitleBar({ slot, words, locale, native, chat, project, changes }
           <button type="button" className="bar-btn bar-btn-wide" aria-pressed={changes.shown} aria-label={`${words.changes} (${changes.count})`} title={words.changes} onClick={changes.onToggle}>
             <FileDiff size={17} />
             {changes.count > 0 && <span className="text-[12.5px]">{changes.count}</span>}
+          </button>
+        )}
+        {terminal && (
+          <button type="button" className="bar-btn" aria-pressed={terminal.shown} aria-label={terminal.name} title={terminal.name} onClick={terminal.onToggle}>
+            <SquareTerminal size={17} />
           </button>
         )}
         {native && (

@@ -1,5 +1,5 @@
 //! What the page can ask for. It names a conversation, its words and what the person chose in the system's own
-//! windows; never a program or an argument.
+//! windows; never a program or an argument. Only what the person types in their own terminal goes to a shell.
 
 use crate::{
     acp::{hidden, Code},
@@ -12,13 +12,17 @@ use crate::{
     openlen::Project,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
+    terminal::Terminals,
 };
 use serde::Serialize;
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
-use tauri::{ipc::Channel, State, WebviewWindow};
+use tauri::{
+    ipc::{Channel, InvokeResponseBody},
+    State, WebviewWindow,
+};
 
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)] // Half are what Tauri hands over, not what the page sends.
@@ -113,10 +117,12 @@ pub fn rename_thread(runs: State<'_, Runs>, id: String, title: String) -> Result
 pub fn delete_thread(
     runs: State<'_, Runs>,
     held: State<'_, Files>,
+    terminals: State<'_, Terminals>,
     id: String,
 ) -> Result<(), Code> {
     runs.delete(&runs.last_account()?, &id)?;
     held.forget(&id);
+    terminals.close_of(&id);
     Ok(())
 }
 
@@ -210,6 +216,46 @@ pub fn open_folder(runs: State<'_, Runs>, own: State<'_, Folder>, id: Option<Str
     let _ = std::fs::create_dir_all(&own.0);
     let folder = id.map_or_else(|| own.0.clone(), |id| runs.folders(&id).folder);
     links::open_folder(&folder);
+}
+
+/// A terminal for the person in the folder of that conversation. `output` gets nothing at all when it is over.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // As in `start_run`.
+pub fn open_terminal(
+    runs: State<'_, Runs>,
+    own: State<'_, Folder>,
+    terminals: State<'_, Terminals>,
+    id: String,
+    chat: String,
+    cols: u16,
+    rows: u16,
+    output: Channel<InvokeResponseBody>,
+) -> Result<(), Code> {
+    let _ = std::fs::create_dir_all(&own.0);
+    let folder = runs.folders(&chat).folder;
+    terminals.open(&id, &folder, (cols, rows), move |bytes| {
+        let _ = output.send(InvokeResponseBody::Raw(bytes));
+    })
+}
+
+#[tauri::command(async)]
+pub fn write_terminal(terminals: State<'_, Terminals>, id: String, text: String) {
+    terminals.write(&id, &text);
+}
+
+#[tauri::command(async)]
+pub fn size_terminal(terminals: State<'_, Terminals>, id: String, cols: u16, rows: u16) {
+    terminals.resize(&id, (cols, rows));
+}
+
+#[tauri::command(async)]
+pub fn painted_terminal(terminals: State<'_, Terminals>, id: String, bytes: usize) {
+    terminals.painted(&id, bytes);
+}
+
+#[tauri::command(async)]
+pub fn close_terminal(terminals: State<'_, Terminals>, id: String) {
+    terminals.close(&id);
 }
 
 /// The person's yes to what `paidApart` said.
