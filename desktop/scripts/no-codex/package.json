@@ -1,0 +1,6 @@
+{
+  "name": "@openai/codex",
+  "version": "0.178.0",
+  "description": "Empty on purpose: Len Desktop runs the Codex the person has, and never brings one (370 MB).",
+  "private": true
+}

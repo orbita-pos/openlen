@@ -1,5 +1,6 @@
 //! One ACP agent process: JSON-RPC over its stdio, and the certainty that it dies with us.
 
+use crate::dialect::Dialect;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -22,6 +23,7 @@ pub struct Launch {
     pub args: Vec<OsString>,
     /// Where a conversation works when nobody chooses another folder.
     pub cwd: PathBuf,
+    pub dialect: Dialect,
     /// Runs before every process: nothing starts when the account isn't the one the person agreed to.
     pub check: Check,
 }

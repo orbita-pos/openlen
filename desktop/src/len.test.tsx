@@ -188,3 +188,24 @@ it("without OpenLen it says so and lets go back to Claude", async () => {
   await act(async () => button("Back to Claude").click());
   expect(host.querySelector("[data-stage]")!.closest("[hidden]")).toBeNull();
 });
+
+it("talks to ChatGPT with its own words and its own chats, and leaves Claude's as they were", async () => {
+  vi.stubGlobal("fetch", bridgeFetch(async () => { throw new Error("Unexpected request"); }));
+  const text = await loadText("en");
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  const history = { list: async () => [], read: async () => [], rename: async () => {}, remove: async () => "ok" as const };
+  const chatgpt = { history, runtime: { ...createFakeRuntime(0), kind: "codex" as const } };
+  await act(async () => root!.render(<DesktopApp agent={{ history, runtime: createFakeRuntime(0) }} chatgpt={chatgpt} text={text} />));
+  await settle();
+  await act(async () => button("Who you talk to: Claude").click());
+  expect([...host.querySelectorAll("[data-engine]")].map((b) => b.getAttribute("data-engine"))).toEqual(["claude", "chatgpt"]);
+  await act(async () => host.querySelector<HTMLElement>('[data-engine="chatgpt"]')!.click());
+  await settle();
+  const views = [...host.querySelectorAll<HTMLElement>("[data-view]")];
+  expect(views.map((v) => v.hidden)).toEqual([true, false]);
+  expect(views[1]!.textContent).not.toContain("Claude");
+  expect(views[1]!.querySelector("textarea")!.placeholder).toContain("ChatGPT");
+  expect(views[0]!.querySelector("textarea")!.placeholder).toContain("Claude");
+  expect(localStorage.getItem("len:engine")).toBe("chatgpt");
+});

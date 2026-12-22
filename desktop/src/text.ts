@@ -94,7 +94,7 @@ const OWN = {
     len: {
       choose: "Who you talk to",
       back: "Back to Claude",
-      about: { claude: "On this computer", len: "Your pages and apps" },
+      about: { claude: "With your Claude Code", chatgpt: "With your Codex", len: "Your pages and apps" },
       title: "Talk to Len",
       says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
       signIn: "Sign in to OpenLen",
@@ -111,7 +111,7 @@ const OWN = {
       browser: "Open in the browser",
       noPage: "The page can't be shown here yet. You can open it in the browser.",
     },
-    models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max" } },
+    models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max", ultra: "Ultra" } },
     modes: {
       title: "Permission mode",
       auto: { name: "Automatic", says: "It does what it sees as low risk, blocks the rest and rarely asks." },
@@ -253,7 +253,7 @@ const OWN = {
     len: {
       choose: "Con quién hablas",
       back: "Volver a Claude",
-      about: { claude: "En este ordenador", len: "Tus páginas y apps" },
+      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", len: "Tus páginas y apps" },
       title: "Habla con Len",
       says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",
       signIn: "Entrar en OpenLen",
@@ -270,7 +270,7 @@ const OWN = {
       browser: "Abrir en el navegador",
       noPage: "La página todavía no se puede ver aquí. Puedes abrirla en el navegador.",
     },
-    models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" } },
+    models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo", ultra: "Ultra" } },
     modes: {
       title: "Modo de permisos",
       auto: { name: "Automático", says: "Hace lo que ve de poco riesgo, bloquea lo demás y casi nunca pregunta." },
@@ -328,7 +328,47 @@ export interface DesktopText {
   readonly messages: AbstractIntlMessages;
   /** The web's own, as they are: Len speaks there too. */
   readonly lenMessages: AbstractIntlMessages;
-  readonly own: (typeof OWN)[keyof typeof OWN];
+  readonly own: Said<(typeof OWN)[keyof typeof OWN]>;
+}
+type Said<T> = { readonly [K in keyof T]: T[K] extends string ? string : Said<T[K]> };
+type Partly<T> = { readonly [K in keyof T]?: T[K] extends string ? string : Partly<T[K]> };
+
+/** What is not the same with their Codex as with their Claude Code. */
+const CODEX: Readonly<Record<keyof typeof OWN, Partly<DesktopText["own"]>>> = {
+  en: {
+    subtitle: "It works on this computer and asks before changing your files.",
+    ends: { notInstalled: "Codex wasn't found on this computer. It comes with the ChatGPT app: install it, then send your message again." },
+    signIn: { title: "Codex isn't signed in to ChatGPT on this computer.", start: "Sign in to ChatGPT" },
+    modes: {
+      auto: { says: "It works in its folders. Codex reviews the rest by itself and only asks about what may be risky." },
+      default: { says: "It looks without asking, and asks before changing files or using the internet." },
+      acceptEdits: { says: "It changes files in its folders without asking. It asks before leaving them or using the internet." },
+    },
+  },
+  es: {
+    subtitle: "Trabaja en este ordenador y te pregunta antes de cambiar tus archivos.",
+    ends: { notInstalled: "No se encontró Codex en este ordenador. Viene con la app de ChatGPT: instálala y vuelve a enviar tu mensaje." },
+    signIn: { title: "Codex no tiene la sesión de ChatGPT iniciada en este ordenador.", start: "Iniciar sesión en ChatGPT" },
+    modes: {
+      auto: { says: "Trabaja en sus carpetas. Lo demás lo revisa el propio Codex y sólo pregunta lo que puede ser arriesgado." },
+      default: { says: "Mira sin preguntar, y pregunta antes de cambiar archivos o usar internet." },
+      acceptEdits: { says: "Cambia archivos de sus carpetas sin preguntar. Pregunta antes de salir de ellas o usar internet." },
+    },
+  },
+};
+
+/** The same words, about their ChatGPT. */
+export function aboutChatGPT(text: DesktopText): DesktopText {
+  const said = <T,>(value: T, apart: unknown = {}): T => {
+    if (typeof value === "string") return (typeof apart === "string" ? apart : value.replaceAll("Claude Code", "Codex").replaceAll("Claude", "ChatGPT")) as T;
+    return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, said(v, (apart as Record<string, unknown>)[k])])) as T;
+  };
+  const panel = text.messages.panelsChat as { chats: Record<string, string> };
+  return {
+    ...text,
+    own: said(text.own, CODEX[text.locale]),
+    messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(OWN[text.locale].chats) } } },
+  };
 }
 
 // The web's catalogs, one file per namespace; only the reader's language is loaded.

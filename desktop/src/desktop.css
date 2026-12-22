@@ -54,11 +54,11 @@ body {
 }
 
 /* The box to write in: one line, that grows with the text. Len's has more in it, and is the web's. */
-[data-stage="claude"] .nc-composer-box { display: flex; flex-wrap: wrap; align-items: flex-end; padding: 7px 7px 7px 10px; border-radius: 16px; }
-[data-stage="claude"] .nc-composer-box > .px-1\.5 { order: 2; flex: 1; min-width: 0; padding-block: 7px; }
-[data-stage="claude"] .nc-composer-box textarea { min-height: 22px !important; }
-[data-stage="claude"] .nc-composer-box .nc-tools { display: contents; }
-[data-stage="claude"] .nc-tools > div:empty { display: none; }
+[data-stage="local"] .nc-composer-box { display: flex; flex-wrap: wrap; align-items: flex-end; padding: 7px 7px 7px 10px; border-radius: 16px; }
+[data-stage="local"] .nc-composer-box > .px-1\.5 { order: 2; flex: 1; min-width: 0; padding-block: 7px; }
+[data-stage="local"] .nc-composer-box textarea { min-height: 22px !important; }
+[data-stage="local"] .nc-composer-box .nc-tools { display: contents; }
+[data-stage="local"] .nc-tools > div:empty { display: none; }
 
 /* Under the box. */
 .below-box { display: flex; min-height: 30px; align-items: center; gap: 2px; padding: 4px 6px 0; }

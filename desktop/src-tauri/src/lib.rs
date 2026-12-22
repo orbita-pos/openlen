@@ -1,7 +1,9 @@
 pub mod acp;
 pub mod billing;
 pub mod claude;
+pub mod codex;
 pub mod commands;
+pub mod dialect;
 pub mod files;
 pub mod history;
 pub mod len;

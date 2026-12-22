@@ -12,55 +12,63 @@ export interface NativeWindow {
   toggleMaximize(): Promise<void>;
   isMaximized(): Promise<boolean>;
   close(): Promise<void>;
-  /** The folder that conversation works in. */
-  openFolder(chat: string | null): Promise<void>;
 }
 
 export type Words = DesktopText["own"]["window"];
 
-/** The window's own bar. `slot` receives the part that speaks of the open conversation. */
-export function TitleBar({ slot, words, locale, native, folder = true, chat, project, changes, terminal }: {
+/** The window's own bar. `slot` receives the part that speaks of the open conversation, and `tools` what is beside it. */
+export function TitleBar({ slot, tools, words, locale, native }: {
   readonly slot: (el: HTMLElement | null) => void;
+  readonly tools: (el: HTMLElement | null) => void;
   readonly words: Words;
   readonly locale: string;
   readonly native?: NativeWindow;
-  /** False when nobody works in a folder of this computer. */
-  readonly folder?: boolean;
-  /** The one on screen. */
-  readonly chat: () => string | null;
-  readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
-  readonly terminal: { readonly shown: boolean; readonly name: string; readonly onToggle: () => void } | null;
-  readonly changes: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
 }) {
   return (
     <header className="title-bar relative z-40 flex h-11 shrink-0 items-center border-b bd pl-2.5" data-tauri-drag-region="">
       <div ref={slot} className="flex min-w-0 flex-1 items-center gap-1 self-stretch" data-tauri-drag-region="" />
       <div className="flex shrink-0 items-center gap-1">
-        {project && (
-          <button type="button" className="bar-btn" aria-pressed={project.shown} aria-label={words.project} title={words.project} onClick={project.onToggle}>
-            <Globe size={17} />
-          </button>
-        )}
-        {changes && (
-          <button type="button" className="bar-btn bar-btn-wide" aria-pressed={changes.shown} aria-label={`${words.changes} (${changes.count})`} title={words.changes} onClick={changes.onToggle}>
-            <FileDiff size={17} />
-            {changes.count > 0 && <span className="text-[12.5px]">{changes.count}</span>}
-          </button>
-        )}
-        {terminal && (
-          <button type="button" className="bar-btn" aria-pressed={terminal.shown} aria-label={terminal.name} title={terminal.name} onClick={terminal.onToggle}>
-            <SquareTerminal size={17} />
-          </button>
-        )}
-        {native && folder && (
-          <button type="button" className="bar-btn" aria-label={words.folder} title={words.folder} onClick={() => void native.openFolder(chat())}>
-            <Folder size={17} />
-          </button>
-        )}
+        <div ref={tools} className="contents" />
         <ThemeMenu words={words} locale={locale} />
       </div>
       {native && <WindowButtons native={native} words={words} />}
     </header>
+  );
+}
+
+/** What can be opened beside the conversation. */
+export function BarTools({ words, project, changes, terminal, onFolder }: {
+  readonly words: Words;
+  readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
+  readonly terminal?: { readonly shown: boolean; readonly name: string; readonly onToggle: () => void } | null;
+  readonly changes?: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
+  /** Absent when nobody works in a folder of this computer. */
+  readonly onFolder?: () => void;
+}) {
+  return (
+    <>
+      {project && (
+        <button type="button" className="bar-btn" aria-pressed={project.shown} aria-label={words.project} title={words.project} onClick={project.onToggle}>
+          <Globe size={17} />
+        </button>
+      )}
+      {changes && (
+        <button type="button" className="bar-btn bar-btn-wide" aria-pressed={changes.shown} aria-label={`${words.changes} (${changes.count})`} title={words.changes} onClick={changes.onToggle}>
+          <FileDiff size={17} />
+          {changes.count > 0 && <span className="text-[12.5px]">{changes.count}</span>}
+        </button>
+      )}
+      {terminal && (
+        <button type="button" className="bar-btn" aria-pressed={terminal.shown} aria-label={terminal.name} title={terminal.name} onClick={terminal.onToggle}>
+          <SquareTerminal size={17} />
+        </button>
+      )}
+      {onFolder && (
+        <button type="button" className="bar-btn" aria-label={words.folder} title={words.folder} onClick={onFolder}>
+          <Folder size={17} />
+        </button>
+      )}
+    </>
   );
 }
 

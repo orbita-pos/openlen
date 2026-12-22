@@ -3,12 +3,14 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { ClaudeFace } from "./claude-face";
+import { ChatGPTFace } from "./chatgpt-face";
 
-/** Who answers in this window: Claude, on this computer, or Len, on OpenLen. */
-export type Engine = "claude" | "len";
+/** Who answers in this window: Claude or ChatGPT, on this computer, or Len, on OpenLen. */
+export type Engine = "claude" | "chatgpt" | "len";
 
 export interface Engines {
   readonly now: Engine;
+  readonly all: readonly Engine[];
   choose(engine: Engine): void;
   readonly words: { readonly choose: string; readonly back: string; readonly about: Readonly<Record<Engine, string>> };
 }
@@ -16,17 +18,17 @@ export interface Engines {
 /** Null where there is only one. */
 export const EngineContext = createContext<Engines | null>(null);
 
-const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", len: "Len" };
+const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", chatgpt: "ChatGPT", len: "Len" };
 
-const FACES = { claude: ClaudeFace, len: LenFace };
+const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, len: LenFace };
 
-/** At the top of the side: who the person is talking to, and the other one. */
+/** At the top of the side: who the person is talking to, and the others. */
 export function EnginePicker() {
   const engines = useContext(EngineContext);
   const [shown, setShown] = useState(false);
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: shown, cerrar: () => setShown(false) });
   if (!engines) return <span className="flex items-center gap-2.5 px-2 text-[16px] font-semibold tracking-[-0.01em] fg"><LenFace size={24} />Len</span>;
-  const { now, words } = engines;
+  const { now, all, words } = engines;
   const Now = FACES[now];
   return (
     <div ref={refContenedor} className="relative min-w-0 flex-1" onKeyDown={alPulsarTecla}>
@@ -37,7 +39,7 @@ export function EnginePicker() {
       </button>
       {shown && (
         <div role="menu" aria-label={words.choose} className="nc-pop absolute inset-x-0 top-[calc(100%+4px)] z-50">
-          {(["claude", "len"] as const).map((engine) => { const Face = FACES[engine]; return (
+          {all.map((engine) => { const Face = FACES[engine]; return (
             <button key={engine} type="button" role="menuitemradio" aria-checked={now === engine} data-engine={engine} className="nc-pop-row engine-row" onClick={() => { setShown(false); engines.choose(engine); }}>
               <Face size={30} />
               <span className="min-w-0 flex-1">

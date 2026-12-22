@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, type InvokeArgs } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 
 /** `runs.rs`'s Where: the folders a conversation works in. */
@@ -13,13 +13,16 @@ export interface Where {
 
 export const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
 
-export function createFolders(title: string) {
+/** Rust, asked for one of the agents. */
+export type Call = <T>(command: string, args?: Exclude<InvokeArgs, ArrayBuffer | Uint8Array | number[]>) => Promise<T>;
+
+export function createFolders(title: string, call: Call = invoke) {
   const chats = new Map<string, Where>();
   let open: string | null = null;
   const listeners = new Set<() => void>();
   const ask = async (chat: string, command: string, more: Record<string, string> = {}) => {
     try {
-      chats.set(chat, await invoke<Where>(command, { id: chat, ...more }));
+      chats.set(chat, await call<Where>(command, { id: chat, ...more }));
       for (const l of listeners) l();
     } catch { /* What was shown stays. */ }
   };

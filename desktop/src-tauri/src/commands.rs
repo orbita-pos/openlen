@@ -5,6 +5,7 @@ use crate::{
     acp::{hidden, Code},
     billing::Billing,
     claude,
+    codex::{self, Codex},
     files::{Files, Shown},
     history::Turn,
     len::{Ask, Len, Piece},
@@ -16,7 +17,7 @@ use crate::{
     terminal::Terminals,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -30,7 +31,8 @@ use tauri::{
 #[allow(clippy::too_many_arguments)] // Half are what Tauri hands over, not what the page sends.
 pub fn start_run(
     window: WebviewWindow,
-    runs: State<'_, Runs>,
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
     held: State<'_, Files>,
     key: Key,
     text: String,
@@ -38,6 +40,7 @@ pub fn start_run(
     files: Option<Vec<String>>,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
+    let runs = &agents.of(agent).runs;
     let message = Message {
         text,
         pick: choice.unwrap_or_default(),
@@ -50,25 +53,35 @@ pub fn start_run(
 }
 
 #[tauri::command(async)]
-pub fn cancel_run(window: WebviewWindow, runs: State<'_, Runs>, key: Key) {
+pub fn cancel_run(window: WebviewWindow, agents: State<'_, Agents>, agent: Option<Who>, key: Key) {
+    let runs = &agents.of(agent).runs;
     runs.cancel(window.label(), &key);
 }
 
 #[tauri::command(async)]
 pub fn decide_permission(
     window: WebviewWindow,
-    runs: State<'_, Runs>,
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
     key: Key,
     id: String,
     option: String,
 ) -> Result<(), Code> {
+    let runs = &agents.of(agent).runs;
     runs.decide(window.label(), &key, &id, &option)
 }
 
-/// The models of the person's Claude Code, once their account is one that serves.
+/// The models of the person's agent, once their account is one that serves.
 #[tauri::command(async)]
-pub fn read_models(runs: State<'_, Runs>, folder: State<'_, Folder>) -> Result<Offer, Code> {
-    runs.last_account()?;
+pub fn read_models(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    folder: State<'_, Folder>,
+) -> Result<Offer, Code> {
+    agents.of(agent).runs.last_account()?;
+    if agent == Some(Who::Codex) {
+        return Ok(agents.asks_codex.known()?.1.offer);
+    }
     let mut claude = hidden(claude::program().ok_or("notInstalled")?);
     claude.current_dir(&folder.0);
     models::ask(claude)
@@ -84,7 +97,8 @@ pub struct Listed {
 
 /// The conversations of the account in use, or why there is none to use.
 #[tauri::command(async)]
-pub fn list_threads(runs: State<'_, Runs>) -> Result<Vec<Listed>, Code> {
+pub fn list_threads(agents: State<'_, Agents>, agent: Option<Who>) -> Result<Vec<Listed>, Code> {
+    let runs = &agents.of(agent).runs;
     let account = runs.account()?;
     let all = runs.history().list(&account).into_iter();
     Ok(all
@@ -98,49 +112,136 @@ pub fn list_threads(runs: State<'_, Runs>) -> Result<Vec<Listed>, Code> {
 }
 
 #[tauri::command(async)]
-pub fn read_thread(runs: State<'_, Runs>, id: String) -> Result<Vec<Turn>, Code> {
+pub fn read_thread(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+) -> Result<Vec<Turn>, Code> {
+    let runs = &agents.of(agent).runs;
     let account = runs.last_account()?;
     runs.history().read(&account, &id).ok_or("stale")
 }
 
 /// The OpenLen project that conversation was about.
 #[tauri::command(async)]
-pub fn read_project(runs: State<'_, Runs>, id: String) -> Result<Option<Project>, Code> {
+pub fn read_project(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+) -> Result<Option<Project>, Code> {
+    let runs = &agents.of(agent).runs;
     let account = runs.last_account()?;
     Ok(runs.history().project(&account, &id))
 }
 
 #[tauri::command(async)]
-pub fn rename_thread(runs: State<'_, Runs>, id: String, title: String) -> Result<(), Code> {
+pub fn rename_thread(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    title: String,
+) -> Result<(), Code> {
+    let runs = &agents.of(agent).runs;
     runs.history().rename(&runs.last_account()?, &id, &title)
 }
 
 #[tauri::command(async)]
 pub fn delete_thread(
-    runs: State<'_, Runs>,
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
     id: String,
 ) -> Result<(), Code> {
+    let runs = &agents.of(agent).runs;
     runs.delete(&runs.last_account()?, &id)?;
     held.forget(&id);
     terminals.close_of(&id);
     Ok(())
 }
 
-/// Claude Code's own sign-in, in the person's browser: with their Claude plan, or `api`, with Anthropic's Console.
-/// Comes back when it is done, with whether the account serves.
+/// The agent's own sign-in, in the person's browser: with their plan or, only Claude Code, `api`, with Anthropic's
+/// Console. Comes back when it is done, with whether the account serves.
 #[tauri::command(async)]
-pub fn sign_in(runs: State<'_, Runs>, sign_in: State<'_, SignIn>, api: bool) -> Result<(), Code> {
-    let program = claude::program().ok_or("notInstalled")?;
-    let with = if api { "--console" } else { "--claudeai" };
-    sign_in.run(program.as_os_str(), &["auth", "login", with])?;
-    runs.account().map(|_| ())
+pub fn sign_in(agents: State<'_, Agents>, agent: Option<Who>, api: bool) -> Result<(), Code> {
+    let mine = agents.of(agent);
+    if agent == Some(Who::Codex) {
+        let program = codex::program().ok_or("notInstalled")?;
+        mine.sign_in.run(program.as_os_str(), &["login"])?;
+    } else {
+        let program = claude::program().ok_or("notInstalled")?;
+        let with = if api { "--console" } else { "--claudeai" };
+        let args = ["auth", "login", with];
+        mine.sign_in.run(program.as_os_str(), &args)?;
+    }
+    mine.runs.account().map(|_| ())
 }
 
 #[tauri::command(async)]
-pub fn cancel_sign_in(sign_in: State<'_, SignIn>) {
-    sign_in.cancel();
+pub fn cancel_sign_in(agents: State<'_, Agents>, agent: Option<Who>) {
+    agents.of(agent).sign_in.cancel();
+}
+
+/// Which of the person's agents: absent, Claude Code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Who {
+    Claude,
+    Codex,
+}
+
+pub struct Agent {
+    pub runs: Runs,
+    pub billing: Arc<Billing>,
+    pub sign_in: SignIn,
+    /// To OpenLen, with the agent's own command.
+    pub to_openlen: SignIn,
+}
+impl Agent {
+    pub fn new(runs: Runs, billing: Arc<Billing>) -> Agent {
+        Agent {
+            runs,
+            billing,
+            sign_in: SignIn::default(),
+            to_openlen: SignIn::default(),
+        }
+    }
+    fn cancel(&self) {
+        self.sign_in.cancel();
+        self.to_openlen.cancel();
+    }
+}
+
+/// Each with its account, its conversations and who pays for them.
+pub struct Agents {
+    pub claude: Agent,
+    pub codex: Agent,
+    pub asks_codex: Arc<Codex>,
+}
+impl Agents {
+    fn of(&self, who: Option<Who>) -> &Agent {
+        match who {
+            Some(Who::Codex) => &self.codex,
+            _ => &self.claude,
+        }
+    }
+    /// The page that was listening is gone.
+    pub fn leave(&self, window: &str) {
+        for agent in [&self.claude, &self.codex] {
+            agent.cancel();
+            agent.runs.leave_window(window);
+        }
+        // Its command went with the page.
+        self.codex.runs.link().end(false);
+    }
+    pub fn shutdown(&self) {
+        std::thread::scope(|all| {
+            for agent in [&self.claude, &self.codex] {
+                agent.cancel();
+                all.spawn(|| agent.runs.shutdown());
+            }
+        });
+    }
 }
 
 /// The app's own folder for the agent.
@@ -187,7 +288,8 @@ pub fn watch_drags(drags: State<'_, Drags>, updates: Channel<Drag>) {
 }
 
 #[tauri::command(async)]
-pub fn read_folders(runs: State<'_, Runs>, id: String) -> Where {
+pub fn read_folders(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Where {
+    let runs = &agents.of(agent).runs;
     runs.folders(&id)
 }
 
@@ -195,10 +297,12 @@ pub fn read_folders(runs: State<'_, Runs>, id: String) -> Where {
 #[tauri::command(async)]
 pub fn pick_folder(
     window: WebviewWindow,
-    runs: State<'_, Runs>,
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
     id: String,
     title: String,
 ) -> Where {
+    let runs = &agents.of(agent).runs;
     let ask = rfd::FileDialog::new().set_parent(&window).set_title(title);
     if let Some(folder) = ask.pick_folder() {
         runs.add_folder(&id, folder);
@@ -207,13 +311,25 @@ pub fn pick_folder(
 }
 
 #[tauri::command(async)]
-pub fn leave_folder(runs: State<'_, Runs>, id: String, folder: PathBuf) -> Where {
+pub fn leave_folder(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    folder: PathBuf,
+) -> Where {
+    let runs = &agents.of(agent).runs;
     runs.remove_folder(&id, &folder);
     runs.folders(&id)
 }
 
 #[tauri::command(async)]
-pub fn open_folder(runs: State<'_, Runs>, own: State<'_, Folder>, id: Option<String>) {
+pub fn open_folder(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    own: State<'_, Folder>,
+    id: Option<String>,
+) {
+    let runs = &agents.of(agent).runs;
     // Until the first message it may not exist yet.
     let _ = std::fs::create_dir_all(&own.0);
     let folder = id.map_or_else(|| own.0.clone(), |id| runs.folders(&id).folder);
@@ -224,7 +340,8 @@ pub fn open_folder(runs: State<'_, Runs>, own: State<'_, Folder>, id: Option<Str
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)] // As in `start_run`.
 pub fn open_terminal(
-    runs: State<'_, Runs>,
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
     own: State<'_, Folder>,
     terminals: State<'_, Terminals>,
     id: String,
@@ -233,6 +350,7 @@ pub fn open_terminal(
     rows: u16,
     output: Channel<InvokeResponseBody>,
 ) -> Result<(), Code> {
+    let runs = &agents.of(agent).runs;
     let _ = std::fs::create_dir_all(&own.0);
     let folder = runs.folders(&chat).folder;
     terminals.open(&id, &folder, (cols, rows), move |bytes| {
@@ -262,18 +380,19 @@ pub fn close_terminal(terminals: State<'_, Terminals>, id: String) {
 
 /// The person's yes to what `paidApart` said.
 #[tauri::command(async)]
-pub fn accept_billing(billing: State<'_, Arc<Billing>>) -> Result<(), Code> {
-    billing.accept()
+pub fn accept_billing(agents: State<'_, Agents>, agent: Option<Who>) -> Result<(), Code> {
+    agents.of(agent).billing.accept()
 }
 
 #[tauri::command(async)]
-pub fn pays_apart(billing: State<'_, Arc<Billing>>) -> bool {
-    billing.is_apart()
+pub fn pays_apart(agents: State<'_, Agents>, agent: Option<Who>) -> bool {
+    agents.of(agent).billing.is_apart()
 }
 
 /// Hears whether OpenLen waits for the person to sign in: `none`, `signIn` or `waiting`.
 #[tauri::command(async)]
-pub fn watch_openlen(runs: State<'_, Runs>, states: Channel<&'static str>) {
+pub fn watch_openlen(agents: State<'_, Agents>, agent: Option<Who>, states: Channel<&'static str>) {
+    let runs = &agents.of(agent).runs;
     runs.link().watch(move |state| {
         let _ = states.send(state);
     });
@@ -281,13 +400,38 @@ pub fn watch_openlen(runs: State<'_, Runs>, states: Channel<&'static str>) {
 
 /// Opens OpenLen's own sign-in page in the person's browser. The page never names the address.
 #[tauri::command(async)]
-pub fn connect_openlen(runs: State<'_, Runs>) -> Result<(), Code> {
-    links::open(&runs.link().accept()?);
+pub fn connect_openlen(app: AppHandle, agent: Option<Who>) -> Result<(), Code> {
+    let agents = app.state::<Agents>();
+    let link = agents.of(agent).runs.link();
+    match link.accept() {
+        Ok(url) => links::open(&url),
+        // Codex gave no address: its command opens the browser, and takes as long as the person does.
+        Err(_) if agent == Some(Who::Codex) => {
+            let program = codex::program().ok_or("notInstalled")?;
+            link.begin();
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let mine = &app.state::<Agents>().codex;
+                let args = codex::openlen_sign_in();
+                let args: Vec<_> = args.iter().map(String::as_str).collect();
+                let done = mine.to_openlen.run(program.as_os_str(), &args);
+                // Another click took its place.
+                if done != Err("cancelled") {
+                    mine.runs.link().end(done.is_ok());
+                }
+                if done.is_ok() {
+                    mine.runs.renew();
+                }
+            });
+        }
+        Err(code) => return Err(code),
+    }
     Ok(())
 }
 
 #[tauri::command(async)]
-pub fn skip_openlen(runs: State<'_, Runs>) {
+pub fn skip_openlen(agents: State<'_, Agents>, agent: Option<Who>) {
+    let runs = &agents.of(agent).runs;
     runs.link().hush();
 }
 

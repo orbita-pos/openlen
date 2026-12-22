@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { useSyncExternalStore } from "react";
+import type { Call } from "./folders";
 
 /** `terminal.rs`'s other half: a shell of the person's, painted here. */
 interface Shell {
@@ -23,7 +24,7 @@ function solid(color: string): string | undefined {
   return `#${[...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function createShell(id: string, chat: string, failed: string, onEnd: () => void): Shell {
+function createShell(id: string, chat: string, failed: string, call: Call, onEnd: () => void): Shell {
   const term = new Terminal({ fontFamily: '"JetBrains Mono", Consolas, monospace', fontSize: 13, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, minimumContrastRatio: 4.5 });
   const fitter = new FitAddon();
   term.loadAddon(fitter);
@@ -88,7 +89,7 @@ function createShell(id: string, chat: string, failed: string, onEnd: () => void
       if (fg && bg) term.options.theme = { foreground: fg, background: bg, cursor: fg, cursorAccent: bg, selectionBackground: `${fg}40` };
       if (started) return;
       started = true;
-      invoke("open_terminal", { id, chat, cols: term.cols, rows: term.rows, output }).catch(() => term.write(failed));
+      call("open_terminal", { id, chat, cols: term.cols, rows: term.rows, output }).catch(() => term.write(failed));
     },
   };
 }
@@ -101,7 +102,7 @@ export interface TerminalView {
 interface Group { readonly tabs: Map<string, { readonly n: number; readonly shell: Shell }>; on: string | null; shown: boolean }
 
 /** Each conversation has its own. Out of sight, they go on. */
-export function createTerminals(failed: string) {
+export function createTerminals(failed: string, call: Call = invoke) {
   const chats = new Map<string, Group>();
   let open: string | null = null;
   let made = 0;
@@ -135,7 +136,7 @@ export function createTerminals(failed: string) {
     let n = 1;
     while (taken.has(n)) n += 1;
     const id = `${chat}/${++made}`;
-    group.tabs.set(id, { n, shell: createShell(id, chat, failed, () => drop(group, id)) });
+    group.tabs.set(id, { n, shell: createShell(id, chat, failed, call, () => drop(group, id)) });
     group.on = id;
     group.shown = true;
     tell();

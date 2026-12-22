@@ -3,6 +3,7 @@
 
 use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
+    dialect::{wants_openlen, Dialect},
     files::{self, Attached},
     history::{is_name, now, Change, Edit, Ending, Folders, History, Sent, Step, Turn},
     models::{self, Pick},
@@ -120,6 +121,8 @@ struct State {
     asked: HashMap<String, Asked>,
     asks: u64,
     tools: HashMap<String, (String, &'static str)>,
+    /// What each step was asked to do: a permission may name only the step.
+    inputs: HashMap<String, Value>,
     /// What each step changes, and whether it has already done it.
     changing: HashMap<String, (Vec<Edit>, bool)>,
     spoke: bool,
@@ -373,6 +376,10 @@ impl Run {
                 let Some(id) = update["toolCallId"].as_str() else {
                     return;
                 };
+                if update["rawInput"].is_object() {
+                    let input = update["rawInput"].clone();
+                    state.inputs.insert(id.to_owned(), input);
+                }
                 let before = state.tools.get(id).cloned();
                 let label = match (update["title"].as_str(), &before) {
                     (Some(title), _) if !title.is_empty() => title.to_owned(),
@@ -427,11 +434,21 @@ impl Run {
             return false;
         }
         let call = &params["toolCall"];
-        let title = call["title"].as_str().unwrap_or("").to_owned();
-        let input = &call["rawInput"];
+        let step = call["toolCallId"].as_str().unwrap_or_default();
+        let told = state.tools.get(step).map(|(label, _)| label.clone());
+        let title = call["title"].as_str().map(str::to_owned);
+        let title = title.or(told).unwrap_or_default();
+        let input = match &call["rawInput"] {
+            Value::Null => state.inputs.get(step).cloned().unwrap_or_default(),
+            input => input.clone(),
+        };
         let same = input["command"].as_str() == Some(&title);
-        let detail = (input.is_object() && !same)
-            .then(|| serde_json::to_string_pretty(input).unwrap_or_default());
+        let edits = state.changing.get(step).map(|(edits, _)| written(edits));
+        let detail = if input.is_object() && !same {
+            Some(serde_json::to_string_pretty(&input).unwrap_or_default())
+        } else {
+            edits.filter(|e| !same && !e.is_empty())
+        };
         let openlen = self.openlen.lock().unwrap().asked(call);
         state.asks += 1;
         let id = format!("p{}", state.asks);
@@ -499,6 +516,17 @@ fn edits_of(update: &Value) -> Vec<Edit> {
         .collect()
 }
 
+/// Changes as the person reads them before saying yes.
+fn written(edits: &[Edit]) -> String {
+    let lines =
+        |sign, text: &str| -> String { text.lines().map(|l| format!("{sign} {l}\n")).collect() };
+    let one = |e: &Edit| {
+        let old = lines('-', e.old.as_deref().unwrap_or_default());
+        format!("{}\n{old}{}", e.path, lines('+', &e.new))
+    };
+    edits.iter().map(one).collect::<Vec<_>>().join("\n")
+}
+
 fn outcome(request: &Value, option: Option<&str>) -> Value {
     let outcome = match option {
         Some(id) => json!({"outcome": "selected", "optionId": id}),
@@ -515,8 +543,12 @@ fn explain(fail: Fail, otherwise: Code) -> (Code, Option<String>) {
             code: AUTH_REQUIRED,
             ..
         } => ("signedOut", None),
-        // The adapter's words for Claude's own death: it lives on, without the session.
-        Fail::Rpc { message, .. } if message.contains("process exited") => ("exited", None),
+        // The adapters' words for the agent's own death: they live on, without the session.
+        Fail::Rpc { message, .. }
+            if message.contains("process exited") || message.contains("process has exited") =>
+        {
+            ("exited", None)
+        }
         Fail::Rpc { message, .. } => (otherwise, Some(message).filter(|m| !m.is_empty())),
     }
 }
@@ -530,6 +562,7 @@ struct Thread {
 }
 struct Live {
     conn: Arc<Conn>,
+    dialect: Dialect,
     turn: Slot,
     session: String,
     account: String,
@@ -724,6 +757,12 @@ impl Runs {
     pub fn last_account(&self) -> Result<String, Code> {
         let last = self.0.account.lock().unwrap().clone();
         last.map_or_else(|| self.account(), Ok)
+    }
+
+    /// Its agents begin again with the next message, once they are done: they only see at the start who is signed in.
+    pub fn renew(&self) {
+        let threads: Vec<_> = self.0.threads.lock().unwrap().values().cloned().collect();
+        threads.into_iter().for_each(Thread::close);
     }
 
     pub fn is_working(&self, thread: &str) -> bool {
@@ -935,23 +974,30 @@ impl Shared {
         let session: Arc<OnceLock<String>> = Arc::default();
         let (slot, ours, link) = (turn.clone(), session.clone(), self.link.clone());
         let mode: Mode = Arc::default();
-        let asks = mode.clone();
-        let conn = Conn::open(launch, &ready.env, move |conn, message| {
+        let (asks, dialect) = (mode.clone(), launch.dialect);
+        let conn = Conn::open(launch, &ready.env, move |conn, mut message| {
             let run = slot.lock().unwrap().clone();
+            if let Some(update) = message.pointer_mut("/params/update") {
+                dialect.plain(update);
+            }
             let params = &message["params"];
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
             match (message["method"].as_str(), message.get("id")) {
+                // It may come before the session is known here.
+                (Some("session/update"), None) if wants_openlen(&params["update"]) => link.want(),
                 (Some("session/update"), None) if mine => {
                     let update = &params["update"];
-                    let now = update["currentModeId"].as_str();
-                    if let Some(now) = now {
-                        now.clone_into(&mut asks.lock().unwrap());
-                    }
+                    let now = dialect.mode_of(update).filter(|now| {
+                        let mut asks = asks.lock().unwrap();
+                        let new = *asks != *now;
+                        asks.clone_from(now);
+                        new
+                    });
                     if let Some(run) = run {
                         run.update(update);
                         let mut state = run.state.lock().unwrap();
                         if now.is_some() && !state.over {
-                            let mode = models::mode(now);
+                            let mode = models::mode(now.as_deref());
                             run.emit(&mut state, Event::Mode { mode });
                         }
                     }
@@ -1033,15 +1079,14 @@ impl Shared {
         // Whatever mode the person's settings start in, here the agent asks for what their own rules don't already allow,
         // unless they choose otherwise in this window.
         let asking = models::mode(None);
-        call(
-            "session/set_mode",
-            json!({"sessionId": id, "modeId": asking}),
-            "startFailed",
-        )?;
+        for (method, params) in dialect.set_mode(&id, asking) {
+            call(method, params, "startFailed")?;
+        }
         asking.clone_into(&mut mode.lock().unwrap());
         let _ = session.set(id.clone());
         Ok(Live {
             conn,
+            dialect,
             turn,
             session: id,
             account: ready.account.clone(),
@@ -1087,7 +1132,7 @@ impl Shared {
 }
 
 impl Live {
-    /// Only this session's: the person's own settings of Claude Code stay as they are.
+    /// Only this session's: the person's own settings stay as they are.
     fn choose(&mut self, choice: Pick) -> Result<(), (Code, Option<String>)> {
         let set = |method, params| {
             let set = self.conn.call(method, params, START);
@@ -1099,7 +1144,10 @@ impl Live {
         };
         let session = &self.session;
         if choice != self.choice {
-            for (id, value) in [("model", &choice.model), ("effort", &choice.effort)] {
+            for (id, value) in [
+                ("model", &choice.model),
+                (self.dialect.effort(), &choice.effort),
+            ] {
                 let Some(value) = value else { continue };
                 let asked = json!({"sessionId": session, "configId": id, "value": value});
                 set("session/set_config_option", asked)?;
@@ -1108,8 +1156,9 @@ impl Live {
         // Against what the agent says, not what was last asked: it changes it by itself too.
         let mode = models::mode(choice.mode.as_deref());
         if *self.mode.lock().unwrap() != mode {
-            let asked = json!({"sessionId": session, "modeId": mode});
-            set("session/set_mode", asked)?;
+            for (method, params) in self.dialect.set_mode(session, mode) {
+                set(method, params)?;
+            }
             mode.clone_into(&mut self.mode.lock().unwrap());
         }
         self.choice = choice;

@@ -17,6 +17,25 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Undécima iteración: ChatGPT, con el Codex de la persona
+
+**Qué hay.** El selector ofrece Claude, ChatGPT y Len. ChatGPT usa el Codex que la persona ya tiene (la app de ChatGPT lo trae; también vale el de npm, WinGet o PATH) y su cuenta. Tiene sus propias conversaciones, carpetas, modelos, permiso de pago aparte y avisos; Claude queda como estaba.
+
+**Cómo.** `codex-acp` 2.16.1 (Apache-2.0) entre la ventana y Codex, igual que el adaptador de Claude. `dialect.rs` traduce lo que ese adaptador llama de otra manera: modos, esfuerzo, planes y pasos de OpenLen. `codex.rs` pregunta al propio Codex (`codex app-server`) de quién es la cuenta y qué modelos hay, y lo recuerda hasta que cambia la fecha de `auth.json` o `config.toml`; su contenido no se lee. Sólo la suscripción de ChatGPT pasa sin preguntar: una clave, otro proveedor o un modelo local piden el mismo permiso de pago aparte que en Claude. El modo sin permisos no se ofrece.
+
+**Codex no viaja.** `@openai/codex` está sustituido por `scripts/no-codex`: el paquete real son unos 370 MB y la persona usa el suyo.
+
+**OpenLen dentro de ChatGPT.** Codex no pide el inicio de sesión con una dirección, sólo dice que falta. El botón «Conectar» ejecuta `codex mcp login openlen` con la dirección en los argumentos, así que no se escribe nada en su `config.toml`; las credenciales las guarda Codex.
+
+**Condiciones.**
+- OpenAI: su documentación de [app-server](https://learn.chatgpt.com/docs/app-server) admite este inicio de sesión en aplicaciones locales o de código abierto y recomienda pasar a [«Sign in with ChatGPT»](https://developers.openai.com/siwc). No vale para un servicio alojado o comercial. Leído el 22/12/2026: volver a mirarlo antes de publicar.
+- El dibujo del selector no es el logo de OpenAI, que es marca suya.
+- Gemini no está. Las [condiciones de Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/faq.md) prohíben que otra aplicación use su inicio de sesión; la vía permitida es una clave de AI Studio o Vertex, que se paga aparte.
+
+**Comprobado.** Pruebas de Rust y de la ventana con un agente de mentira que habla como `codex-acp`. Con el Codex real de este ordenador: cuenta, modelos, sesión, modos y esfuerzo, y ventana real, sin enviar mensajes y sin procesos abiertos al salir.
+
+**Sin comprobar.** Un mensaje real a ChatGPT, un permiso real de Codex, el inicio de sesión desde el botón y OpenLen conectado dentro de Codex.
+
 ## Décima iteración: hablar con Len
 
 - Arriba de la barra lateral se elige con quién se habla, **Claude** o **Len** (`engine.tsx`, `len:engine`). Claude lleva la mascota de Claude Code (`claude-face.tsx`), porque Jesús la pidió: es de Anthropic, y antes de repartir la aplicación hay que pedirles permiso o cambiarla. La vista que no se ve sigue montada: su turno no se corta. Con Len el panel es el de la web, con su host `web`; lo nuevo del compartido son `Bar`, `Sidebar` y `sideQuestions` opcionales en ese host, que la web no usa.

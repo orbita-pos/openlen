@@ -10,7 +10,8 @@ import { chosenTheme, followTheme, THEMES } from "./themes";
 
 let root: Root;
 let host: HTMLElement;
-const native = { minimize: vi.fn(async () => {}), toggleMaximize: vi.fn(async () => {}), isMaximized: vi.fn(async () => false), close: vi.fn(async () => {}), openFolder: vi.fn(async () => {}) };
+const native = { minimize: vi.fn(async () => {}), toggleMaximize: vi.fn(async () => {}), isMaximized: vi.fn(async () => false), close: vi.fn(async () => {}) };
+const openFolder = vi.fn(async () => {});
 const history: LocalHistory = {
   list: async () => [
     { id: "a", title: "First chat", lastActiveAt: new Date().toISOString() },
@@ -40,7 +41,7 @@ async function mount(kept?: LocalHistory) {
   const text = await loadText("en");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () => root.render(<DesktopApp agent={{ runtime: createFakeRuntime(0), ...(kept ? { history: kept } : {}) }} text={text} native={native} />));
+  await act(async () => root.render(<DesktopApp agent={{ runtime: createFakeRuntime(0), openFolder, ...(kept ? { history: kept } : {}) }} text={text} native={native} />));
 }
 const bar = () => host.querySelector("header.title-bar")!;
 const button = (label: string) => bar().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
@@ -52,7 +53,7 @@ it("moves the window with its own buttons", async () => {
   await click(button("Maximize"));
   await click(button("Claude's folder"));
   await click(button("Close"));
-  for (const what of [native.minimize, native.toggleMaximize, native.openFolder, native.close]) expect(what).toHaveBeenCalledOnce();
+  for (const what of [native.minimize, native.toggleMaximize, openFolder, native.close]) expect(what).toHaveBeenCalledOnce();
 });
 
 it("keeps the window's buttons while the chats load, or if they never do", async () => {

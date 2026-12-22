@@ -289,8 +289,16 @@ impl Tracker {
 
     /// The agent asks for the person's permission. Nothing when it isn't for one of OpenLen's tools.
     pub fn asked(&mut self, call: &Value) -> Option<About> {
-        let tool = tool_of(call)?.to_owned();
-        let input = call["rawInput"].clone();
+        // Codex names only the step, which it has already told.
+        let told = call["toolCallId"]
+            .as_str()
+            .and_then(|id| self.calls.get(id));
+        let tool = tool_of(call).map(str::to_owned);
+        let tool = tool.or_else(|| told.map(|c| c.tool.clone()))?;
+        let input = match (&call["rawInput"], told) {
+            (Value::Null, Some(c)) => c.input.clone(),
+            (input, _) => input.clone(),
+        };
         let word = |key: &str| input[key].as_str().map(str::to_owned);
         let project = word("project_id");
         let about = About {
@@ -370,6 +378,8 @@ struct Waiting {
     hushed: bool,
     /// They are in their browser.
     going: bool,
+    /// Codex says nobody is signed in there, with no address to go to: its own command knows it.
+    wanted: bool,
     tell: Option<Box<dyn Fn(&'static str) + Send>>,
 }
 
@@ -377,10 +387,11 @@ impl Waiting {
     fn say(&mut self) {
         self.asked
             .retain(|a| a.conn.upgrade().is_some_and(|c| !c.is_closed()));
-        if self.asked.is_empty() {
+        let nothing = self.asked.is_empty() && !self.wanted;
+        if nothing {
             self.going = false;
         }
-        let state = match (self.asked.is_empty() || self.hushed, self.going) {
+        let state = match (nothing || self.hushed, self.going) {
             (true, _) => "none",
             (_, true) => "waiting",
             _ => "signIn",
@@ -444,13 +455,34 @@ impl Link {
     /// The page to sign in at. The latest one asked for: each conversation has its own.
     pub fn accept(&self) -> Result<Url, Code> {
         let mut waiting = self.0.lock().unwrap();
-        waiting.going = true;
+        waiting.going = !waiting.asked.is_empty();
         waiting.say();
         let asked = waiting.asked.last().ok_or("stale")?;
         if let Some(conn) = asked.conn.upgrade() {
             conn.send(json!({"id": asked.request, "result": {"action": "accept"}}));
         }
         Ok(asked.url.clone())
+    }
+
+    /// Somebody has to sign in with Codex's own command.
+    pub fn want(&self) {
+        let mut waiting = self.0.lock().unwrap();
+        waiting.wanted = true;
+        waiting.say();
+    }
+
+    /// That command has the browser open.
+    pub fn begin(&self) {
+        let mut waiting = self.0.lock().unwrap();
+        waiting.going = true;
+        waiting.say();
+    }
+
+    pub fn end(&self, done: bool) {
+        let mut waiting = self.0.lock().unwrap();
+        waiting.wanted = waiting.wanted && !done;
+        waiting.going = false;
+        waiting.say();
     }
 
     pub fn hush(&self) {

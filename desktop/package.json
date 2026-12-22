@@ -12,6 +12,8 @@
   },
   "devDependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.119.0",
+    "@agentclientprotocol/codex-acp": "2.16.1",
+    "@openai/codex": "file:scripts/no-codex",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
@@ -19,5 +21,8 @@
     "@tauri-apps/cli": "^2.13.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0"
+  },
+  "overrides": {
+    "@openai/codex": "$@openai/codex"
   }
 }

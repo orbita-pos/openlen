@@ -1,5 +1,6 @@
 use len_desktop::{
     acp::{Check, Launch, Ready},
+    dialect::Dialect,
     files::Files,
     history::History,
     models::Pick,
@@ -21,6 +22,7 @@ fn launch(env: &[(&str, &str)]) -> Launch {
         program: "node".into(),
         args: vec![here.join("tests/fake-agent.mjs").into()],
         cwd: here,
+        dialect: Dialect::Claude,
         check: ready("me", env),
     }
 }
@@ -618,6 +620,79 @@ fn another_chat_still_waiting_is_offered_again() {
     runs.link().accept().unwrap();
     // One is done: nobody is in the browser for the other.
     assert_eq!((next(), next()), ("waiting", "signIn"));
+}
+
+/// The same agent, speaking as Codex's adapter does.
+fn codex() -> Test {
+    let mut l = launch(&[]);
+    l.dialect = Dialect::Codex;
+    with(l, Duration::from_millis(400))
+}
+
+#[test]
+fn codex_is_told_its_choices_by_its_own_names() {
+    let runs = codex();
+    let mut pick = choice(Some("gpt"), Some("low"));
+    pick.mode = Some("plan".into());
+    let mut t = Turn::with(&runs, "a", "1", "chosen", pick.clone());
+    assert_eq!(t.end(), ended("ok", None));
+    let said = t.text();
+    for one in [
+        "model=gpt",
+        "reasoning_effort=low",
+        "collaboration_mode=plan",
+    ] {
+        assert!(said.contains(one), "{said}");
+    }
+    pick.mode = Some("auto".into());
+    let mut t = Turn::with(&runs, "a", "2", "seen", pick);
+    t.end();
+    assert!(t.text().contains("mode\":\"agent\""), "{}", t.text());
+}
+
+#[test]
+fn codex_asks_by_the_step_and_the_person_reads_what_for() {
+    let runs = codex();
+    let mut t = Turn::start(&runs, "a", "1", "codex openlen");
+    match t.until(|e| matches!(e, Event::Permission { .. })) {
+        Event::Permission { openlen, .. } => assert_eq!(openlen.unwrap().tool, "edit_file"),
+        _ => unreachable!(),
+    }
+    runs.cancel("main", &key("a", "1"));
+    t.end();
+    let mut t = Turn::start(&runs, "a", "2", "codex edit");
+    match t.until(|e| matches!(e, Event::Permission { .. })) {
+        Event::Permission { title, detail, .. } => {
+            assert_eq!(title, "Editing files");
+            assert_eq!(detail.as_deref(), Some("C:/w/a.txt\n- a\n+ b\n"));
+        }
+        _ => unreachable!(),
+    }
+    runs.cancel("main", &key("a", "2"));
+    t.end();
+}
+
+#[test]
+fn codex_without_openlen_offers_to_sign_in_and_shows_no_failure() {
+    let runs = codex();
+    let (tx, states) = channel();
+    runs.link().watch(move |s| {
+        let _ = tx.send(s);
+    });
+    let next = || states.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(next(), "none");
+    let mut t = Turn::start(&runs, "a", "1", "codex signed out");
+    assert_eq!(t.end(), ended("ok", None));
+    assert!(!t.2.iter().any(|u| matches!(u.event, Event::Tool { .. })));
+    assert_eq!(next(), "signIn");
+    let link = runs.link();
+    // There is no address: its own command opens the browser.
+    assert_eq!(link.accept().unwrap_err(), "stale");
+    assert_eq!(next(), "signIn");
+    link.begin();
+    assert_eq!(next(), "waiting");
+    link.end(true);
+    assert_eq!(next(), "none");
 }
 
 /// Changes who pays between two messages of the same chat, and says what each one's process was.

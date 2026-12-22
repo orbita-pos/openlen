@@ -57,7 +57,7 @@ export interface LocalFiles {
 
 /** Optional desktop port. The web host never imports the native implementation. */
 export interface LocalRuntime {
-  kind: "claude";
+  kind: "claude" | "codex";
   /** `files` are the addresses of the `LocalFile`s that go with it. */
   start(key: Key, text: string, files?: readonly string[]): Run;
 }

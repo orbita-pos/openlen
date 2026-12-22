@@ -3,6 +3,7 @@
 use crate::{
     acp::{hidden, Code, Launch, Ready},
     billing::{changers, digest, set_by, way, Billing},
+    dialect::Dialect,
 };
 use serde_json::Value;
 use std::{
@@ -11,33 +12,40 @@ use std::{
     sync::Arc,
 };
 
-const ADAPTER: &str = "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js";
+const PACKAGES: &str = "node_modules/@agentclientprotocol";
 
 /// Where the parts are: in development, the ones of the repository; installed, the ones that came with the app.
 pub struct Parts {
     pub node: PathBuf,
     pub adapter: PathBuf,
-    /// Claude's folder: what it creates lands there, and it finds its conversations by it.
+    /// The agent's folder: what it creates lands there, and it finds its conversations by it.
     pub cwd: PathBuf,
 }
 
 impl Parts {
     /// The repo as its folder, so that Claude finds the same MCP servers as there.
-    pub fn of_the_repo() -> Parts {
+    pub fn of_the_repo(dialect: Dialect) -> Parts {
+        let package = match dialect {
+            Dialect::Claude => "claude-agent-acp",
+            Dialect::Codex => "codex-acp",
+        };
         let desktop = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         let desktop = plain(desktop.canonicalize().unwrap_or(desktop));
         Parts {
             node: "node".into(),
-            adapter: desktop.join(ADAPTER),
+            adapter: desktop.join(PACKAGES).join(package).join("dist/index.js"),
             cwd: desktop.parent().map_or(desktop.clone(), PathBuf::from),
         }
     }
 
-    pub fn installed(resources: PathBuf, documents: PathBuf) -> Parts {
+    pub fn installed(resources: PathBuf, documents: PathBuf, dialect: Dialect) -> Parts {
         let agent = plain(resources).join("agent");
         Parts {
             node: agent.join("node.exe"),
-            adapter: agent.join("agent.mjs"),
+            adapter: agent.join(match dialect {
+                Dialect::Claude => "agent.mjs",
+                Dialect::Codex => "codex.mjs",
+            }),
             cwd: plain(documents).join("Len Desktop"),
         }
     }
@@ -111,6 +119,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
         program: parts.node.into(),
         args: vec![parts.adapter.into()],
         cwd: parts.cwd,
+        dialect: Dialect::Claude,
         check: Box::new(move |folder| {
             let cli = program().ok_or("notInstalled")?;
             if !adapter.is_file() || std::fs::create_dir_all(&own).is_err() {

@@ -1,5 +1,5 @@
-// What the installer brings besides the app: the ACP adapter in one file and the Node that runs it, so that the person
-// needs neither. Claude Code itself is theirs, and never travels.
+// What the installer brings besides the app: the ACP adapters, one file each, and the Node that runs them, so that the
+// person needs none. Claude Code and Codex themselves are theirs, and never travel.
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -33,11 +33,21 @@ const { metafile } = await build({
   banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
 });
 copyFileSync(process.execPath, join(out, "node.exe"));
+// Codex's comes already in one file.
+copyFileSync(join(desktop, "node_modules", "@agentclientprotocol", "codex-acp", "dist", "index.js"), join(out, "codex.mjs"));
 
 // The licence of everything that ended up inside, from each package's own files.
 const packages = new Set(
   Object.keys(metafile.inputs).map((file) => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file.replaceAll("\\", "/"))?.[1]).filter(Boolean),
 );
+// What that file has inside is what its package asks for, and what those ask for.
+const inside = (name) => {
+  const dir = `node_modules/${name}`;
+  if (name === "@openai/codex" || packages.has(dir)) return;
+  packages.add(dir);
+  Object.keys(JSON.parse(readFileSync(join(desktop, dir, "package.json"), "utf8")).dependencies ?? {}).forEach(inside);
+};
+inside("@agentclientprotocol/codex-acp");
 // The terminal's, that the page carries.
 for (const name of ["xterm", "addon-fit"]) packages.add(`node_modules/@xterm/${name}`);
 const notices = [...packages].sort().map((dir) => {
@@ -53,9 +63,9 @@ notices.push(`Node.js ${process.version} (MIT and others)\n\n${node || "https://
 notices.push(["lib/themes/bundled/NOTICE.md", "LICENSES/theme-examples.Apache-2.0.txt"].map((f) => readFileSync(join(desktop, "..", f), "utf8")).join("\n\n"));
 writeFileSync(join(out, "LICENSES.txt"), notices.join(`\n\n${"=".repeat(80)}\n\n`));
 
-const version = execFileSync(join(out, "node.exe"), [join(out, "agent.mjs"), "--version"]).toString().trim();
-for (const file of ["agent.mjs", "node.exe", "LICENSES.txt"]) {
+const versions = ["agent.mjs", "codex.mjs"].map((file) => execFileSync(join(out, "node.exe"), [join(out, file), "--version"]).toString().trim());
+for (const file of ["agent.mjs", "codex.mjs", "node.exe", "LICENSES.txt"]) {
   const bytes = readFileSync(join(out, file));
   console.log(file, `${(bytes.length / 1e6).toFixed(1)} MB`, createHash("sha256").update(bytes).digest("hex"));
 }
-console.log(`adapter ${version}, node ${process.version}, ${packages.size} packages`);
+console.log(`adapters ${versions.join(" and ")}, node ${process.version}, ${packages.size} packages`);

@@ -4,6 +4,7 @@ import type { StoredChatTurn } from "@/lib/projects/types";
 import { LOCAL_FILE } from "@/lib/projects/chat-files";
 import type { Change } from "./changes";
 import { idOf } from "./files";
+import type { Call } from "./folders";
 import type { Mode, Pick } from "./models";
 import type { About, Draft } from "./openlen";
 
@@ -36,11 +37,11 @@ export interface Ears {
   readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
 }
 
-/** Claude Code, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, label = (l) => l, about, pick }: Ears = {}): LocalRuntime {
+/** An agent of this computer, run by the app itself. */
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, label = (l) => l, about, pick }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
-    kind: "claude",
+    kind,
     start(key, text, files = []) {
       const queue: LocalEvent[] = [];
       let wake = () => {};
@@ -69,7 +70,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         onEnd?.(code);
         push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
       };
-      const started = invoke<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
+      const started = call<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
         push({ kind: "end", reason: "failed", message: say(code) });
       });
       return {
@@ -87,9 +88,9 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         async cancel() {
           // Rust can't stop what it hasn't heard of yet.
           await started;
-          await invoke("cancel_run", { key });
+          await call("cancel_run", { key });
         },
-        decide: (id, option) => invoke("decide_permission", { key, id, option }),
+        decide: (id, option) => call("decide_permission", { key, id, option }),
       };
     },
   };
@@ -109,7 +110,7 @@ interface Kept {
 }
 
 /** The conversations Rust keeps on this computer. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}): LocalHistory {
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke): LocalHistory {
   const say = sayer(words);
   const restore = ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
     id,
@@ -129,7 +130,7 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
   return {
     async list() {
       try {
-        const list = await invoke<{ id: string; title: string; active: number }[]>("list_threads");
+        const list = await call<{ id: string; title: string; active: number }[]>("list_threads");
         onList(null);
         return list.map((t) => ({ id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString() }));
       } catch (code) {
@@ -138,11 +139,11 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
       }
     },
     async read(id) {
-      const turns = await invoke<Kept[]>("read_thread", { id });
+      const turns = await call<Kept[]>("read_thread", { id });
       onChange(id, turns.flatMap((t) => t.changes ?? []));
       return turns.map(restore);
     },
-    rename: (id, title) => invoke("rename_thread", { id, title }),
-    remove: (id) => invoke("delete_thread", { id }).then(() => "ok" as const, (code) => (code === "busy" ? "busy" : "error")),
+    rename: (id, title) => call("rename_thread", { id, title }),
+    remove: (id) => call("delete_thread", { id }).then(() => "ok" as const, (code) => (code === "busy" ? "busy" : "error")),
   };
 }

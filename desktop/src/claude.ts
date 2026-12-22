@@ -3,7 +3,7 @@ import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/worksp
 import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
 import { createChanges, type Changes } from "./changes";
 import { createFiles } from "./files";
-import { createFolders, type Folders } from "./folders";
+import { createFolders, type Call, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createTerminals, type Terminals } from "./terminals";
@@ -11,16 +11,17 @@ import type { DesktopText } from "./text";
 
 /** What the window needs of an agent that lives on this computer. */
 export interface LocalAgent {
+  readonly openFolder?: (chat: string | null) => Promise<void>;
   readonly runtime: LocalRuntime;
   readonly history?: LocalHistory;
   /** Hears the code that keeps the agent from working, or null once it can. Returns how to stop listening. */
   onTrouble?(listener: (code: string | null) => void): () => void;
-  /** With the person's Claude plan or, `api`, with Anthropic's Console. Rejects with a code. */
+  /** With the person's plan or, `api`, with Anthropic's Console. Rejects with a code. */
   signIn?(api: boolean): Promise<void>;
   cancelSignIn?(): Promise<void>;
   /** The person's yes to an account that may be charged apart (`paidApart`). */
   acceptBilling?(): Promise<void>;
-  /** Hears whether what is in use may be charged apart from their Claude plan. */
+  /** Hears whether what is in use may be charged apart from their plan. */
   onApart?(listener: (apart: boolean) => void): () => void;
   readonly openlen?: OpenLen;
   readonly models?: Models;
@@ -62,10 +63,14 @@ function told<T>(first: T) {
 /** What the person can solve from the window; the rest is said in the turn itself. */
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart"]);
 
-export function createClaude({ own, messages }: DesktopText): LocalAgent {
+/** The person's Claude Code or, `codex`, their ChatGPT's. `files`: what is dropped is heard once for both. */
+export function createClaude({ own, messages }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
+  const codex = kind === "codex";
+  // Without a name, Rust understands Claude.
+  const call: Call = codex ? (command, args) => invoke(command, { ...args, agent: kind }) : invoke;
   const trouble = told<string | null>(null);
   const apart = told(false);
-  const works = () => void invoke<boolean>("pays_apart").then(apart.tell, () => {});
+  const works = () => void call<boolean>("pays_apart").then(apart.tell, () => {});
   const shown = told<Draft | null>(null);
   const link = told<LinkState>("none");
   /** Each conversation's project, while the app is open. */
@@ -74,13 +79,13 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
   const states = new Channel<LinkState>();
   states.onmessage = link.tell;
   // Without it there is only no offer to connect: the conversation goes on.
-  void invoke("watch_openlen", { states }).catch(() => {});
+  void call("watch_openlen", { states }).catch(() => {});
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
-  const models = createModels(() => invoke<Offer>("read_models"));
+  const models = createModels(() => call<Offer>("read_models"), codex ? ":codex" : "");
   const changes = createChanges();
-  const folders = createFolders(own.plus.trust);
-  const terminals = createTerminals(own.terminal.failed);
+  const folders = createFolders(own.plus.trust, call);
+  const terminals = createTerminals(own.terminal.failed, call);
   /** Written to since the app opened. */
   const begun = new Set<string>();
   const kept = createClaudeHistory(own.ends, cancelled, (code) => {
@@ -88,11 +93,12 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
     if (code !== null) return;
     works();
     models.refresh();
-  }, label, changes.add);
+  }, label, changes.add, call);
   return {
+    openFolder: (id) => call("open_folder", { id }),
     models,
     changes,
-    files: createFiles(),
+    files,
     folders,
     terminals,
     runtime: createClaudeRuntime(own.ends, {
@@ -114,7 +120,7 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
       onChange: changes.add,
       onMode: models.setMode,
       about: (about) => sayAbout(own.openlen, about),
-    }),
+    }, call, kind),
     history: {
       ...kept,
       async remove(id) {
@@ -136,7 +142,7 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
         folders.open(id);
         shown.tell(drafts.get(id) ?? null);
         if (drafts.has(id)) return;
-        invoke<Pick<Draft, "id" | "title" | "editor"> | null>("read_project", { id }).then(
+        call<Pick<Draft, "id" | "title" | "editor"> | null>("read_project", { id }).then(
           (project) => {
             if (!project || drafts.has(id)) return;
             const draft: Draft = { ...project, state: "open", capture: null, note: null, link: null };
@@ -150,13 +156,13 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
     openlen: {
       onProject: shown.listen,
       onLink: link.listen,
-      connect: () => invoke("connect_openlen"),
-      skip: () => invoke("skip_openlen"),
+      connect: () => call("connect_openlen"),
+      skip: () => call("skip_openlen"),
     },
     onTrouble: trouble.listen,
     onApart: apart.listen,
-    acceptBilling: () => invoke("accept_billing"),
-    signIn: (api) => invoke("sign_in", { api }),
-    cancelSignIn: () => invoke("cancel_sign_in"),
+    acceptBilling: () => call("accept_billing"),
+    signIn: (api) => call("sign_in", { api }),
+    cancelSignIn: () => call("cancel_sign_in"),
   };
 }

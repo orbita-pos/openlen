@@ -3,39 +3,56 @@
 use len_desktop::{
     billing::Billing,
     claude::{self, Parts},
-    commands::{self, Drag, Drags},
+    codex::{self, Codex},
+    commands::{self, Agent, Agents, Drag, Drags},
+    dialect::Dialect,
     files::Files,
     history::History,
     len::{self, Credential, Len},
     links,
     runs::Runs,
-    sign_in::SignIn,
     terminal::{shell, Terminals},
 };
-use std::{error::Error, sync::Arc, time::Duration};
+use std::{env, error::Error, sync::Arc, time::Duration};
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
     AppHandle, DragDropEvent, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
-/// How long Claude has to stop when asked before its process is closed.
+/// How long an agent has to stop when asked before its process is closed.
 const GRACE: Duration = Duration::from_secs(8);
 
-/// In development, apart: those conversations belong to another folder of Claude's, and couldn't be gone on with here.
-fn runs(app: &AppHandle, billing: Arc<Billing>) -> Result<Runs, Box<dyn Error>> {
+/// In development, apart: those conversations belong to another folder of the agents', and couldn't be gone on with here.
+fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let (data, paths) = (app.path().app_local_data_dir()?, app.path());
-    let (parts, kept, pasted) = if cfg!(debug_assertions) {
-        (Parts::of_the_repo(), "threads-dev", "pasted-dev")
-    } else {
-        let parts = Parts::installed(paths.resource_dir()?, paths.document_dir()?);
-        (parts, "threads", "pasted")
+    let dev = cfg!(debug_assertions);
+    let parts = |dialect| -> Result<Parts, Box<dyn Error>> {
+        Ok(if dev {
+            Parts::of_the_repo(dialect)
+        } else {
+            Parts::installed(paths.resource_dir()?, paths.document_dir()?, dialect)
+        })
     };
-    app.manage(commands::Folder(parts.cwd.clone()));
-    let history = History::new(data.join(kept));
-    let files = Files::new(data.join(pasted));
-    files.sweep(|thread| history.has(thread));
+    let kept = |name: &str| data.join(format!("{name}{}", if dev { "-dev" } else { "" }));
+    let (for_claude, for_codex) = (parts(Dialect::Claude)?, parts(Dialect::Codex)?);
+    app.manage(commands::Folder(for_claude.cwd.clone()));
+    let asks_codex = Arc::new(Codex::new(env::temp_dir()));
+    let billing = Arc::new(Billing::new(data.join("billing.json")));
+    let launch = claude::launch(for_claude, billing.clone());
+    let runs = Runs::new(launch, GRACE, History::new(kept("threads")));
+    let claude = Agent::new(runs, billing);
+    let billing = Arc::new(Billing::new(data.join("billing-codex.json")));
+    let launch = codex::launch(for_codex, asks_codex.clone(), billing.clone());
+    let runs = Runs::new(launch, GRACE, History::new(kept("threads-codex")));
+    let codex = Agent::new(runs, billing);
+    let files = Files::new(kept("pasted"));
+    files.sweep(|t| claude.runs.history().has(t) || codex.runs.history().has(t));
     app.manage(files);
-    Ok(Runs::new(claude::launch(parts, billing), GRACE, history))
+    Ok(Agents {
+        claude,
+        codex,
+        asks_codex,
+    })
 }
 
 fn main() {
@@ -57,7 +74,6 @@ fn main() {
     let (shell, args) = shell();
     builder
         .manage(Terminals::new(shell, args))
-        .manage(SignIn::default())
         .manage(Drags::default())
         .invoke_handler(tauri::generate_handler![
             commands::start_run,
@@ -98,10 +114,7 @@ fn main() {
             commands::stop_len
         ])
         .setup(|app| {
-            let kept = app.path().app_local_data_dir()?.join("billing.json");
-            let billing = Arc::new(Billing::new(kept));
-            app.manage(billing.clone());
-            app.manage(runs(app.handle(), billing)?);
+            app.manage(agents(app.handle())?);
             let vault = Credential::new(&format!("OpenLen/{}", app.config().identifier));
             app.manage(Len::new(len::home(), Box::new(vault)));
             let dev = app.config().build.dev_url.clone();
@@ -131,10 +144,9 @@ fn main() {
                 .on_page_load(|window, page| {
                     // Nobody is left to hear its turns nor to answer what they ask.
                     if page.event() == PageLoadEvent::Started {
-                        window.state::<SignIn>().cancel();
                         window.state::<Terminals>().close_all();
                         window.state::<Len>().stop_all();
-                        window.state::<Runs>().leave_window(window.label());
+                        window.state::<Agents>().leave(window.label());
                     }
                 })
                 .build()?;
@@ -164,9 +176,8 @@ fn main() {
         .expect("Len Desktop could not start")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                app.state::<SignIn>().cancel();
                 app.state::<Terminals>().close_all();
-                app.state::<Runs>().shutdown();
+                app.state::<Agents>().shutdown();
             }
         });
 }

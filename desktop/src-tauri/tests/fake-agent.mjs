@@ -71,6 +71,12 @@ turns.edit = () => {
   end();
 };
 turns["about openlen"] = () => end();
+// The same as Codex's adapter reports it: the permission names only the step.
+const codex = (id, more) => update({ sessionUpdate: "tool_call", toolCallId: id, ...more });
+const byId = (toolCallId) => send({ id: "p1", method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId, kind: "execute", status: "pending" } } });
+turns["codex openlen"] = () => { codex("w", { title: "openlen: edit_file", status: "in_progress", rawInput: { server: "openlen", tool: "edit_file", arguments: edit } }); byId("w"); };
+turns["codex edit"] = () => { codex("e", { title: "Editing files", status: "in_progress", content: [{ type: "diff", path: "C:/w/a.txt", oldText: "a", newText: "b" }] }); byId("e"); };
+turns["codex signed out"] = () => { codex("mcp_startup.openlen.1", { title: "mcp__openlen__startup", status: "failed", content: [{ type: "content", content: { type: "text", text: "The openlen MCP server is not logged in." } }] }); end(); };
 let servers, client, turn = "";
 
 createInterface({ input: process.stdin }).on("line", (line) => {

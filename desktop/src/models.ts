@@ -22,8 +22,6 @@ export interface Pick { readonly model?: string; readonly effort?: string; reado
 /** How much it asks before acting: `models.rs`'s MODES. */
 export type Mode = "default" | "acceptEdits" | "plan" | "auto";
 
-const OFFER = "len:offer";
-const PICKS = "len:picks";
 interface Picks { readonly last: Pick; readonly chats: Readonly<Record<string, Pick>> }
 
 function kept<T>(key: string, good: (value: T) => boolean): T | null {
@@ -38,8 +36,9 @@ function keep(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* It holds while the window is open. */ }
 }
 
-/** The models on offer and what each conversation answers with. */
-export function createModels(ask: () => Promise<Offer>) {
+/** The models on offer and what each conversation answers with. `whose`, when it isn't Claude's. */
+export function createModels(ask: () => Promise<Offer>, whose = "") {
+  const [OFFER, PICKS] = [`len:offer${whose}`, `len:picks${whose}`];
   // The one from last time shows at once; asking takes a few seconds.
   let offer = kept<Offer>(OFFER, (o) => Array.isArray(o.models) && o.models.every((m) => typeof m.auto === "boolean"));
   let picks = kept<Picks>(PICKS, (p) => !!p.last && !!p.chats) ?? { last: {}, chats: {} };

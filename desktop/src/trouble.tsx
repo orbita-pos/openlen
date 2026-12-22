@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { DesktopText } from "./text";
 
-const INSTALL = "https://code.claude.com/docs/en/setup";
+/** Where each agent tells how to install it. */
+const INSTALL = { claude: "https://code.claude.com/docs/en/setup", codex: "https://developers.openai.com/codex" };
 
 /** Why the agent can't work yet, and what to do about it without leaving the window. */
 export function Trouble({
+  whose = "claude",
   code,
   own,
   onSignIn,
@@ -12,6 +14,7 @@ export function Trouble({
   onAccept,
   onSolved,
 }: {
+  readonly whose?: keyof typeof INSTALL;
   readonly code: string;
   readonly own: DesktopText["own"];
   readonly onSignIn: (api: boolean) => Promise<void>;
@@ -47,11 +50,11 @@ export function Trouble({
         ) : out ? (
           <>
             <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(false)}>{own.signIn.start}</button>
-            <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(true)}>{own.signIn.api}</button>
+            {whose === "claude" && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(true)}>{own.signIn.api}</button>}
           </>
         ) : (
           <>
-            {code === "notInstalled" && <a href={INSTALL} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm">{own.signIn.install}</a>}
+            {code === "notInstalled" && <a href={INSTALL[whose]} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm">{own.signIn.install}</a>}
             {code === "paidApart" && onAccept && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onAccept().then(onSolved, onSolved)}>{own.signIn.accept}</button>}
             <button type="button" className="nc-btn nc-btn-sm" onClick={onSolved}>{own.signIn.retry}</button>
           </>
