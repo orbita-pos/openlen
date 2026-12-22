@@ -4,6 +4,7 @@
 use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
     history::{is_name, now, Ending, History, Step, Turn},
+    models::Pick,
     openlen::{self, About, Draft, Link, Tracker},
 };
 use serde::{Deserialize, Serialize};
@@ -433,6 +434,8 @@ struct Live {
     session: String,
     account: String,
     way: Option<String>,
+    /// What it was last told to answer with.
+    choice: Pick,
 }
 
 impl Thread {
@@ -489,6 +492,7 @@ impl Runs {
         window: &str,
         key: Key,
         text: String,
+        choice: Pick,
         sink: impl Fn(Update) + Send + Sync + 'static,
     ) -> Result<(), Code> {
         if self.0.closing.load(Ordering::SeqCst) {
@@ -532,7 +536,7 @@ impl Runs {
         }
         self.0.link.heard(&text);
         let shared = self.0.clone();
-        std::thread::spawn(move || shared.turn(&thread, &run, &text));
+        std::thread::spawn(move || shared.turn(&thread, &run, &text, choice));
         Ok(())
     }
 
@@ -650,7 +654,7 @@ impl Shared {
         ready
     }
 
-    fn turn(&self, thread: &Thread, run: &Arc<Run>, text: &str) {
+    fn turn(&self, thread: &Thread, run: &Arc<Run>, text: &str, choice: Pick) {
         let mut live = thread.live.lock().unwrap();
         if run.is_over() {
             return;
@@ -685,8 +689,11 @@ impl Shared {
                 }
             }
         }
-        let agent = live.as_ref().expect("opened");
+        let agent = live.as_mut().expect("opened");
         run.keep(&agent.account, Some(agent.session.clone()));
+        if let Err((code, detail)) = agent.choose(choice) {
+            return run.end("failed", Some(code), detail);
+        }
         {
             let mut state = run.state.lock().unwrap();
             if state.over {
@@ -840,6 +847,7 @@ impl Shared {
             session: id,
             account: ready.account.clone(),
             way: ready.way.clone(),
+            choice: Pick::default(),
         })
     }
 
@@ -878,6 +886,25 @@ impl Shared {
 }
 
 impl Live {
+    /// Only this session's: the person's own settings of Claude Code stay as they are.
+    fn choose(&mut self, choice: Pick) -> Result<(), (Code, Option<String>)> {
+        if choice == self.choice {
+            return Ok(());
+        }
+        for (id, value) in [("model", &choice.model), ("effort", &choice.effort)] {
+            let Some(value) = value else { continue };
+            let asked = json!({"sessionId": self.session, "configId": id, "value": value});
+            let set = self.conn.call("session/set_config_option", asked, START);
+            set.map_err(|fail| match explain(fail, "choiceRefused") {
+                // The agent's own words here are about its protocol.
+                ("choiceRefused", _) => ("choiceRefused", None),
+                other => other,
+            })?;
+        }
+        self.choice = choice;
+        Ok(())
+    }
+
     fn stop(&self) {
         self.conn
             .send(json!({"method": "session/cancel", "params": {"sessionId": self.session}}));

@@ -1,11 +1,12 @@
 //! What the page can ask for. It names a conversation and its words; never a program, a folder or an argument.
 
 use crate::{
-    acp::Code,
+    acp::{hidden, Code},
     billing::Billing,
     claude,
     history::Turn,
     links,
+    models::{self, Offer, Pick},
     openlen::Project,
     runs::{Key, Runs, Update},
     sign_in::SignIn,
@@ -20,9 +21,11 @@ pub fn start_run(
     runs: State<'_, Runs>,
     key: Key,
     text: String,
+    choice: Option<Pick>,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
-    runs.start(window.label(), key, text, move |update| {
+    let choice = choice.unwrap_or_default();
+    runs.start(window.label(), key, text, choice, move |update| {
         // A page that is gone: `leave_window` stops its turns.
         let _ = updates.send(update);
     })
@@ -42,6 +45,15 @@ pub fn decide_permission(
     option: String,
 ) -> Result<(), Code> {
     runs.decide(window.label(), &key, &id, &option)
+}
+
+/// The models of the person's Claude Code, once their account is one that serves.
+#[tauri::command(async)]
+pub fn read_models(runs: State<'_, Runs>, folder: State<'_, Folder>) -> Result<Offer, Code> {
+    runs.last_account()?;
+    let mut claude = hidden(claude::program().ok_or("notInstalled")?);
+    claude.current_dir(&folder.0);
+    models::ask(claude)
 }
 
 #[derive(Serialize)]

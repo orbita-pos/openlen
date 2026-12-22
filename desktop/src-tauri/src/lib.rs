@@ -4,6 +4,7 @@ pub mod claude;
 pub mod commands;
 pub mod history;
 pub mod links;
+pub mod models;
 pub mod openlen;
 pub mod runs;
 pub mod sign_in;

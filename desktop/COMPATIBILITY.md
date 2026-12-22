@@ -23,9 +23,10 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 - Los 29 temas de `lib/themes/bundled` van dentro de la app, más «Sin tema». Empieza con Honu Lagoon. La elección se guarda en este ordenador (`len:theme`), no en la cuenta de OpenLen. El claro u oscuro lo pone el tema; sin tema, el sistema.
 - La barra lateral (`sidebar.tsx`) va de arriba abajo: chat nuevo, buscar por nombre y los chats por día. En ventana estrecha es un cajón. La barra de arriba conserva siempre la carpeta y el tema, y desde el nombre del chat se renombra o se borra.
 - La caja de escribir es de una línea y crece con el texto (`desktop.css`).
+- El modelo y el esfuerzo se eligen en la caja (`model-menu.tsx`, `models.ts`, `models.rs`). Ningún modelo está escrito aquí: cada vez que arranca la app, un Claude Code abierto sólo para eso (`claude -p` en stream-json: sin mensaje, sin hooks, sin servidores MCP y sin guardar nada) dice sus modelos, cuáles van en «Más modelos», lo que usa ahora y, al nombrarle cada modelo de ahora por su nombre entero, si la cuenta necesita créditos de uso (`credits_required`). Cada chat guarda su elección, los nuevos toman la última, y se aplica a esa sesión (`session/set_config_option`) antes del mensaje; los ajustes de Claude Code no se tocan. Sin elegir nada, manda Claude Code. Un modelo que la cuenta no admite no envía el mensaje y lo dice.
 - El dibujo se queda quieto con movimiento reducido, sin tarjeta gráfica o por debajo de 50 imágenes por segundo, con la misma regla que la web (`motion-guard.ts`).
 - Medido en los 29 a 1280×800, en la columna del chat: todos los textos llegan a 4,5:1 en el 99 % de los puntos. Tres necesitaron más velo que en la web (`VEIL`, `themes.ts`).
-- En el chat compartido sólo hay dos huecos opcionales, `ChatHost.Bar` y `ChatHost.Sidebar`. La web no usa ninguno.
+- En el chat compartido sólo hay tres huecos opcionales: `ChatHost.Bar`, `ChatHost.Sidebar` y `ChatHost.Tools`. La web no usa ninguno.
 - «Abrir la carpeta» no recibe ninguna ruta de la página: abre siempre `Documentos\Len Desktop`.
 
 ## Octava iteración: cualquier forma de pagar Claude

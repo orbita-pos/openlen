@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
+import { ModelMenu } from "./model-menu";
 import { Scene } from "./scene";
 import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
 import type { DesktopText } from "./text";
@@ -46,6 +47,12 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
       return <Sidebar {...chats} words={own.window} />;
     };
   }, [own]);
+  const Tools = useMemo(() => {
+    const { models } = agent;
+    return models && function Tools({ chat }: { readonly chat: string | null }) {
+      return <ModelMenu models={models} chat={chat} words={own.models} />;
+    };
+  }, [agent, own]);
   const [asked, setAsked] = useState(0);
   // A new object each time: the chats are asked for again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -56,6 +63,7 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
       runtime,
       Bar,
       Sidebar: Chats,
+      ...(Tools ? { Tools } : {}),
       ...(history ? { history } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
@@ -72,7 +80,7 @@ export function DesktopApp({ agent, text, native }: { agent: LocalAgent; text: D
         ),
       },
     }),
-    [runtime, own, agent, history, trouble, openlen, link, Bar, Chats],
+    [runtime, own, agent, history, trouble, openlen, link, Bar, Chats, Tools],
   );
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}>

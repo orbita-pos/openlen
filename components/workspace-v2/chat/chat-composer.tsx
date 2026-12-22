@@ -98,7 +98,10 @@ export function ChatComposer({
   onRemoveQuote,
   canSteer = true,
   sideQuestions = true,
+  tools,
 }: {
+  /** A local host's own controls, where the web has the mode and the effort. */
+  tools?: ReactNode;
   /** What is written while a turn runs corrects it. Without it, it waits in the box and the button stays the stop. */
   canSteer?: boolean;
   /** `/btw` asks aside; without it, it is text like any other. */
@@ -540,6 +543,7 @@ export function ChatComposer({
             </button>
           )}
           <div className="order-3 ml-auto flex min-w-0 items-center gap-0.5">
+            {tools}
             {onModeChange && (
               <ModePicker
                 mode={mode}

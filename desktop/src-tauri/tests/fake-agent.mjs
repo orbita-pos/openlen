@@ -53,6 +53,8 @@ turns.open = () => { openlen("get_project", "g", { status: "completed", rawInput
 turns.write = () => { openlen("edit_file", "w", { rawInput: edit }); send({ id: "p1", method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId: "w", title: "openlen: edit_file", rawInput: edit, _meta: { claudeCode: { toolName: "mcp__openlen__edit_file" } } } } }); };
 turns.servers = () => { say(JSON.stringify({ servers, client })); end(); };
 turns.signin = () => { send({ id: 77, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server openlen", url: "https://openlen.com/api/oauth/authorize?x=1", elicitationId: "mcp-oauth-1" } }); send({ id: 78, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server other", url: "https://evil.example/", elicitationId: "mcp-oauth-2" } }); };
+const chosen = [];
+turns.chosen = () => { say(JSON.stringify(chosen)); end(); };
 turns["about openlen"] = () => end();
 let servers, client, turn = "";
 
@@ -68,6 +70,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (m.method === "session/resume" && process.env.FAKE_NO_RESUME) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } });
   if (m.method === "session/resume") return send({ id: m.id, result: {} });
+  if (m.method === "session/set_config_option") {
+    if (m.params.value === "gone") return send({ id: m.id, error: { code: -32603, message: "Internal error" } });
+    chosen.push(`${m.params.configId}=${m.params.value}`);
+    return send({ id: m.id, result: { configOptions: [] } });
+  }
   if (m.method === "session/set_mode") { mode = m.params.modeId; return send({ id: m.id, result: {} }); }
   if (m.method === "session/prompt") { if (gone) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } }); prompt = m.id; turn = m.params.prompt[0].text; return turns[turn](); }
   if (m.method === "session/cancel") {

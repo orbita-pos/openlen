@@ -1,6 +1,7 @@
 use len_desktop::{
     acp::{Check, Launch, Ready},
     history::History,
+    models::Pick,
     runs::{Event, Key, Runs, Update},
 };
 use std::{
@@ -81,9 +82,12 @@ fn key(thread: &str, run: &str) -> Key {
 struct Turn(Key, Receiver<Update>, Vec<Update>);
 impl Turn {
     fn start(runs: &Runs, thread: &str, run: &str, text: &str) -> Turn {
+        Turn::with(runs, thread, run, text, Pick::default())
+    }
+    fn with(runs: &Runs, thread: &str, run: &str, text: &str, choice: Pick) -> Turn {
         let (tx, rx) = channel();
         let key = key(thread, run);
-        runs.start("main", key.clone(), text.into(), move |u| {
+        runs.start("main", key.clone(), text.into(), choice, move |u| {
             let _ = tx.send(u);
         })
         .unwrap();
@@ -277,7 +281,13 @@ fn two_parallel_threads() {
     let mut b = Turn::start(&runs, "b", "1", "hello");
     assert_eq!(b.end(), ended("ok", None));
     assert!(a.1.try_recv().is_err());
-    let busy = runs.start("main", key("a", "2"), "hello".into(), |_| {});
+    let busy = runs.start(
+        "main",
+        key("a", "2"),
+        "hello".into(),
+        Pick::default(),
+        |_| {},
+    );
     assert!(busy.is_err());
     runs.cancel("main", &a.0);
     assert_eq!(a.end(), ended("cancelled", None));
@@ -337,7 +347,13 @@ fn closing_leaves_no_process() {
     std::thread::sleep(Duration::from_millis(500));
     assert!(pids.iter().all(|p| !alive(p)), "{pids:?}");
     assert!(runs
-        .start("main", key("a", "2"), "hello".into(), |_| {})
+        .start(
+            "main",
+            key("a", "2"),
+            "hello".into(),
+            Pick::default(),
+            |_| {}
+        )
         .is_err());
 }
 
@@ -476,7 +492,13 @@ fn delete_thread() {
 fn a_name_that_is_a_path_is_refused() {
     let runs = runs(&[]);
     for bad in ["", "..", "../a", "a/b", "a\\b", "C:a", "a.json"] {
-        let started = runs.start("main", key(bad, "1"), "hello".into(), |_| {});
+        let started = runs.start(
+            "main",
+            key(bad, "1"),
+            "hello".into(),
+            Pick::default(),
+            |_| {},
+        );
         assert!(started.is_err(), "{bad}");
         assert!(runs.history().read("me", bad).is_none());
     }
@@ -646,4 +668,36 @@ fn an_open_chat_changes_process_with_who_pays() {
     let (_runs, mut t, before) = paid_by(Ok(None));
     t.end();
     assert_eq!(t.text(), before);
+}
+
+fn choice(model: Option<&str>, effort: Option<&str>) -> Pick {
+    Pick {
+        model: model.map(Into::into),
+        effort: effort.map(Into::into),
+    }
+}
+
+#[test]
+fn answers_with_what_was_chosen() {
+    let runs = runs(&[]);
+    let said = |run: &str, c: Pick| {
+        let mut t = Turn::with(&runs, "a", run, "chosen", c);
+        assert_eq!(t.end(), ended("ok", None));
+        t.text()
+    };
+    assert_eq!(said("1", choice(None, None)), "[]");
+    let both = choice(Some("sonnet"), Some("low"));
+    assert_eq!(said("2", both.clone()), r#"["model=sonnet","effort=low"]"#);
+    // Said once, not before every message.
+    assert_eq!(said("3", both), r#"["model=sonnet","effort=low"]"#);
+}
+
+#[test]
+fn a_refused_choice_sends_nothing() {
+    let runs = runs(&[]);
+    let mut t = Turn::with(&runs, "a", "1", "hello", choice(Some("gone"), None));
+    assert_eq!(t.end(), ended("failed", Some("choiceRefused")));
+    let mut t = Turn::with(&runs, "a", "2", "seen", choice(Some("sonnet"), None));
+    assert_eq!(t.end(), ended("ok", None));
+    assert_eq!(t.text().matches("session/prompt").count(), 1);
 }

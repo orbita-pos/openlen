@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Key, LocalEvent, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import type { StoredChatTurn } from "@/lib/projects/types";
+import type { Pick } from "./models";
 import type { About, Draft } from "./openlen";
 
 type End = { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; code: string | null; detail: string | null };
@@ -23,11 +24,13 @@ export interface Ears {
   readonly onEnd?: (code: string | null) => void;
   readonly onProject?: (threadId: string, draft: Draft) => void;
   readonly label?: (label: string) => string;
+  /** What that conversation is answered with. */
+  readonly pick?: (threadId: string) => Pick;
   readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
 }
 
 /** Claude Code, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l) => l, about }: Ears = {}): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l) => l, about, pick }: Ears = {}): LocalRuntime {
   const say = sayer(words);
   return {
     kind: "claude",
@@ -57,7 +60,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, label = (l
         onEnd?.(code);
         push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
       };
-      const started = invoke<void>("start_run", { key, text, updates }).catch((code: unknown) => {
+      const started = invoke<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), updates }).catch((code: unknown) => {
         push({ kind: "end", reason: "failed", message: say(code) });
       });
       return {

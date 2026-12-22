@@ -20,6 +20,7 @@
     "allow-accept-billing",
     "allow-pays-apart",
     "allow-open-folder",
+    "allow-read-models",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",

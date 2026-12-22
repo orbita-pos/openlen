@@ -972,6 +972,7 @@ function AgentChatView({
             sectionSelectMode={sectionSelectMode}
             onToggleSectionSelect={onToggleSectionSelect}
             attachedImage={chat.attachedImage}
+            {...(local?.Tools ? { tools: <local.Tools chat={chats.open.id} /> } : {})}
             {...(local ? { canSteer: false, sideQuestions: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
             attachedImages={chat.attachedImages}

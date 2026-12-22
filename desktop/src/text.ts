@@ -21,6 +21,7 @@ const OWN = {
       exited: "Claude Code closed before finishing. Send another message to reconnect and go on.",
       refused: "Claude declined to go on with this request.",
       limit: "Claude reached the limit of one answer. Ask it to go on.",
+      choiceRefused: "Claude couldn't use that model or effort, so nothing was sent. Your account may not include it, or it may need extra credits. Choose another in the box.",
       busy: "Claude is still finishing the previous message.",
       closing: "The app is closing.",
       otherAccount: "This chat belongs to another Claude account. Open a new one.",
@@ -88,6 +89,7 @@ const OWN = {
         unpublish: "Ask to take the site offline",
       },
     },
+    models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max" } },
     window: {
       chats: "Chats",
       newChat: "New chat",
@@ -125,6 +127,7 @@ const OWN = {
       exited: "Claude Code se cerró antes de terminar. Envía otro mensaje para reconectar y seguir.",
       refused: "Claude no quiso seguir con esta petición.",
       limit: "Claude llegó al límite de una respuesta. Pídele que siga.",
+      choiceRefused: "Claude no pudo usar ese modelo o esfuerzo, así que no se envió nada. Quizá tu cuenta no lo incluya o pida créditos aparte. Elige otro en la caja.",
       busy: "Claude todavía está terminando el mensaje anterior.",
       closing: "La aplicación se está cerrando.",
       otherAccount: "Este chat es de otra cuenta de Claude. Abre uno nuevo.",
@@ -192,6 +195,7 @@ const OWN = {
         unpublish: "Pedir que se retire el sitio",
       },
     },
+    models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" } },
     window: {
       chats: "Chats",
       newChat: "Chat nuevo",

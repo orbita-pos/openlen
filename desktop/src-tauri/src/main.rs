@@ -64,7 +64,8 @@ fn main() {
             commands::skip_openlen,
             commands::accept_billing,
             commands::pays_apart,
-            commands::open_folder
+            commands::open_folder,
+            commands::read_models
         ])
         .setup(|app| {
             let kept = app.path().app_local_data_dir()?.join("billing.json");

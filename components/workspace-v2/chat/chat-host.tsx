@@ -54,6 +54,8 @@ export type ChatHost =
       readonly Bar?: ComponentType<LocalBarProps>;
       /** Instead of the «Chats» column's own content. */
       readonly Sidebar?: ComponentType<ChatSessionsListProps>;
+      /** In the box to write in, before its button: how this conversation is answered. */
+      readonly Tools?: ComponentType<{ readonly chat: string | null }>;
       readonly agent: {
         readonly name: string;
         readonly face: ReactNode;

@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import type { DesktopText } from "./text";
 
@@ -18,6 +19,7 @@ export interface LocalAgent {
   /** Hears whether what is in use may be charged apart from their Claude plan. */
   onApart?(listener: (apart: boolean) => void): () => void;
   readonly openlen?: OpenLen;
+  readonly models?: Models;
 }
 
 /** The person's OpenLen, as far as the agent's tools have shown it. */
@@ -67,7 +69,15 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
   void invoke("watch_openlen", { states }).catch(() => {});
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
+  const models = createModels(() => invoke<Offer>("read_models"));
+  const kept = createClaudeHistory(own.ends, cancelled, (code) => {
+    trouble.tell(code);
+    if (code !== null) return;
+    works();
+    models.refresh();
+  }, label);
   return {
+    models,
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code) {
         if (code === null) works();
@@ -79,13 +89,16 @@ export function createClaude({ own, messages }: DesktopText): LocalAgent {
         if (threadId === open) shown.tell(draft);
       },
       label,
+      pick: models.use,
       about: (about) => sayAbout(own.openlen, about),
     }),
     history: {
-      ...createClaudeHistory(own.ends, cancelled, (code) => {
-        trouble.tell(code);
-        if (code === null) works();
-      }, label),
+      ...kept,
+      async remove(id) {
+        const result = await kept.remove(id);
+        if (result === "ok") models.forget(id);
+        return result;
+      },
       onOpen(id) {
         open = id;
         shown.tell(drafts.get(id) ?? null);
