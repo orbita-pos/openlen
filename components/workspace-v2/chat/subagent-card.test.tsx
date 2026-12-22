@@ -239,6 +239,15 @@ describe("the subagents of a turn", () => {
   });
 });
 
+it("one done on the person's computer looks like any other where there is no team, and knows its task", () => {
+  const { local: _, prompt: __, ...plain } = { ...RUN, local: true, prompt: "All of it" };
+  expect(paint(<SubagentCard run={{ ...RUN, local: true, prompt: "All of it" }} onStop={() => {}} />).innerHTML).toBe(paint(<SubagentCard run={plain} onStop={() => {}} />).innerHTML);
+  subagentsLive.fromServer("p1", [{ ...RUN, executor: "device", prompt: "All of it" }, { ...RUN, id: "r2", executor: "server", prompt: "x" }]);
+  subagentsLive.event("p1", { id: "r1", status: "running" });
+  expect(subagentsLive.snapshot().get("r1")).toMatchObject({ local: true, prompt: "All of it" });
+  expect(subagentsLive.snapshot().get("r2")).not.toHaveProperty("local");
+});
+
 it("a run that hit its turn limit says so", () => {
   const host = paint(<SubagentCard run={{ ...RUN, status: "turn_limit" as never }} onStop={() => {}} />);
   expect(host.querySelector("[data-subagent-status]")!.textContent).toBe("subagent.status.turn_limit");

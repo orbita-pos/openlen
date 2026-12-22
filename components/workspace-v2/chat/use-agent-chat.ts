@@ -306,6 +306,8 @@ let agentKilledThisSession = false;
 
 export interface AgentChatOptions {
   runtime?: LocalRuntime;
+  /** Added to what each message sends to Len (`ChatHost.localTeam`). */
+  teamBody?: () => Readonly<Record<string, unknown>>;
   projectId: string;
   projectHtml: string;
   page?: string | null;
@@ -386,6 +388,7 @@ export function useAgentChat({
   pendingAttachments = null,
   onDesignSettled,
   assistantId,
+  teamBody,
   conversationId = null,
   newChatDraft = false,
   onConversation,
@@ -396,6 +399,8 @@ export function useAgentChat({
   const newChatDraftRef = useRef<boolean>(newChatDraft);
   if (conversationRef.current) newChatDraftRef.current = false;
   else if (newChatDraft) newChatDraftRef.current = true;
+  const teamBodyRef = useRef(teamBody);
+  teamBodyRef.current = teamBody;
   const onConversationRef = useRef(onConversation);
   onConversationRef.current = onConversation;
   const t = useTranslations("panelsChat");
@@ -1730,7 +1735,7 @@ export function useAgentChat({
               // Optional browser-shared coordinates for `search_places` in this tab session (spec 2026-12-02).
               ...(getSessionUserLocation() ? { userLocation: getSessionUserLocation() } : {}),
               // THE PERSON'S OWN ASSISTANT: the turn runs as it, in its conversation.
-              ...(assistantId ? { assistantId } : {}),
+              ...(assistantId ? { assistantId } : teamBodyRef.current?.()),
               // THE CHAT it runs in (spec local 2026-11-28-varios-chats-como-claude-code);
               // explicit draft → ask server to create a new session on first message; none yet → fallback.
               ...(conversationRef.current

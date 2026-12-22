@@ -10,6 +10,8 @@ import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
 import { Sidebar } from "./sidebar";
+import type { TeamLink } from "./team";
+import { TeamButton, type TeamProject } from "./team-panel";
 import { aboutChatGPT, aboutGemini, type DesktopText } from "./text";
 import { BarTools, ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
 import { useTheme } from "./themes";
@@ -18,7 +20,7 @@ const ENGINE = "len:engine";
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, text, native, len }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink }) {
+export function DesktopApp({ agent, chatgpt, gemini, text, native, len, team }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink }) {
   const { own, locale, messages, lenMessages } = text;
   const all = useMemo<readonly Engine[]>(() => ["claude", ...(chatgpt ? ["chatgpt" as const] : []), ...(gemini ? ["gemini" as const] : []), ...(len ? ["len" as const] : [])], [chatgpt, gemini, len]);
   const [engine, setEngine] = useState<Engine>(() => all.find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
@@ -34,6 +36,7 @@ export function DesktopApp({ agent, chatgpt, gemini, text, native, len }: { agen
   const [signedIn, setSignedIn] = useState<SignedIn | null>(null);
   useEffect(() => (lenVisited ? len?.onState(setSignedIn) : undefined), [len, lenVisited]);
   const [page, setPage] = useState<PageOnBar>(null);
+  const [teamOf, setTeamOf] = useState<TeamProject | null>(null);
   const [pageShown, setPageShown] = useState(true);
   const theme = useTheme();
   // The chat's part of the title bar is drawn by the open conversation, wherever in the tree it is.
@@ -57,14 +60,14 @@ export function DesktopApp({ agent, chatgpt, gemini, text, native, len }: { agen
       <EngineContext.Provider value={engines}>
         <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
           <TitleBar slot={setSlot} tools={setTools} words={own.window} locale={locale} native={native} />
-          {withLen && tools && createPortal(<BarTools words={own.window} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
+          {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} />
             {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} />)}
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                  <LenView len={len} state={signedIn} words={own.len} locale={locale} theme={theme} frame={frameOf("len")} pageShown={pageShown} onPage={setPage} />
+                  <LenView len={len} state={signedIn} words={own.len} locale={locale} theme={theme} frame={frameOf("len")} pageShown={pageShown} onPage={setPage} team={team} teamWords={own.team} onTeam={setTeamOf} />
                 </div>
               </NextIntlClientProvider>
             )}

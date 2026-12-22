@@ -71,6 +71,15 @@ export type ChatHost = HostFrame & (
       readonly parts: WebParts;
       /** False where a side question can't be asked: it takes the web's own session. */
       readonly sideQuestions?: boolean;
+      /** The person's own agents that Len can give work to, on the computer this window is on. The web has none. */
+      readonly localTeam?: {
+        /** Added to what is sent to Len. */
+        readonly body: () => Readonly<Record<string, unknown>>;
+        readonly nameOf: (preset: string) => string;
+        readonly Face: ComponentType<{ preset: string }>;
+        /** Under a run's card: its task when `open`, and what it waits for from the person. */
+        readonly Under: ComponentType<{ id: string; open: boolean; prompt: string | null }>;
+      };
     }
   | {
       /** No server behind: whatever needs one is not offered, and nothing is asked over the network. */

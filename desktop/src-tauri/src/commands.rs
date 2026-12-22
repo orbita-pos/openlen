@@ -9,13 +9,14 @@ use crate::{
     files::{Files, Shown},
     gemini::{self, Gemini},
     history::Turn,
-    len::{Ask, Len, Piece},
+    len::{writes_to_len, Ask, Len, Piece},
     limits::Limits,
     links,
     models::{self, Offer, Pick},
     openlen::Project,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
+    team::{Order, Team, TeamState, TIME},
     terminal::Terminals,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -47,6 +48,7 @@ pub fn start_run(
         text,
         pick: choice.unwrap_or_default(),
         files: held.find(&files.unwrap_or_default())?,
+        plan_only: false,
     };
     runs.start(window.label(), key, message, move |update| {
         // A page that is gone: `leave_window` stops its turns.
@@ -119,11 +121,17 @@ pub struct Listed {
 
 /// The conversations of the account in use, or why there is none to use.
 #[tauri::command(async)]
-pub fn list_threads(agents: State<'_, Agents>, agent: Option<Who>) -> Result<Vec<Listed>, Code> {
+pub fn list_threads(
+    agents: State<'_, Agents>,
+    team: State<'_, Arc<Team>>,
+    agent: Option<Who>,
+) -> Result<Vec<Listed>, Code> {
     let runs = &agents.of(agent).runs;
     let account = runs.account()?;
     let all = runs.history().list(&account).into_iter();
     Ok(all
+        // One that Len's task is still in shows when it is over: read before, it would look cut short.
+        .filter(|t| !team.is_running(&t.id))
         .map(|t| Listed {
             working: runs.is_working(&t.id),
             id: t.id,
@@ -211,7 +219,7 @@ pub fn cancel_sign_in(agents: State<'_, Agents>, agent: Option<Who>) {
 }
 
 /// Which of the person's agents: absent, Claude Code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Who {
     Claude,
@@ -524,6 +532,9 @@ pub fn ask_len(
     answer: Channel<InvokeResponseBody>,
 ) -> Result<(), Code> {
     let body = STANDARD.decode(body).map_err(|_| "unknown")?;
+    if writes_to_len(&method, &path) {
+        app.state::<Arc<Team>>().asked();
+    }
     let ask = Ask {
         method,
         path,
@@ -540,6 +551,67 @@ pub fn ask_len(
         });
     });
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn read_team(team: State<'_, Arc<Team>>, project: String) -> TeamState {
+    team.of(&project)
+}
+
+#[tauri::command(async)]
+pub fn set_team(
+    team: State<'_, Arc<Team>>,
+    project: String,
+    on: bool,
+    agents: Vec<Who>,
+    mode: String,
+) -> Result<TeamState, Code> {
+    team.set(&project, on, agents, &mode)
+}
+
+/// The system's window to choose where the team works. The page never names a folder.
+#[tauri::command(async)]
+pub fn pick_team_folder(
+    window: WebviewWindow,
+    team: State<'_, Arc<Team>>,
+    project: String,
+    title: String,
+) -> TeamState {
+    let ask = rfd::FileDialog::new().set_parent(&window).set_title(title);
+    if let Some(folder) = ask.pick_folder() {
+        team.choose(&project, folder);
+    }
+    team.of(&project)
+}
+
+/// A task Len gave to one of the person's agents.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // As in `start_run`.
+pub fn start_team_run(
+    window: WebviewWindow,
+    agents: State<'_, Agents>,
+    team: State<'_, Arc<Team>>,
+    project: String,
+    agent: Who,
+    id: String,
+    text: String,
+    updates: Channel<Update>,
+) -> Result<(), Code> {
+    // An agent that doesn't say how much is used doesn't stop it.
+    let limits = agents.asks_gemini.limits().unwrap_or_default().limits;
+    let mine = limits.iter().filter(|l| l.of.is_none()).map(|l| l.used);
+    let used = mine.reduce(f64::max);
+    let order = Order {
+        window: window.label(),
+        project: &project,
+        agent,
+        id: &id,
+        text,
+    };
+    let runs = &agents.of(Some(agent)).runs;
+    team.start(runs, order, used, TIME, move |update| {
+        let _ = updates.send(update);
+    })
 }
 
 #[tauri::command(async)]

@@ -11,6 +11,7 @@ use len_desktop::{
     len::{self, Credential, Len},
     links,
     runs::Runs,
+    team::Team,
     terminal::{shell, Terminals},
 };
 use std::{env, error::Error, sync::Arc, time::Duration};
@@ -40,6 +41,7 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     );
     let own = for_claude.cwd.clone();
     app.manage(commands::Folder(own.clone()));
+    app.manage(Arc::new(Team::new(kept("team").with_extension("json"))));
     let asks_codex = Arc::new(Codex::new(env::temp_dir()));
     let billing = Arc::new(Billing::new(data.join("billing.json")));
     let launch = claude::launch(for_claude, billing.clone());
@@ -132,7 +134,11 @@ fn main() {
             commands::forget_len,
             commands::open_len,
             commands::ask_len,
-            commands::stop_len
+            commands::stop_len,
+            commands::read_team,
+            commands::set_team,
+            commands::pick_team_folder,
+            commands::start_team_run
         ])
         .setup(|app| {
             app.manage(agents(app.handle())?);

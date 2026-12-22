@@ -389,6 +389,7 @@ function AgentChatView({
   );
   const chat = useAgentChat({
     runtime: local?.runtime,
+    teamBody: web?.localTeam?.body,
     page: flatProjectPage,
     projectId,
     projectHtml: flatProjectHtml,

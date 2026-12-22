@@ -56,6 +56,9 @@ pub enum Event {
         id: String,
         label: String,
         state: &'static str,
+        /// What it does, in ACP's words: `read`, `edit`, `execute`, `fetch`…
+        #[serde(rename = "does")]
+        kind: Option<String>,
     },
     Permission {
         id: String,
@@ -79,6 +82,8 @@ pub enum Event {
     /// The permission no longer waits for anybody.
     Settled {
         id: String,
+        /// What the person said. Absent when nobody did.
+        allowed: Option<bool>,
     },
     End {
         reason: &'static str,
@@ -101,6 +106,8 @@ pub struct Message {
     pub text: String,
     pub pick: Pick,
     pub files: Vec<Attached>,
+    /// Only with what the person already pays: charged apart, nothing is sent.
+    pub plan_only: bool,
 }
 
 struct Asked {
@@ -121,7 +128,7 @@ struct State {
     sent: bool,
     asked: HashMap<String, Asked>,
     asks: u64,
-    tools: HashMap<String, (String, &'static str)>,
+    tools: HashMap<String, (String, &'static str, Option<String>)>,
     /// What each step was asked to do: a permission may name only the step.
     inputs: HashMap<String, Value>,
     /// What each step changes, and whether it has already done it.
@@ -165,6 +172,7 @@ impl Run {
                 id,
                 label,
                 state: step,
+                ..
             } => {
                 let step = Step {
                     id: id.clone(),
@@ -388,7 +396,7 @@ impl Run {
                 let before = state.tools.get(id).cloned();
                 let label = match (update["title"].as_str(), &before) {
                     (Some(title), _) if !title.is_empty() => title.to_owned(),
-                    (_, Some((label, _))) => label.clone(),
+                    (_, Some((label, ..))) => label.clone(),
                     _ => return,
                 };
                 let step = match update["status"].as_str() {
@@ -397,7 +405,9 @@ impl Run {
                     Some(_) => "running",
                     None => before.as_ref().map_or("running", |b| b.1),
                 };
-                let now = (label.clone(), step);
+                let kind = update["kind"].as_str().map(str::to_owned);
+                let kind = kind.or_else(|| before.as_ref().and_then(|b| b.2.clone()));
+                let now = (label.clone(), step, kind.clone());
                 if before.as_ref() == Some(&now) {
                     return;
                 }
@@ -409,6 +419,7 @@ impl Run {
                         id: id.to_owned(),
                         label,
                         state: step,
+                        kind,
                     },
                 );
             }
@@ -465,7 +476,7 @@ impl Run {
         }
         let call = &params["toolCall"];
         let step = call["toolCallId"].as_str().unwrap_or_default();
-        let told = state.tools.get(step).map(|(label, _)| label.clone());
+        let told = state.tools.get(step).map(|(label, ..)| label.clone());
         let title = call["title"].as_str().map(str::to_owned);
         let title = title.or(told).unwrap_or_default();
         let input = match &call["rawInput"] {
@@ -512,7 +523,8 @@ impl Run {
             .map(|(id, _)| id.clone());
         if let Some(id) = found {
             state.asked.remove(&id);
-            self.emit(&mut state, Event::Settled { id });
+            let allowed = None;
+            self.emit(&mut state, Event::Settled { id, allowed });
         }
     }
 }
@@ -812,6 +824,14 @@ impl Runs {
         thread.is_some_and(|t| t.is_working())
     }
 
+    /// Closes that conversation's agent once it is done. The conversation stays, and a message to it opens another.
+    pub fn close(&self, id: &str) {
+        let thread = self.0.threads.lock().unwrap().get(id).cloned();
+        if let Some(thread) = thread {
+            thread.close();
+        }
+    }
+
     /// Forgets a conversation, and closes its agent.
     pub fn delete(&self, account: &str, id: &str) -> Result<(), Code> {
         let mut threads = self.0.threads.lock().unwrap();
@@ -857,9 +877,13 @@ impl Runs {
                 return Err("stale");
             }
             let asked = state.asked.remove(id).expect("just seen");
-            run.emit(&mut state, Event::Settled { id: id.to_owned() });
+            let allowed = asked.options.iter().any(|(o, yes)| o == option && *yes);
+            let settled = Event::Settled {
+                id: id.to_owned(),
+                allowed: Some(allowed),
+            };
+            run.emit(&mut state, settled);
             if let Some(call) = &asked.call {
-                let allowed = asked.options.iter().any(|(o, yes)| o == option && *yes);
                 run.show(&mut state, |t| t.answered(call, allowed));
             }
             asked
@@ -918,6 +942,9 @@ impl Shared {
             Ok(ready) => ready,
             Err(code) => return run.end("failed", Some(code), None),
         };
+        if message.plan_only && ready.way.is_some() {
+            return run.end("failed", Some("paidApart"), None);
+        }
         let same =
             |l: &Live| l.account == ready.account && l.way == ready.way && l.folders == folders;
         if live.as_ref().is_none_or(|l| l.conn.is_closed() || !same(l)) {

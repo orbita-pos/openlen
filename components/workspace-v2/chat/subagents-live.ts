@@ -20,6 +20,10 @@ export interface SubagentRunView {
   /** Phase 2: a `subagent_fork` child, seeded with Len's conversation. */
   readonly forked?: boolean;
   readonly worktree?: { readonly state: "working" } | WorktreeOutcome | null;
+  /** One of the person's own agents does it, on their computer. */
+  readonly local?: boolean;
+  /** What Len asked it, only then. */
+  readonly prompt?: string;
 }
 
 const STATUSES: readonly SubagentStatus[] = ["running", "completed", "aborted", "error", "budget", "turn_limit"];
@@ -55,6 +59,7 @@ function runFrom(projectId: string, v: unknown): SubagentRunView | null {
     toolUses: typeof o.toolUses === "number" && Number.isFinite(o.toolUses) ? o.toolUses : 0,
     durationMs: typeof o.durationMs === "number" && Number.isFinite(o.durationMs) ? o.durationMs : null,
     ...(o.forked === true ? { forked: true } : {}),
+    ...(o.executor === "device" ? { local: true, prompt: str(o.prompt, 40_000) ?? "" } : {}),
     worktree: (o.worktree ?? null) as SubagentRunView["worktree"],
   };
 }
@@ -107,6 +112,7 @@ export const subagentsLive = {
         durationMs: prev?.durationMs ?? null,
         worktree: o.worktree === undefined ? prev?.worktree : o.worktree as SubagentRunView["worktree"],
         ...(prev?.forked ? { forked: true } : {}),
+        ...(prev?.local ? { local: true, prompt: prev.prompt } : {}),
       },
     ]);
   },

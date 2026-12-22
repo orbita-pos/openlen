@@ -17,6 +17,27 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimocuarta iteración: el equipo de Len, sólo con Gemini
+
+Len puede dar un encargo a Gemini en el ordenador de la persona. Apagado por defecto en tres sitios: el servidor (`OPENLEN_LOCAL_TEAM=1`, o `OPENLEN_LOCAL_TEAM_ONLY_USERS`), cada proyecto y cada ordenador.
+
+- El encargo se guarda en el servidor (`subagentRuns`, `executor = "device"`); la ventana lo recoge (`src/team.ts`), Rust decide si puede y en qué carpeta (`src-tauri/src/team.rs`), y el resultado vuelve a Len por el mismo camino que sus otros subagentes. La ventana pregunta cada 2 s mientras hay trabajo o se acaba de escribir a Len, y cada 15 s tras dos minutos de calma.
+- La carpeta la elige la persona en la ventana del sistema; ni la página ni Len pueden nombrar otra. Un encargo a la vez, ocho por mensaje, 30 minutos cada uno, ninguno con más del 90 % del plan gastado ni con una cuenta que se cobre aparte.
+- Si en el chat hay texto que escribieron otras personas, el encargo espera el sí de la persona, que lo lee entero.
+- Sin latido durante dos minutos, el encargo se cierra y Len se entera con el siguiente mensaje.
+
+Probado con agentes de mentira y una base Postgres en memoria (`src/team-flow.test.tsx`). 
+
+**Un encargo real a Gemini (22/12, `examples/team_probe.rs`, sin Len ni servidor):** dos textos de una línea leídos y un permiso para escribir, 32 s.
+- En Manual pregunta antes de escribir, con el fichero y el contenido; con un no, no escribe.
+- 🔴 Tras un no, termina su turno: ni una palabra, y como si hubiera acabado bien. `deliver.ts` le dice a Len que no lo dé por hecho.
+- Gastó cerca de un 1 % de la semana del plan (de 89,5 a 90,5 %) y otro 1 % de las cinco horas. Una sola medida.
+- Su proceso ya no estaba a los 4 s de acabar.
+
+**Sin probar:** qué dice al salir a internet, si pregunta antes de borrar, un encargo que llegue al final, y el recorrido con Len y el servidor de verdad. La migración (`npm run subagents:migrate`) va antes que el código en producción.
+
+Claude y ChatGPT no están en el equipo: Claude espera la respuesta de Anthropic (abajo).
+
 ## Decimotercera iteración: contexto, límites del plan y menú de la carpeta
 
 - **Contexto** (`usage.ts`, `usage-menu.tsx`): el círculo junto al modelo. Lo dicen los tres agentes con `usage_update` de ACP; se guarda con cada turno, así que vuelve al abrir la app. «Compactar» deja `/compact` en la caja: lo envía la persona. Sólo en Claude, donde se vio bajar de 92 mil a 15 mil tokens: codex-acp no conoce esa orden y Antigravity la anuncia, pero en un chat corto contestó vacío y no bajó. El desglose por categorías no está: el adaptador de Claude no lo manda.

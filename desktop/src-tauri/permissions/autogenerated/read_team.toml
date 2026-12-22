@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-team"
+description = "Enables the read_team command without any pre-configured scope."
+commands.allow = ["read_team"]
+
+[[permission]]
+identifier = "deny-read-team"
+description = "Denies the read_team command without any pre-configured scope."
+commands.deny = ["read_team"]

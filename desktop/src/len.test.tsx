@@ -12,6 +12,7 @@ import { DesktopApp } from "./App";
 import { createFakeRuntime } from "./fake";
 import { bridgeFetch, createLen } from "./len";
 import { loadText } from "./text";
+import { createUsage } from "./usage";
 
 interface Asked { id: number; method: string; path: string; headers: [string, string][]; body: string; answer: FakeChannel }
 const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
@@ -107,12 +108,12 @@ it("stops, fails, and forgets a key that is no longer good", async () => {
   expect((await empty).status).toBe(204);
 });
 
-async function mount() {
+async function mount(more: Partial<Parameters<typeof DesktopApp>[0]> = {}) {
   vi.stubGlobal("fetch", bridgeFetch(async () => { throw new Error("Unexpected request"); }));
   const text = await loadText("en");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () => root!.render(<DesktopApp agent={{ runtime: createFakeRuntime(0) }} text={text} len={createLen()} />));
+  await act(async () => root!.render(<DesktopApp agent={{ runtime: createFakeRuntime(0) }} text={text} len={createLen()} {...more} />));
 }
 const settle = () => act(async () => { for (let i = 0; i < 12; i++) await tick(); });
 const button = (name: string, within: ParentNode = host) => [...within.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name && !b.closest("[hidden]"))!;
@@ -209,3 +210,30 @@ it.each([["chatgpt", "ChatGPT", "codex"], ["gemini", "Gemini", "gemini"]] as con
   expect(views[0]!.querySelector("textarea")!.placeholder).toContain("Claude");
   expect(localStorage.getItem("len:engine")).toBe(engine);
 });
+
+it("the team is offered only in a project of the person's whose server has it", async () => {
+  localStorage.setItem("len:engine", "len");
+  const mine = project("p1", "Bakery", "");
+  web = {
+    "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }, { id: "p2", title: "Shop" }] },
+    "GET /api/projects/p1": { project: { ...mine.project, localTeam: true, shared: true } },
+    "GET /api/projects/p2": project("p2", "Shop", ""),
+    "GET /api/chats": { sessions: [] },
+  };
+  const state = { device: "d", team: { on: false, agents: [], folder: null, mode: "default" as const } };
+  const read = vi.fn(async () => state);
+  const team = { read, of: () => state, set: async () => state, pickFolder: async () => state, ready: () => "ok", look: async () => {}, body: () => ({}), subscribe: () => () => {}, runs: () => NONE, allow: async () => {}, decide: async () => {}, stop: async () => {}, stopAll: async () => {} };
+  await mount({ team, gemini: { runtime: { ...createFakeRuntime(0), kind: "gemini" }, usage: createUsage(async () => ({ plan: null, limits: [] })) } });
+  await act(async () => tell("in"));
+  await settle();
+  expect(read).toHaveBeenCalledWith("p1");
+  await act(async () => button("Team").click());
+  expect(host.querySelector("[data-team-shared]")).not.toBeNull();
+  await act(async () => button("Your projects").click());
+  await act(async () => ([...host.querySelectorAll('[role="menuitemradio"]')][1] as HTMLElement).click());
+  await settle();
+  expect(host.querySelector('[data-len-project="p2"]')).not.toBeNull();
+  expect(button("Team")).toBeUndefined();
+  expect(problems).toEqual([]);
+});
+const NONE: readonly never[] = [];

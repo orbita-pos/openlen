@@ -85,6 +85,11 @@ pub fn way_back(args: &[String]) -> Option<Url> {
         .find(|u| u.scheme() == "openlen")
 }
 
+/// Whether that request is the person writing to Len.
+pub fn writes_to_len(method: &str, path: &str) -> bool {
+    method.eq_ignore_ascii_case("POST") && path.split('?').next() == Some("/api/agent")
+}
+
 impl Len {
     pub fn new(home: Url, vault: Box<dyn Vault>) -> Self {
         let tls = TlsConfig::builder()

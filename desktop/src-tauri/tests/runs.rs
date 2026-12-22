@@ -102,6 +102,7 @@ impl Turn {
             text: text.into(),
             pick: choice,
             files: vec![],
+            ..Message::default()
         };
         runs.start("main", key.clone(), message, move |u| {
             let _ = tx.send(u);
@@ -172,7 +173,9 @@ fn first_event_before_ready() {
     let tools: Vec<_> =
         t.2.iter()
             .filter_map(|u| match &u.event {
-                Event::Tool { id, label, state } => Some((id.as_str(), label.as_str(), *state)),
+                Event::Tool {
+                    id, label, state, ..
+                } => Some((id.as_str(), label.as_str(), *state)),
                 _ => None,
             })
             .collect();
@@ -273,7 +276,7 @@ fn a_withdrawn_permission_closes() {
     let runs = runs(&[]);
     let mut t = Turn::start(&runs, "a", "1", "withdraw");
     let id = t.permission();
-    t.until(|e| matches!(e, Event::Settled { id: x } if *x == id));
+    t.until(|e| matches!(e, Event::Settled { id: x, .. } if *x == id));
     assert!(runs.decide("main", &t.0, &id, "once").is_err());
     assert_eq!(t.end(), ended("ok", None));
 }

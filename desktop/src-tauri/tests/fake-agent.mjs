@@ -71,6 +71,7 @@ turns.edit = () => {
   step("e4", "completed", [["C:/w/big.txt", "o".repeat(200_000), "n"]]);
   end();
 };
+turns.fetches = () => { update({ sessionUpdate: "tool_call", toolCallId: "f", title: "Reading a page", kind: "fetch", status: "in_progress" }); update({ sessionUpdate: "tool_call_update", toolCallId: "f", status: "completed" }); end(); };
 turns["about openlen"] = () => end();
 // The same as Codex's adapter reports it: the permission names only the step.
 const codex = (id, more) => update({ sessionUpdate: "tool_call", toolCallId: id, ...more });

@@ -18,6 +18,10 @@ export interface OpenProject {
   readonly rol: "dueno" | "editor" | "lector";
   readonly chatId: string | null;
   readonly chatHistory: StoredChatTurn[];
+  /** Len can give work to the person's own agents here: theirs, and with the server's team on. */
+  readonly localTeam?: boolean;
+  /** Others are in it too. Only with `localTeam`. */
+  readonly shared?: boolean;
   readonly data: { readonly html?: string; readonly app?: unknown; readonly game?: unknown };
 }
 

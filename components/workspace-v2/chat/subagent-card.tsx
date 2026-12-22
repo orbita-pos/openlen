@@ -15,6 +15,7 @@ import { SUBAGENT_CARD_TOOLS, subagentRefFrom } from "@/lib/agent/subagents/card
 import { SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL } from "@/lib/agent/subagents/enabled";
 
 import { AgentActionCard, type AgentAction } from "../agent-action-card";
+import { useChatHost } from "./chat-host";
 import { subagentsLive, type SubagentRunView } from "./subagents-live";
 
 const REREAD_MS = 3_000;
@@ -23,11 +24,14 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
   const t = useTranslations("panelsChat");
   const [open, setOpen] = useState(false);
   const running = run.status === "running";
+  const host = useChatHost();
+  // On the person's own computer, by one of their agents.
+  const team = run.local && host?.kind === "web" ? host.localTeam : undefined;
   return (
     <div className="nc-up text-[14px]" data-subagent-card={run.id}>
       <div className="nc-step !gap-2">
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)] max-md:min-h-[34px]">
-          <Bot size={16} className="shrink-0" />
+          {team ? <team.Face preset={run.preset} /> : <Bot size={16} className="shrink-0" />}
           <span className="min-w-0 truncate fg">{t("subagent.title", { description: run.description })}</span>
           <ChevronRight size={14} className={`shrink-0 fg-faint transition-transform ${open ? "rotate-90" : ""}`} />
         </button>
@@ -52,7 +56,7 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
         {(forked || run.forked) && <span data-subagent-forked="">{t("subagent.forked")}</span>}
         {run.preset !== "general-purpose" && (
           <span className="min-w-0 truncate" data-subagent-preset="">
-            {run.preset}
+            {team ? team.nameOf(run.preset) : run.preset}
           </span>
         )}
       </div>
@@ -65,7 +69,8 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
         <div className="flex flex-col gap-1 pb-2 pl-[26px]">
           {run.actions.map((a, i) => (
             // A child's send_message goes to Len, not to a subagent like Len's own.
-            <AgentActionCard key={i} action={a} {...(a.tool === SEND_MESSAGE_TOOL ? { toolLabel: t("subagent.messageToLen") } : {})} />
+            // What an agent of the person's did comes in its own words.
+            <AgentActionCard key={i} {...(a.tool === "device_step" ? { action: { ...a, summary: "" }, toolLabel: a.summary } : { action: a, ...(a.tool === SEND_MESSAGE_TOOL ? { toolLabel: t("subagent.messageToLen") } : {}) })} />
           ))}
           {run.finalText && (
             <details>
@@ -75,6 +80,7 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
           )}
         </div>
       )}
+      {team && <team.Under id={run.id} open={open} prompt={run.prompt ?? null} />}
     </div>
   );
 }

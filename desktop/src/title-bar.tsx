@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, SquareTerminal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
@@ -37,8 +37,10 @@ export function TitleBar({ slot, tools, words, locale, native }: {
 }
 
 /** What can be opened beside the conversation. */
-export function BarTools({ words, project, changes, terminal, onFolder }: {
+export function BarTools({ words, team, project, changes, terminal, onFolder }: {
   readonly words: Words;
+  /** Len's team, where it has one. */
+  readonly team?: ReactNode;
   readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
   readonly terminal?: { readonly shown: boolean; readonly name: string; readonly onToggle: () => void } | null;
   readonly changes?: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
@@ -47,6 +49,7 @@ export function BarTools({ words, project, changes, terminal, onFolder }: {
 }) {
   return (
     <>
+      {team}
       {project && (
         <button type="button" className="bar-btn" aria-pressed={project.shown} aria-label={words.project} title={words.project} onClick={project.onToggle}>
           <Globe size={17} />

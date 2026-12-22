@@ -38,6 +38,10 @@ fn main() {
         "open_len",
         "ask_len",
         "stop_len",
+        "read_team",
+        "set_team",
+        "pick_team_folder",
+        "start_team_run",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

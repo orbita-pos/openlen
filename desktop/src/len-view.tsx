@@ -9,6 +9,8 @@ import { BackToClaude } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
 import { Scene } from "./scene";
+import type { TeamLink } from "./team";
+import { useLocalTeam, type TeamProject, type TeamWords } from "./team-panel";
 import type { useTheme } from "./themes";
 
 // The project's notices and the «Crear» cards navigate the web's workspace: they stay there.
@@ -27,6 +29,10 @@ interface LenViewProps {
   readonly frame: HostFrame;
   readonly pageShown: boolean;
   readonly onPage: (page: PageOnBar) => void;
+  readonly team?: TeamLink;
+  readonly teamWords: TeamWords;
+  /** The project whose team the window's bar shows. */
+  readonly onTeam: (project: TeamProject | null) => void;
 }
 
 export function LenView(props: LenViewProps) {
@@ -49,7 +55,7 @@ function SignIn({ len, state, words, locale }: LenViewProps) {
   );
 }
 
-function Workspace({ len, words, locale, theme, frame, pageShown, onPage }: LenViewProps) {
+function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, teamWords, onTeam }: LenViewProps) {
   const projects = useLenProjects();
   const { open, failed, reload, retry } = projects;
   // How many times the page may have changed: the picture beside is asked for again.
@@ -62,7 +68,14 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage }: LenV
   const page = open && (open.data.html?.trim() || open.data.app) ? open.id : null;
   useEffect(() => onPage(page ? { project: page } : null), [page, onPage]);
   const side = useMemo(() => ({ projects, words, signOut: () => void len.signOut() }), [projects, words, len]);
-  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, ...frame }), [frame]);
+  const [ownId, shared] = open?.localTeam ? [open.id, open.shared === true] : [null, false];
+  const ours = useMemo(() => (team && ownId ? { id: ownId, shared } : null), [team, ownId, shared]);
+  useEffect(() => {
+    onTeam(ours);
+    return () => onTeam(null);
+  }, [ours, onTeam]);
+  const localTeam = useLocalTeam(team, ours, teamWords);
+  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, ...(localTeam ? { localTeam } : {}), ...frame }), [frame, localTeam]);
   return (
     <LenSide.Provider value={side}>
       <ChatHostProvider value={host}>

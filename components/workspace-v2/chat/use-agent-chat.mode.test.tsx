@@ -203,3 +203,23 @@ describe("a mini the server does not offer", () => {
     expect(chat!.mode).toBe("len");
   });
 });
+
+describe("the person's team (Len Desktop)", () => {
+  it("goes with the message only where the host has one, and never to their assistant", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const team = { deviceId: "d", agents: ["gemini"] };
+    for (const props of [{}, { teamBody: () => ({ team }) }, { teamBody: () => ({ team }), assistantId: "a1" }]) {
+      const { calls } = stub({});
+      let chat: ReturnType<typeof useAgentChat> | null = null;
+      await render(props, (c) => (chat = c));
+      await tick();
+      await act(async () => void chat!.send("hola"));
+      await tick();
+      sent.push(agentBody(calls));
+      act(() => root!.unmount());
+      root = null;
+    }
+    expect(sent.map((b) => b.team)).toEqual([undefined, team, undefined]);
+    expect(Object.keys(sent[0]!)).not.toContain("team");
+  });
+});

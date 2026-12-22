@@ -14,6 +14,7 @@ pub mod models;
 pub mod openlen;
 pub mod runs;
 pub mod sign_in;
+pub mod team;
 pub mod terminal;
 
 use serde_json::Value;
