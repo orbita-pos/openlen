@@ -1,7 +1,19 @@
 use len_desktop::{
-    handover::{text, MOST},
-    history::{Change, Edit, Ending, Sent, Step, Turn},
+    handover::{chain, text as told, Part, MOST},
+    history::{Change, Earlier, Edit, Ending, Sent, Step, Turn},
+    review,
 };
+
+fn part(of: &str, turns: &[Turn]) -> Part {
+    Part {
+        of: of.into(),
+        turns: turns.to_vec(),
+        gone: false,
+    }
+}
+fn text(turns: &[Turn]) -> String {
+    told(&[part("claude", turns)])
+}
 
 fn turn(asks: &str, says: &str) -> Turn {
     Turn {
@@ -158,4 +170,122 @@ fn nothing_makes_it_longer_than_it_may_be() {
             }
         }
     }
+}
+
+fn numbered(id: &str) -> Turn {
+    Turn {
+        id: id.into(),
+        ..turn(&format!("ask {id}"), "ok")
+    }
+}
+fn from(of: &str, id: &str, until: &str) -> Option<Earlier> {
+    Some(Earlier {
+        of: of.into(),
+        id: id.into(),
+        until: until.into(),
+        title: "t".into(),
+        secret: vec![],
+    })
+}
+
+#[test]
+fn names_who_answered_each() {
+    let of = ["claude", "codex", "gemini", "opencode"];
+    let said = told(&of.map(|of| part(of, &[turn(of, "ok")])));
+    let mut at = 0;
+    for name in ["Claude", "ChatGPT", "Gemini", "OpenCode"] {
+        let head = format!("## Assistant ({name})");
+        at += said[at..].find(&head).unwrap_or_else(|| panic!("{name}")) + 1;
+    }
+}
+
+#[test]
+fn a_chain_goes_from_the_oldest_and_each_as_far_as_it_was_passed() {
+    let read = |of: &str, id: &str| match (of, id) {
+        // Its own went on after another agent took it.
+        ("claude", "a") => Some((["1", "2", "3"].map(numbered).to_vec(), None)),
+        ("codex", "b") => Some((vec![numbered("4")], from("claude", "a", "2"))),
+        _ => None,
+    };
+    let parts = chain(read, from("codex", "b", "4"));
+    let ids: Vec<_> = parts
+        .iter()
+        .map(|p| {
+            (
+                p.of.as_str(),
+                p.turns.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    assert_eq!(ids, [("claude", vec!["1", "2"]), ("codex", vec!["4"])]);
+    assert!(chain(read, None).is_empty());
+}
+
+#[test]
+fn one_that_is_gone_says_so_and_the_rest_stays() {
+    let read =
+        |_: &str, id: &str| (id == "b").then(|| (vec![numbered("4")], from("claude", "gone", "2")));
+    let parts = chain(read, from("codex", "b", "4"));
+    assert_eq!(
+        parts.iter().map(|p| p.gone).collect::<Vec<_>>(),
+        [true, false]
+    );
+    let said = told(&parts);
+    assert!(said.contains("What came before was deleted") && said.contains("ask 4"));
+}
+
+#[test]
+fn a_chain_that_bites_its_tail_ends() {
+    let round = |_: &str, id: &str| {
+        let next = if id == "a" { "b" } else { "a" };
+        Some((vec![numbered("1")], from("claude", next, "1")))
+    };
+    assert_eq!(chain(round, from("claude", "a", "1")).len(), 2);
+    let endless = |_: &str, id: &str| {
+        let next = (id.parse::<usize>().unwrap() + 1).to_string();
+        Some((vec![numbered("1")], from("claude", &next, "1")))
+    };
+    assert_eq!(chain(endless, from("claude", "0", "1")).len(), 50);
+}
+
+#[test]
+fn the_whole_chain_fits() {
+    let long = |n: usize| turn(&format!("ask {n}. ñ🌱"), &"ñ🌱".repeat(700));
+    let mut parts: Vec<_> = (0..6)
+        .map(|p| {
+            part(
+                "codex",
+                &(0..30).map(|n| long(p * 30 + n)).collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    parts[2].gone = true;
+    let said = told(&parts);
+    assert!(said.len() <= MOST && said.contains("ask 0.") && said.contains("ask 179."));
+}
+
+#[test]
+fn what_was_secret_before_the_line_stays_so() {
+    let change = |path: &str, new: &str, secret| {
+        let mut t = turn("x", "ok");
+        t.changes = vec![Change {
+            id: "t".into(),
+            edits: vec![Edit {
+                path: path.into(),
+                line: None,
+                old: None,
+                new: new.into(),
+                long: false,
+                secret,
+            }],
+        }];
+        t
+    };
+    let turns = [
+        change("C:/w/keys.txt", "FIRST", true),
+        change("C:/w/keys.txt", "SECOND", false),
+        change("C:/w/a.css", "THIRD", false),
+    ];
+    let said = review::text(&turns, None, &[]).unwrap();
+    assert!(!said.contains("FIRST") && !said.contains("SECOND") && said.contains("THIRD"));
 }

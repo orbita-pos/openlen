@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", () => native);
 
 type Whose = "claude" | "codex" | "gemini";
 interface Kept { id: string | null; name: string | null; chosen: boolean }
-type Args = { agent?: Whose; account?: string | null; name?: string; key?: object; updates?: { onmessage(u: unknown): void } };
+type Args = { agent?: Whose; id?: string; account?: string | null; name?: string; key?: object; updates?: { onmessage(u: unknown): void } };
 let all: Record<Whose, Kept[]>;
 let threads: Record<Whose, { id: string; title: string; active: number; home: string | null }[]>;
 let says: Record<string, (args: Args) => unknown>;
@@ -35,7 +35,8 @@ beforeEach(() => {
     read_thread: () => [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }],
     choose_account: (a) => { all[of(a)] = all[of(a)].map((k) => ({ ...k, chosen: k.id === a.account })); },
     read_account_limits: (a) => ({ plan: "plus", limits: [{ minutes: 300, of: null, used: a.account === null ? 100 : 3, resets: Date.now() / 1000 + 2400 }] }),
-    continue_with: () => ({ id: "9", name: "conversation.md", size: 12, image: null }),
+    continue_with: () => [{ id: "9", name: "conversation.md", size: 12, image: null }],
+    read_earlier: ({ id }) => (id === "a" ? [] : [{ of: "codex", turns: [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }], gone: false }]),
     start_run: ({ key, updates }) => updates!.onmessage({ key, seq: 0, event: { kind: "end", reason: "failed", code: "spent", detail: "You've hit your usage limit." } }),
   };
   native.invoke.mockReset();
@@ -116,7 +117,7 @@ it("a spent ChatGPT goes on in another, and nothing is sent", async () => {
   const notice = () => seen("[data-spent]")[0]!;
   expect(notice().textContent).toMatch(/Home reached its limit\. Back \d/);
   expect(asked("start_run")).toHaveLength(1);
-  await click(button("Go on with Studio"));
+  await click(button("Go on with another"));
   await click(notice().querySelector('[data-account="x"] [role=menuitem]'));
   expect(asked("continue_with")).toMatchObject([{ agent: "codex", account: "x" }]);
   expect(box().value).toContain("fix the menu");

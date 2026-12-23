@@ -48,6 +48,7 @@ import type { LocalHistory } from "./runtime/types";
 import { useSubagentWake } from "./use-subagent-wake";
 import { ScheduledTasksMenu } from "./scheduled-tasks-menu";
 import { inicialDe, LenTurn, UserMessage } from "./chat-turn";
+import { EarlierTurns } from "./earlier-turns";
 import { LiveBar } from "./live-bar";
 import { GoalCardView } from "./goal-card";
 import { isRunning, liveStatus } from "./live-status";
@@ -71,7 +72,7 @@ import { LineaDeDestino } from "./linea-de-destino";
 import { destinoDe, permitido } from "@/lib/workspace-v2/destino-del-mensaje";
 import { colorDePersona } from "@/lib/workspace-v2/menciones";
 import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
-import { ChatHostProvider, useChatHost, type ChatHost } from "./chat-host";
+import { ChatHostProvider, useChatHost, type ChatHost, type EarlierPart, type LocalBelowProps } from "./chat-host";
 import { useToolCards } from "../tools/use-tool-cards";
 import type { AssistantView } from "@/lib/assistants/view";
 import { activityOf } from "../assistant/activity";
@@ -115,6 +116,7 @@ export interface NewChatPanelProps {
   pendingAttachments?: PendingAttachments | null;
   /** Ver `AgentChatOptions.pendingDraftAdds`. */
   pendingDraftAdds?: boolean | undefined;
+  pendingDraftInstead?: string | undefined;
   /** Files a local host puts in the box with `pendingDraft`. */
   pendingFiles?: readonly AttachedFile[] | undefined;
   pendingImages?: readonly AttachedImage[] | undefined;
@@ -259,7 +261,7 @@ function LocalChats({
       {views.map((v) => (
         <div key={v.slot} hidden={v.id !== chats.open.id} className="h-full">
           <ChatHostProvider value={v.id === chats.open.id ? inner : unseen}>
-          <AgentChatView {...props} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, ...(v.start.adds ? { pendingDraftAdds: true } : { pendingFiles: v.start.files, pendingImages: v.start.images }), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
+          <AgentChatView {...props} earlier={v.earlier} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, ...(v.start.adds ? { pendingDraftAdds: true, pendingDraftInstead: v.start.instead } : {}), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
           </ChatHostProvider>
         </div>
       ))}
@@ -314,6 +316,7 @@ function AgentChatView({
   pendingDraft = null,
   pendingDraftAutoSend = false,
   pendingDraftAdds,
+    pendingDraftInstead,
   onPendingDraftConsumed,
   pendingAttachments = null,
   pendingFiles,
@@ -331,10 +334,12 @@ function AgentChatView({
   emptyState,
   noPage = false,
   chats,
+  earlier = [],
 }: NewChatPanelProps & {
   projectId: string;
   onLocalUpdate: NonNullable<NewChatPanelProps["onFlatHtmlUpdate"]>;
   chats: ChatSessions;
+  earlier?: readonly EarlierPart[] | undefined;
 }) {
   const t = useTranslations("panelsChat");
   const tAgent = useTranslations("wsPage.agent");
@@ -414,6 +419,7 @@ function AgentChatView({
     pendingDraft,
     pendingDraftAutoSend,
     pendingDraftAdds,
+    pendingDraftInstead,
     onPendingDraftConsumed,
     pendingAttachments,
     pendingFiles,
@@ -619,8 +625,9 @@ function AgentChatView({
   const overlayChats = isMobile || chatsOverlay || flotante;
   const [chatsOverlayOpen, setChatsOverlayOpen] = useState(false);
   const ChatsList = host?.Sidebar ?? ChatSessionsList;
-  const boxNow = useRef({ text: "", files: chat.attachedFiles, images: chat.attachedImages, begun: false });
-  boxNow.current = { text: chat.draft, files: chat.attachedFiles, images: chat.attachedImages, begun: chat.latest != null };
+  const boxNow = useRef<ReturnType<LocalBelowProps["look"]>>({ text: "", files: chat.attachedFiles, images: chat.attachedImages, begun: false });
+  const lost = local && chat.latest?.status === "error" ? chat.latest : null;
+  boxNow.current = { text: chat.draft, files: chat.attachedFiles, images: chat.attachedImages, begun: chat.latest != null, ...(lost ? { failed: { text: lost.userText, files: lost.attachedFiles ?? [], images: lost.attachedImages ?? (lost.attachedImage ? [lost.attachedImage] : []) } } : {}) };
   const boxFilled = chat.draft.trim() !== "" || chat.attachedFiles.length > 0 || chat.attachedImages.length > 0;
   const tellBox = useRef(onBox);
   tellBox.current = onBox;
@@ -782,7 +789,7 @@ function AgentChatView({
     <div
       ref={panelRef}
       className={`nc relative flex h-full min-h-0 flex-col bg-side ${flotante && !sidebarShown ? "rounded-[22px]" : ""} ${assistant ? "assistant-tint" : ""}`}
-      {...((local || Bar) && chat.turns.length === 0 ? { "data-chat-empty": "" } : {})}
+      {...((local || Bar) && chat.turns.length === 0 && earlier.length === 0 ? { "data-chat-empty": "" } : {})}
       // Her color tints her chat (§2.4): her owner's bubbles, the send button and this header (tokens.css).
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
@@ -868,11 +875,12 @@ function AgentChatView({
           if (e.currentTarget.scrollTop < 200) void chat.loadOlder();
         }}
         className={`nice-scroll min-h-0 flex-1 flex-col gap-7 overflow-y-auto pb-6 pt-5 ${centered ? CENTERED_PADDING : "px-4"} ${plegado ? "hidden" : "flex"}`}>
+        {earlier.length > 0 && <EarlierTurns parts={earlier} projectId={projectId} initial={initial} labels={replyLabels} relativeTime={relativeTime} />}
         {chat.turns.length === 0 && assistant ? (
           // Len's suggestions are about building; her place starts empty: her figure heads it and the box below
           // already says «write to her».
           <div className="m-auto" data-assistant-empty="" />
-        ) : chat.turns.length === 0 ? (
+        ) : chat.turns.length === 0 ? earlier.length > 0 ? null : (
           <EmptyState
             disabled={chat.busy}
             sinSugerencias={soloLectura}

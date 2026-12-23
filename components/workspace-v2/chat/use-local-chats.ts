@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { StoredChatTurn } from "@/lib/projects/types";
-import type { ChatHost, LocalStart } from "./chat-host";
+import type { ChatHost, EarlierPart, LocalStart } from "./chat-host";
 import type { LocalHistory, LocalRuntime } from "./runtime/types";
 import type { ChatSessions } from "./use-chat-sessions";
 
@@ -18,6 +18,7 @@ interface View {
   readonly slot: number;
   /** What its box is to be filled in with. */
   readonly start?: LocalStart;
+  readonly earlier?: readonly EarlierPart[] | undefined;
 }
 interface Open {
   readonly id: string | null;
@@ -47,8 +48,8 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   const historyRef = useRef(history);
   historyRef.current = history;
 
-  const show = useCallback((id: string, turns: StoredChatTurn[], start?: LocalStart) => {
-    const view = { id, turns, slot: ++slots.current, ...(start ? { start } : {}) };
+  const show = useCallback((id: string, turns: StoredChatTurn[], start?: LocalStart, earlier = start?.earlier) => {
+    const view = { id, turns, slot: ++slots.current, earlier, ...(start ? { start } : {}) };
     change({ id, views: [...openRef.current.views.filter((v) => v.id !== id && kept(v.id)), view] });
   }, [change, kept]);
 
@@ -68,12 +69,14 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
         return;
       }
       try {
+        // Without it the chat is still its own.
+        const earlier = await historyRef.current.earlier?.(id).catch(() => undefined);
         const turns = await historyRef.current.read(id);
         // Not the host's any more, by the list that came meanwhile: it may be of somebody who is no longer signed in.
         if (mine !== clicks.current || (known.current && !listedRef.current.some((c) => c.id === id))) return;
         read.current.add(id);
         used.current.add(id);
-        show(id, turns);
+        show(id, turns, undefined, earlier);
       } catch {
         /* stays on the chat it had */
       }
@@ -103,7 +106,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   }, [begin, onBegun, show]);
   /** Its box has been filled in: it is the person's from now on. */
   const started = useCallback((id: string) => {
-    change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === id ? { id, turns: v.turns, slot: v.slot } : v)) });
+    change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === id ? { id, turns: v.turns, slot: v.slot, earlier: v.earlier } : v)) });
   }, [change]);
 
   const told = useRef({ onWent, onSessions });
@@ -118,7 +121,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
       going.current = openChat(to.open).then(() => {
         if (openRef.current.id !== to.open) return;
         if (to.add !== undefined) {
-          const start: LocalStart = { id: to.open, draft: to.add, files: [], adds: true };
+          const start: LocalStart = { id: to.open, draft: to.add, files: to.files ?? [], images: to.images ?? [], adds: true, ...(to.instead === undefined ? {} : { instead: to.instead }) };
           filled.current.add(to.open);
           change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === to.open ? { ...v, start } : v)) });
         }
@@ -135,6 +138,9 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
         // The one there was is another's now, or no more: neither it nor what is in its box stays.
         if (now !== null) filled.current.delete(now);
         show(crypto.randomUUID(), []);
+      } else if (filled.current.has(start.id) && openRef.current.views.some((v) => v.id === start.id)) {
+        // Left without being sent: it is as they left it.
+        change({ ...openRef.current, id: start.id });
       } else if (start.draft || start.files.length > 0 || start.images?.length) {
         filled.current.add(start.id);
         if (start.apart) used.current.add(start.id);

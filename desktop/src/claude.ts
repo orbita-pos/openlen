@@ -2,13 +2,14 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
-import { createClaudeHistory, createClaudeRuntime, type Listed, type Waits } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
+import { createEarlier, paint, type Earlier, type Part } from "./earlier";
 import { createFiles, shownAs, type Shown } from "./files";
 import { createFolders, type Call, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
-import { createReviews, type Reviews } from "./reviews";
+import { createReviews, type Review, type Reviews } from "./reviews";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createSpent, GEMINIS, type Aside } from "./spent";
 import { createTerminals, type Terminals } from "./terminals";
@@ -41,6 +42,11 @@ export interface LocalAgent {
   kept?(): Promise<readonly ChatSessionView[]>;
   /** A chat that hasn't begun is this one's now, with the folders it had with that other. */
   take?(chat: string, from: LocalRuntime["kind"]): Promise<unknown>;
+  /** Which of its chats go on from another and haven't been sent. */
+  readonly earlier?: Earlier;
+  /** Prepares a chat that goes on from that one of another agent's, with what `look` holds in its box or, without it, the last
+      thing that was asked. Sends nothing. Rejects with a code. */
+  goOn?(of: LocalRuntime["kind"], from: string, look?: Held): Promise<LocalStart>;
   readonly reviews?: Reviews;
   /** Prepares a chat that reviews what that one of another agent's changed. Sends nothing. Rejects with a code. */
   review?(of: LocalRuntime["kind"], from: string, title: string, draft: string): Promise<LocalStart>;
@@ -66,6 +72,12 @@ export interface LocalAgent {
   readonly folders?: Folders;
   readonly terminals?: Terminals;
 }
+
+export type Held = Pick<LocalStart, "files" | "images"> & {
+  readonly text: string;
+  /** What the chat it goes on from has in its box, when it isn't that. */
+  readonly was?: string;
+};
 
 /** How far it is, `null` when it isn't being set up, and the code of why it wasn't the last time. */
 export interface SetupStep { readonly percent: number | null; readonly failed: string | null }
@@ -110,7 +122,7 @@ function told<T>(first: T) {
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox", "notApart"]);
 
 /** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, or OpenCode, which needs no account. `files`: what is dropped is heard once for both. */
-export function createClaude({ own, messages }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
+export function createClaude({ own, messages, ends }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
   const claude = kind === "claude";
   const free = kind === "opencode";
   // Without a name, Rust understands Claude.
@@ -189,6 +201,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const folders = createFolders(own.plus.trust, call);
   const terminals = createTerminals(own.terminal.failed, call);
   const reviews = createReviews(call);
+  const earlier = createEarlier();
   /** Written to since the app opened. */
   const begun = new Set<string>();
   /** Why the chosen one can't work, when what is kept was listed all the same. */
@@ -237,7 +250,26 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     usage.forget(id);
     folders.forget(id);
     reviews.forget(id);
+    earlier.forget(id);
     terminals.forget(id);
+  };
+  /** What was said before that chat; what was changed then counts too. */
+  const before = async (id: string) => {
+    const parts = (await call<readonly Part[] | undefined>("read_earlier", { id })) ?? [];
+    // Two agents may call two steps the same.
+    parts.forEach((p, i) => changes.add(id, p.turns.flatMap((t) => t.changes ?? []).map((c) => ({ ...c, id: `${i}:${c.id}` }))));
+    return parts;
+  };
+  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer(ends[of], cancelled, label)(turn));
+  /** `id`, which Rust has just prepared to go on from that one, for its box to be filled in. */
+  const start = async (id: string, of: LocalRuntime["kind"], from: string, given: readonly Shown[], look?: Held): Promise<LocalStart> => {
+    const parts = await before(id);
+    const draft = look ? look.text : `${own.accounts.spent.draft}\n\n${parts.at(-1)?.turns.at(-1)?.text ?? ""}`.trim();
+    const files = given.map(shownAs).map(({ url, name, size }) => ({ url, name, size }));
+    const review = await call<Review | null | undefined>("read_review", { id });
+    if (review) reviews.prepared(id, review);
+    earlier.prepared(id, { of, id: from, draft: look?.was ?? draft, files: files.map((f) => f.url) });
+    return { id, draft, files: [...(look?.files ?? []), ...files], ...(look?.images ? { images: look.images } : {}), earlier: painted(parts), apart: true };
   };
   const signInTo = async (id: string | null, api = false) => {
     usage.stale();
@@ -259,20 +291,9 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     onAside: aside.listen,
     async continueWith(from: string, account: string | null) {
       const id = crypto.randomUUID();
-      const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
-      const files = [shownAs(await call<Shown>("continue_with", { from, id, account }))];
+      const files = await call<Shown[]>("continue_with", { from, id, account });
       accounts.give(id, account);
-      const review = reviews.of(from);
-      if (review) {
-        // What it was reviewing was attached to the other one. That chat may be gone, or at work.
-        const changes = await call<Shown>("review_chat", { of: review.of, from: review.id, id, title: review.title }).catch((code: unknown) => {
-          if (code === "stale" || code === "busy" || code === "nothingToReview") return null;
-          throw code;
-        });
-        if (changes) files.push(shownAs(changes));
-        reviews.prepared(id, review);
-      }
-      return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: files.map(({ url, name, size }) => ({ url, name, size })) };
+      return start(id, kind, from, files);
     },
     acceptBilling: async () => {
       await call("accept_billing", { account: whose(open) });
@@ -298,6 +319,11 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     files,
     folders,
     terminals,
+    earlier,
+    async goOn(of, from, look) {
+      const id = crypto.randomUUID();
+      return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id }), look);
+    },
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code, threadId, reason) {
         wait(threadId, false);
@@ -319,6 +345,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       pick(threadId) {
         begun.add(threadId);
         reviews.sent(threadId);
+        earlier.sent(threadId);
         return models.use(threadId);
       },
       onChange: changes.add,
@@ -329,6 +356,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     }, call, kind),
     history: {
       ...kept,
+      earlier: async (id) => painted(await before(id)),
       async remove(id) {
         const result = await kept.remove(id);
         if (result === "ok") forget(id);

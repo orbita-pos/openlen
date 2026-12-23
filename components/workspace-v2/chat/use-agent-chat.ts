@@ -336,6 +336,8 @@ export interface AgentChatOptions {
   pendingDraftAutoSend?: boolean;
   /** It goes after what the box holds, once. */
   pendingDraftAdds?: boolean | undefined;
+  /** Unless it holds just this: then it takes its place. */
+  pendingDraftInstead?: string | undefined;
   onPendingDraftConsumed?: () => void;
   /** LO QUE VIAJA CON EL BORRADOR que se manda solo (plans/crear-es-len): las
    *  fotos y la referencia por URL del estado vacío, el primer mensaje de un
@@ -390,6 +392,7 @@ export function useAgentChat({
   pendingDraft = null,
   pendingDraftAutoSend = false,
   pendingDraftAdds = false,
+  pendingDraftInstead,
   onPendingDraftConsumed,
   pendingAttachments = null,
   pendingFiles,
@@ -818,9 +821,10 @@ export function useAgentChat({
     // rellenaría el campo y consumiría el borrador antes de que aquél lo vea.
     if (pendingDraftAutoSend) return;
     const said = pendingDraft ?? "";
-    setDraft((was) => (!pendingDraftAdds || !was.trim() ? said : was.includes(said) ? was : `${was.trimEnd()}\n\n${said}`));
-    if (pendingFiles) setAttachedFiles(pendingFiles);
-    if (pendingImages) setAttachedImages(pendingImages);
+    setDraft((was) => (!pendingDraftAdds || !was.trim() || (said && was === pendingDraftInstead) ? said : was.includes(said) ? was : `${was.trimEnd()}\n\n${said}`));
+    const more = <T extends { readonly url: string }>(now: readonly T[]) => (was: readonly T[]) => (pendingDraftAdds ? [...was, ...now.filter((n) => !was.some((w) => w.url === n.url))] : now);
+    if (pendingFiles) setAttachedFiles(more(pendingFiles));
+    if (pendingImages) setAttachedImages(more(pendingImages));
     // Defer focus until the textarea has the new value applied.
     queueMicrotask(() => {
       taRef.current?.focus();
@@ -829,7 +833,7 @@ export function useAgentChat({
       if (el) el.setSelectionRange(el.value.length, el.value.length);
     });
     onPendingDraftConsumed?.();
-  }, [pendingDraft, pendingDraftAutoSend, pendingDraftAdds, onPendingDraftConsumed, pendingFiles, pendingImages]);
+  }, [pendingDraft, pendingDraftAutoSend, pendingDraftAdds, pendingDraftInstead, onPendingDraftConsumed, pendingFiles, pendingImages]);
 
   useEffect(() => {
     const el = taRef.current;

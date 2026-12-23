@@ -1,8 +1,12 @@
 use len_desktop::{
     history::{Change, Edit, Turn},
-    review::{is_secret, text, MOST},
+    review::{self, is_secret, MOST},
 };
 use std::path::Path;
+
+fn text(turns: &[Turn], root: Option<&Path>) -> Option<String> {
+    review::text(turns, root, &[])
+}
 
 fn edit(path: &str, old: Option<&str>, new: &str) -> Edit {
     Edit {

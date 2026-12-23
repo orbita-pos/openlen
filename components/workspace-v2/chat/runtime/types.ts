@@ -1,4 +1,5 @@
 import type { StoredChatTurn } from "@/lib/projects/types";
+import type { EarlierPart } from "../chat-host";
 
 export type Key = { threadId: string; runId: string; projectId: string };
 
@@ -32,6 +33,8 @@ export interface LocalHistory {
   /** The latest first. */
   list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string }[]>;
   read(id: string): Promise<StoredChatTurn[]>;
+  /** What was said before that one, the oldest first. Asked for before `read`. */
+  earlier?(id: string): Promise<readonly EarlierPart[]>;
   rename(id: string, title: string): Promise<void>;
   remove(id: string): Promise<"ok" | "busy" | "error">;
   /** The conversation on screen is this one now. */

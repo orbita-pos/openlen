@@ -9,8 +9,8 @@ use crate::{
     codex::{self, Codex},
     files::{Files, Shown},
     gemini::Gemini,
-    handover,
-    history::{Review, Turn},
+    handover::{self, Part},
+    history::{Earlier, Review, Turn},
     len::{writes_to_len, Ask, Len, Piece},
     limits::Limits,
     links,
@@ -378,6 +378,18 @@ pub enum Who {
     OpenCode,
 }
 
+impl Who {
+    /// As the window calls it.
+    fn name(self) -> &'static str {
+        match self {
+            Who::Claude => "claude",
+            Who::Codex => "codex",
+            Who::Gemini => "gemini",
+            Who::OpenCode => "opencode",
+        }
+    }
+}
+
 pub struct Agent {
     pub runs: Runs,
     pub billing: Arc<Billing>,
@@ -442,6 +454,28 @@ impl Agents {
             Some(Who::OpenCode) => Err("stale"),
             None | Some(Who::Claude) => claude::whose(own),
         }
+    }
+    /// What was said up to there, the oldest first: with which of them doesn't matter.
+    fn told(&self, last: Option<Earlier>) -> Vec<Part> {
+        let who = |of: &str| {
+            serde_json::from_value(of.into())
+                .ok()
+                .map(|w| self.of(Some(w)))
+        };
+        handover::chain(|of, id| who(of)?.runs.told(id), last)
+    }
+    /// All that was changed there, also before another agent went on.
+    fn changed(&self, of: Who, id: &str) -> Result<String, Code> {
+        let runs = &self.of(Some(of)).runs;
+        let last = runs.history().leave_off(of.name(), id).ok_or("stale")?;
+        let known = last.secret.clone();
+        let parts = self.told(Some(last));
+        if parts.last().is_none_or(|p| p.gone) {
+            return Err("stale");
+        }
+        let turns: Vec<Turn> = parts.into_iter().flat_map(|p| p.turns).collect();
+        let place = runs.folders(id).folder;
+        review::text(&turns, Some(&place), &known).ok_or("nothingToReview")
     }
     fn sign_out(&self, agent: Option<Who>, own: &Path) -> Result<(), Code> {
         match agent {
@@ -655,8 +689,74 @@ pub fn check_account(
     agents.of(agent).runs.account(&account).map(|_| ())
 }
 
-/// Prepares `id`, which hasn't begun, to go on from `from` in that account: what was said there comes as a file. Nothing
-/// is sent, and which account new conversations begin with stays as it was.
+/// Prepares `id`, which hasn't begun, with `begin`, and writes down for it all that was said in `from` and, in a review,
+/// what it reviews. That one may be gone: then it goes on without.
+fn pass_on(
+    agents: &Agents,
+    held: &Files,
+    (by, of): (Who, Who),
+    (from, id): (&str, &str),
+    begin: impl FnOnce(&Runs, &Runs) -> Result<(), Code>,
+) -> Result<Vec<Shown>, Code> {
+    let (runs, theirs) = (&agents.of(Some(by)).runs, &agents.of(Some(of)).runs);
+    let review = theirs.review_of(from);
+    if review.as_ref().is_some_and(|r| r.of == by.name()) {
+        return Err("stale");
+    }
+    let Some(last) = theirs.history().leave_off(of.name(), from) else {
+        let working = theirs.is_working(from);
+        return Err(if working { "busy" } else { "notBegun" });
+    };
+    let parts = agents.told(Some(last));
+    if parts.last().is_none_or(|p| p.gone) {
+        return Err("stale");
+    }
+    begin(runs, theirs)?;
+    let said = handover::text(&parts);
+    let files = || {
+        let mut files = vec![held.write(id, "conversation.md", said.as_bytes())?];
+        let changed = review.and_then(|r| {
+            let of = serde_json::from_value(r.of.into()).ok()?;
+            agents.changed(of, &r.id).ok()
+        });
+        if let Some(changed) = changed {
+            files.push(held.write(id, "changes.md", changed.as_bytes())?);
+        }
+        Ok(files)
+    };
+    files().inspect_err(|_| {
+        runs.leave(id);
+        held.forget(id);
+    })
+}
+
+/// Prepares `id`, which hasn't begun, to go on from `from`, a conversation with `of`. Nothing is sent, and that one stays
+/// as it was.
+#[tauri::command(async)]
+pub fn go_on_chat(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    held: State<'_, Files>,
+    of: Option<Who>,
+    from: String,
+    id: String,
+) -> Result<Vec<Shown>, Code> {
+    let (by, of) = (agent.unwrap_or(Who::Claude), of.unwrap_or(Who::Claude));
+    if by == of {
+        return Err("stale");
+    }
+    pass_on(&agents, &held, (by, of), (&from, &id), |runs, theirs| {
+        runs.go_on(&id, theirs, of.name(), &from)
+    })
+}
+
+/// What was said before that conversation, the oldest first: none if it doesn't go on from another.
+#[tauri::command(async)]
+pub fn read_earlier(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Vec<Part> {
+    agents.told(agents.of(agent).runs.earlier_of(&id))
+}
+
+/// The same with another account of that agent. Which one new conversations begin with stays as it was.
 #[tauri::command(async)]
 pub fn continue_with(
     agents: State<'_, Agents>,
@@ -665,13 +765,11 @@ pub fn continue_with(
     from: String,
     id: String,
     account: Home,
-) -> Result<Shown, Code> {
-    let runs = &agents.of(agent).runs;
-    let turns = runs.history().read(&runs.whose(&from)?, &from);
-    let said = handover::text(&turns.ok_or("stale")?);
-    runs.begin_as(&from, &id, account)?;
-    let file = held.write(&id, "conversation.md", said.as_bytes());
-    file.inspect_err(|_| runs.leave(&id))
+) -> Result<Vec<Shown>, Code> {
+    let who = agent.unwrap_or(Who::Claude);
+    pass_on(&agents, &held, (who, who), (&from, &id), |runs, _| {
+        runs.begin_as(who.name(), &from, &id, account)
+    })
 }
 
 /// Prepares `id`, which hasn't begun, to review what `from` changed: that comes as a file, and it will only read. Nothing
@@ -691,13 +789,9 @@ pub fn review_chat(
         return Err("stale");
     }
     let (runs, theirs) = (&agents.of(agent).runs, &agents.of(Some(of)).runs);
-    let turns = theirs.history().read(&theirs.whose(&from)?, &from);
-    let place = theirs.folders(&from).folder;
-    let said = review::text(&turns.ok_or("stale")?, Some(&place)).ok_or("nothingToReview")?;
-    let of = serde_json::to_value(of).expect("a name");
-    let of = of.as_str().expect("a name").to_owned();
+    let said = agents.changed(of, &from)?;
     let review = Review {
-        of,
+        of: of.name().into(),
         id: from,
         title,
     };

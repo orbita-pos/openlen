@@ -101,7 +101,8 @@ export function createSpent(accounts: Accounts, models: Models, tell: () => void
   });
   /** Asks for the figures of that chat's account. `said`: the agent itself said that it has no plan left. */
   const look = async (chat: string, said: Mark["said"]) => {
-    if (accounts.list().length < 2) return;
+    // With one account another agent may still go on with it.
+    if (accounts.list().length === 0) return;
     const account = accounts.of(chat);
     const mine = (rounds.get(account) ?? 0) + 1;
     rounds.set(account, mine);
@@ -130,7 +131,7 @@ export function createSpent(accounts: Accounts, models: Models, tell: () => void
   return {
     of(chat: string | null): Aside | null {
       const all = accounts.list();
-      if (chat === null || all.length < 2) return null;
+      if (chat === null) return null;
       const account = accounts.of(chat);
       if (!all.some((a) => a.id === account)) return null;
       if (!accounts.begun(chat)) return accounts.given(chat) ? { kind: "given", account } : null;

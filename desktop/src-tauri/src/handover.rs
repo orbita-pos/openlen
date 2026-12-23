@@ -1,8 +1,9 @@
 //! A conversation as a file, for another one to go on from it. It is a record: what was said and done, never what the
 //! steps read nor what the files hold.
 
-use crate::history::Turn;
-use std::fmt::Write;
+use crate::history::{Earlier, Turn};
+use serde::Serialize;
+use std::{collections::HashSet, fmt::Write};
 
 /// In bytes: more would take too much of the plan it goes on with.
 pub const MOST: usize = 100_000;
@@ -14,13 +15,71 @@ const NOTE: usize = 60;
 /// With less than this, a turn isn't worth keeping in part.
 const LITTLE: usize = 2_000;
 
-/// `turns`, the oldest first. The first message stays, and the latest that fit: the one that doesn't, in part.
-pub fn text(turns: &[Turn]) -> String {
+const GONE: &str = "\n(What came before was deleted.)\n";
+/// A conversation that went through more hands than this is told from the last ones.
+const HANDS: usize = 50;
+
+/// What was said with one agent before another went on.
+#[derive(Debug, Clone, Serialize)]
+pub struct Part {
+    pub of: String,
+    pub turns: Vec<Turn>,
+    /// It was deleted, or is somebody else's now.
+    pub gone: bool,
+}
+
+/// What came before `next`, the oldest first, each as far as it was passed on. `read`: that conversation of that agent,
+/// and the one it goes on from.
+pub fn chain(
+    read: impl Fn(&str, &str) -> Option<(Vec<Turn>, Option<Earlier>)>,
+    mut next: Option<Earlier>,
+) -> Vec<Part> {
+    let mut parts = Vec::new();
+    let mut seen = HashSet::new();
+    while let Some(Earlier { of, id, until, .. }) = next.take() {
+        if parts.len() == HANDS || !seen.insert((of.clone(), id.clone())) {
+            break;
+        }
+        let told = read(&of, &id);
+        let gone = told.is_none();
+        let (mut turns, before) = told.unwrap_or_default();
+        if let Some(last) = turns.iter().position(|t| t.id == until) {
+            turns.truncate(last + 1);
+        }
+        parts.push(Part { of, turns, gone });
+        next = before;
+    }
+    parts.reverse();
+    parts
+}
+
+struct Said<'a> {
+    by: &'a str,
+    turn: &'a Turn,
+}
+
+/// The oldest first. The first message stays, and the latest that fit: the one that doesn't, in part.
+pub fn text(parts: &[Part]) -> String {
     let mut all = String::from(INTRO);
+    if parts.iter().any(|p| p.gone) {
+        all += GONE;
+    }
+    let of = |p: &Part| match p.of.as_str() {
+        "claude" => "Claude",
+        "codex" => "ChatGPT",
+        "gemini" => "Gemini",
+        "opencode" => "OpenCode",
+        _ => "another",
+    };
+    let said = |p| {
+        let by = of(p);
+        p.turns.iter().map(move |turn| Said { by, turn })
+    };
+    let turns: Vec<Said> = parts.iter().flat_map(said).collect();
     let Some((first, rest)) = turns.split_first() else {
         return all;
     };
-    let room = MOST - INTRO.len() - NOTE;
+    let room = MOST - all.len() - NOTE;
     let kept = whole(first).len().min(room / 4);
     let mut left = room - kept;
     let mut latest = Vec::new();
@@ -52,7 +111,8 @@ pub fn text(turns: &[Turn]) -> String {
     all
 }
 
-fn whole(turn: &Turn) -> String {
+fn whole(said: &Said) -> String {
+    let turn = said.turn;
     let mut done = String::new();
     for step in &turn.tools {
         let _ = writeln!(done, "- {} ({})", step.label, step.state);
@@ -64,31 +124,32 @@ fn whole(turn: &Turn) -> String {
     for path in paths {
         let _ = writeln!(done, "- Changed: {path}");
     }
-    one(turn, &turn.text, &done, &turn.answer)
+    one(said, &turn.text, &done, &turn.answer)
 }
 
 /// In that many bytes: the steps go first, then the end of what was asked and the beginning of what was answered.
-fn part(turn: &Turn, most: usize) -> String {
+fn part(said: &Said, most: usize) -> String {
+    let turn = said.turn;
     let done = match turn.tools.len() {
         0 => String::new(),
         n => format!("({n} steps)\n"),
     };
-    let around = one(turn, "", &done, "").len() + 2 * CUT.len();
+    let around = one(said, "", &done, "").len() + 2 * CUT.len();
     let room = most.saturating_sub(around);
     let asked = (room / 2).max(room.saturating_sub(turn.answer.len()));
     let asked = start(&turn.text, asked);
     let answer = end(&turn.answer, room - asked.len().min(room));
-    let said = one(turn, &asked, &done, &answer);
+    let said = one(said, &asked, &done, &answer);
     // Only the names of its files can still be too long.
     start(&said, most.saturating_sub(CUT.len()))
 }
 
-fn one(turn: &Turn, asked: &str, done: &str, answer: &str) -> String {
+fn one(Said { by, turn }: &Said, asked: &str, done: &str, answer: &str) -> String {
     let mut said = format!("\n## Person\n\n{asked}\n");
     for file in &turn.files {
         let _ = writeln!(said, "- Attached: {}", file.name);
     }
-    let _ = writeln!(said, "\n## Assistant\n\n{done}\n{answer}");
+    let _ = writeln!(said, "\n## Assistant ({by})\n\n{done}\n{answer}");
     if turn.end.as_ref().is_none_or(|e| e.reason != "ok") {
         said += "\n(cut short)\n";
     }

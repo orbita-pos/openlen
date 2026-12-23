@@ -7,8 +7,8 @@ use crate::{
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
     history::{
-        is_name, now, Change, Context, Edit, Ending, Entry, Folders, History, Review, Sent, Step,
-        Turn,
+        is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Origin,
+        Review, Sent, Step, Turn,
     },
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
@@ -174,8 +174,8 @@ struct Run {
     place: OnceLock<Place>,
     /// Its conversation's. Taken after `state`, never before.
     openlen: Arc<Mutex<Tracker>>,
-    /// Then it only reads.
-    review: Option<Review>,
+    /// If it is a review, it only reads.
+    origin: Origin,
 }
 
 impl Run {
@@ -261,7 +261,7 @@ impl Run {
             session.as_deref(),
             self.openlen.lock().unwrap().project(),
             &place.folders,
-            self.review.as_ref(),
+            &self.origin,
             &state.kept,
         );
         if let Err(e) = written {
@@ -488,7 +488,7 @@ impl Run {
     /// Says no for the person to what a review may not do, which is all but reading and running commands: those are
     /// asked for. False when it is for others to answer.
     fn refuses(&self, conn: &Conn, request: &Value, params: &Value) -> bool {
-        if self.review.is_none() {
+        if self.origin.review.is_none() {
             return false;
         }
         let state = self.state.lock().unwrap();
@@ -774,8 +774,10 @@ struct Shared {
     /// The account that a conversation which hasn't begun was given. It stays when that account goes: another one
     /// never takes its place.
     given: Mutex<HashMap<String, Home>>,
-    /// Those that will be a review once they begin.
-    reviewing: Mutex<HashMap<String, Review>>,
+    /// Where those that haven't begun will come from.
+    origins: Mutex<HashMap<String, Origin>>,
+    /// What was passed on to a conversation, until its agent gets a message: it goes with the next one.
+    passed: Mutex<HashMap<String, Vec<Attached>>>,
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
     closing: AtomicBool,
@@ -816,7 +818,8 @@ impl Runs {
             threads: Mutex::default(),
             chosen: Mutex::default(),
             given: Mutex::default(),
-            reviewing: Mutex::default(),
+            origins: Mutex::default(),
+            passed: Mutex::default(),
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
@@ -827,7 +830,7 @@ impl Runs {
         &self,
         window: &str,
         key: Key,
-        message: Message,
+        mut message: Message,
         sink: impl Fn(Update) + Send + Sync + 'static,
     ) -> Result<(), Code> {
         if self.0.closing.load(Ordering::SeqCst) {
@@ -844,6 +847,8 @@ impl Runs {
             .entry(key.thread_id.clone())
             .or_default()
             .clone();
+        let origin = self.0.origin_of(&key.thread_id);
+        self.0.pass(&key.thread_id, &origin, &mut message.files);
         let run = Arc::new(Run {
             window: window.to_owned(),
             sink: Box::new(sink),
@@ -861,7 +866,7 @@ impl Runs {
             history: self.0.history.clone(),
             place: OnceLock::new(),
             openlen: thread.openlen.clone(),
-            review: self.review_of(&key.thread_id),
+            origin,
             key,
         });
         {
@@ -975,21 +980,31 @@ impl Runs {
             .unwrap_or_else(|| self.0.accounts.chosen())
     }
 
-    /// `new`, which hasn't begun, will go on in that account and in the folders of `from`.
-    pub fn begin_as(&self, from: &str, new: &str, home: Home) -> Result<(), Code> {
-        let history = &self.0.history;
-        if !is_name(new) || history.has(new) || !history.has(from) {
+    /// `new`, which hasn't begun, will go on from `source`, one of `from`'s, which the window calls `of`: in its folders
+    /// and, if that one is a review, as one. That one stays as it is.
+    pub fn go_on(&self, new: &str, from: &Runs, of: &str, source: &str) -> Result<(), Code> {
+        if !is_name(new) || self.0.history.has(new) {
             return Err("stale");
         }
-        self.0.accounts.folder(&home)?;
-        let folders = self.0.folders(from);
-        self.0.chosen.lock().unwrap().insert(new.into(), folders);
-        self.0.given.lock().unwrap().insert(new.into(), home);
-        // A review goes on as one.
-        if let Some(review) = self.review_of(from) {
-            let mut reviewing = self.0.reviewing.lock().unwrap();
-            reviewing.insert(new.into(), review);
+        if from.is_working(source) {
+            return Err("busy");
         }
+        let earlier = from.0.history.leave_off(of, source).ok_or("stale")?;
+        let origin = Origin {
+            review: from.review_of(source),
+            earlier: Some(earlier),
+        };
+        let folders = from.0.folders(source);
+        self.0.chosen.lock().unwrap().insert(new.into(), folders);
+        self.0.origins.lock().unwrap().insert(new.into(), origin);
+        Ok(())
+    }
+
+    /// `new`, which hasn't begun, will go on from `from` in that account.
+    pub fn begin_as(&self, of: &str, from: &str, new: &str, home: Home) -> Result<(), Code> {
+        self.0.accounts.folder(&home)?;
+        self.go_on(new, self, of, from)?;
+        self.0.given.lock().unwrap().insert(new.into(), home);
         Ok(())
     }
 
@@ -1009,19 +1024,31 @@ impl Runs {
         }
         let folders = from.0.folders(&review.id);
         self.0.chosen.lock().unwrap().insert(id.into(), folders);
-        self.0.reviewing.lock().unwrap().insert(id.into(), review);
+        let mut origins = self.0.origins.lock().unwrap();
+        origins.entry(id.into()).or_default().review = Some(review);
         Ok(())
     }
 
     /// What that conversation reviews, or will.
     pub fn review_of(&self, id: &str) -> Option<Review> {
-        let kept = self.0.history.review(id);
-        kept.or_else(|| self.0.reviewing.lock().unwrap().get(id).cloned())
+        self.0.origin_of(id).review
+    }
+
+    /// The one that conversation goes on from, or will.
+    pub fn earlier_of(&self, id: &str) -> Option<Earlier> {
+        self.0.origin_of(id).earlier
+    }
+
+    /// What was said there, while it can be read by who is signed in, and the one it goes on from.
+    pub fn told(&self, id: &str) -> Option<(Vec<Turn>, Option<Earlier>)> {
+        let turns = self.0.history.read(&self.whose(id).ok()?, id)?;
+        Some((turns, self.earlier_of(id)))
     }
 
     /// As if it had never been given one.
     pub fn leave(&self, new: &str) {
-        self.0.reviewing.lock().unwrap().remove(new);
+        self.0.origins.lock().unwrap().remove(new);
+        self.0.passed.lock().unwrap().remove(new);
         self.0.given.lock().unwrap().remove(new);
         self.0.chosen.lock().unwrap().remove(new);
     }
@@ -1078,10 +1105,8 @@ impl Runs {
         let ids: Vec<_> = all.collect();
         for id in &ids {
             // On screen, it still is what it was.
-            if let Some(review) = self.review_of(id) {
-                let mut reviewing = self.0.reviewing.lock().unwrap();
-                reviewing.insert(id.clone(), review);
-            }
+            let origin = self.0.origin_of(id);
+            self.0.origins.lock().unwrap().insert(id.clone(), origin);
             self.0.history.forget(id);
             self.0.chosen.lock().unwrap().remove(id);
             // It may still be on screen: what is written there later must not go with another account.
@@ -1122,7 +1147,8 @@ impl Runs {
         self.0.history.delete(account, id)?;
         self.0.chosen.lock().unwrap().remove(id);
         self.0.given.lock().unwrap().remove(id);
-        self.0.reviewing.lock().unwrap().remove(id);
+        self.0.origins.lock().unwrap().remove(id);
+        self.0.passed.lock().unwrap().remove(id);
         if let Some(thread) = threads.remove(id) {
             thread.close();
         }
@@ -1191,6 +1217,31 @@ impl Runs {
 }
 
 impl Shared {
+    /// Adds what an earlier message had, if that one never got to the agent.
+    fn pass(&self, id: &str, origin: &Origin, files: &mut Vec<Attached>) {
+        if *origin == Origin::default() {
+            return;
+        }
+        let mut passed = self.passed.lock().unwrap();
+        let before = passed.remove(id);
+        if before.is_none() && self.history.has(id) {
+            return;
+        }
+        for file in before.into_iter().flatten() {
+            if file.path.exists() && !files.iter().any(|f| f.path == file.path) {
+                files.push(file);
+            }
+        }
+        let ours = |f: &&Attached| ["conversation.md", "changes.md"].contains(&f.name.as_str());
+        passed.insert(id.into(), files.iter().filter(ours).cloned().collect());
+    }
+
+    fn origin_of(&self, id: &str) -> Origin {
+        let kept = self.history.origin(id);
+        let given = || self.origins.lock().unwrap().get(id).cloned();
+        kept.or_else(given).unwrap_or_default()
+    }
+
     fn folders(&self, id: &str) -> Folders {
         let kept = self.history.folders(id);
         let chosen = self.chosen.lock().unwrap().get(id).cloned();
@@ -1229,7 +1280,7 @@ impl Shared {
             return;
         }
         let id = &run.key.thread_id;
-        if run.review.is_some() {
+        if run.origin.review.is_some() {
             message.pick.mode = Some("plan".into());
         }
         // Before each message: Claude Code takes a new account or new settings with the chat open.
@@ -1265,7 +1316,7 @@ impl Shared {
                 run.openlen.lock().unwrap().restore(project);
             }
             run.keep(&ready.account, home, &folders, resume.clone());
-            match self.open(&ready, home, &folders, resume, run.review.is_some()) {
+            match self.open(&ready, home, &folders, resume, run.origin.review.is_some()) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -1296,6 +1347,7 @@ impl Shared {
             let _ = run.agent.set((agent.conn.clone(), agent.session.clone()));
             state.prompted = true;
         }
+        self.passed.lock().unwrap().remove(id);
         *agent.turn.lock().unwrap() = Some(run.clone());
         let (tx, rx) = mpsc::channel();
         let (slot, mine) = (agent.turn.clone(), run.clone());

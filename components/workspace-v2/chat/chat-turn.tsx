@@ -475,7 +475,7 @@ export function LenTurn({
   labels: EtiquetasDeRespuesta;
   /** Sin él no hay «Deshacer» (un lector del proyecto compartido). */
   onUndo?: (turn: DesignTurn) => void;
-  onRetry: (turn: DesignTurn) => void;
+  onRetry?: (turn: DesignTurn) => void;
   onPublished: (url: string) => void;
   /** A tool installed from its «Instalar» card (spec local 2026-11-04-herramientas-hechas-por-len, §4.2). */
   onInstalled?: (title: string) => void;

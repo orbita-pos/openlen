@@ -1,4 +1,5 @@
 import type { AbstractIntlMessages } from "next-intl";
+import type { LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 
 /** What only the desktop says; everything else is the web's own catalog. */
 const OWN = {
@@ -79,7 +80,7 @@ const OWN = {
         back: "Back {when}.",
         one: "Go on with {name}",
         other: "Go on with another account",
-        says: "A new chat opens with what was said here attached; of your files, only their names. That account will be able to read it, and it uses some of its plan. Nothing is sent until you press Send.",
+        says: "This one stays as it is and another goes on from it, with what was said attached; of your files, only their names. Whoever you choose will be able to read it, and it uses some of their plan. Nothing is sent until you press Send.",
         failed: "The chat couldn't be prepared. Try again.",
         given: "This chat goes on with {name}.",
         draft: "Go on from where we left off.",
@@ -168,7 +169,6 @@ const OWN = {
     len: {
       choose: "Who you talk to",
       begun: "This chat is with {name}",
-      another: "New chat with {name}",
       all: "All chats",
       pages: "Len · your pages",
       about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", opencode: "Free, no account", len: "Your pages and apps" },
@@ -236,6 +236,21 @@ const OWN = {
       fresh: "new",
       long: "This change is too long to show here.",
       only: "Only what Claude edits itself. Files changed by a command it ran don't show here.",
+    },
+    earlier: {
+      goOn: "Go on with {name}",
+      working: "{name} is still at work. Wait for it to finish, or stop it.",
+      line: "From here on, {name} answers",
+      again: "From here on, with another account",
+      goes: {
+        claude: "Claude, from Anthropic, will read this conversation when you send.",
+        chatgpt: "ChatGPT, from OpenAI, will read this conversation when you send.",
+        gemini: "Gemini, from Google, will read this conversation when you send.",
+        opencode: "Whoever serves the model you choose in OpenCode will read this conversation when you send.",
+      },
+      gone: "What came before was in a chat that is no longer here.",
+      other: "Go on with another",
+      failed: "The chat couldn't be passed on.",
     },
     review: {
       ask: "Have it reviewed…",
@@ -390,7 +405,7 @@ const OWN = {
         back: "Vuelve: {when}.",
         one: "Seguir con {name}",
         other: "Seguir con otra cuenta",
-        says: "Se abre un chat nuevo con lo hablado adjunto; de tus archivos, sólo el nombre. Esa cuenta podrá leerlo y gastará algo de su plan. No se envía nada hasta que pulses Enviar.",
+        says: "Este chat se queda como está y otro sigue desde aquí, con lo hablado adjunto; de tus archivos, sólo el nombre. Quien elijas podrá leerlo y gastará algo de su plan. No se envía nada hasta que pulses Enviar.",
         failed: "No se pudo preparar el chat. Inténtalo otra vez.",
         given: "Este chat sigue con {name}.",
         draft: "Sigue desde donde lo dejamos.",
@@ -479,7 +494,6 @@ const OWN = {
     len: {
       choose: "Con quién hablas",
       begun: "Este chat es de {name}",
-      another: "Chat nuevo con {name}",
       all: "Todos los chats",
       pages: "Len · tus páginas",
       about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", opencode: "Gratis, sin cuenta", len: "Tus páginas y apps" },
@@ -547,6 +561,21 @@ const OWN = {
       fresh: "nuevo",
       long: "Este cambio es demasiado largo para verlo aquí.",
       only: "Sólo lo que edita Claude directamente. Lo que cambie un comando que ejecute no sale aquí.",
+    },
+    earlier: {
+      goOn: "Seguir con {name}",
+      working: "{name} todavía está trabajando. Espera a que termine o páralo.",
+      line: "Desde aquí contesta {name}",
+      again: "Desde aquí sigue con otra cuenta",
+      goes: {
+        claude: "Claude, de Anthropic, leerá esta conversación al enviar.",
+        chatgpt: "ChatGPT, de OpenAI, leerá esta conversación al enviar.",
+        gemini: "Gemini, de Google, leerá esta conversación al enviar.",
+        opencode: "Quien sirve el modelo que elijas en OpenCode leerá esta conversación al enviar.",
+      },
+      gone: "Lo anterior estaba en un chat que ya no está aquí.",
+      other: "Seguir con otro",
+      failed: "No se pudo pasar el chat.",
     },
     review: {
       ask: "Que lo revise…",
@@ -635,6 +664,8 @@ export interface DesktopText {
   /** The web's own, as they are: Len speaks there too. */
   readonly lenMessages: AbstractIntlMessages;
   readonly own: Said<(typeof OWN)[keyof typeof OWN]>;
+  /** How a turn of each of them ended, for a chat that another one goes on with. */
+  readonly ends: Readonly<Record<LocalRuntime["kind"], Said<(typeof OWN)[keyof typeof OWN]["ends"]>>>;
 }
 type Said<T> = { readonly [K in keyof T]: T[K] extends string ? string : Said<T[K]> };
 type Partly<T> = { readonly [K in keyof T]?: T[K] extends string ? string : Partly<T[K]> };
@@ -801,5 +832,6 @@ export async function loadText(language: string): Promise<DesktopText> {
   // The chats' list speaks of Len on the web; here somebody else answers and keeps them.
   const panel = messages.panelsChat as { chats: Record<string, string> };
   const claudes = { ...messages, panelsChat: { ...panel, chats: { ...panel.chats, ...OWN[locale].chats } } };
-  return { locale, messages: claudes, lenMessages: messages, own: OWN[locale] };
+  const text: DesktopText = { locale, messages: claudes, lenMessages: messages, own: OWN[locale], ends: {} as DesktopText["ends"] };
+  return { ...text, ends: { claude: text.own.ends, codex: aboutChatGPT(text).own.ends, gemini: aboutGemini(text).own.ends, opencode: aboutOpenCode(text).own.ends } };
 }

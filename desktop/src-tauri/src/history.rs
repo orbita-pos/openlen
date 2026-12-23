@@ -1,7 +1,7 @@
 //! The conversations kept on this computer: one file each, in the app's private folder. What the person wrote, what the
 //! agent answered, the names of its steps and what they changed in files; never what those steps read, nor a permission.
 
-use crate::{accounts::Home, acp::Code, openlen::Project};
+use crate::{accounts::Home, acp::Code, openlen::Project, review};
 use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
@@ -101,6 +101,35 @@ pub struct Review {
     pub title: String,
 }
 
+/// The conversation this one goes on from, and how far. Its messages stay there: deleting it deletes them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Earlier {
+    /// Whose it is, by the name the window calls that agent.
+    pub of: String,
+    pub id: String,
+    /// The last message that was passed on.
+    pub until: String,
+    /// What it was called.
+    pub title: String,
+    /// The files that held keys by then, whatever they are called: that conversation may be deleted.
+    #[serde(default)]
+    pub secret: Vec<String>,
+}
+
+/// Where a conversation comes from, if it wasn't from nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Origin {
+    pub review: Option<Review>,
+    pub earlier: Option<Earlier>,
+}
+impl Origin {
+    /// What it is called while the person says nothing else.
+    fn title(&self) -> Option<&str> {
+        let review = self.review.as_ref().map(|r| r.title.as_str());
+        review.or_else(|| self.earlier.as_ref().map(|e| e.title.as_str()))
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Thread {
     version: u32,
@@ -121,7 +150,18 @@ struct Thread {
     /// It only reads, from its first message on.
     #[serde(default)]
     review: Option<Review>,
+    #[serde(default)]
+    earlier: Option<Earlier>,
     turns: Vec<Turn>,
+}
+
+impl Thread {
+    fn origin(&self) -> Origin {
+        Origin {
+            review: self.review.clone(),
+            earlier: self.earlier.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -218,7 +258,7 @@ impl History {
         session: Option<&str>,
         project: Option<&Project>,
         folders: &Folders,
-        review: Option<&Review>,
+        origin: &Origin,
         turn: &Turn,
     ) -> io::Result<()> {
         let _turn = self.turn.lock().unwrap();
@@ -232,12 +272,13 @@ impl History {
                 id: id.to_owned(),
                 account: account.to_owned(),
                 home: home.clone(),
-                title: review.map_or_else(|| short(&turn.text), |r| short(&r.title)),
+                title: short(origin.title().unwrap_or(&turn.text)),
                 session: None,
                 active: 0,
                 project: None,
                 folders: Folders::default(),
-                review: review.cloned(),
+                review: origin.review.clone(),
+                earlier: origin.earlier.clone(),
                 turns: Vec::new(),
             },
         };
@@ -268,11 +309,29 @@ impl History {
         self.load(&path).map(|t| t.home)
     }
 
-    /// Absent: it isn't one.
-    pub fn review(&self, id: &str) -> Option<Review> {
+    /// Absent: it hasn't begun.
+    pub fn origin(&self, id: &str) -> Option<Origin> {
         let _turn = self.turn.lock().unwrap();
         let path = is_name(id).then(|| self.file(id))?;
-        self.load(&path)?.review
+        self.load(&path).map(|t| t.origin())
+    }
+
+    /// For another one to go on from that conversation, which is `of` that agent, as it is now.
+    pub fn leave_off(&self, of: &str, id: &str) -> Option<Earlier> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id))?;
+        let thread = self.load(&path)?;
+        let mut secret = review::secret(&thread.turns);
+        secret.extend(thread.earlier.into_iter().flat_map(|e| e.secret));
+        secret.sort();
+        secret.dedup();
+        Some(Earlier {
+            of: of.into(),
+            id: id.into(),
+            until: thread.turns.last()?.id.clone(),
+            title: thread.title,
+            secret,
+        })
     }
 
     pub fn has(&self, id: &str) -> bool {
@@ -323,10 +382,10 @@ impl History {
         let _turn = self.turn.lock().unwrap();
         let mut thread = self.own(account, id).ok_or("stale")?;
         thread.title = match short(title) {
-            t if t.is_empty() && thread.review.is_some() => {
-                short(&thread.review.as_ref().expect("looked").title)
-            }
-            t if t.is_empty() => thread.turns.first().map_or(t, |f| short(&f.text)),
+            t if t.is_empty() => match thread.origin().title() {
+                Some(title) => short(title),
+                None => thread.turns.first().map_or(t, |f| short(&f.text)),
+            },
             t => t,
         };
         self.store(&thread).map_err(|_| "notSaved")

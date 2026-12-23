@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
 import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
@@ -10,10 +10,9 @@ import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
 import { useChanges } from "./changes";
 import { ChangesPanel } from "./changes-panel";
-import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
-import { ClaudeFace } from "./claude-face";
 import { BelowBox } from "./below-box";
-import { EnginePicker } from "./engine";
+import { EarlierNote, useEarlier } from "./earlier";
+import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
 import { useReview } from "./reviews";
 import { PlusMenu } from "./plus-menu";
@@ -32,8 +31,6 @@ import { resetOf } from "./usage-menu";
 import type { Waits } from "./claude-runtime";
 
 const noPage = () => {};
-const ENGINES = { claude: "claude", codex: "chatgpt", gemini: "gemini", opencode: "opencode" } as const;
-const FACES = { claude: ClaudeFace, codex: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace };
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One line over the chat, and what can be done about it. */
@@ -72,7 +69,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
   const { own, locale, messages } = text;
   const { runtime } = agent;
   const { kind } = runtime;
-  const Face = FACES[kind];
+  const Face = FACES[ENGINE_OF[kind]];
+  const engines = useContext(EngineContext);
   const [trouble, setTrouble] = useState<string | null>(null);
   useEffect(() => agent.onTrouble?.(setTrouble), [agent]);
   const [apart, setApart] = useState(false);
@@ -112,7 +110,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
   };
   const box = useMemo(() => {
     const { models, folders, usage, openFolder, terminals, reviews } = agent;
-    const After = (after: LocalAfterProps) => <GiveBack {...after} reviews={reviews} by={ENGINES[kind]} words={own.review} />;
+    const After = (after: LocalAfterProps) => <GiveBack {...after} reviews={reviews} by={ENGINE_OF[kind]} words={own.review} />;
     // What is dropped on the window is for whoever is in it.
     const files = shown ? agent.files : undefined;
     if (!models || !folders) return { After, Below: ({ chat, look }: LocalBelowProps) => <div className="below-box"><div className="ml-auto"><EnginePicker chat={chat} look={look} /></div></div> };
@@ -162,7 +160,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         : trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
         : aside && agent.accounts && agent.continueWith && agent.signInTo
-          ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} /> }
+          ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} /> }
         : openlen && link !== "none" && !reviewing
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
@@ -172,10 +170,12 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face],
+    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat],
   );
-  const { openFolder, reviews } = agent;
-  const whole = useMemo(() => (reviews && host.kind === "local" ? { ...host, notice: <><ReviewNote reviews={reviews} chat={chat} by={ENGINES[kind]} words={own.review} />{host.notice}</> } : host), [reviews, host, chat, kind, own]);
+  const { openFolder, reviews, earlier } = agent;
+  const source = useEarlier(earlier, chat);
+  const passed = source !== null && source.of !== kind;
+  const whole = useMemo(() => (reviews && host.kind === "local" ? { ...host, notice: <>{passed ? <EarlierNote by={ENGINE_OF[kind]} words={own.earlier} /> : <ReviewNote reviews={reviews} chat={chat} by={ENGINE_OF[kind]} words={own.review} />}{host.notice}</> } : host), [reviews, host, chat, kind, own, passed]);
   const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>

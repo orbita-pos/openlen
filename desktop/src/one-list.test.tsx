@@ -316,29 +316,28 @@ it("two agents never have the same chat", async () => {
   await pick("chatgpt");
   await press(box(), "Enter");
   await settle();
+  await act(async () => [...runs.values()].at(-1)!());
+  await settle();
+  says.go_on_chat = () => [{ id: "9", name: "conversation.md", size: 1, image: null }];
   await pick("claude");
+  await isWith("Claude");
   await send("for Claude");
   const [one, two] = asked("start_run");
   expect([of(one), of(two)]).toEqual(["codex", "claude"]);
   expect(one!.key!.threadId).not.toBe(two!.key!.threadId);
 });
 
-it("a chat that has begun stays with its agent: another gets a new one", async () => {
+it("a new one is asked for apart, and then who answers it", async () => {
   await mount();
   await write("not sent");
+  await newChat();
   await click(seen(".engine-now")[0]);
-  const menu = seen(".who-pop")[0]!;
-  expect(menu.querySelector("h3")!.textContent).toBe("This chat is with Claude");
-  expect(menu.querySelector('[data-engine="gemini"]')!.textContent).toContain("New chat with Gemini");
-  await click(menu.querySelector('[data-engine="gemini"]'));
+  await click(seen('[data-engine="gemini"]')[0]);
   await isWith("Gemini");
   expect(turns()).toEqual([]);
   expect(box().value).toBe("");
-  expect(current()).toEqual([]);
-  expect(asked("carry_folders")).toEqual([]);
+  expect(asked("go_on_chat")).toEqual([]);
   // What was half written is where it was.
-  await click(seen(".engine-now")[0]);
-  await click(seen('[data-engine="claude"]')[0]);
   await open("c1");
   expect(turns()[0]).toContain("re: Fix the menu");
   expect(box().value).toBe("not sent");

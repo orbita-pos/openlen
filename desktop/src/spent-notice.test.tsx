@@ -30,7 +30,8 @@ beforeEach(() => {
     list_threads: () => threads,
     read_thread: () => [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }],
     read_account_limits: ({ account }: { account: string | null }) => (account === null ? plan(100, soon()) : plan(4)),
-    continue_with: () => ({ id: "9", name: "conversation.md", size: 12, image: null }),
+    continue_with: () => [{ id: "9", name: "conversation.md", size: 12, image: null }],
+    read_earlier: ({ id }: { id: string }) => (id === "a" ? [] : [{ of: "claude", turns: [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }], gone: false }]),
     start_run: ({ key, updates }: { key: object; updates: { onmessage(u: unknown): void } }) =>
       updates.onmessage({ key, seq: 0, event: { kind: "end", reason: "failed", code: "spent", detail: "You've hit your limit" } }),
   };
@@ -114,20 +115,19 @@ it("going on opens the chat and leaves the chosen one as it was", async () => {
 
 it("a review that goes on takes the changes with it, while there are any", async () => {
   says.read_review = () => ({ of: "codex", id: "x", title: "Review: the menu" });
-  says.review_chat = () => ({ id: "10", name: "changes.md", size: 12, image: null });
+  says.continue_with = () => [{ id: "9", name: "conversation.md", size: 12, image: null }, { id: "10", name: "changes.md", size: 12, image: null }];
   await spent();
   await click(button("Go on with Work"));
   await click(row("w").querySelector("[role=menuitem]"));
-  const id = (asked("continue_with")[0] as unknown as { id: string }).id;
-  expect(asked("review_chat")).toEqual([{ of: "codex", from: "x", id, title: "Review: the menu" }]);
   expect(host.textContent).toContain("conversation.md");
   expect(host.textContent).toContain("changes.md");
+  // It says who will read them, as the first one did.
+  expect(host.querySelector("[data-review-note]")).not.toBeNull();
   expect(asked("start_run")).toHaveLength(1);
 });
 
 it("a review whose chat is gone goes on without them", async () => {
   says.read_review = () => ({ of: "codex", id: "x", title: "Review: the menu" });
-  says.review_chat = () => { throw "stale"; };
   await spent();
   await click(button("Go on with Work"));
   await click(row("w").querySelector("[role=menuitem]"));
@@ -143,7 +143,7 @@ it("two clicks begin one chat", async () => {
   const go = row("w").querySelector<HTMLElement>("[role=menuitem]")!;
   await act(async () => { go.click(); go.click(); });
   expect(asked("continue_with")).toHaveLength(1);
-  await act(async () => done({ id: "9", name: "conversation.md", size: 12, image: null }));
+  await act(async () => done([{ id: "9", name: "conversation.md", size: 12, image: null }]));
 });
 
 it("if it can't be prepared it says so and stays", async () => {

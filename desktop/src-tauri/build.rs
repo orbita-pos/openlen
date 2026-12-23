@@ -48,6 +48,8 @@ fn main() {
         "check_account",
         "count_chats",
         "continue_with",
+        "go_on_chat",
+        "read_earlier",
         "review_chat",
         "read_review",
         "choose_account",

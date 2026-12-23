@@ -14,8 +14,19 @@ const ASKED: usize = 2_000;
 const NOTE: usize = 60;
 const CUT: &str = "\n(cut: read the file)";
 
+/// The files that hold keys, by the names they were changed under.
+pub fn secret(turns: &[Turn]) -> Vec<String> {
+    let edits = turns.iter().flat_map(|t| &t.changes).flat_map(|c| &c.edits);
+    let secret = edits.filter(|e| e.secret || is_secret(&e.path));
+    secret.map(named).collect()
+}
+fn named(edit: &Edit) -> String {
+    plain(&edit.path).to_lowercase()
+}
+
 /// The latest changes that fit, in their order; none if nothing was changed. `root`: where the conversation works.
-pub fn text(turns: &[Turn], root: Option<&Path>) -> Option<String> {
+/// `known`: other files that hold keys.
+pub fn text(turns: &[Turn], root: Option<&Path>, known: &[String]) -> Option<String> {
     let root = root.map(|r| plain(&r.to_string_lossy()));
     let edits =
         |t: &Turn| -> Vec<Edit> { t.changes.iter().flat_map(|c| c.edits.clone()).collect() };
@@ -23,14 +34,9 @@ pub fn text(turns: &[Turn], root: Option<&Path>) -> Option<String> {
     if all == 0 {
         return None;
     }
-    let named = |e: &Edit| plain(&e.path).to_lowercase();
     // What was in a file of keys is still in it under its new name.
-    let secret: HashSet<String> = turns
-        .iter()
-        .flat_map(edits)
-        .filter(|e| e.secret || is_secret(&e.path))
-        .map(|e| named(&e))
-        .collect();
+    let mut secret: HashSet<String> = secret(turns).into_iter().collect();
+    secret.extend(known.iter().cloned());
     let place = |e: &Edit, most| place(e, root.as_deref(), most, secret.contains(&named(e)));
     let mut left = MOST - INTRO.len() - NOTE;
     let mut kept = 0;

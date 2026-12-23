@@ -169,6 +169,8 @@ fn main() {
             commands::check_account,
             commands::count_chats,
             commands::continue_with,
+            commands::go_on_chat,
+            commands::read_earlier,
             commands::review_chat,
             commands::read_review,
             commands::choose_account,

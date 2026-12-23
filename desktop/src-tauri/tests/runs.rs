@@ -3,7 +3,7 @@ use len_desktop::{
     acp::{Check, Launch, Ready},
     dialect::Dialect,
     files::Files,
-    history::{History, Review},
+    history::{Change, Edit, Folders, History, Origin, Review},
     models::Pick,
     runs::{Event, Key, Message, Runs, Update},
 };
@@ -1250,7 +1250,7 @@ fn it_goes_on_in_the_account_that_was_asked_for() {
     let place = std::env::temp_dir();
     two.test.move_to("a", place.clone());
     two.answers("a", "1");
-    two.test.begin_as("a", "b", w()).unwrap();
+    two.test.begin_as("claude", "a", "b", w()).unwrap();
     assert_eq!(two.test.home_of("b"), w());
     assert_eq!(two.test.folders("b").folder, place);
     assert_eq!(two.answers("b", "1").0, "w");
@@ -1263,7 +1263,7 @@ fn it_goes_on_in_the_account_that_was_asked_for() {
 fn one_that_is_gone_isnt_replaced() {
     let two = Two::new();
     two.answers("a", "1");
-    two.test.begin_as("a", "b", w()).unwrap();
+    two.test.begin_as("claude", "a", "b", w()).unwrap();
     two.accounts.remove("w", |_| Ok(())).unwrap();
     two.test.forget_home(&w());
     let mut t = Turn::start(&two.test, "b", "1", "home");
@@ -1276,14 +1276,14 @@ fn only_a_new_conversation_can_be_given_an_account() {
     let two = Two::new();
     two.answers("a", "1");
     two.answers("b", "1");
-    assert_eq!(two.test.begin_as("a", "b", w()), Err("stale"));
+    assert_eq!(two.test.begin_as("claude", "a", "b", w()), Err("stale"));
     assert_eq!(two.test.home_of("b"), None);
     for (from, new, home) in [
         ("a", "c", Some("nobody".into())),
         ("a", "../c", w()),
         ("never", "c", w()),
     ] {
-        assert_eq!(two.test.begin_as(from, new, home), Err("stale"));
+        assert_eq!(two.test.begin_as("claude", from, new, home), Err("stale"));
     }
     assert_eq!(two.test.home_of("c"), None);
 }
@@ -1292,7 +1292,7 @@ fn only_a_new_conversation_can_be_given_an_account() {
 fn one_removed_while_it_begins_isnt_replaced_either() {
     let two = Two::new();
     two.answers("a", "1");
-    two.test.begin_as("a", "b", w()).unwrap();
+    two.test.begin_as("claude", "a", "b", w()).unwrap();
     // Written down by its first turn, and gone with its account.
     two.answers("b", "1");
     two.accounts.remove("w", |_| Ok(())).unwrap();
@@ -1417,7 +1417,7 @@ fn what_was_in_a_secret_file_is_not_told_under_its_new_name() {
     let t = runs(&[]);
     Turn::start(&t, "a", "1", "codex moves").end();
     let turns = t.history().read(&t.whose("a").unwrap(), "a").unwrap();
-    let said = len_desktop::review::text(&turns, None).unwrap();
+    let said = len_desktop::review::text(&turns, None, &[]).unwrap();
     assert!(
         said.contains("config.txt") && !said.contains("KEY="),
         "{said}"
@@ -1531,7 +1531,7 @@ fn a_chat_at_work_or_gone_is_not_reviewed() {
 fn a_review_that_goes_on_in_another_account_is_still_one() {
     let (_from, t) = reviewing();
     Turn::start(&t, "a", "1", "hello").end();
-    t.begin_as("a", "b", None).unwrap();
+    t.begin_as("claude", "a", "b", None).unwrap();
     assert_eq!(t.review_of("b"), Some(review()));
     let mut turn = Turn::start(&t, "b", "1", "wants edit");
     turn.end();
@@ -1545,4 +1545,183 @@ fn leaving_a_review_unsent_leaves_nothing() {
     t.leave("a");
     assert_eq!(t.review_of("a"), None);
     assert!(!t.history().has("a"));
+}
+
+#[test]
+fn a_chat_goes_on_from_another_agents() {
+    let (from, t) = (runs(&[]), runs(&[]));
+    let (one, two) = (Folder::new(), Folder::new());
+    for f in [&one, &two] {
+        std::fs::create_dir_all(&f.0).unwrap();
+        from.add_folder("from", f.0.clone());
+    }
+    Turn::start(&from, "from", "1", "Fix the menu").end();
+    Turn::start(&from, "from", "2", "hello").end();
+    let file = from.folder.0.join("from.json");
+    let before = std::fs::read(&file).unwrap();
+    t.go_on("a", &from, "codex", "from").unwrap();
+    let earlier = t.earlier_of("a").unwrap();
+    assert_eq!(
+        (earlier.of.as_str(), earlier.until.as_str()),
+        ("codex", "2")
+    );
+    assert!(!t.history().has("a"));
+    Turn::start(&t, "a", "1", "go on").end();
+    let place = |t: &Runs| (t.folders("a").folder, t.folders("a").more);
+    assert_eq!(place(&t), (one.0.clone(), vec![two.0.clone()]));
+    // The one it comes from stays as it was.
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    t.shutdown();
+    let again = reopened(&t, "me", &[]);
+    assert_eq!(again.earlier_of("a"), Some(earlier.clone()));
+    assert_eq!(place(&again), place(&t));
+    let title = || {
+        again.history().list(&[(None, "me".into())])[0]
+            .title
+            .clone()
+    };
+    assert_eq!(title(), "Fix the menu");
+    again.history().rename("me", "a", "Mine").unwrap();
+    again.history().rename("me", "a", "").unwrap();
+    assert_eq!(title(), "Fix the menu");
+    let (turns, before) = again.told("a").unwrap();
+    assert_eq!((turns.len(), before), (1, Some(earlier)));
+}
+
+#[test]
+fn what_somebody_else_said_is_not_told() {
+    let first = runs(&[]);
+    Turn::start(&first, "a", "1", "hello").end();
+    assert!(first.told("a").is_some());
+    first.shutdown();
+    let other = reopened(&first, "somebody else", &[]);
+    Turn::start(&other, "b", "1", "hello").end();
+    assert!(other.told("b").is_some());
+    assert!(other.told("a").is_none());
+}
+
+#[test]
+fn the_conversation_goes_again_after_one_that_never_got_there() {
+    let (from, first) = (runs(&[]), runs(&[]));
+    Turn::start(&from, "from", "1", "hello").end();
+    first.shutdown();
+    let mut l = launch(&[]);
+    let times = Arc::new(AtomicU32::new(0));
+    let (count, good) = (times.clone(), ready("me", &[]));
+    l.check = Box::new(
+        move |folder, own| match count.fetch_add(1, Ordering::SeqCst) {
+            0 => Err("signedOut"),
+            _ => good(folder, own),
+        },
+    );
+    let t = Runs::new(l, Duration::from_millis(400), first.folder.history());
+    t.go_on("a", &from, "codex", "from").unwrap();
+    let file = first.folder.0.join("conversation.md");
+    std::fs::create_dir_all(&first.folder.0).unwrap();
+    std::fs::write(&file, "what was said").unwrap();
+    let said = len_desktop::files::Attached {
+        name: "conversation.md".into(),
+        path: file,
+        size: 13,
+    };
+    let one = Message {
+        text: "hello".into(),
+        files: vec![said],
+        ..Message::default()
+    };
+    let (tx, rx) = channel();
+    let first_key = key("a", "1");
+    let sent = t.start("main", first_key.clone(), one, move |u| {
+        let _ = tx.send(u);
+    });
+    sent.unwrap();
+    let end = Turn(first_key, rx, vec![]).end();
+    assert_eq!(end, ended("failed", Some("signedOut")));
+    // Written again instead of tried again: without it the agent would know nothing.
+    Turn::start(&t, "a", "2", "hello").end();
+    Turn::start(&t, "a", "3", "hello").end();
+    let turns = t.history().read("me", "a").unwrap();
+    let names: Vec<_> = turns.iter().map(|t| t.files.len()).collect();
+    assert_eq!(names, [1, 0]);
+}
+
+#[test]
+fn what_was_secret_is_known_without_the_chat_that_said_so() {
+    let from = Folder::new();
+    let history = from.history();
+    let change = |id: &str, path: &str, secret| len_desktop::history::Turn {
+        id: id.into(),
+        changes: vec![Change {
+            id: "e".into(),
+            edits: vec![Edit {
+                path: path.into(),
+                line: None,
+                old: None,
+                new: "KEY".into(),
+                long: false,
+                secret,
+            }],
+        }],
+        ..Default::default()
+    };
+    let place = Folders::default();
+    let save = |id: &str, origin: &Origin, turn| {
+        history
+            .save("me", &None, id, None, None, &place, origin, &turn)
+            .unwrap();
+    };
+    save(
+        "one",
+        &Origin::default(),
+        change("1", "C:/w/keys.txt", true),
+    );
+    let earlier = history.leave_off("claude", "one");
+    let origin = Origin {
+        earlier,
+        ..Origin::default()
+    };
+    save("two", &origin, change("2", "C:/w/Keys.txt", false));
+    history.delete("me", "one").unwrap();
+    let known = history.leave_off("codex", "two").unwrap().secret;
+    let turns = history.read("me", "two").unwrap();
+    let said = len_desktop::review::text(&turns, None, &known).unwrap();
+    assert!(!said.contains("KEY"), "{said}");
+}
+
+#[test]
+fn not_from_one_at_work_nor_gone() {
+    let (from, t) = (runs(&[]), runs(&[]));
+    assert_eq!(t.go_on("a", &from, "codex", "from"), Err("stale"));
+    let mut turn = Turn::start(&from, "from", "1", "hang");
+    turn.until(|e| matches!(e, Event::Delta { .. }));
+    assert_eq!(t.go_on("a", &from, "codex", "from"), Err("busy"));
+    from.cancel("main", &turn.0);
+    turn.end();
+    Turn::start(&t, "used", "1", "hello").end();
+    assert_eq!(t.go_on("used", &from, "codex", "from"), Err("stale"));
+    assert_eq!(t.go_on("../a", &from, "codex", "from"), Err("stale"));
+    assert_eq!((t.earlier_of("a"), t.earlier_of("used")), (None, None));
+}
+
+#[test]
+fn left_unsent_leaves_nothing() {
+    let (from, t) = (runs(&[]), runs(&[]));
+    Turn::start(&from, "from", "1", "hello").end();
+    t.go_on("a", &from, "codex", "from").unwrap();
+    t.leave("a");
+    assert_eq!(t.earlier_of("a"), None);
+    assert!(!t.history().has("a"));
+}
+
+#[test]
+fn a_review_goes_on_with_another_agent_as_one() {
+    let (_from, by) = reviewing();
+    Turn::start(&by, "a", "1", "hello").end();
+    let t = runs(&[]);
+    t.go_on("b", &by, "gemini", "a").unwrap();
+    assert_eq!(t.review_of("b"), Some(review()));
+    let mut turn = Turn::start(&t, "b", "1", "wants edit");
+    turn.end();
+    assert!(turn.text().starts_with("no "));
+    assert_eq!(t.earlier_of("b").unwrap().id, "a");
 }

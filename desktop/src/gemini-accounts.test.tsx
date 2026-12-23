@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => native);
 
 type Whose = "claude" | "codex" | "gemini";
 interface Kept { id: string | null; name: string | null; chosen: boolean }
-type Args = { agent?: Whose; account?: string | null; name?: string; key?: object; updates?: { onmessage(u: unknown): void } };
+type Args = { agent?: Whose; id?: string; account?: string | null; name?: string; key?: object; updates?: { onmessage(u: unknown): void } };
 let all: Record<Whose, Kept[]>;
 let threads: Record<Whose, { id: string; title: string; active: number; home: string | null }[]>;
 let says: Record<string, (args: Args) => unknown>;
@@ -38,7 +38,8 @@ beforeEach(() => {
     choose_account: (a) => { all[of(a)] = all[of(a)].map((k) => ({ ...k, chosen: k.id === a.account })); },
     read_models: () => ({ models: [model("gemini-9", "Gemini 9"), model("claude-x", "Claude X")], model: "gemini-9", effort: null }),
     read_account_limits: (a) => ({ plan: "plus", limits: [{ minutes: 300, of: null, used: a.account === null ? 100 : 3, resets: Date.now() / 1000 + 2400 }] }),
-    continue_with: () => ({ id: "9", name: "conversation.md", size: 12, image: null }),
+    continue_with: () => [{ id: "9", name: "conversation.md", size: 12, image: null }],
+    read_earlier: ({ id }) => (id === "a" ? [] : [{ of: "gemini", turns: [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }], gone: false }]),
     start_run: ({ key, updates }) => updates!.onmessage({ key, seq: 0, event: { kind: "end", reason: "ok", code: null, detail: null } }),
   };
   native.invoke.mockReset();
@@ -109,7 +110,7 @@ it("a turn that ends well with no plan left says it, and goes on in another with
   expect(notice()).toBeUndefined();
   await send();
   expect(notice()!.textContent).toMatch(/Home reached its limit\. Back \d/);
-  await click(button("Go on with Studio"));
+  await click(button("Go on with another"));
   await click(notice()!.querySelector('[data-account="x"] [role=menuitem]'));
   expect(asked("continue_with")).toMatchObject([{ agent: "gemini", account: "x" }]);
   expect(asked("start_run")).toHaveLength(1);
@@ -142,15 +143,16 @@ it("each plan of Antigravity's stops only its own models", async () => {
   expect(notice()).toBeUndefined();
 });
 
-it("with one account nothing is asked after a turn, nor ever of the others' programs", async () => {
+it("with one account it is asked too, and never of the others' programs", async () => {
   all.gemini = [all.gemini[0]!];
   await mount("gemini");
   await send();
-  expect(asked("read_account_limits")).toEqual([]);
+  expect(asked("read_account_limits")).toMatchObject([{ agent: "gemini" }]);
   await goTo("chatgpt");
   await send();
   expect(asked("start_run")).toHaveLength(2);
-  expect(asked("read_account_limits")).toEqual([]);
+  // The others look at theirs only once they are told that there is none left.
+  expect(asked("read_account_limits").every((a) => a.agent === "gemini")).toBe(true);
 });
 
 it("an account that is no longer apart says why nothing was sent", async () => {

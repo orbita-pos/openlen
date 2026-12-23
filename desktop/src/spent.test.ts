@@ -150,18 +150,19 @@ it("a turn that ends well while the figures are on their way leaves no notice", 
   expect(now.aside).toBeNull();
 });
 
-it("with one account nothing is said nor asked", async () => {
+it("with one account it is said too: another agent may go on", async () => {
   all = [USUAL];
   const { now, send, open } = await begin();
   open("a");
   await send("a");
-  expect(now.aside).toBeNull();
-  expect(asked("read_account_limits")).toEqual([]);
+  expect(now.aside).toMatchObject({ kind: "spent", account: null });
+  expect(asked("read_account_limits")).toHaveLength(1);
 });
 
 it("going on in another prepares a chat, and never chooses nor sends", async () => {
-  says.continue_with = () => ({ id: "9", name: "conversation.md", size: 12, image: null });
-  says.read_thread = () => [{ id: "1", text: "first" }, { id: "2", text: "second" }];
+  says.continue_with = () => [{ id: "9", name: "conversation.md", size: 12, image: null }];
+  const turn = (id: string, text: string) => ({ id, text, answer: "", tools: [], started: 1, ended: 2, end: null });
+  says.read_earlier = () => [{ of: "claude", turns: [turn("1", "first"), turn("2", "second")], gone: false }];
   const { claude, now, send, open } = await begin();
   open("a");
   await send("a");

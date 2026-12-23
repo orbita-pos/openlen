@@ -7,7 +7,7 @@ use len_desktop::{
     claude::{self, Parts},
     codex::{self, Codex},
     files::Files,
-    history::{Change, Edit, Folders, History, Review, Turn},
+    history::{Change, Edit, Folders, History, Origin, Review, Turn},
     review,
     runs::{Event, Key, Message, Runs},
 };
@@ -62,7 +62,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         more: vec![],
     };
     let history = from.history();
-    history.save("x", &None, "from", None, None, &place, None, &turn)?;
+    history.save(
+        "x",
+        &None,
+        "from",
+        None,
+        None,
+        &place,
+        &Origin::default(),
+        &turn,
+    )?;
     let runs = Runs::new(launch, grace, History::new(data.join("threads")));
     let id = format!("probe-{}", std::process::id());
     let review = Review {
@@ -72,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     runs.begin_review(&id, &from, review)?;
     let held = Files::new(data.join("files"));
-    let said = review::text(&[turn], Some(&work)).ok_or("nothing")?;
+    let said = review::text(&[turn], Some(&work), &[]).ok_or("nothing")?;
     let shown = held.write(&id, "changes.md", said.as_bytes())?;
     let shown = serde_json::to_value(shown)?;
     let file = shown["id"].as_str().ok_or("id")?.to_owned();

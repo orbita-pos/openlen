@@ -21,7 +21,7 @@ export function useReviewers() {
   const board = engines?.board ?? NO_BOARD;
   const rows = useSyncExternalStore(board.listen, board.rows);
   const files = useChanges(engines?.changes);
-  if (!engines || engines.now === "len" || files.length === 0) return null;
+  if (!engines || engines.now === "len" || files.length === 0 || engines.prepared()) return null;
   const { now, all, open, review, reviewWords: words } = engines;
   const to = all.filter((e) => e !== now);
   if (to.length === 0) return null;

@@ -17,6 +17,22 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimonovena iteración: seguir un chat con otro agente
+
+Un chat empezado sigue con otro agente sin volver a explicar nada. «Seguir con ChatGPT» está en el menú de debajo de la caja y, cuando se acaba el plan, en el aviso, junto a las otras cuentas. Se ve como el mismo chat: lo anterior arriba, una línea que dice quién contesta desde ahí, y la caja lista. No se envía nada hasta que la persona pulsa.
+
+- **Por debajo es un chat nuevo** del otro agente, en las mismas carpetas, con `conversation.md` adjunto. El de antes no se toca y sigue en la lista. Rust guarda de dónde viene (`history.rs`, `Earlier`: agente, chat y último mensaje que pasó) y sólo se copia eso: lo anterior se lee cada vez de su chat. Si se borra, o es de otra cuenta, se dice que ya no está y el chat sigue.
+- **`conversation.md`** (`handover.rs`) lleva toda la cadena, con el nombre de quien contestó cada vez, en 100.000 bytes: el primer mensaje y los últimos que quepan. Es un registro: nunca lo que leyeron los pasos ni lo que hay en los archivos.
+- **Mientras trabaja no se puede**, y el menú lo dice. Manda el último clic.
+- **Lo que se estaba escribiendo** va con el chat, con sus archivos, y se queda también donde estaba. Un último mensaje que no tuvo respuesta va a la caja. Uno preparado y sin enviar vuelve tal como se dejó si se pide otra vez, salvo que el primero haya seguido; pasado a un tercero lleva sólo su archivo, y de vuelta a su agente se abre el chat de antes con lo escrito.
+- **Si el agente no pudo arrancar** (sin sesión, sin instalar), el mensaje siguiente vuelve a llevar `conversation.md` aunque la persona lo escriba de nuevo en vez de reintentar.
+- **«Archivos cambiados» y «Que lo revise…»** cuentan lo de antes de la línea. Los nombres de los archivos con claves se guardan con el chat: borrar el de antes no hace que su contenido salga en `changes.md`.
+- **Una revisión sigue como revisión**, sólo lectura, y no se ofrece a quien hizo el trabajo. Lo decide Rust.
+- **El aviso de plan agotado** sale ahora también con una sola cuenta, si hay otro agente. Seguir con otra cuenta pinta igual lo anterior.
+- **Límites:** si dos agentes hicieron el trabajo, sólo se descarta como revisor al último. Lo anterior no lleva los archivos de la persona, sólo su nombre.
+
+**Con los agentes reales** (23/12/2026, `examples/go_on_probe.rs`, un mensaje a cada uno, «Sigue con lo que falta»): Claude (18 s) y ChatGPT (35 s) hicieron el archivo que faltaba, con la regla dicha sólo en el chat anterior, sin repetir el otro ni preguntar. **Sin probar:** Gemini, OpenCode y la app instalada.
+
 ## Decimoctava iteración: que lo revise otro
 
 Lo que un chat cambió lo revisa otro agente, en un chat nuevo suyo que sólo lee. «Que lo revise…» está en «Archivos cambiados» y en el menú de debajo de la caja; «Pasar a Claude», bajo la última respuesta del revisor. Los dos dejan la caja escrita y ninguno envía.
@@ -27,7 +43,7 @@ Lo que un chat cambió lo revisa otro agente, en un chat nuevo suyo que sólo le
 - **La vuelta** se escribe debajo de lo que hubiera en la caja, como cita y una sola vez, y los archivos adjuntos se quedan.
 - **Límites:** si un agente lee la carpeta sin pedir permiso, la aplicación no puede impedir que abra un `.env`: sólo se lo pide el mensaje. Lo que la persona escribió con una clave dentro también va. Los comandos se siguen preguntando, y uno que la persona acepte o ya tenga permitido puede cambiar algo, igual que una herramienta de un servidor MCP suyo que ya tenga permitida. Lo que cambió un comando no está en `changes.md`.
 
-**Con el agente real** (23/12/2026, `examples/review_probe.rs`, carpeta de usar y tirar con tres fallos puestos): Claude encontró los tres en 16 segundos, sin proponer un plan, y los archivos quedaron iguales. Fue antes de quitarle las herramientas de editar. ChatGPT no contestó: su plan estaba agotado, y la app lo recibió como `spent`. **Sin probar:** ChatGPT, Gemini y OpenCode revisando, y la app instalada.
+**Con el agente real** (23/12/2026, `examples/review_probe.rs`, carpeta de usar y tirar con tres fallos puestos): Claude encontró los tres en 16 segundos, sin proponer un plan, y los archivos quedaron iguales. Fue antes de quitarle las herramientas de editar. ChatGPT, con el plan agotado, llegó como `spent`; ya con plan encontró también los tres en 29 segundos, sin tocar los archivos. **Sin probar:** Gemini y OpenCode revisando, y la app instalada.
 
 ## Decimoséptima iteración: una sola lista de chats
 

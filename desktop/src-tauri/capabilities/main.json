@@ -51,6 +51,8 @@
     "allow-check-account",
     "allow-count-chats",
     "allow-continue-with",
+    "allow-go-on-chat",
+    "allow-read-earlier",
     "allow-review-chat",
     "allow-read-review",
     "allow-choose-account",

@@ -109,7 +109,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
 }
 
 /** `history.rs`'s Turn. */
-interface Kept {
+export interface Kept {
   readonly id: string;
   readonly text: string;
   readonly files?: readonly { readonly name: string; readonly size: number }[];
@@ -125,10 +125,10 @@ interface Kept {
 /** `commands.rs`'s Listed. */
 export interface Listed { readonly id: string; readonly home?: string | null; readonly title: string; readonly active: number }
 
-/** The conversations Rust keeps on this computer. `note` says whose one is, where that isn't plain. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined): LocalHistory {
+/** A turn as the panel paints it. `words`: those of the agent that answered it. */
+export const restorer = (words: Words, cancelled: string, label: (label: string) => string) => {
   const say = sayer(words);
-  const restore = ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
+  return ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
     id,
     userText: text,
     // Their names are kept, not where they were.
@@ -143,6 +143,11 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
       ? { status: "applied", noDocChange: true }
       : { status: "error", errorText: end === null ? say("interrupted") : end.reason === "cancelled" ? cancelled : end.detail ? inFull(words, end.code, end.detail) : say(end.code) }),
   });
+};
+
+/** The conversations Rust keeps on this computer. `note` says whose one is, where that isn't plain. `onList` hears why they can't be listed, or null. */
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined): LocalHistory {
+  const restore = restorer(words, cancelled, label);
   return {
     async list() {
       try {

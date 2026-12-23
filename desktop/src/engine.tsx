@@ -1,7 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ScanSearch } from "lucide-react";
 import type { LocalBelowProps } from "@/components/workspace-v2/chat/chat-host";
+import type { LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
+import { useToast } from "@/components/workspace-v2/toast";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { AccountNow, AccountsContext, AccountsPanel, AccountsRow, type View } from "./accounts-menu";
 import type { Board, LocalEngine } from "./board";
@@ -23,8 +25,15 @@ export interface Engines {
   readonly toLen?: () => void;
   /** From Len to the chat there was. */
   toChats(): void;
-  /** That one answers instead: this chat if it hasn't begun, with what its box holds, or a new one. */
-  give(to: LocalEngine, chat: string | null, look: LocalBelowProps["look"]): void;
+  /** That one answers instead: this chat if it hasn't begun, with what its box holds, or one that goes on from it. Rejects with a code. */
+  give(to: LocalEngine, chat: string | null, look: LocalBelowProps["look"]): Promise<void>;
+  /** The chat on screen, with no plan left, goes on with that one. Rejects with a code. */
+  goOn(to: LocalEngine): Promise<void>;
+  /** Who can go on with that chat of `now`'s. */
+  others(now: LocalEngine, chat: string | null): readonly LocalEngine[];
+  /** The chat on screen goes on from another and hasn't been sent. */
+  prepared(): boolean;
+  readonly earlierWords: DesktopText["own"]["earlier"];
   readonly board: Board;
   /** What the chats of who answers have changed. */
   readonly changes: Changes | undefined;
@@ -36,18 +45,27 @@ export interface Engines {
   /** Opens that chat with this after what its box holds. */
   giveBack(to: LocalEngine, chat: string, says: string): void;
   readonly reviewWords: DesktopText["own"]["review"];
-  readonly words: { readonly choose: string; readonly begun: string; readonly another: string; readonly all: string; readonly pages: string; readonly about: Readonly<Record<LocalEngine, string>> };
+  readonly words: { readonly choose: string; readonly begun: string; readonly all: string; readonly pages: string; readonly about: Readonly<Record<LocalEngine, string>> };
 }
 export const EngineContext = createContext<Engines | null>(null);
 
+/** By the name Rust gives each. */
+export const ENGINE_OF = { claude: "claude", codex: "chatgpt", gemini: "gemini", opencode: "opencode" } as const satisfies Readonly<Record<LocalRuntime["kind"], LocalEngine>>;
 export const NAMES: Readonly<Record<LocalEngine, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", opencode: "OpenCode" };
 export const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace };
+
+const still = () => () => {};
+const NONE: ReturnType<Board["rows"]> = [];
+const none = () => NONE;
 
 /** Under the box: who answers this chat, the others, and the accounts of who answers. */
 export function EnginePicker({ chat, look }: Pick<LocalBelowProps, "chat" | "look">) {
   const engines = useContext(EngineContext);
   const side = useContext(AccountsContext);
   const reviewers = useReviewers();
+  const toast = useToast();
+  const board = engines?.board;
+  const rows = useSyncExternalStore(board?.listen ?? still, board?.rows ?? none);
   const [view, setView] = useState<View | "who" | "review" | null>(null);
   // A stray click doesn't undo a sign-in that is under way in the browser.
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: view !== null, cerrar: () => { if (!side?.accounts.adding()) setView(null); } });
@@ -62,6 +80,10 @@ export function EnginePicker({ chat, look }: Pick<LocalBelowProps, "chat" | "loo
   if (all.length < 2 && !side) return null;
   const Now = FACES[now];
   const { begun } = look();
+  const busy = begun && rows.some((r) => r.engine === now && r.id === chat && r.working);
+  const { earlierWords, reviewWords } = engines;
+  const why = (code: unknown) => (reviewWords.why as Readonly<Record<string, string>>)[String(code)] ?? reviewWords.why.unknown;
+  const give = (engine: LocalEngine) => void engines.give(engine, chat, look).catch((code: unknown) => toast.error(earlierWords.failed, { description: why(code) }));
   const say = (words: string, engine: LocalEngine) => words.replace("{name}", NAMES[engine]);
   return (
     <div ref={refContenedor} className="who-at min-w-0" onKeyDown={alPulsarTecla}>
@@ -76,11 +98,12 @@ export function EnginePicker({ chat, look }: Pick<LocalBelowProps, "chat" | "loo
           {view === "who" ? (
             <div ref={menu} role="menu" aria-label={words.choose}>
               {begun && <h3>{say(words.begun, now)}</h3>}
-              {all.map((engine) => { const Face = FACES[engine]; return (
-                <button key={engine} type="button" role="menuitemradio" aria-checked={now === engine} data-engine={engine} className="nc-pop-row engine-row" onClick={() => { setView(null); refDisparador.current?.focus(); if (engine !== now) engines.give(engine, chat, look); }}>
+              {busy && <p className="m-0 px-3 pb-1 text-[12.5px] fg-muted">{say(earlierWords.working, now)}</p>}
+              {all.filter((e) => e === now || !begun || engines.others(now, chat).includes(e)).map((engine) => { const Face = FACES[engine]; return (
+                <button key={engine} type="button" role="menuitemradio" aria-checked={now === engine} data-engine={engine} className="nc-pop-row engine-row" disabled={busy && engine !== now} onClick={() => { setView(null); refDisparador.current?.focus(); if (engine !== now) give(engine); }}>
                   <Face size={26} />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium fg">{begun && engine !== now ? say(words.another, engine) : NAMES[engine]}</span>
+                    <span className="block font-medium fg">{begun && engine !== now ? say(earlierWords.goOn, engine) : NAMES[engine]}</span>
                     <span className="block text-[12.5px] fg-muted">{words.about[engine]}</span>
                   </span>
                   {now === engine && <Check size={15} className="shrink-0" />}

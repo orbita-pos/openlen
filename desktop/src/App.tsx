@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import type { LocalBarProps, LocalGo } from "@/components/workspace-v2/chat/chat-host";
+import type { LocalBarProps, LocalGo, LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
 import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { createBoard, type Agents, type LocalEngine } from "./board";
-import type { LocalAgent } from "./claude";
-import { EngineContext, FACES, NAMES, type Engine, type Engines } from "./engine";
+import type { Held, LocalAgent } from "./claude";
+import { ENGINE_OF, EngineContext, FACES, NAMES, type Engine, type Engines } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
@@ -129,6 +129,24 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     return row ? chats.remove(row) : ("error" as const);
   }, [board, chats]);
 
+  /** The last one prepared from each chat for each agent. */
+  const passed = useRef(new Map<string, { readonly at: string | undefined; readonly look: Held | undefined; readonly begin: LocalStart }>());
+  /** Prepares that chat for another agent and shows it. Nothing is sent. */
+  const goOn = useCallback(async (to: LocalEngine, from: LocalEngine, id: string | undefined, look?: Held, then?: () => void) => {
+    const prepare = agents[to]?.goOn;
+    if (id === undefined || !prepare) throw "stale";
+    stay();
+    const mine = asks.current;
+    const [key, at] = [`${to} ${from} ${id}`, board.rows().find((r) => r.engine === from && r.id === id)?.lastActiveAt];
+    // One that was left without being sent, with nothing new since: that one, as it was left.
+    const left = passed.current.get(key);
+    const same = left && left.at === at && left.look?.text === look?.text && String(left.look?.files.map((f) => f.url)) === String(look?.files.map((f) => f.url)) && left.look?.images?.length === look?.images?.length;
+    if (same && agents[to]!.earlier?.of(left.begin.id)) return wish(to, { begin: left.begin }, then);
+    const begin = await prepare(agents[from]!.runtime.kind, id, look);
+    passed.current.set(key, { at, look, begin });
+    // Meanwhile they went somewhere else.
+    if (asks.current === mine) wish(to, { begin }, then);
+  }, [agents, board, stay, wish]);
   const engines = useMemo<Engines>(() => ({
     now: engine,
     all: locals,
@@ -137,6 +155,14 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     board,
     changes: engine === "len" ? undefined : agents[engine]?.changes,
     reviewWords: own.review,
+    earlierWords: own.earlier,
+    prepared: () => agents[localRef.current]?.earlier?.of(open.current[localRef.current] ?? null) != null,
+    others(from, chat) {
+      // A review isn't given to who made the changes.
+      const review = agents[from]?.reviews?.of(chat);
+      return locals.filter((e) => e !== from && agents[e]!.goOn && agents[e]!.runtime.kind !== review?.of);
+    },
+    goOn: (to) => goOn(to, localRef.current, open.current[localRef.current]),
     open: () => open.current[localRef.current],
     engineOf: (kind) => locals.find((e) => agents[e]!.runtime.kind === kind),
     async review(by) {
@@ -152,9 +178,36 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     },
     giveBack: (to, chat, says) => wish(to, { open: chat, add: says }),
     toChats: () => { stay(); choose(localRef.current); },
-    give(to, chat, look) {
+    async give(to, chat, look) {
       const from = localRef.current;
-      if (chat === null || look().begun) return wish(to, "new");
+      if (chat === null) return wish(to, "new");
+      // A last message that got no answer goes along, unless they are writing another.
+      const held = () => {
+        const { failed, ...box } = look();
+        return failed && !box.text.trim() && box.files.length + box.images.length === 0 ? failed : box;
+      };
+      const { text, files, images } = held();
+      const begun = look().begun;
+      if (begun) {
+        try {
+          return await goOn(to, from, chat, { text, files, images, was: look().text });
+        } catch (code) {
+          // Its agent couldn't even start: there is nothing there to go on from.
+          if (code !== "notBegun") throw code;
+          if (localRef.current !== from || open.current[from] !== chat) return;
+        }
+      }
+      const sent = () => !begun && look().begun;
+      // One that goes on from another and hasn't been sent goes on from that one, with somebody else.
+      const source = agents[from]?.earlier?.from(chat);
+      if (source) {
+        const drop = () => void tell(from, "another");
+        if (agents[to]?.runtime.kind === source.of) {
+          const own = files.filter((f) => !source.files.includes(f.url));
+          return wish(to, { open: source.id, add: text === source.draft ? "" : text, instead: source.draft, files: own, images }, drop);
+        }
+        return goOn(to, ENGINE_OF[source.of], source.id, { text, was: source.draft, files: files.filter((f) => !source.files.includes(f.url)), images }, drop);
+      }
       // A review that hasn't been sent is prepared again for that one, with what it was going to be asked.
       const its = agents[from]?.reviews?.of(chat);
       if (its) {
@@ -162,10 +215,10 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
         if (its.of === agents[to]?.runtime.kind || !prepare) return wish(to, "new");
         stay();
         const now = asks.current;
-        void prepare(its.of, its.id, its.title, look().text).then((begin) => {
+        void prepare(its.of, its.id, its.title, text).then((begin) => {
           if (asks.current !== now) return;
           // Meanwhile they sent it.
-          if (look().begun) return wish(to, "new");
+          if (sent()) return wish(to, "new");
           wish(to, { begin }, () => void tell(from, "another"));
         }, () => { if (asks.current === now) wish(to, "new"); });
         return;
@@ -175,14 +228,14 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
       void Promise.resolve(agents[to]?.take?.(chat, agents[from]!.runtime.kind)).catch(() => {}).then(() => {
         // Meanwhile they went somewhere else, or sent it.
         if (asks.current !== mine) return;
-        const { text, files, images, begun } = look();
-        if (begun) return wish(to, "new");
+        const { text, files, images } = held();
+        if (sent()) return wish(to, "new");
         // How much it asks is each one's: it begins asking for everything.
         agents[to]?.models?.forget(chat);
         wish(to, { begin: { id: chat, draft: text, files, images } }, () => void tell(from, "another"));
       });
     },
-  }), [agents, choose, engine, len, locals, own, stay, tell, wish]);
+  }), [agents, choose, engine, goOn, len, locals, own, stay, tell, wish]);
   const withLen = engine === "len";
   const lenVisited = visited.includes("len");
   const [signedIn, setSignedIn] = useState<SignedIn | null>(null);

@@ -64,7 +64,8 @@ export function TurnClose({
   vote: TurnFeedback | undefined;
   /** Sin él no hay «Deshacer»: quien sólo mira (un lector) no deshace. */
   onUndo?: (turn: DesignTurn) => void;
-  onRetry: (turn: DesignTurn) => void;
+  /** Absent: it is another chat's, only to be read. */
+  onRetry?: ((turn: DesignTurn) => void) | undefined;
   /** Devuelve si el servidor guardó el voto: «Gracias» sólo entonces. */
   onRate?: (rating: "up" | "down", reasons?: readonly FeedbackReason[], note?: string | null) => Promise<boolean>;
   onClearRate?: () => Promise<boolean>;
@@ -95,9 +96,11 @@ export function TurnClose({
       <div className="nc-state nc-up" data-tone="bad">
         <span className="min-w-0 flex-1 break-words">
           {turn.errorText ?? t("errors.generic")}{" "}
-          <button type="button" onClick={() => onRetry(turn)} className="nc-link whitespace-nowrap">
-            {t("error.retry")}
-          </button>
+          {onRetry && (
+            <button type="button" onClick={() => onRetry(turn)} className="nc-link whitespace-nowrap">
+              {t("error.retry")}
+            </button>
+          )}
         </span>
       </div>
     );

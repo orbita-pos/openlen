@@ -7,6 +7,7 @@ import { createContext, useContext, type ComponentType, type ReactNode } from "r
 
 import type { ReplaceAssetModal } from "../replace-asset-modal";
 import type { AttachedFile } from "@/lib/projects/chat-files";
+import type { StoredChatTurn } from "@/lib/projects/types";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "./runtime/types";
 import type { AgentChat, AttachedImage } from "./use-agent-chat";
 import type { ChatSessionsListProps } from "./chat-sessions-list";
@@ -59,13 +60,15 @@ export interface LocalPlusProps {
   readonly onClose: () => void;
 }
 
+export interface LocalBox { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[] }
+
 /** What goes under that box. */
 export interface LocalBelowProps {
   readonly chat: string | null;
   /** Absent when no conversations are kept. */
   readonly onNewChat?: () => void;
-  /** What the box holds at that moment. */
-  readonly look: () => { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[]; readonly begun: boolean };
+  /** What the box holds at that moment. `failed`: the last message, when it got no answer. */
+  readonly look: () => LocalBox & { readonly begun: boolean; readonly failed?: LocalBox | undefined };
 }
 
 /** What goes under the last answer once it is whole. */
@@ -74,14 +77,28 @@ export interface LocalAfterProps {
   readonly answer: string;
 }
 
+/** What was said before this chat, with whoever answered then. It stays in its own chat: here it is only read. */
+export interface EarlierPart {
+  readonly speaker: { readonly name: string; readonly face: ReactNode };
+  readonly turns: readonly StoredChatTurn[];
+  /** Said in its place when it can no longer be read. */
+  readonly gone: string | null;
+  /** Under it: who goes on. */
+  readonly line: string;
+}
+
 /** A conversation the host begins for the person: its box is filled in and nothing is sent. */
 export interface LocalStart {
   readonly id: string;
   readonly draft: string;
   readonly files: readonly AttachedFile[];
   readonly images?: readonly AttachedImage[];
+  /** Painted over it, the oldest first. */
+  readonly earlier?: readonly EarlierPart[];
   /** `draft` goes after what the box already holds, and its files stay. */
   readonly adds?: true;
+  /** Unless it holds just this: then `draft` takes its place. */
+  readonly instead?: string;
   /** It isn't the new one while it hasn't begun: a new one can be opened over it. */
   readonly apart?: true;
 }
@@ -90,7 +107,7 @@ export interface LocalStart {
 export interface LocalGo {
   /** Another number is another wish. */
   readonly n: number;
-  readonly to: { readonly open: string; /** Put in its box, after what there is. */ readonly add?: string } | { readonly begin: LocalStart } | "new" | "another";
+  readonly to: { readonly open: string; /** Put in its box, after what there is. */ readonly add?: string; readonly instead?: string; readonly files?: readonly AttachedFile[]; readonly images?: readonly AttachedImage[] } | { readonly begin: LocalStart } | "new" | "another";
 }
 
 export type ChatHost = HostFrame & (
