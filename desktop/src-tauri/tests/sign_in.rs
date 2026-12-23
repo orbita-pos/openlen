@@ -1,19 +1,24 @@
 use len_desktop::sign_in::SignIn;
 use std::{
-    ffi::OsStr,
+    process::Command,
     sync::Arc,
     time::{Duration, Instant},
 };
 
 fn node(script: &str) -> Result<(), &'static str> {
-    SignIn::default().run(OsStr::new("node"), &["-e", script])
+    SignIn::default().run(command("node", &["-e", script]))
+}
+fn command(program: &str, args: &[&str]) -> Command {
+    let mut command = Command::new(program);
+    command.args(args);
+    command
 }
 
 #[test]
 fn it_ends_as_the_program_does() {
     assert_eq!(node(""), Ok(()));
     assert_eq!(node("process.exit(1)"), Err("signInFailed"));
-    let missing = SignIn::default().run(OsStr::new("this-does-not-exist"), &[]);
+    let missing = SignIn::default().run(command("this-does-not-exist", &[]));
     assert_eq!(missing, Err("notInstalled"));
 }
 
@@ -28,7 +33,7 @@ fn cancelling_closes_it_but_not_what_it_opened() {
     let sign_in = Arc::new(SignIn::default());
     let waiting = {
         let sign_in = sign_in.clone();
-        std::thread::spawn(move || sign_in.run(OsStr::new("node"), &["-e", &script]))
+        std::thread::spawn(move || sign_in.run(command("node", &["-e", &script])))
     };
     let limit = Instant::now() + Duration::from_secs(10);
     let pids = loop {
@@ -42,7 +47,7 @@ fn cancelling_closes_it_but_not_what_it_opened() {
     sign_in.cancel();
     assert_eq!(waiting.join().unwrap(), Err("cancelled"));
     let alive = |pid: &str| {
-        let out = std::process::Command::new("tasklist")
+        let out = Command::new("tasklist")
             .args(["/NH", "/FI", &format!("PID eq {pid}")])
             .output()
             .unwrap();

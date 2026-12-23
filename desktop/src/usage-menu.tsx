@@ -40,18 +40,24 @@ export function UsageMenu({ usage, chat, words, onCompact }: { readonly usage: U
           {limits && limits.limits.length > 0 ? (
             <section>
               <h3>{words.plan}{limits.plan && ` · ${limits.plan.charAt(0).toUpperCase()}${limits.plan.slice(1)}`}</h3>
-              {limits.limits.map((l) => {
-                const name = l.of ? `${nameOf(l.minutes, words)} · ${l.of}` : nameOf(l.minutes, words);
-                const used = Math.min(100, Math.max(0, Math.round(l.used)));
-                const when = resetOf(l.resets, locale);
-                return <Row key={name} name={name} end={`${used} %`} used={used} label={name} {...(when ? { note: words.resets.replace("{when}", when) } : {})} />;
-              })}
+              <LimitRows limits={limits} words={words} />
             </section>
           ) : asking && <section><h3>{words.plan}</h3><p>{words.looking}</p></section>}
         </div>
       )}
     </div>
   );
+}
+
+/** Each limit of a plan. */
+export function LimitRows({ limits, words }: { readonly limits: Limits; readonly words: Words }) {
+  const locale = useLocale();
+  return limits.limits.map((l) => {
+    const name = l.of ? `${nameOf(l.minutes, words)} · ${l.of}` : nameOf(l.minutes, words);
+    const used = Math.min(100, Math.max(0, Math.round(l.used)));
+    const when = resetOf(l.resets, locale);
+    return <Row key={name} name={name} end={`${used} %`} used={used} label={name} {...(when ? { note: words.resets.replace("{when}", when) } : {})} />;
+  });
 }
 
 function Row({ name, end, note, used, label }: { readonly name: string; readonly end: string; readonly note?: string; readonly used: number; readonly label: string }) {

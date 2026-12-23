@@ -42,6 +42,15 @@ fn main() {
         "set_team",
         "pick_team_folder",
         "start_team_run",
+        "list_accounts",
+        "list_kept_threads",
+        "check_account",
+        "count_chats",
+        "choose_account",
+        "rename_account",
+        "add_account",
+        "remove_account",
+        "read_account_limits",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

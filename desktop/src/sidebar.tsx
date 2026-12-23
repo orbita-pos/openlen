@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Search, SquarePen, X } from "lucide-react";
 import { ChatRows, type ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
+import { AccountsMenu } from "./accounts-menu";
 import { EnginePicker } from "./engine";
 import { ProjectPicker } from "./len-projects";
 import type { Words } from "./title-bar";
@@ -11,14 +12,16 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 export function Sidebar({ onCreate, onHide: _, sessions, words, ...rows }: ChatSessionsListProps & {
   readonly words: Words;
 }) {
+  const [adding, setAdding] = useState(false);
   // Null: not searching.
   const [search, setSearch] = useState<string | null>(null);
   const found = search?.trim() ? (sessions ?? []).filter((s) => plain(s.title).includes(plain(search.trim()))) : sessions;
   return (
     <nav className="side nc flex h-full min-h-0 flex-col text-[14px]" aria-label={words.chats}>
       <div className="side-brand flex shrink-0 items-center px-2" data-tauri-drag-region="">
-        <EnginePicker />
+        <EnginePicker onAddAccount={() => setAdding(true)} />
       </div>
+      <AccountsMenu adding={adding} onAdding={setAdding} />
       <ProjectPicker />
       <div className="flex shrink-0 flex-col gap-0.5 px-2">
         <button type="button" data-chat-new="" className="side-row" onClick={onCreate}>

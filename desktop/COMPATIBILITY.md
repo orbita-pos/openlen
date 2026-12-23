@@ -17,6 +17,26 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimoquinta iteración: varias cuentas de Claude
+
+La persona añade hasta cinco cuentas suyas de Claude, ve lo gastado de cada una y elige con cuál empiezan los chats nuevos. Con una sola, lo único nuevo es «Añadir cuenta» en el menú de «Claude».
+
+- **Una carpeta por cuenta** (`accounts.rs`): Claude Code la recibe en `CLAUDE_CONFIG_DIR` y allí guarda su sesión, sus ajustes y su historial. La de siempre no recibe nada. Len Desktop no lee ni copia credenciales; `accounts.json` guarda el nombre, un resumen de quién era y cuál está elegida, nunca un correo.
+- **Un chat sigue con la cuenta con la que empezó** (`history.rs`, `home`), también si se elige otra mientras trabaja. Los chats de antes son de la de siempre. Si en la carpeta de una cuenta entró otra persona, no se envía nada.
+- 🔴 **Ningún camino cambia de cuenta sin un clic**, tampoco al gastarse un plan. No hay ajuste para ello.
+- **Añadir** abre el inicio de sesión oficial (`claude auth login --claudeai`). Si vuelve una cuenta que ya estaba, se dice y no queda nada. Con la API no se pueden añadir: Claude Code no separa ese acceso por carpetas.
+- **Quitar** detiene lo que trabaja con ella, cierra su sesión con Claude Code y borra su carpeta y sus chats. Si no se puede cerrar la sesión, no se borra nada. La de siempre no se quita desde aquí.
+- **Volver a entrar** en una cuenta añadida sólo vale con la misma persona: con otra, se cierra esa sesión y se dice.
+- Si la lista de cuentas no se puede leer, se aparta y no se borra ninguna carpeta. Sólo se limpian las que quedaron apuntadas en ella como de nadie (`spare`).
+- El sí a un cobro aparte es de cada cuenta (`billing.rs`).
+- La cuenta añadida empieza sin los ajustes, skills ni servidores de la otra; los de cada proyecto sí valen. OpenLen se conecta otra vez en cada una.
+
+Probado con agentes de mentira (`tests/accounts.rs`, `tests/runs.rs`, `src/accounts*.test.*`). Con el Claude Code real y sin enviar ningún mensaje (`examples/accounts_probe.rs`): una carpeta nueva está sin sesión, y cerrar la sesión en ella no toca la cuenta de siempre.
+
+**Sin probar:** dos cuentas reales a la vez. Hace falta que la persona entre con una segunda. Tampoco está el aviso al gastarse un plan ni las cuentas de ChatGPT: son las fases 2 y 3. Gemini no: Antigravity guarda una sola sesión por ordenador.
+
+La pregunta a Anthropic (abajo) tiene que incluir también las varias cuentas.
+
 ## Decimocuarta iteración: el equipo de Len, sólo con Gemini
 
 Len puede dar un encargo a Gemini en el ordenador de la persona. Apagado por defecto en tres sitios: el servidor (`OPENLEN_LOCAL_TEAM=1`, o `OPENLEN_LOCAL_TEAM_ONLY_USERS`), cada proyecto y cada ordenador.

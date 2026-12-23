@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use len_desktop::{
+    accounts::Accounts,
     billing::Billing,
     claude::{self, Parts},
     codex::{self, Codex},
@@ -45,7 +46,13 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let asks_codex = Arc::new(Codex::new(env::temp_dir()));
     let billing = Arc::new(Billing::new(data.join("billing.json")));
     let launch = claude::launch(for_claude, billing.clone());
-    let runs = Runs::new(launch, GRACE, History::new(kept("threads")));
+    let more = if dev { "accounts-dev" } else { "accounts" };
+    let accounts = Accounts::new(
+        kept("accounts").with_extension("json"),
+        data.join(more).join("claude"),
+    );
+    let history = History::new(kept("threads"));
+    let runs = Runs::with_accounts(launch, GRACE, history, Arc::new(accounts));
     let claude = Agent::new(runs, billing);
     let billing = Arc::new(Billing::new(data.join("billing-codex.json")));
     let launch = codex::launch(for_codex, asks_codex.clone(), billing.clone());
@@ -138,7 +145,16 @@ fn main() {
             commands::read_team,
             commands::set_team,
             commands::pick_team_folder,
-            commands::start_team_run
+            commands::start_team_run,
+            commands::list_accounts,
+            commands::list_kept_threads,
+            commands::check_account,
+            commands::count_chats,
+            commands::choose_account,
+            commands::rename_account,
+            commands::add_account,
+            commands::remove_account,
+            commands::read_account_limits
         ])
         .setup(|app| {
             app.manage(agents(app.handle())?);

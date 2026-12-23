@@ -43,6 +43,7 @@ const turns = {
   refuse() { end("refusal"); },
   limit() { end("max_turn_requests"); },
   child() { const c = spawn(process.execPath, ["-e", "setInterval(()=>{},1e3)"], { stdio: "ignore" }); say(`${process.pid} ${c.pid}`); },
+  home() { say(`${process.env.FAKE_HOME ?? "usual"} ${process.pid}`); end(); },
   pid() { say(`${process.pid}`); end(); },
   seen() { say(JSON.stringify({ seen, mode })); end(); },
 };

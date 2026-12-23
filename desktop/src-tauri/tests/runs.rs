@@ -1,4 +1,5 @@
 use len_desktop::{
+    accounts::{Accounts, Home},
     acp::{Check, Launch, Ready},
     dialect::Dialect,
     files::Files,
@@ -29,7 +30,7 @@ fn launch(env: &[(&str, &str)]) -> Launch {
 }
 fn ready(account: &'static str, env: &[(&str, &str)]) -> Check {
     let env: Vec<_> = env.iter().map(|(k, v)| (k.into(), v.into())).collect();
-    Box::new(move |_| {
+    Box::new(move |_, _| {
         Ok(Ready {
             program: None,
             account: account.into(),
@@ -330,7 +331,7 @@ fn failures_say_why() {
 fn nothing_starts_without_a_confirmed_account() {
     let mut l = launch(&[]);
     l.program = "this-must-not-run".into();
-    l.check = Box::new(|_| Err("paidApart"));
+    l.check = Box::new(|_, _| Err("paidApart"));
     let runs = with(l, Duration::from_secs(1));
     let mut t = Turn::start(&runs, "a", "1", "hello");
     assert_eq!(t.end(), ended("failed", Some("paidApart")));
@@ -400,7 +401,7 @@ fn restart_replay_once() {
     Turn::start(&first, "a", "1", "hello").end();
     first.shutdown();
     let again = reopened(&first, "me", &[]);
-    let list = again.history().list("me");
+    let list = again.history().list(&[(None, "me".into())]);
     assert_eq!(list.len(), 1);
     assert_eq!(
         (list[0].id.as_str(), list[0].title.as_str()),
@@ -423,7 +424,10 @@ fn different_account_hidden() {
     Turn::start(&first, "a", "1", "hello").end();
     first.shutdown();
     let other = reopened(&first, "somebody else", &[]);
-    assert!(other.history().list("somebody else").is_empty());
+    assert!(other
+        .history()
+        .list(&[(None, "somebody else".into())])
+        .is_empty());
     assert!(other.history().read("somebody else", "a").is_none());
     let mut t = Turn::start(&other, "a", "2", "hello");
     assert_eq!(t.end(), ended("failed", Some("otherAccount")));
@@ -485,7 +489,7 @@ fn delete_thread() {
     p.end();
     assert_eq!(runs.delete("somebody else", "a"), Err("stale"));
     assert_eq!(runs.delete("me", "a"), Ok(()));
-    assert!(runs.history().list("me").is_empty());
+    assert!(runs.history().list(&[(None, "me".into())]).is_empty());
     let limit = Instant::now() + Duration::from_secs(6);
     while alive(&p.text()) {
         assert!(Instant::now() < limit, "its agent is still there");
@@ -762,7 +766,7 @@ fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
     let now = Arc::new(Mutex::new(Ok(None)));
     let asked = now.clone();
     let mut l = launch(&[]);
-    l.check = Box::new(move |_| {
+    l.check = Box::new(move |_, _| {
         asked.lock().unwrap().clone().map(|way| Ready {
             program: None,
             account: "me".into(),
@@ -1048,4 +1052,125 @@ fn what_is_pasted_is_kept_with_its_conversation() {
     assert!(!here.0.join("a").exists() && here.0.join("b").exists());
     files.forget("b");
     assert!(!here.0.join("b").exists());
+}
+
+/// Two accounts: the usual one, and «w» in a folder of its own. Whose each is can change.
+struct Two {
+    test: Test,
+    accounts: Arc<Accounts>,
+    whose_w: Arc<Mutex<&'static str>>,
+}
+fn w() -> Home {
+    Some("w".into())
+}
+impl Two {
+    fn new() -> Two {
+        let folder = Folder::new();
+        let (file, root) = (folder.0.join("of/accounts.json"), folder.0.join("of/all"));
+        std::fs::create_dir_all(root.join("w")).unwrap();
+        let kept = r#"{"version":1,"chosen":null,"usual":{"name":null,"who":null},"more":[{"id":"w","name":"Work","who":null}]}"#;
+        std::fs::write(&file, kept).unwrap();
+        let accounts = Arc::new(Accounts::new(file, root));
+        let whose_w = Arc::new(Mutex::new("worker"));
+        let now = whose_w.clone();
+        let mut l = launch(&[]);
+        l.check = Box::new(move |_, home| {
+            Ok(Ready {
+                program: None,
+                account: home.map_or("me", |_| *now.lock().unwrap()).into(),
+                way: None,
+                env: home
+                    .map(|h| ("FAKE_HOME".into(), h.file_name().unwrap().into()))
+                    .into_iter()
+                    .collect(),
+            })
+        });
+        let grace = Duration::from_millis(400);
+        let runs = Runs::with_accounts(l, grace, folder.history(), accounts.clone());
+        Two {
+            test: Test { runs, folder },
+            accounts,
+            whose_w,
+        }
+    }
+    /// Who answers there, and its process.
+    fn answers(&self, thread: &str, run: &str) -> (String, String) {
+        let mut t = Turn::start(&self.test, thread, run, "home");
+        assert_eq!(t.end(), ended("ok", None));
+        let text = t.text();
+        let (home, pid) = text.split_once(' ').unwrap();
+        (home.into(), pid.into())
+    }
+}
+
+#[test]
+fn each_conversation_keeps_its_account() {
+    let two = Two::new();
+    let (home, pid) = two.answers("a", "1");
+    assert_eq!(home, "usual");
+    two.accounts.choose(w()).unwrap();
+    assert_eq!(two.answers("b", "1").0, "w");
+    // The same process as before: choosing another changes nothing of it.
+    assert_eq!(two.answers("a", "2"), ("usual".into(), pid));
+    two.accounts.choose(None).unwrap();
+    assert_eq!(two.answers("b", "2").0, "w");
+    assert_eq!((two.test.home_of("a"), two.test.home_of("b")), (None, w()));
+    let list = two.test.list();
+    let seen: Vec<_> = list.iter().map(|e| (&*e.id, e.home.clone())).collect();
+    assert_eq!(seen, [("b", w()), ("a", None)]);
+}
+
+#[test]
+fn choosing_another_leaves_what_works_alone() {
+    let two = Two::new();
+    let mut a = Turn::start(&two.test, "a", "1", "ask");
+    let asked = a.permission();
+    two.accounts.choose(w()).unwrap();
+    let (home, _) = two.answers("b", "1");
+    assert_eq!(home, "w");
+    two.test.decide("main", &a.0, &asked, "once").unwrap();
+    assert_eq!(a.end(), ended("ok", None));
+}
+
+#[test]
+fn another_person_in_that_folder_gets_nothing() {
+    let two = Two::new();
+    two.accounts.choose(w()).unwrap();
+    two.answers("b", "1");
+    *two.whose_w.lock().unwrap() = "somebody else";
+    let mut t = Turn::start(&two.test, "b", "2", "home");
+    assert_eq!(t.end(), ended("failed", Some("otherAccount")));
+    assert!(t.text().is_empty());
+    assert!(two.test.list().is_empty());
+}
+
+#[test]
+fn leaving_an_account_takes_only_its_own() {
+    let two = Two::new();
+    let (_, mine) = two.answers("a", "1");
+    two.accounts.choose(w()).unwrap();
+    let (_, theirs) = two.answers("b", "1");
+    let mut b = Turn::start(&two.test, "b", "2", "hang");
+    b.until(|e| matches!(e, Event::Delta { .. }));
+    two.test.stop_home(&w());
+    assert_eq!(b.end(), ended("cancelled", None));
+    assert!(!alive(&theirs) && alive(&mine));
+    assert!(two.test.history().has("b"));
+    assert_eq!(two.test.forget_home(&w()), ["b"]);
+    assert!(!two.test.history().has("b"));
+    assert_eq!(two.answers("a", "2"), ("usual".into(), mine));
+}
+
+#[test]
+fn a_conversation_from_before_is_of_the_usual_one() {
+    let two = Two::new();
+    two.answers("a", "1");
+    let file = two.test.folder.0.join("a.json");
+    let mut kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    kept.as_object_mut().unwrap().remove("home");
+    std::fs::write(&file, kept.to_string()).unwrap();
+    two.accounts.choose(w()).unwrap();
+    assert_eq!(two.test.home_of("a"), None);
+    assert_eq!(two.answers("a", "2").0, "usual");
 }

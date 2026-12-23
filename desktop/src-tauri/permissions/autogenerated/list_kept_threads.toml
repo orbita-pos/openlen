@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-kept-threads"
+description = "Enables the list_kept_threads command without any pre-configured scope."
+commands.allow = ["list_kept_threads"]
+
+[[permission]]
+identifier = "deny-list-kept-threads"
+description = "Denies the list_kept_threads command without any pre-configured scope."
+commands.deny = ["list_kept_threads"]

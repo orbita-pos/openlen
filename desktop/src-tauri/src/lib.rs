@@ -1,3 +1,4 @@
+pub mod accounts;
 pub mod acp;
 pub mod billing;
 pub mod claude;

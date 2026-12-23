@@ -12,6 +12,7 @@ export function Trouble({
   onSignIn,
   onCancel,
   onAccept,
+  api = whose === "claude",
   onSolved,
 }: {
   readonly whose?: keyof typeof INSTALL;
@@ -20,12 +21,14 @@ export function Trouble({
   readonly onSignIn: (api: boolean) => Promise<void>;
   readonly onCancel: () => Promise<void>;
   readonly onAccept?: () => Promise<void>;
+  /** Whether that account can go with an API key instead. */
+  readonly api?: boolean;
   /** The account may be another now: ask for everything again. */
   readonly onSolved: () => void;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const words: Readonly<Record<string, string>> = own.ends;
+  const words: Readonly<Record<string, string>> = { ...own.accounts.why, ...own.ends };
   const signIn = async (api: boolean) => {
     setFailed(null);
     setWaiting(true);
@@ -50,7 +53,7 @@ export function Trouble({
         ) : out ? (
           <>
             <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(false)}>{own.signIn.start}</button>
-            {whose === "claude" && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(true)}>{own.signIn.api}</button>}
+            {api && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(true)}>{own.signIn.api}</button>}
           </>
         ) : (
           <>

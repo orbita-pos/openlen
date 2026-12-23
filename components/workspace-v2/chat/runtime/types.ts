@@ -30,7 +30,7 @@ export interface Run {
 /** The conversations a local host keeps by itself. */
 export interface LocalHistory {
   /** The latest first. */
-  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string }[]>;
+  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string }[]>;
   read(id: string): Promise<StoredChatTurn[]>;
   rename(id: string, title: string): Promise<void>;
   remove(id: string): Promise<"ok" | "busy" | "error">;

@@ -160,6 +160,7 @@ function ChatRow({
         >
           {session.working && <span data-chat-working="" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
           <span className="truncate fg">{title}</span>
+          {session.note && <span data-chat-note="" className="ml-auto max-w-[45%] shrink-0 truncate text-[12px] fg-faint">{session.note}</span>}
         </button>
         <div ref={menu.refContenedor} onKeyDown={menu.alPulsarTecla} className="relative">
           <button

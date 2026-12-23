@@ -259,7 +259,7 @@ impl Gemini {
             cwd: self.folder.clone(),
             dialect: Dialect::Gemini,
             lets: None,
-            check: Box::new(|_| Err("startFailed")),
+            check: Box::new(|_, _| Err("startFailed")),
         };
         let env = [(KEY.into(), OsString::new())];
         let agent = Conn::open(&launch, &env, |_, _| {}).map_err(|_| "notInstalled")?;
@@ -296,10 +296,10 @@ pub fn launch(cwd: PathBuf, gemini: Arc<Gemini>, billing: Arc<Billing>) -> Launc
         lets: Some(Arc::new(move |mode, call, folders| {
             lets(mode, call, folders, &plans)
         })),
-        check: Box::new(move |_| {
+        check: Box::new(move |_, _| {
             let cli = program().ok_or("notInstalled")?;
             let (account, way) = gemini.account(&cli)?;
-            billing.allow(way.clone())?;
+            billing.allow(None, way.clone())?;
             // Without its settings it wouldn't ask: then it doesn't start.
             if fs::create_dir_all(&own).is_err() || gemini.write_settings().is_err() {
                 return Err("startFailed");

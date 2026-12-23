@@ -64,20 +64,20 @@ fn one_yes_for_each_way_and_it_is_kept() {
     let file = folder.join("billing.json");
     let key = || Some("key".to_string());
     let billing = Billing::new(file.clone());
-    assert_eq!(billing.accept(), Err("stale"));
-    assert_eq!(billing.allow(None), Ok(()));
-    assert_eq!(billing.allow(key()), Err("paidApart"));
-    assert!(!billing.is_apart());
-    assert_eq!(billing.accept(), Ok(()));
-    assert_eq!(billing.allow(key()), Ok(()));
-    assert!(billing.is_apart());
-    assert_eq!(billing.allow(Some("cloud".into())), Err("paidApart"));
-    assert_eq!(billing.allow(None), Ok(()));
+    assert_eq!(billing.accept(None), Err("stale"));
+    assert_eq!(billing.allow(None, None), Ok(()));
+    assert_eq!(billing.allow(None, key()), Err("paidApart"));
+    assert!(!billing.is_apart(None));
+    assert_eq!(billing.accept(None), Ok(()));
+    assert_eq!(billing.allow(None, key()), Ok(()));
+    assert!(billing.is_apart(None));
+    assert_eq!(billing.allow(None, Some("cloud".into())), Err("paidApart"));
+    assert_eq!(billing.allow(None, None), Ok(()));
     // Back on the plan: there is nothing left to say yes to.
-    assert_eq!(billing.accept(), Err("stale"));
+    assert_eq!(billing.accept(None), Err("stale"));
     let again = Billing::new(file);
-    assert_eq!(again.allow(key()), Ok(()));
-    assert_eq!(again.allow(Some("cloud".into())), Err("paidApart"));
+    assert_eq!(again.allow(None, key()), Ok(()));
+    assert_eq!(again.allow(None, Some("cloud".into())), Err("paidApart"));
     std::fs::remove_dir_all(folder).unwrap();
 }
 
@@ -107,4 +107,19 @@ fn what_the_settings_files_set() {
             "CLAUDE_CODE_USE_VERTEX"
         ]
     );
+}
+
+#[test]
+fn a_yes_is_for_the_account_that_was_shown() {
+    let file = std::env::temp_dir().join(format!("len-billing-each-{}", std::process::id()));
+    let (billing, work) = (Billing::new(file.clone()), std::path::Path::new("w"));
+    let way = |of: &str| Some(of.to_owned());
+    assert_eq!(billing.allow(None, way("mine")), Err("paidApart"));
+    // Looking at the others in between changes nothing of this one.
+    assert_eq!(billing.allow(Some(work), way("theirs")), Err("paidApart"));
+    assert_eq!(billing.accept(None), Ok(()));
+    assert_eq!(billing.allow(None, way("mine")), Ok(()));
+    assert_eq!(billing.allow(Some(work), way("theirs")), Err("paidApart"));
+    assert!(billing.is_apart(None) && !billing.is_apart(Some(work)));
+    let _ = std::fs::remove_file(file);
 }

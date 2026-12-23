@@ -29,7 +29,7 @@ const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && 
 /** What the runtime tells the window besides the conversation, and how it names OpenLen's tools. */
 export interface Ears {
   /** Why each turn ended badly, or null. */
-  readonly onEnd?: (code: string | null) => void;
+  readonly onEnd?: (code: string | null, threadId: string) => void;
   readonly onProject?: (threadId: string, draft: Draft) => void;
   readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
   readonly onMode?: (threadId: string, mode: Mode) => void;
@@ -71,7 +71,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         }
         if (event.kind !== "end") return push(event);
         const { reason, code, detail } = event;
-        onEnd?.(code);
+        onEnd?.(code, key.threadId);
         push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
       };
       const started = call<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
@@ -114,8 +114,11 @@ interface Kept {
   readonly end: { readonly reason: End["reason"]; readonly code: string | null; readonly detail: string | null } | null;
 }
 
-/** The conversations Rust keeps on this computer. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}): LocalHistory {
+/** `commands.rs`'s Listed. */
+export interface Listed { readonly id: string; readonly home?: string | null; readonly title: string; readonly active: number }
+
+/** The conversations Rust keeps on this computer. `note` says whose one is, where that isn't plain. `onList` hears why they can't be listed, or null. */
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined): LocalHistory {
   const say = sayer(words);
   const restore = ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
     id,
@@ -135,9 +138,13 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
   return {
     async list() {
       try {
-        const list = await call<{ id: string; title: string; active: number }[]>("list_threads");
+        const list = await call<Listed[]>("list_threads");
+        const noteOf = await note(list);
         onList(null);
-        return list.map((t) => ({ id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString() }));
+        return list.map((t) => {
+          const its = noteOf(t);
+          return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), ...(its === undefined ? {} : { note: its }) };
+        });
       } catch (code) {
         onList(typeof code === "string" ? code : "unknown");
         throw code;

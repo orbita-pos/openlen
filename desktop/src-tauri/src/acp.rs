@@ -31,8 +31,9 @@ pub struct Launch {
 }
 /// How much it asks now, what it asks for and the conversation's folders.
 pub type Lets = Arc<dyn Fn(&str, &Value, &[PathBuf]) -> bool + Send + Sync>;
-/// For the folder it will work in: a folder can bring its own settings, and with them another way of paying.
-pub type Check = Box<dyn Fn(&Path) -> Result<Ready, Code> + Send + Sync>;
+/// For the folder it will work in: a folder can bring its own settings, and with them another way of paying. And in
+/// which account's: absent, the usual one.
+pub type Check = Box<dyn Fn(&Path, Option<&Path>) -> Result<Ready, Code> + Send + Sync>;
 
 pub struct Ready {
     /// The agent's own program, when it moves: in the place of the launch's.

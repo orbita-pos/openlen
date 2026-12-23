@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-account"
+description = "Enables the choose_account command without any pre-configured scope."
+commands.allow = ["choose_account"]
+
+[[permission]]
+identifier = "deny-choose-account"
+description = "Denies the choose_account command without any pre-configured scope."
+commands.deny = ["choose_account"]

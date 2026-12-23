@@ -212,3 +212,15 @@ body {
 .diff-gap { border-top: 1px dashed var(--border); }
 .dark .diff-plus, [data-scene="dark"] .diff-plus { color: #56d364; }
 .dark .diff-minus, [data-scene="dark"] .diff-minus { color: #ff7b72; }
+
+/* The person's accounts, under who answers. */
+.nc .nc-pop.accounts-pop { position: absolute; top: calc(100% - 2px); left: 8px; z-index: 50; width: min(300px, calc(100vw - 24px)); max-height: calc(100vh - 130px); overflow-y: auto; border-radius: 14px; font-size: 13.5px; color: var(--fg); }
+.accounts-pop h3 { padding: 6px 10px 4px; font-size: 13px; font-weight: 600; color: var(--fg-muted); }
+.accounts-pop p { font-size: 12.5px; color: var(--fg-muted); }
+.accounts-pop p.nc-bad { color: var(--nc-bad); }
+.accounts-one { padding: 8px 10px 10px; }
+.accounts-one > p, .accounts-one [role="alertdialog"] { margin-top: 10px; }
+.accounts-back { display: flex; width: calc(100% + 8px); margin: 0 -4px 10px; align-items: center; gap: 6px; border-radius: 8px; padding: 4px; font-weight: 600; text-align: left; }
+.accounts-back:hover { background: var(--nc-soft); }
+.accounts-back:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.nc .accounts-first { margin-top: 6px; border-radius: 0 0 12px 12px; border-top: 1px solid var(--nc-line); }

@@ -115,4 +115,9 @@ describe("ChatSessionsList", () => {
     expect(onDelete).toHaveBeenCalledWith("b");
     expect(host.textContent).toContain("chats.busy");
   });
+
+  it("shows a chat's note beside its title, and nothing where there is none", () => {
+    const { host } = lista({ sessions: [{ ...SESSIONS[0]!, note: "Trabajo" }, SESSIONS[1]!] });
+    expect(filas(host).map((f) => f.querySelector("[data-chat-note]")?.textContent)).toEqual(["Trabajo", undefined]);
+  });
 });

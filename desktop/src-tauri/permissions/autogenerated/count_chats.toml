@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-count-chats"
+description = "Enables the count_chats command without any pre-configured scope."
+commands.allow = ["count_chats"]
+
+[[permission]]
+identifier = "deny-count-chats"
+description = "Denies the count_chats command without any pre-configured scope."
+commands.deny = ["count_chats"]

@@ -2,6 +2,7 @@
 //! windows; never a program or an argument. Only what the person types in their own terminal goes to a shell.
 
 use crate::{
+    accounts::{Account, Home},
     acp::{hidden, Code},
     billing::Billing,
     claude,
@@ -22,7 +23,7 @@ use crate::{
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 use tauri::{
@@ -82,38 +83,118 @@ pub fn read_models(
     agent: Option<Who>,
     folder: State<'_, Folder>,
 ) -> Result<Offer, Code> {
-    agents.of(agent).runs.last_account()?;
+    let runs = &agents.of(agent).runs;
+    runs.last_account(&runs.accounts().chosen())?;
     match agent {
         Some(Who::Codex) => return Ok(agents.asks_codex.known()?.1.offer),
         Some(Who::Gemini) => return agents.asks_gemini.offer(),
         _ => {}
     }
-    let mut claude = hidden(claude::program().ok_or("notInstalled")?);
+    let own = runs.accounts().folder(&runs.accounts().chosen())?;
+    let mut claude = claude::command(own.as_deref())?;
     claude.current_dir(&folder.0);
     models::ask(claude)
 }
 
-/// How much of the person's plan is used, asked only when they look.
+/// How much of the plan that conversation goes on with is used, asked only when the person looks.
 #[tauri::command(async)]
 pub fn read_limits(
     agents: State<'_, Agents>,
     agent: Option<Who>,
     folder: State<'_, Folder>,
+    chat: Option<String>,
 ) -> Result<Limits, Code> {
-    agents.of(agent).runs.last_account()?;
+    let runs = &agents.of(agent).runs;
+    let chosen = || runs.accounts().chosen();
+    let home = chat.map_or_else(chosen, |id| runs.home_of(&id));
+    runs.last_account(&home)?;
     match agent {
         Some(Who::Codex) => return agents.asks_codex.limits(),
         Some(Who::Gemini) => return agents.asks_gemini.limits(),
         _ => {}
     }
-    let mut claude = hidden(claude::program().ok_or("notInstalled")?);
+    limits_of(runs, &home, &folder)
+}
+
+/// How much of the plan of one of their Claude accounts is used.
+#[tauri::command(async)]
+pub fn read_account_limits(
+    agents: State<'_, Agents>,
+    folder: State<'_, Folder>,
+    account: Home,
+) -> Result<Limits, Code> {
+    let runs = &agents.claude.runs;
+    // The person just looks: that one of them is signed out changes nothing of the one in use.
+    runs.last_account(&account)?;
+    limits_of(runs, &account, &folder)
+}
+
+fn limits_of(runs: &Runs, home: &Home, folder: &Folder) -> Result<Limits, Code> {
+    let own = runs.accounts().folder(home)?;
+    let mut claude = claude::command(own.as_deref())?;
     claude.current_dir(&folder.0);
     models::limits(claude)
+}
+
+/// The person's Claude accounts, the usual one first.
+#[tauri::command(async)]
+pub fn list_accounts(agents: State<'_, Agents>) -> Vec<Account> {
+    agents.claude.runs.accounts().list()
+}
+
+/// New conversations begin with it. Only ever because the person said so.
+#[tauri::command(async)]
+pub fn choose_account(agents: State<'_, Agents>, account: Home) -> Result<(), Code> {
+    agents.claude.runs.accounts().choose(account)
+}
+
+#[tauri::command(async)]
+pub fn rename_account(agents: State<'_, Agents>, account: Home, name: String) -> Result<(), Code> {
+    agents.claude.runs.accounts().rename(account, &name)
+}
+
+/// One more, with Claude Code's own sign-in in the person's browser. Comes back when it is done.
+#[tauri::command(async)]
+pub fn add_account(agents: State<'_, Agents>, name: String) -> Result<Home, Code> {
+    let mine = &agents.claude;
+    // So that the same one twice is noticed. Signed out, there is nobody to be the same as.
+    let _ = mine.runs.account(&None);
+    let sign_in = |own: &Path| {
+        let mut claude = claude::command(Some(own))?;
+        claude
+            .args(["auth", "login", "--claudeai"])
+            .current_dir(own);
+        mine.sign_in.run(claude)
+    };
+    mine.runs.accounts().add(&name, sign_in, claude::whose)
+}
+
+/// Signs it out and forgets its conversations. The usual one isn't this app's to remove.
+#[tauri::command(async)]
+pub fn remove_account(
+    agents: State<'_, Agents>,
+    held: State<'_, Files>,
+    terminals: State<'_, Terminals>,
+    account: String,
+) -> Result<(), Code> {
+    let runs = &agents.claude.runs;
+    let home = Some(account.clone());
+    runs.accounts().remove(&account, |own| {
+        runs.stop_home(&home);
+        claude::sign_out(own)
+    })?;
+    for id in runs.forget_home(&home) {
+        held.forget(&id);
+        terminals.close_of(&id);
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
 pub struct Listed {
     id: String,
+    /// Of which account.
+    home: Home,
     title: String,
     active: u64,
     working: bool,
@@ -127,18 +208,30 @@ pub fn list_threads(
     agent: Option<Who>,
 ) -> Result<Vec<Listed>, Code> {
     let runs = &agents.of(agent).runs;
-    let account = runs.account()?;
-    let all = runs.history().list(&account).into_iter();
-    Ok(all
+    // Only of the one in use is it asked now; of the others, whose they were is enough to list what they said.
+    runs.account(&runs.accounts().chosen())?;
+    Ok(listed(runs, &team))
+}
+
+/// The same when the one in use can't work: the others go on.
+#[tauri::command(async)]
+pub fn list_kept_threads(agents: State<'_, Agents>, team: State<'_, Arc<Team>>) -> Vec<Listed> {
+    listed(&agents.claude.runs, &team)
+}
+
+fn listed(runs: &Runs, team: &Team) -> Vec<Listed> {
+    runs.list()
+        .into_iter()
         // One that Len's task is still in shows when it is over: read before, it would look cut short.
         .filter(|t| !team.is_running(&t.id))
         .map(|t| Listed {
             working: runs.is_working(&t.id),
             id: t.id,
+            home: t.home,
             title: t.title,
             active: t.active,
         })
-        .collect())
+        .collect()
 }
 
 #[tauri::command(async)]
@@ -148,8 +241,7 @@ pub fn read_thread(
     id: String,
 ) -> Result<Vec<Turn>, Code> {
     let runs = &agents.of(agent).runs;
-    let account = runs.last_account()?;
-    runs.history().read(&account, &id).ok_or("stale")
+    runs.history().read(&runs.whose(&id)?, &id).ok_or("stale")
 }
 
 /// The OpenLen project that conversation was about.
@@ -160,8 +252,7 @@ pub fn read_project(
     id: String,
 ) -> Result<Option<Project>, Code> {
     let runs = &agents.of(agent).runs;
-    let account = runs.last_account()?;
-    Ok(runs.history().project(&account, &id))
+    Ok(runs.history().project(&runs.whose(&id)?, &id))
 }
 
 #[tauri::command(async)]
@@ -172,7 +263,7 @@ pub fn rename_thread(
     title: String,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
-    runs.history().rename(&runs.last_account()?, &id, &title)
+    runs.history().rename(&runs.whose(&id)?, &id, &title)
 }
 
 #[tauri::command(async)]
@@ -184,7 +275,7 @@ pub fn delete_thread(
     id: String,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
-    runs.delete(&runs.last_account()?, &id)?;
+    runs.delete(&runs.whose(&id)?, &id)?;
     held.forget(&id);
     terminals.close_of(&id);
     Ok(())
@@ -192,8 +283,14 @@ pub fn delete_thread(
 
 /// The agent's own sign-in, in the person's browser: with their plan or, only Claude Code, `api`, with Anthropic's
 /// Console. Comes back when it is done, with whether the account serves.
+/// `account`: which of theirs; absent, the usual one.
 #[tauri::command(async)]
-pub fn sign_in(agents: State<'_, Agents>, agent: Option<Who>, api: bool) -> Result<(), Code> {
+pub fn sign_in(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    api: bool,
+    account: Home,
+) -> Result<(), Code> {
     let mine = agents.of(agent);
     let theirs = match agent {
         Some(Who::Codex) => Some(codex::program()),
@@ -202,15 +299,27 @@ pub fn sign_in(agents: State<'_, Agents>, agent: Option<Who>, api: bool) -> Resu
     };
     if let Some(program) = theirs {
         let program = program.ok_or("notInstalled")?;
-        mine.sign_in.run(program.as_os_str(), &["login"])?;
+        let mut login = hidden(program);
+        login.arg("login");
+        mine.sign_in.run(login)?;
         agents.asks_gemini.forget();
     } else {
-        let program = claude::program().ok_or("notInstalled")?;
+        let accounts = mine.runs.accounts();
+        let own = accounts.folder(&account)?;
+        // Claude Code keeps Console's sign-in outside that folder: it would be everybody's.
+        let api = api && own.is_none();
+        let mut claude = claude::command(own.as_deref())?;
         let with = if api { "--console" } else { "--claudeai" };
-        let args = ["auth", "login", with];
-        mine.sign_in.run(program.as_os_str(), &args)?;
+        claude.args(["auth", "login", with]);
+        mine.sign_in.run(claude)?;
+        if let Some(own) = own {
+            let back = claude::whose(&own)?;
+            accounts.still(&account, &back).inspect_err(|_| {
+                let _ = claude::sign_out(&own);
+            })?;
+        }
     }
-    mine.runs.account().map(|_| ())
+    mine.runs.account(&account).map(|_| ())
 }
 
 #[tauri::command(async)]
@@ -429,13 +538,33 @@ pub fn close_terminal(terminals: State<'_, Terminals>, id: String) {
 
 /// The person's yes to what `paidApart` said.
 #[tauri::command(async)]
-pub fn accept_billing(agents: State<'_, Agents>, agent: Option<Who>) -> Result<(), Code> {
-    agents.of(agent).billing.accept()
+pub fn accept_billing(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    account: Home,
+) -> Result<(), Code> {
+    let mine = agents.of(agent);
+    let own = mine.runs.accounts().folder(&account)?;
+    mine.billing.accept(own.as_deref())
 }
 
 #[tauri::command(async)]
-pub fn pays_apart(agents: State<'_, Agents>, agent: Option<Who>) -> bool {
-    agents.of(agent).billing.is_apart()
+pub fn pays_apart(agents: State<'_, Agents>, agent: Option<Who>, account: Home) -> bool {
+    let mine = agents.of(agent);
+    let own = mine.runs.accounts().folder(&account);
+    own.is_ok_and(|own| mine.billing.is_apart(own.as_deref()))
+}
+
+/// Whether that one of their Claude accounts can work now.
+#[tauri::command(async)]
+pub fn check_account(agents: State<'_, Agents>, account: Home) -> Result<(), Code> {
+    agents.claude.runs.account(&account).map(|_| ())
+}
+
+/// How many conversations go with it, also those somebody else left there.
+#[tauri::command(async)]
+pub fn count_chats(agents: State<'_, Agents>, account: Home) -> usize {
+    agents.claude.runs.history().list_in(&account).len()
 }
 
 /// Hears whether OpenLen waits for the person to sign in: `none`, `signIn` or `waiting`.
@@ -461,9 +590,9 @@ pub fn connect_openlen(app: AppHandle, agent: Option<Who>) -> Result<(), Code> {
             let app = app.clone();
             std::thread::spawn(move || {
                 let mine = &app.state::<Agents>().codex;
-                let args = codex::openlen_sign_in();
-                let args: Vec<_> = args.iter().map(String::as_str).collect();
-                let done = mine.to_openlen.run(program.as_os_str(), &args);
+                let mut login = hidden(program);
+                login.args(codex::openlen_sign_in());
+                let done = mine.to_openlen.run(login);
                 // Another click took its place.
                 if done != Err("cancelled") {
                     mine.runs.link().end(done.is_ok());

@@ -5,12 +5,10 @@ use crate::acp::Code;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
+    collections::{HashMap, HashSet},
     fs,
-    path::PathBuf,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Mutex,
-    },
+    path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 /// The setting that gets a key from a command of the person's.
@@ -83,13 +81,16 @@ pub fn digest(parts: &[&str]) -> String {
     digest[..16].iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// The folder of an account of theirs; `None`, the usual one.
+type Own = Option<PathBuf>;
+
 /// What the person has said yes to.
 pub struct Billing {
     file: PathBuf,
     accepted: Mutex<Vec<String>>,
     /// The one they are being asked about: a yes is for what they were shown, not for what there is by then.
-    asked: Mutex<Option<String>>,
-    apart: AtomicBool,
+    asked: Mutex<HashMap<Own, String>>,
+    apart: Mutex<HashSet<Own>>,
 }
 
 impl Billing {
@@ -100,16 +101,26 @@ impl Billing {
             file,
             accepted: Mutex::new(accepted.unwrap_or_default()),
             asked: Mutex::default(),
-            apart: AtomicBool::new(false),
+            apart: Mutex::default(),
         }
     }
 
-    pub fn allow(&self, way: Option<String>) -> Result<(), Code> {
+    pub fn allow(&self, own: Option<&Path>, way: Option<String>) -> Result<(), Code> {
         let new = way
             .as_ref()
             .is_some_and(|w| !self.accepted.lock().unwrap().contains(w));
-        self.apart.store(way.is_some() && !new, Ordering::SeqCst);
-        *self.asked.lock().unwrap() = way.filter(|_| new);
+        let own = own.map(Path::to_owned);
+        let mut apart = self.apart.lock().unwrap();
+        if way.is_some() && !new {
+            apart.insert(own.clone());
+        } else {
+            apart.remove(&own);
+        }
+        let mut asked = self.asked.lock().unwrap();
+        match way.filter(|_| new) {
+            Some(way) => asked.insert(own, way),
+            None => asked.remove(&own),
+        };
         if new {
             Err("paidApart")
         } else {
@@ -117,8 +128,9 @@ impl Billing {
         }
     }
 
-    pub fn accept(&self) -> Result<(), Code> {
-        let way = self.asked.lock().unwrap().take().ok_or("stale")?;
+    pub fn accept(&self, own: Option<&Path>) -> Result<(), Code> {
+        let own = own.map(Path::to_owned);
+        let way = self.asked.lock().unwrap().remove(&own).ok_or("stale")?;
         let mut accepted = self.accepted.lock().unwrap();
         accepted.push(way);
         // Not kept, it is asked again the next time the app opens.
@@ -129,8 +141,11 @@ impl Billing {
         Ok(())
     }
 
-    /// Whether what is in use now may be charged apart.
-    pub fn is_apart(&self) -> bool {
-        self.apart.load(Ordering::SeqCst)
+    /// Whether that account, as it is now, may be charged apart.
+    pub fn is_apart(&self, own: Option<&Path>) -> bool {
+        self.apart
+            .lock()
+            .unwrap()
+            .contains(&own.map(Path::to_owned))
     }
 }

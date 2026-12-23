@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
 import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalPlusProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
+import { AccountsContext } from "./accounts-menu";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
@@ -94,6 +95,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
     };
   }, [agent, own, shown]);
   const [asked, setAsked] = useState(0);
+  useEffect(() => agent.onChats?.(() => setAsked((n) => n + 1)), [agent]);
   // A new object each time: the chats are asked for again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const history = useMemo(() => agent.history && { ...agent.history }, [agent, asked]);
@@ -105,7 +107,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
       ...box,
       ...(history ? { history } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
-        ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} onSolved={() => setAsked((n) => n + 1)} /> }
+        ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
         : openlen && link !== "none"
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
@@ -118,6 +120,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
     [runtime, own, agent, history, trouble, openlen, link, frame, box, kind, Face],
   );
   const { openFolder } = agent;
+  const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
       {shown && tools && createPortal(
@@ -130,6 +133,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
         />,
         tools,
       )}
+      <AccountsContext.Provider value={accounts}>
       <ChatHostProvider value={host}>
         <div data-view="" hidden={!shown} className={!shown ? "hidden" : "flex min-h-0 flex-1 flex-col min-[900px]:flex-row"}>
           {!terminal && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
@@ -155,6 +159,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
           {terminals && terminal && <TerminalPanel terminals={terminals} view={terminal} look={theme?.id} words={own.terminal} />}
         </div>
       </ChatHostProvider>
+      </AccountsContext.Provider>
     </NextIntlClientProvider>
   );
 }

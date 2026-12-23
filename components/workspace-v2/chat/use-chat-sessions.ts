@@ -14,6 +14,8 @@ export interface ChatSessionView {
   readonly working: boolean;
   /** Its title is still being written (a person's turn just ended): the list asks again until it arrives. */
   readonly titlePending?: boolean;
+  /** Beside its title, when the host has something to say of it. */
+  readonly note?: string;
 }
 
 /** While a title is pending, the list asks again this often, at most this many times in a row. */

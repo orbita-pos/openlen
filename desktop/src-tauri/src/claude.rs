@@ -1,7 +1,7 @@
 //! How Claude Code is started here: its own program, its own account. The page never chooses any of it.
 
 use crate::{
-    acp::{hidden, Code, Launch, Ready},
+    acp::{hidden, say, Code, Launch, Ready},
     billing::{changers, digest, set_by, way, Billing},
     dialect::Dialect,
 };
@@ -9,9 +9,15 @@ use serde_json::Value;
 use std::{
     env,
     path::{Path, PathBuf},
+    process::Command,
     sync::Arc,
+    time::Duration,
 };
 
+/// For its short questions; one takes about a second.
+const SAYS: Duration = Duration::from_secs(15);
+/// Where Claude Code keeps an account and everything of it.
+const FOLDER: &str = "CLAUDE_CONFIG_DIR";
 const PACKAGES: &str = "node_modules/@agentclientprotocol";
 
 /// Where the parts are: in development, the ones of the repository; installed, the ones that came with the app.
@@ -45,7 +51,7 @@ impl Parts {
 }
 
 /// Claude Code's own program, wherever its installers leave it. Looked up every time: it may arrive while the app is open.
-pub fn program() -> Option<PathBuf> {
+fn program() -> Option<PathBuf> {
     let under = |var, rest| env::var_os(var).map(|d| PathBuf::from(d).join(rest));
     find([
         under("USERPROFILE", ".local/bin/claude.exe"),
@@ -55,6 +61,36 @@ pub fn program() -> Option<PathBuf> {
             "npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe",
         ),
     ])
+}
+
+/// The person's Claude Code, in the account of that folder; without one, in the usual.
+pub fn command(home: Option<&Path>) -> Result<Command, Code> {
+    let mut command = hidden(program().ok_or("notInstalled")?);
+    command.envs(home.map(|h| (FOLDER, h)));
+    Ok(command)
+}
+
+/// What it says of the account. Signed out, it also ends with an error: what it says is what counts.
+fn status(home: Option<&Path>, folder: &Path) -> Result<Value, Code> {
+    let mut asked = command(home)?;
+    asked.args(["auth", "status", "--json"]).current_dir(folder);
+    let said = say(&mut asked, SAYS).map_err(|_| "unknownAccount" as Code)?;
+    serde_json::from_slice(&said.stdout).map_err(|_| "unknownAccount")
+}
+
+/// Whose the account of that folder is, once somebody has signed in there.
+pub fn whose(home: &Path) -> Result<String, Code> {
+    let account = status(Some(home), home)?;
+    let there = account["loggedIn"] == true;
+    there.then(|| name_of(&account)).ok_or("signedOut")
+}
+
+/// With Claude Code's own command: it also tells Anthropic.
+pub fn sign_out(home: &Path) -> Result<(), Code> {
+    let mut asked = command(Some(home))?;
+    let said = say(asked.args(["auth", "logout"]).current_dir(home), SAYS);
+    let done = said.is_ok_and(|s| s.status.success());
+    done.then_some(()).ok_or("signOutFailed")
 }
 
 fn find<const N: usize>(usual: [Option<PathBuf>; N]) -> Option<PathBuf> {
@@ -114,29 +150,25 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
         cwd: parts.cwd,
         dialect: Dialect::Claude,
         lets: None,
-        check: Box::new(move |folder| {
+        check: Box::new(move |folder, home| {
             let cli = program().ok_or("notInstalled")?;
             if !adapter.is_file() || std::fs::create_dir_all(&own).is_err() {
                 return Err("startFailed");
             }
-            let status = hidden(&cli)
-                .args(["auth", "status", "--json"])
-                .current_dir(folder)
-                .output()
-                .map_err(|_| "notInstalled" as Code)?;
-            // Signed out, it also exits with an error: what it says is what counts.
-            let account: Value =
-                serde_json::from_slice(&status.stdout).map_err(|_| "unknownAccount" as Code)?;
+            let account = status(home, folder)?;
             let here = env::vars_os().filter(|(_, v)| !v.is_empty());
             let here = here.map(|(k, _)| k.to_string_lossy().into_owned());
             let files = settings(account["configDirectory"].as_str(), folder);
             let way = way(&account, &changers(here.chain(set_by(files))))?;
-            billing.allow(way.clone())?;
+            billing.allow(home, way.clone())?;
             Ok(Ready {
                 program: None,
                 account: name_of(&account),
                 way,
-                env: vec![("CLAUDE_CODE_EXECUTABLE".into(), cli.into())],
+                env: [("CLAUDE_CODE_EXECUTABLE".into(), cli.into())]
+                    .into_iter()
+                    .chain(home.map(|h| (FOLDER.into(), h.into())))
+                    .collect(),
             })
         }),
     }
@@ -168,6 +200,16 @@ mod tests {
         let key = name_of(&json!({"authMethod": "api_key", "apiProvider": "firstParty"}));
         let cloud = name_of(&json!({"authMethod": "third_party", "apiProvider": "bedrock"}));
         assert!(key != cloud && key != me);
+    }
+
+    #[test]
+    fn the_usual_account_changes_nothing_in_the_environment() {
+        // Only where there is a Claude Code to be told.
+        let Ok(usual) = command(None) else { return };
+        assert_eq!(usual.get_envs().count(), 0);
+        let other = command(Some(Path::new("C:/w"))).unwrap();
+        let set: Vec<_> = other.get_envs().collect();
+        assert_eq!(set, [("CLAUDE_CONFIG_DIR".as_ref(), Some("C:/w".as_ref()))]);
     }
 
     #[test]

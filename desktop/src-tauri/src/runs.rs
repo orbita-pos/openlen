@@ -2,10 +2,13 @@
 //! never touches another. Every turn ends exactly once, and nothing follows its end.
 
 use crate::{
+    accounts::{Accounts, Home},
     acp::{Code, Conn, Fail, Launch, Ready},
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
-    history::{is_name, now, Change, Context, Edit, Ending, Folders, History, Sent, Step, Turn},
+    history::{
+        is_name, now, Change, Context, Edit, Ending, Entry, Folders, History, Sent, Step, Turn,
+    },
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
 };
@@ -144,6 +147,7 @@ struct State {
 /// Where a turn is written down: known once the account is.
 struct Place {
     account: String,
+    home: Home,
     folders: Folders,
     session: Mutex<Option<String>>,
 }
@@ -237,6 +241,7 @@ impl Run {
         let session = place.session.lock().unwrap().clone();
         let written = self.history.save(
             &place.account,
+            &place.home,
             &self.key.thread_id,
             session.as_deref(),
             self.openlen.lock().unwrap().project(),
@@ -250,9 +255,10 @@ impl Run {
     }
 
     /// From here on the turn is written down.
-    fn keep(&self, account: &str, folders: &Folders, session: Option<String>) {
+    fn keep(&self, account: &str, home: &Home, folders: &Folders, session: Option<String>) {
         let place = self.place.get_or_init(|| Place {
             account: account.to_owned(),
+            home: home.clone(),
             folders: folders.clone(),
             session: Mutex::default(),
         });
@@ -601,6 +607,8 @@ struct Thread {
     live: Mutex<Option<Live>>,
     current: Mutex<Option<Arc<Run>>>,
     openlen: Arc<Mutex<Tracker>>,
+    /// In which account its last turn went.
+    home: Mutex<Home>,
 }
 struct Live {
     conn: Arc<Conn>,
@@ -641,7 +649,9 @@ struct Shared {
     launch: Launch,
     grace: Duration,
     history: Arc<History>,
-    account: Mutex<Option<String>>,
+    accounts: Arc<Accounts>,
+    /// Whose each account is, as last asked. Not there: it couldn't work.
+    works: Mutex<HashMap<Home, String>>,
     threads: Mutex<HashMap<String, Arc<Thread>>>,
     /// The folders chosen for conversations that haven't been written to since.
     chosen: Mutex<HashMap<String, Folders>>,
@@ -667,11 +677,21 @@ pub struct Runs(Arc<Shared>);
 impl Runs {
     /// `grace` is how long an agent has to stop when asked, before its process is closed.
     pub fn new(launch: Launch, grace: Duration, history: History) -> Runs {
+        Runs::with_accounts(launch, grace, history, Arc::new(Accounts::none()))
+    }
+
+    pub fn with_accounts(
+        launch: Launch,
+        grace: Duration,
+        history: History,
+        accounts: Arc<Accounts>,
+    ) -> Runs {
         Runs(Arc::new(Shared {
             launch,
             grace,
             history: Arc::new(history),
-            account: Mutex::default(),
+            accounts,
+            works: Mutex::default(),
             threads: Mutex::default(),
             chosen: Mutex::default(),
             conns: Mutex::default(),
@@ -727,9 +747,12 @@ impl Runs {
             }
             *current = Some(run.clone());
         }
+        // Now, not once its turn comes: the person may choose another meanwhile.
+        let home = self.home_of(&run.key.thread_id);
+        thread.home.lock().unwrap().clone_from(&home);
         self.0.link.heard(&message.text);
         let shared = self.0.clone();
-        std::thread::spawn(move || shared.turn(&thread, &run, message));
+        std::thread::spawn(move || shared.turn(&thread, &run, &home, message));
         Ok(())
     }
 
@@ -802,15 +825,72 @@ impl Runs {
         &self.0.link
     }
 
-    /// Who the agent would answer as right now.
-    pub fn account(&self) -> Result<String, Code> {
-        self.0.check(&self.0.launch.cwd).map(|ready| ready.account)
+    pub fn accounts(&self) -> &Accounts {
+        &self.0.accounts
     }
 
-    /// The same, as it was last seen: enough to open what was just listed, without asking again.
-    pub fn last_account(&self) -> Result<String, Code> {
-        let last = self.0.account.lock().unwrap().clone();
-        last.map_or_else(|| self.account(), Ok)
+    /// The account that conversation goes on in or, if it hasn't begun, would begin in.
+    pub fn home_of(&self, id: &str) -> Home {
+        let kept = self.0.history.home(id);
+        kept.unwrap_or_else(|| self.0.accounts.chosen())
+    }
+
+    /// Who the agent would answer as right now.
+    pub fn account(&self, home: &Home) -> Result<String, Code> {
+        let ready = self.0.check(&self.0.launch.cwd, home);
+        ready.map(|ready| ready.account)
+    }
+
+    /// The same, as it was last asked.
+    pub fn last_account(&self, home: &Home) -> Result<String, Code> {
+        let last = self.0.works.lock().unwrap().get(home).cloned();
+        last.map_or_else(|| self.account(home), Ok)
+    }
+
+    /// Whose that conversation has to be: enough to open what was just listed, without asking again.
+    pub fn whose(&self, id: &str) -> Result<String, Code> {
+        let home = self.home_of(id);
+        let known = self.0.accounts.who(&home);
+        known.map_or_else(|| self.last_account(&home), Ok)
+    }
+
+    /// The conversations of every account, the latest first.
+    pub fn list(&self) -> Vec<Entry> {
+        let accounts = self.0.accounts.list().into_iter();
+        let whose = accounts.filter_map(|a| Some((a.id.clone(), self.0.accounts.who(&a.id)?)));
+        self.0.history.list(&whose.collect::<Vec<_>>())
+    }
+
+    /// Stops what works in that account, and comes back once its processes are gone.
+    pub fn stop_home(&self, home: &Home) {
+        let threads: Vec<_> = self.0.threads.lock().unwrap().values().cloned().collect();
+        let its = threads.iter().filter(|t| *t.home.lock().unwrap() == *home);
+        let its: Vec<_> = its.collect();
+        for thread in &its {
+            let run = thread.current.lock().unwrap().clone();
+            if let Some(run) = run {
+                self.0.stop(&run);
+            }
+        }
+        for thread in its {
+            let live = thread.live.lock().unwrap().take();
+            if let Some(live) = live {
+                live.conn.close(CLOSE);
+            }
+        }
+        self.0.works.lock().unwrap().remove(home);
+    }
+
+    /// Forgets its conversations; which they were.
+    pub fn forget_home(&self, home: &Home) -> Vec<String> {
+        let all = self.0.history.list_in(home).into_iter().map(|e| e.id);
+        let ids: Vec<_> = all.collect();
+        for id in &ids {
+            self.0.history.forget(id);
+            self.0.chosen.lock().unwrap().remove(id);
+            self.0.threads.lock().unwrap().remove(id);
+        }
+        ids
     }
 
     /// Its agents begin again with the next message, once they are done: they only see at the start who is signed in.
@@ -920,13 +1000,21 @@ impl Shared {
         }
     }
 
-    fn check(&self, folder: &Path) -> Result<Ready, Code> {
-        let ready = (self.launch.check)(folder);
-        *self.account.lock().unwrap() = ready.as_ref().ok().map(|r| r.account.clone());
+    fn check(&self, folder: &Path, home: &Home) -> Result<Ready, Code> {
+        let own = self.accounts.folder(home)?;
+        let ready = (self.launch.check)(folder, own.as_deref());
+        let mut works = self.works.lock().unwrap();
+        match &ready {
+            Ok(ready) => {
+                works.insert(home.clone(), ready.account.clone());
+                self.accounts.seen(home, &ready.account);
+            }
+            Err(_) => drop(works.remove(home)),
+        }
         ready
     }
 
-    fn turn(&self, thread: &Thread, run: &Arc<Run>, message: Message) {
+    fn turn(&self, thread: &Thread, run: &Arc<Run>, home: &Home, message: Message) {
         let mut live = thread.live.lock().unwrap();
         if run.is_over() {
             return;
@@ -938,7 +1026,7 @@ impl Shared {
         if folders.cwd.is_some() && !folder.is_dir() {
             return run.end("failed", Some("folderGone"), None);
         }
-        let ready = match self.check(folder) {
+        let ready = match self.check(folder, home) {
             Ok(ready) => ready,
             Err(code) => return run.end("failed", Some(code), None),
         };
@@ -958,7 +1046,7 @@ impl Shared {
             if let Some(project) = self.history.project(&ready.account, id) {
                 run.openlen.lock().unwrap().restore(project);
             }
-            run.keep(&ready.account, &folders, resume.clone());
+            run.keep(&ready.account, home, &folders, resume.clone());
             match self.open(&ready, &folders, resume) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
@@ -971,7 +1059,7 @@ impl Shared {
             }
         }
         let agent = live.as_mut().expect("opened");
-        run.keep(&agent.account, &folders, Some(agent.session.clone()));
+        run.keep(&agent.account, home, &folders, Some(agent.session.clone()));
         let mut prompt = vec![json!({"type": "text", "text": message.text})];
         for file in &message.files {
             match files::block(file) {

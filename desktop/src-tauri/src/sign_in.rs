@@ -1,11 +1,10 @@
 //! Signing in to Claude Code without a terminal: its own command opens the person's browser and keeps what it is given.
 //! Nothing of the account passes through here.
 
-use crate::acp::{hidden, Code, Tree};
+use crate::acp::{Code, Tree};
 use std::{
-    ffi::OsStr,
     io,
-    process::Stdio,
+    process::{Command, Stdio},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -18,9 +17,8 @@ pub struct SignIn(Mutex<Option<Arc<Tree>>>);
 
 impl SignIn {
     /// Waits until the person finishes in the browser, or somebody cancels.
-    pub fn run(&self, program: &OsStr, args: &[&str]) -> Result<(), Code> {
-        let child = hidden(program)
-            .args(args)
+    pub fn run(&self, mut command: Command) -> Result<(), Code> {
+        let child = command
             .stdin(Stdio::null())
             // It holds the link of this one sign-in.
             .stdout(Stdio::null())

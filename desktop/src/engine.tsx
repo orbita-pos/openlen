@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
+import { AddFirst } from "./accounts-menu";
 import { ClaudeFace } from "./claude-face";
 import { ChatGPTFace, GeminiFace } from "./other-faces";
 
@@ -23,7 +24,7 @@ const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", chatgpt: "Ch
 const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, len: LenFace };
 
 /** At the top of the side: who the person is talking to, and the others. */
-export function EnginePicker() {
+export function EnginePicker({ onAddAccount }: { readonly onAddAccount?: () => void }) {
   const engines = useContext(EngineContext);
   const [shown, setShown] = useState(false);
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: shown, cerrar: () => setShown(false) });
@@ -49,6 +50,7 @@ export function EnginePicker() {
               {now === engine && <Check size={15} className="shrink-0" />}
             </button>
           ); })}
+          {onAddAccount && <AddFirst onAdd={() => { setShown(false); onAddAccount(); }} />}
         </div>
       )}
     </div>

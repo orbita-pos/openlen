@@ -19,13 +19,27 @@ export interface Limits {
 /** What was read this long ago still holds. */
 const FRESH = 60_000;
 
-export function createUsage(ask: () => Promise<Limits>, compacts = true) {
+/** `whose`: the account that chat uses. What was read of one isn't shown for another. */
+export function createUsage(ask: (chat: string | null) => Promise<Limits>, compacts = true, whose: (chat: string | null) => string | null = () => null) {
   const chats = new Map<string, Context>();
   let limits: Limits | null = null;
   let read = 0;
   let asking = false;
+  let shown: string | null = null;
+  let home: string | null = whose(null);
+  /** Answers to what was asked before are dropped. */
+  let round = 0;
   const listeners = new Set<() => void>();
   const tell = () => { for (const l of listeners) l(); };
+  /** The chat on screen, or its account, may be another. */
+  const settle = () => {
+    const now = whose(shown);
+    if (now === home) return;
+    home = now;
+    round++;
+    [limits, read, asking] = [null, 0, false];
+    tell();
+  };
   return {
     /** Whether the agent takes «/compact». */
     compacts,
@@ -38,12 +52,17 @@ export function createUsage(ask: () => Promise<Limits>, compacts = true) {
     asking: () => asking,
     /** When the person looks: it takes the agent a few seconds. */
     look() {
+      settle();
       if (asking || Date.now() - read < FRESH) return;
       asking = true;
+      const mine = ++round;
+      const still = (then: () => void) => () => { if (mine === round) then(); };
       tell();
       // Whatever goes wrong, there is only nothing to show.
-      ask().then((l) => { limits = l; read = Date.now(); }, () => { limits = null; }).finally(() => { asking = false; tell(); });
+      ask(shown).then((l) => still(() => { limits = l; read = Date.now(); })(), still(() => { limits = null; })).finally(still(() => { asking = false; tell(); }));
     },
+    settle,
+    open(chat: string) { shown = chat; settle(); },
     /** A turn has spent some, or the account may be another. */
     stale() { read = 0; },
   };

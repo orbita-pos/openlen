@@ -57,20 +57,6 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime) {
     }
   }, [change]);
 
-  // Each ask is numbered: an answer that arrives after a newer one is dropped.
-  const asked = useRef(0);
-  const reload = useCallback(async () => {
-    const mine = ++asked.current;
-    try {
-      const list = await historyRef.current.list();
-      if (mine === asked.current) setListed(list);
-      return list;
-    } catch {
-      // The host says why, in its notice.
-      return null;
-    }
-  }, []);
-
   const clicks = useRef(0);
   const openChat = useCallback(
     async (id: string) => {
@@ -99,7 +85,31 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime) {
     return null;
   }, [show]);
 
-  // A different history object is a different account: its list, over the chat that is open.
+  // Each ask is numbered: an answer that arrives after a newer one is dropped.
+  const asked = useRef(0);
+  const listedRef = useRef(listed);
+  const reload = useCallback(async () => {
+    const mine = ++asked.current;
+    try {
+      const list = await historyRef.current.list();
+      if (mine !== asked.current) return list;
+      const had = listedRef.current;
+      listedRef.current = list;
+      setListed(list);
+      // The host no longer has it: going on in it would begin another one under what is on screen.
+      const { id } = openRef.current;
+      if (id !== null && had.some((c) => c.id === id) && !list.some((c) => c.id === id) && !workingRef.current.has(id)) {
+        if (list[0]) await openChat(list[0].id);
+        if (openRef.current.id === id) await create();
+      }
+      return list;
+    } catch {
+      // The host says why, in its notice.
+      return null;
+    }
+  }, [openChat, create]);
+
+  // A different history object may be a different account: its list, over the chat that is open.
   const started = useRef(false);
   useEffect(() => {
     const first = !started.current;
@@ -165,6 +175,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime) {
       const result = await historyRef.current.remove(id).catch(() => "error" as const);
       if (result !== "ok") return result;
       const left = listed.filter((c) => c.id !== id);
+      listedRef.current = left;
       setListed(left);
       if (openRef.current.id === id) {
         if (left[0]) await openChat(left[0].id);

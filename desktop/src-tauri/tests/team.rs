@@ -40,7 +40,7 @@ impl Test {
             cwd: here,
             dialect: Dialect::Claude,
             lets: None,
-            check: Box::new(move |_| {
+            check: Box::new(move |_, _| {
                 Ok(Ready {
                     program: None,
                     account: "me".into(),

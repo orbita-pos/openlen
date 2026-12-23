@@ -149,7 +149,7 @@ fn only_for<T>(
         cwd: folder.into(),
         dialect: Dialect::Codex,
         lets: None,
-        check: Box::new(|_| Err("startFailed")),
+        check: Box::new(|_, _| Err("startFailed")),
     };
     let codex = Conn::open(&launch, &[], |_, _| {}).map_err(|_| "notInstalled")?;
     let call = |method: &str, params: Value| {
@@ -224,12 +224,12 @@ pub fn launch(parts: Parts, codex: Arc<Codex>, billing: Arc<Billing>) -> Launch 
         dialect: Dialect::Codex,
         lets: None,
         // The folder changes nothing here: Codex doesn't let one choose who is asked nor who pays.
-        check: Box::new(move |_| {
+        check: Box::new(move |_, _| {
             if !adapter.is_file() || fs::create_dir_all(&own).is_err() {
                 return Err("startFailed");
             }
             let (cli, known) = codex.known()?;
-            billing.allow(known.way.clone())?;
+            billing.allow(None, known.way.clone())?;
             let env: Vec<(OsString, OsString)> = vec![
                 ("CODEX_PATH".into(), cli.into()),
                 // Until it is told another, it asks.

@@ -43,6 +43,7 @@ export function createModels(ask: () => Promise<Offer>, whose = "") {
   let offer = kept<Offer>(OFFER, (o) => Array.isArray(o.models) && o.models.every((m) => typeof m.auto === "boolean"));
   let picks = kept<Picks>(PICKS, (p) => !!p.last && !!p.chats) ?? { last: {}, chats: {} };
   let asked = false;
+  let round = 0;
   const listeners = new Set<() => void>();
   const tell = () => { for (const l of listeners) l(); };
   const save = (next: Picks) => { picks = next; keep(PICKS, picks); tell(); };
@@ -55,13 +56,17 @@ export function createModels(ask: () => Promise<Offer>, whose = "") {
     refresh() {
       if (asked) return;
       asked = true;
+      const mine = ++round;
       ask().then((o) => {
-        if (o.models.length === 0) return;
+        // Of the account before.
+        if (mine !== round || o.models.length === 0) return;
         offer = o;
         keep(OFFER, o);
         tell();
-      }).catch(() => { asked = false; });
+      }).catch(() => { if (mine === round) asked = false; });
     },
+    /** The account is another: what it offers may be too. */
+    renew() { asked = false; this.refresh(); },
     /** For that conversation from its next message on, and for the new ones. */
     pick(chat: string | null, { model, effort }: Omit<Pick, "mode">) {
       const { mode: was } = pickOf(chat);

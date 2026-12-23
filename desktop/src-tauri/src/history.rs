@@ -1,7 +1,7 @@
 //! The conversations kept on this computer: one file each, in the app's private folder. What the person wrote, what the
 //! agent answered, the names of its steps and what they changed in files; never what those steps read, nor a permission.
 
-use crate::{acp::Code, openlen::Project};
+use crate::{accounts::Home, acp::Code, openlen::Project};
 use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
@@ -93,6 +93,9 @@ struct Thread {
     version: u32,
     id: String,
     account: String,
+    /// In which of the person's accounts it goes on. Absent, the usual one.
+    #[serde(default)]
+    home: Home,
     title: String,
     /// The agent's own name for the conversation, to go on with it.
     session: Option<String>,
@@ -108,6 +111,7 @@ struct Thread {
 #[derive(Debug, Clone, Serialize)]
 pub struct Entry {
     pub id: String,
+    pub home: Home,
     pub title: String,
     pub active: u64,
 }
@@ -189,9 +193,11 @@ impl History {
     }
 
     /// Writes a turn down, in its place if it was already there.
+    #[allow(clippy::too_many_arguments)]
     pub fn save(
         &self,
         account: &str,
+        home: &Home,
         id: &str,
         session: Option<&str>,
         project: Option<&Project>,
@@ -208,6 +214,7 @@ impl History {
                 version: VERSION,
                 id: id.to_owned(),
                 account: account.to_owned(),
+                home: home.clone(),
                 title: short(&turn.text),
                 session: None,
                 active: 0,
@@ -236,21 +243,38 @@ impl History {
         self.load(&path).map(|t| t.folders)
     }
 
+    /// Whose account it goes on in, once it has begun.
+    pub fn home(&self, id: &str) -> Option<Home> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id))?;
+        self.load(&path).map(|t| t.home)
+    }
+
     pub fn has(&self, id: &str) -> bool {
         is_name(id) && self.file(id).exists()
     }
 
-    /// This account's conversations, the latest first.
-    pub fn list(&self, account: &str) -> Vec<Entry> {
+    /// The conversations of those accounts, with whose each is now, the latest first.
+    pub fn list(&self, whose: &[(Home, String)]) -> Vec<Entry> {
+        self.entries(|t| whose.iter().any(|(h, w)| *h == t.home && *w == t.account))
+    }
+
+    /// All there are in that account's folder, whoever's they were.
+    pub fn list_in(&self, home: &Home) -> Vec<Entry> {
+        self.entries(|t| t.home == *home)
+    }
+
+    fn entries(&self, which: impl Fn(&Thread) -> bool) -> Vec<Entry> {
         let _turn = self.turn.lock().unwrap();
         let files = fs::read_dir(&self.dir).into_iter().flatten().flatten();
         let mut list: Vec<Entry> = files
             .map(|f| f.path())
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
             .filter_map(|p| self.load(&p))
-            .filter(|t| t.account == account)
+            .filter(which)
             .map(|t| Entry {
                 id: t.id,
+                home: t.home,
                 title: t.title,
                 active: t.active,
             })
@@ -278,6 +302,14 @@ impl History {
             t => t,
         };
         self.store(&thread).map_err(|_| "notSaved")
+    }
+
+    /// Its account goes, and it with it.
+    pub fn forget(&self, id: &str) {
+        let _turn = self.turn.lock().unwrap();
+        if is_name(id) {
+            let _ = fs::remove_file(self.file(id));
+        }
     }
 
     pub fn delete(&self, account: &str, id: &str) -> Result<(), Code> {
