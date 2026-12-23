@@ -1,4 +1,5 @@
 use len_desktop::{
+    accounts::Accounts,
     acp::Launch,
     history::History,
     models::Pick,
@@ -240,6 +241,23 @@ fn without_the_program_it_says_so() {
     // Nothing can be sent, but what was said is still read.
     assert_eq!(runs.account(&None), Err("notInstalled"));
     assert!(runs.whose("1").is_ok());
+}
+
+#[test]
+fn its_chats_are_listed_before_it_is_opened() {
+    let place = Place::new();
+    let first = place.runs(place.opencode());
+    good(&mut Turn::new(&first, "1", "hello", None, "default"));
+    first.shutdown();
+    // Opened another day, and nobody has asked for it yet.
+    let history = History::new(place.0.join("threads"));
+    let accounts = Arc::new(Accounts::only(opencode::whose()));
+    let launch = place.launch(place.opencode());
+    let again = Runs::with_accounts(launch, Duration::from_secs(5), history, accounts);
+    let started = place.lines("heard").len();
+    assert_eq!(again.list().len(), 1);
+    assert!(again.whose("a").is_ok());
+    assert_eq!(place.lines("heard").len(), started);
 }
 
 #[test]

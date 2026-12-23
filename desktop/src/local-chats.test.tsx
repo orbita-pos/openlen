@@ -84,7 +84,7 @@ it("opens with the latest chat, and goes on in it", async () => {
   expect(turns()).toHaveLength(2);
 });
 
-it("a reload comes back to the chat that was open; a new window, to the latest", async () => {
+it("opened again it comes back to the chat that was open; once that is gone, to the latest", async () => {
   const m = memory(["old", [turn("1", "first", "one")]], ["new", [turn("2", "second", "two")]]);
   await mount(m);
   await click(row("first").querySelector("[data-chat-open]")!);
@@ -93,7 +93,7 @@ it("a reload comes back to the chat that was open; a new window, to the latest",
   await mount(m);
   expect(turns()[0]).toContain("one");
   close();
-  sessionStorage.clear();
+  await m.history.remove("old");
   await mount(m);
   expect(turns()[0]).toContain("two");
 });
@@ -211,7 +211,7 @@ const start = { id: "next", draft: "Go on.\n\nlast words", files: [{ url: "len-f
 /** An agent whose first chat is spent, and that goes on in «Work». */
 const goesOn = (m: ReturnType<typeof memory>) => {
   const accounts = {
-    subscribe: () => () => {}, version: () => 0, adding: () => false, look() {}, limits: () => null,
+    subscribe: () => () => {}, version: () => 0, adding: () => false, of: () => null, look() {}, limits: () => null,
     list: () => [{ id: null, name: null, chosen: true }, { id: "w", name: "Work", chosen: false }],
   };
   return {

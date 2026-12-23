@@ -78,7 +78,9 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let asks_opencode = Arc::new(OpenCode::new(its.clone()));
     app.manage(Setup::new(its, Package::pinned()));
     let launch = opencode::launch(own, asks_opencode.clone());
-    let runs = Runs::new(launch, GRACE, History::new(kept("threads-opencode")));
+    let history = History::new(kept("threads-opencode"));
+    let theirs = Arc::new(Accounts::only(opencode::whose()));
+    let runs = Runs::with_accounts(launch, GRACE, history, theirs);
     // Nobody pays for it: it is never written.
     let billing = Arc::new(Billing::new(data.join("billing-opencode.json")));
     let opencode = Agent::new(runs, billing);
@@ -144,6 +146,7 @@ fn main() {
             commands::read_limits,
             commands::pick_folder,
             commands::leave_folder,
+            commands::carry_folders,
             commands::open_terminal,
             commands::write_terminal,
             commands::size_terminal,

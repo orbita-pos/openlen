@@ -28,6 +28,7 @@
     "allow-read-limits",
     "allow-pick-folder",
     "allow-leave-folder",
+    "allow-carry-folders",
     "allow-open-terminal",
     "allow-write-terminal",
     "allow-size-terminal",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-carry-folders"
+description = "Enables the carry_folders command without any pre-configured scope."
+commands.allow = ["carry_folders"]
+
+[[permission]]
+identifier = "deny-carry-folders"
+description = "Denies the carry_folders command without any pre-configured scope."
+commands.deny = ["carry_folders"]

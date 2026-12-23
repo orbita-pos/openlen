@@ -12,7 +12,7 @@ vi.mock("next-intl", () => {
   return { useTranslations: () => t, useLocale: () => "es" };
 });
 
-import { ChatSessionsList } from "./chat-sessions-list";
+import { ChatRows, ChatSessionsList } from "./chat-sessions-list";
 import type { ChatSessionView } from "./use-chat-sessions";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -119,5 +119,19 @@ describe("ChatSessionsList", () => {
   it("shows a chat's note beside its title, and nothing where there is none", () => {
     const { host } = lista({ sessions: [{ ...SESSIONS[0]!, note: "Trabajo" }, SESSIONS[1]!] });
     expect(filas(host).map((f) => f.querySelector("[data-chat-note]")?.textContent)).toEqual(["Trabajo", undefined]);
+  });
+
+  it("a list of several agents says whose each chat is, in that agent's words; without it the row is as it was", async () => {
+    const { host: before, props } = lista();
+    expect(before.querySelector('[role="img"]')).toBeNull();
+    const ownerOf = (s: { id: string }) => (s.id === "a" ? { name: "Uno", face: <i />, deleteConfirm: "borra lo de Uno", busy: "Uno trabaja" } : undefined);
+    const host = montar(<ChatRows {...props} onDelete={async () => "busy"} sessions={[{ ...SESSIONS[0]!, note: "Trabajo" }, SESSIONS[1]!]} ownerOf={ownerOf} />);
+    expect(filas(host).map((f) => f.querySelector('[role="img"]')?.getAttribute("aria-label"))).toEqual(["Uno", undefined]);
+    expect(filas(host)[0]!.querySelector("[data-chat-open]")!.getAttribute("title")).toContain(" · Uno · Trabajo · ");
+    act(() => (filas(host)[0]!.querySelector("[data-chat-more]") as HTMLButtonElement).click());
+    act(() => (host.querySelector("[data-chat-delete]") as HTMLButtonElement).click());
+    expect(host.textContent).toContain("borra lo de Uno");
+    await act(async () => (host.querySelector("[data-chat-delete-confirm]") as HTMLButtonElement).click());
+    expect(host.textContent).toContain("Uno trabaja");
   });
 });

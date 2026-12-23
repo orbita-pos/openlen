@@ -859,6 +859,20 @@ impl Runs {
         chosen.insert(id.to_owned(), folders);
     }
 
+    /// The person gives a conversation that hasn't begun to another agent: this one, with the folders they had chosen.
+    /// The other keeps its own copy: they may change their mind before it gets here.
+    pub fn take_folders(&self, id: &str, from: &Runs) {
+        if self.0.history.has(id) || from.0.history.has(id) {
+            return;
+        }
+        let theirs = from.0.chosen.lock().unwrap().get(id).cloned();
+        let mut chosen = self.0.chosen.lock().unwrap();
+        match theirs {
+            Some(folders) => chosen.insert(id.to_owned(), folders),
+            None => chosen.remove(id),
+        };
+    }
+
     pub fn remove_folder(&self, id: &str, folder: &Path) {
         let begun = self.0.history.has(id);
         let mut folders = self.0.folders(id);

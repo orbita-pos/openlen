@@ -85,6 +85,13 @@ impl Accounts {
         }
     }
 
+    /// Of an agent where nobody signs in: `who` is always the same, known before it is ever opened.
+    pub fn only(who: String) -> Accounts {
+        let accounts = Accounts::none();
+        accounts.kept.lock().unwrap().usual.who = Some(who);
+        accounts
+    }
+
     pub fn new(file: PathBuf, root: PathBuf) -> Accounts {
         let place = Place { file, root };
         let read = place.read();

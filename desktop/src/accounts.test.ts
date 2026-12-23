@@ -168,9 +168,9 @@ it("the chosen one signed out doesn't hide the chats of the others", async () =>
   const trouble = troubled(claude);
   expect((await claude.history!.list()).map((c) => c.id)).toEqual(["a", "b"]);
   expect(trouble.code).toBe("signedOut");
-  // With only one, there are no others.
+  // Nor its own, with only one.
   all = [two[0]!];
-  await expect(createClaude(await loadText("en")).history!.list()).rejects.toBe("signedOut");
+  expect(await createClaude(await loadText("en")).history!.list()).toHaveLength(2);
 });
 
 it("the yes and the notice of being charged apart are of the account on screen", async () => {

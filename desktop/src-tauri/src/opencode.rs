@@ -223,6 +223,11 @@ impl OpenCode {
     }
 }
 
+/// Whose its conversations are: this computer's.
+pub fn whose() -> String {
+    digest(&["opencode", "here"])
+}
+
 fn launch_of(program: OsString, cwd: PathBuf) -> Launch {
     Launch {
         program,
@@ -257,7 +262,7 @@ pub fn launch(cwd: PathBuf, opencode: Arc<OpenCode>) -> Launch {
                 program: program.ok().map(Into::into),
                 args,
                 // Nobody signs in: they are this computer's.
-                account: digest(&["opencode", "here"]),
+                account: whose(),
                 way: None,
                 env,
             })

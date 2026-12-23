@@ -1,5 +1,6 @@
 import { Folder, X } from "lucide-react";
 import type { LocalBelowProps } from "@/components/workspace-v2/chat/chat-host";
+import { EnginePicker } from "./engine";
 import { FolderMenu } from "./folder-menu";
 import { nameOf, useFolders, type Folders } from "./folders";
 import { ModeButton } from "./mode-menu";
@@ -9,8 +10,8 @@ import type { DesktopText } from "./text";
 import type { Usage } from "./usage";
 import { UsageMenu } from "./usage-menu";
 
-/** Under the box: where Claude works, how much it asks when it isn't everything, which model answers and how much is used. */
-export function BelowBox({ chat, onNewChat, models, folders, usage, own, onShow, onTerminal, onCompact }: LocalBelowProps & {
+/** Under the box: where Claude works, how much it asks when it isn't everything, who answers and with which model and how much is used. */
+export function BelowBox({ chat, onNewChat, look, models, folders, usage, own, onShow, onTerminal, onCompact }: LocalBelowProps & {
   readonly models: Models;
   readonly folders: Folders;
   readonly usage?: Usage;
@@ -34,6 +35,7 @@ export function BelowBox({ chat, onNewChat, models, folders, usage, own, onShow,
       )}
       <ModeButton models={models} chat={chat} words={own.modes} />
       <div className="ml-auto flex shrink-0 items-center">
+        <EnginePicker chat={chat} look={look} />
         <ModelMenu models={models} chat={chat} words={own.models} />
         {usage && <UsageMenu usage={usage} chat={chat} words={own.usage} onCompact={onCompact} />}
       </div>

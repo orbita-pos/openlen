@@ -5,7 +5,7 @@
 // chat — its short title (or «Chat nuevo»), when it was last active, a dot while it works —, the open one marked. «…» per
 // row: rename in place (Enter saves, Esc cancels) and delete (asked first; a chat Len is working in says so). It hides
 // with its own button and the chat's header opens it again.
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
 
@@ -58,10 +58,20 @@ export function ChatSessionsList({ onCreate, onHide, ...rows }: ChatSessionsList
   );
 }
 
+/** Whose a chat is, where they aren't all of the same agent. */
+export interface RowOwner {
+  readonly name: string;
+  readonly face: ReactNode;
+  /** What is asked before deleting it, and what is said when it is at work: they name that agent. */
+  readonly deleteConfirm: string;
+  readonly busy: string;
+}
+
 /** The chats alone, for whoever puts its own buttons over them. */
-export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relativeTime, byDay = false }: Omit<ChatSessionsListProps, "onCreate" | "onHide"> & {
+export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relativeTime, byDay = false, ownerOf }: Omit<ChatSessionsListProps, "onCreate" | "onHide"> & {
   /** Under the day each was last active. */
   readonly byDay?: boolean;
+  readonly ownerOf?: (session: ChatSessionView) => RowOwner | undefined;
 }) {
   const locale = useLocale();
   if (!sessions || sessions.length === 0) return null;
@@ -78,6 +88,7 @@ export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relati
               onRename={onRename}
               onDelete={onDelete}
               relativeTime={relativeTime}
+              owner={ownerOf?.(s)}
             />
             </Fragment>
           ))}
@@ -104,6 +115,7 @@ function ChatRow({
   onRename,
   onDelete,
   relativeTime,
+  owner,
 }: {
   readonly session: ChatSessionView;
   readonly current: boolean;
@@ -111,6 +123,7 @@ function ChatRow({
   readonly onRename: (id: string, title: string) => Promise<void>;
   readonly onDelete: (id: string) => Promise<"ok" | "busy" | "error">;
   readonly relativeTime: (ms: number) => string;
+  readonly owner?: RowOwner | undefined;
 }) {
   const t = useTranslations("panelsChat");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -155,9 +168,10 @@ function ChatRow({
           aria-current={current ? "true" : undefined}
           onClick={() => onOpen(session.id)}
           // Like Claude Code's and Gemini's sidebars, the row is the title; when it was last active shows on hover.
-          title={`${title} · ${relativeTime(Date.parse(session.lastActiveAt))}`}
+          title={`${title}${owner ? ` · ${owner.name}${session.note ? ` · ${session.note}` : ""}` : ""} · ${relativeTime(Date.parse(session.lastActiveAt))}`}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-[11px] px-2.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]"
         >
+          {owner && <span role="img" aria-label={owner.name} className="grid shrink-0">{owner.face}</span>}
           {session.working && <span data-chat-working="" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
           <span className="truncate fg">{title}</span>
           {session.note && <span data-chat-note="" className="ml-auto max-w-[45%] shrink-0 truncate text-[12px] fg-faint">{session.note}</span>}
@@ -209,7 +223,7 @@ function ChatRow({
       </div>
       {confirming && (
         <div className="mb-2 px-2.5 py-1.5 text-[13.5px] fg" role="alertdialog">
-          <p>{t("chats.deleteConfirm")}</p>
+          <p>{owner?.deleteConfirm ?? t("chats.deleteConfirm")}</p>
           <div className="mt-2 flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => setConfirming(false)} className="nc-btn nc-btn-sm max-md:!min-h-[34px]">
               {t("chats.cancel")}
@@ -227,7 +241,7 @@ function ChatRow({
               {t("chats.delete")}
             </button>
           </div>
-          {notice && <p className="nc-state mt-2">{notice === "busy" ? t("chats.busy") : t("chats.failed")}</p>}
+          {notice && <p className="nc-state mt-2">{notice === "busy" ? (owner?.busy ?? t("chats.busy")) : t("chats.failed")}</p>}
         </div>
       )}
     </li>

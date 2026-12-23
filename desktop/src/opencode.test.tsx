@@ -83,7 +83,7 @@ it("is one more in the menu, free and with no accounts", async () => {
   await click(seen(".engine-now")[0]);
   expect(seen('[data-engine="opencode"]')[0]!.textContent).toBe("OpenCodeGratis, sin cuenta");
   expect(button("Añadir")).toBeUndefined();
-  expect(seen("[data-accounts]")).toEqual([]);
+  expect(seen("[data-accounts-open], [data-account-now]")).toEqual([]);
   expect(host.textContent).toContain("OpenCode, en este ordenador, con modelos gratis");
 });
 

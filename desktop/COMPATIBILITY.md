@@ -17,6 +17,22 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimoséptima iteración: una sola lista de chats
+
+El selector de agente de arriba ya no existe. La barra lleva los chats de Claude, ChatGPT, Gemini y OpenCode juntos, por día, cada uno con la cara de quien contesta, y un clic abre cualquiera.
+
+- **La lista** (`desktop/src/board.ts`) no guarda nada: cada agente conserva sus chats, su motor, sus avisos y sus cuentas. De los agentes que no se han abierto se leen los chats guardados sin arrancarlos.
+- **Abrir un chat** (`App.tsx`, `wish`): el agente de ese chat pasa delante cuando el chat ya está leído, y manda el último clic. Uno que no se puede leer deja a la persona donde estaba.
+- **Quién contesta** se elige debajo de la caja, y ahí van también sus cuentas. Un chat sin empezar pasa a otro agente con su texto, sus fotos y archivos y sus carpetas (`carry_folders`), y no se envía nada; el modo vuelve a Manual. Uno empezado se queda con el suyo: con otro empieza un chat nuevo.
+- **Lo escrito y sin enviar no se pierde** al irse a otro chat o a otro agente, mientras la app siga abierta: ese chat se queda montado, y «Chat nuevo» vuelve al que estaba a medias.
+- **Con otra cuenta desde fuera:** si la lista de un agente llega sin el chat que se abrió al arrancar, ese chat se cierra.
+- **Sin sesión**, los chats de un agente se leen igual, también con una sola cuenta.
+- **OpenCode** recuerda ya qué chats son suyos (`opencode::whose`): antes no salían hasta abrirlo.
+- **Al abrir la app** se vuelve al último chat (`len:last-chat`); antes, a uno nuevo o al último de ese agente.
+- **Len** es una fila fija abajo, y desde sus páginas se vuelve con «Todos los chats».
+
+Comprobado con agentes de mentira y con capturas en claro, oscuro y con un tema, a 1200 y 420 píxeles, y con 0 y 300 chats. **Sin probar:** en la app instalada con los agentes reales.
+
 ## Decimosexta iteración: OpenCode, gratis y sin cuenta
 
 Un cuarto agente para quien no tiene ningún plan. Se prepara con un clic: baja [OpenCode](https://opencode.ai) 2.6.7 (125 MB) y habla con sus modelos gratis por ACP. No hay cuentas, ni límites de un plan, ni OpenLen dentro, y no entra en el equipo de Len.

@@ -61,7 +61,10 @@ async function mount(engine: "claude" | "chatgpt" | "gemini") {
 const asked = (command: string) => native.invoke.mock.calls.filter(([c]) => c === command).map(([, args]) => args);
 /** On screen: the others are there too, hidden. */
 const seen = <T extends HTMLElement>(what: string) => [...host.querySelectorAll<T>(what)].filter((e) => !e.closest("[hidden]"));
-const side = () => seen("[data-accounts]")[0];
+/** Under the box: which account, and the menu once it is open. */
+const now = () => seen("[data-account-now]")[0]?.textContent;
+const side = () => seen(".who-pop")[0];
+const openAccounts = async () => { await click(seen(".engine-now")[0]); await click(seen("[data-accounts-open]")[0]); };
 const button = (name: string) => seen("button").find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const click = (e: Element | null | undefined) => act(async () => (e as HTMLElement).click());
 const type = (field: HTMLInputElement | HTMLTextAreaElement, text: string) => act(async () => {
@@ -77,24 +80,25 @@ async function send() {
 const goTo = async (engine: string) => { await click(seen(".engine-now")[0]); await click(seen(`[data-engine="${engine}"]`)[0]); };
 
 it("each agent has its own accounts", async () => {
+  threads.codex = [];
   await mount("chatgpt");
-  expect(side()!.textContent).toBe("Home");
-  await click(side()!.querySelector(".side-row"));
+  expect(now()).toBe("Home");
+  await openAccounts();
   expect(side()!.querySelector('[data-account=""]')!.textContent).toContain("Plus 100 %");
   expect(asked("read_account_limits").every((a) => a.agent === "codex")).toBe(true);
   await click(side()!.querySelector('[data-account="x"] [role=menuitemradio]'));
   expect(asked("choose_account")).toEqual([{ agent: "codex", account: "x" }]);
-  expect(side()!.textContent).toBe("Studio");
+  expect(now()).toBe("Studio");
   await goTo("claude");
-  expect(side()!.textContent).toBe("Mine");
+  expect(now()).toBe("Mine");
   await goTo("chatgpt");
-  expect(side()!.textContent).toBe("Studio");
+  expect(now()).toBe("Studio");
 });
 
 it("adds one of ChatGPT, and speaks of its own program", async () => {
   says.add_account = () => { throw "apiAccount"; };
   await mount("chatgpt");
-  await click(side()!.querySelector(".side-row"));
+  await openAccounts();
   await click(button("Add account"));
   await type(side()!.querySelector("input")!, "Other");
   await click(button("Continue in the browser"));
@@ -137,7 +141,7 @@ it("without isolation it says why nothing was sent, and can be tried again", asy
 it("losing the isolation is said also when it is found out by writing", async () => {
   says.start_run = ({ key, updates }) => updates!.onmessage({ key, seq: 0, event: { kind: "end", reason: "failed", code: "noSandbox", detail: null } });
   // In the one that isn't chosen, which the list doesn't ask for.
-  sessionStorage.setItem("len:open-chat", "a");
+  localStorage.setItem("len:last-chat", JSON.stringify({ engine: "chatgpt", id: "a" }));
   threads.codex = [{ id: "a", title: "Alpha", active: 1, home: "x" }];
   says.check_account = (a) => { if (a.account === "x") throw "noSandbox"; };
   await mount("chatgpt");

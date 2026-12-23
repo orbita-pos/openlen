@@ -58,10 +58,15 @@ async function mount() {
   await act(async () => root.render(<DesktopApp agent={createClaude(text)} chatgpt={createClaude(text, undefined, "codex")} text={text} />));
 }
 const asked = (command: string) => native.invoke.mock.calls.filter(([c]) => c === command).map(([, args]) => args);
-const side = () => host.querySelector<HTMLElement>("[data-accounts]");
+const seen = (what: string) => [...host.querySelectorAll<HTMLElement>(what)].filter((e) => !e.closest("[hidden]"));
+/** Under the box: which account, and the menu once it is open. */
+const now = () => seen("[data-account-now]")[0]?.textContent;
+const side = () => seen(".who-pop")[0];
+/** Which one new chats begin with: the chat on screen stays in its own. */
+const next = async () => { await click(seen(".engine-now")[0]); const name = seen("[data-accounts-open]")[0]?.textContent; await click(seen(".engine-now")[0]); return name; };
 const click = (e: Element | null | undefined) => act(async () => (e as HTMLElement).click());
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
-const open = () => click(side()!.querySelector(".side-row"));
+const open = async () => { await click(seen(".engine-now")[0]); const more = seen("[data-accounts-open]")[0]; if (more) await click(more); };
 const row = (id: string) => side()!.querySelector<HTMLElement>(`[data-account="${id}"]`)!;
 const press = (key: string) => act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
 const write = (text: string) => act(async () => {
@@ -69,26 +74,26 @@ const write = (text: string) => act(async () => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 });
-const startAdding = async () => { await click(host.querySelector(".engine-now")); await click(button("Add account")); };
+const startAdding = async () => { await click(seen(".engine-now")[0]); await click(button("Add account")); };
 
 it("with one account there is nothing new to see but «Add account»", async () => {
   all = [USUAL];
   threads = [threads[0]!];
   await mount();
-  expect(side()).toBeNull();
+  expect(now()).toBeUndefined();
   expect(host.querySelector("[data-chat-note]")).toBeNull();
   await startAdding();
   expect(side()!.textContent).toContain("If your browser already has another account open");
   expect(side()!.textContent).toContain("starts clean");
   expect(side()!.textContent).toContain("only accounts of your own");
   await click(button("Cancel"));
-  expect(side()).toBeNull();
+  expect(side()!.querySelector("[data-engine]")).not.toBeNull();
   expect(asked("add_account")).toEqual([]);
 });
 
 it("says which is chosen, and how much of each is used", async () => {
   await mount();
-  expect(side()!.textContent).toBe("My usual one");
+  expect(now()).toBe("My usual one");
   expect([...host.querySelectorAll("[data-chat-note]")].map((n) => n.textContent)).toEqual(["My usual one", "Work"]);
   await open();
   expect(row("").textContent).toContain("Pro 38 %");
@@ -116,10 +121,11 @@ it("chooses with the keyboard, and says what it is for", async () => {
   await click(document.activeElement);
   expect(asked("choose_account")).toEqual([{ account: "w" }]);
   expect(document.body.textContent).toContain("New chats will use Work.");
-  expect(side()!.textContent).toBe("Work");
+  expect(now()).toBe("My usual one");
+  expect(await next()).toBe("Work");
   await open();
   await press("Escape");
-  expect(side()!.querySelector("[role=menu]")).toBeNull();
+  expect(side()).toBeUndefined();
 });
 
 it("adds one: waits for the browser, and can be cancelled", async () => {
@@ -144,11 +150,12 @@ it("adds one: waits for the browser, and can be cancelled", async () => {
   await click(button("Continue in the browser"));
   all = [{ ...USUAL, chosen: false }, { ...WORK, chosen: true }];
   await act(async () => end.ok());
-  expect(side()!.textContent).toBe("Work");
+  expect(now()).toBe("My usual one");
+  expect(await next()).toBe("Work");
 });
 
 it("removes one only at the second click, and leaves its chat", async () => {
-  sessionStorage.setItem("len:open-chat", "b");
+  localStorage.setItem("len:last-chat", JSON.stringify({ engine: "claude", id: "b" }));
   await mount();
   expect(host.querySelector('[data-chat-session-row="b"] [aria-current]')).not.toBeNull();
   await open();
@@ -160,7 +167,7 @@ it("removes one only at the second click, and leaves its chat", async () => {
   expect(asked("remove_account")).toEqual([{ account: "w" }]);
   expect(host.querySelector('[data-chat-session-row="b"]')).toBeNull();
   expect(host.querySelector('[data-chat-session-row="a"] [aria-current]')).not.toBeNull();
-  expect(side()).toBeNull();
+  expect(now()).toBeUndefined();
 });
 
 it("the usual one has a name but isn't removed from here", async () => {
@@ -212,7 +219,7 @@ it("back in the list the keyboard goes on", async () => {
   await click(side()!.querySelector(".accounts-back"));
   expect(document.activeElement).toBe(row("").querySelector("[role=menuitemradio]"));
   await press("Escape");
-  expect(side()!.querySelector("[role=menu]")).toBeNull();
+  expect(side()).toBeUndefined();
 });
 
 it("what went wrong adding is said even if its form was closed", async () => {

@@ -167,7 +167,10 @@ const OWN = {
     },
     len: {
       choose: "Who you talk to",
-      back: "Back to Claude",
+      begun: "This chat is with {name}",
+      another: "New chat with {name}",
+      all: "All chats",
+      pages: "Len · your pages",
       about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", opencode: "Free, no account", len: "Your pages and apps" },
       title: "Talk to Len",
       says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
@@ -450,7 +453,10 @@ const OWN = {
     },
     len: {
       choose: "Con quién hablas",
-      back: "Volver a Claude",
+      begun: "Este chat es de {name}",
+      another: "Chat nuevo con {name}",
+      all: "Todos los chats",
+      pages: "Len · tus páginas",
       about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", opencode: "Gratis, sin cuenta", len: "Tus páginas y apps" },
       title: "Habla con Len",
       says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",

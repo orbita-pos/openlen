@@ -1,7 +1,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
-import { createClaudeHistory, createClaudeRuntime, type Waits } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
 import { createFiles, shownAs, type Shown } from "./files";
@@ -35,6 +36,10 @@ export interface LocalAgent {
   continueWith?(from: string, account: string | null): Promise<LocalStart>;
   /** The chat on screen. */
   shown?(): string | null;
+  /** The chats it keeps, without starting it nor asking whether it can work. */
+  kept?(): Promise<readonly ChatSessionView[]>;
+  /** A chat that hasn't begun is this one's now, with the folders it had with that other. */
+  take?(chat: string, from: LocalRuntime["kind"]): Promise<unknown>;
   /** Hears that the chats have to be asked for again. */
   onChats?(listener: () => void): () => void;
   /** The person's yes to an account that may be charged apart (`paidApart`). */
@@ -181,7 +186,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const terminals = createTerminals(own.terminal.failed, call);
   /** Written to since the app opened. */
   const begun = new Set<string>();
-  /** Why the chosen one can't work, when the chats of the others were listed all the same. */
+  /** Why the chosen one can't work, when what is kept was listed all the same. */
   let stuck: string | null = null;
   const listing: Call = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command !== "list_threads") return call<T>(command, args);
@@ -189,9 +194,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     try {
       return await call<T>(command, args);
     } catch (code) {
-      await accounts.ready;
       // Nothing can be sent, but whose they are is known.
-      if (accounts.list().length < 2 && code !== "noSandbox" && !free) throw code;
       stuck = typeof code === "string" ? code : "unknown";
       return call<T>("list_kept_threads");
     }
@@ -201,6 +204,10 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     const id = whose(open);
     if (id === whose(null) || !troubles.has(id)) return;
     void call("check_account", { account: id }).then(() => void troubles.delete(id), (code) => void (typeof code === "string" && troubles.set(id, code))).then(say);
+  };
+  const whoseOf = () => {
+    const all = accounts.list();
+    return ({ home = null }: Listed) => (all.length > 1 ? all.find((a) => a.id === home)?.name ?? own.accounts.usual : undefined);
   };
   const kept = createClaudeHistory(own.ends, cancelled, (heard) => {
     const code = heard ?? stuck;
@@ -217,8 +224,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     accounts.heard(list);
     usage.settle();
     say();
-    const all = accounts.list();
-    return ({ home = null }) => (all.length > 1 ? all.find((a) => a.id === home)?.name ?? own.accounts.usual : undefined);
+    return whoseOf();
   });
   const forget = (id: string) => {
     models.forget(id);
@@ -342,6 +348,13 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       connect: () => call("connect_openlen"),
       skip: () => call("skip_openlen"),
     } }),
+    async kept() {
+      const list = await call<readonly Listed[]>("list_kept_threads");
+      await accounts.ready;
+      const noteOf = whoseOf();
+      return list.map((t) => { const note = noteOf(t); return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), working: false, ...(note === undefined ? {} : { note }) }; });
+    },
+    take: (id, from) => call("carry_folders", { id, from }),
     onTrouble: trouble.listen,
     onApart: apart.listen,
     shown: () => open,

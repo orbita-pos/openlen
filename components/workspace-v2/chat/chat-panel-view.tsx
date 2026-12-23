@@ -52,7 +52,7 @@ import { LiveBar } from "./live-bar";
 import { GoalCardView } from "./goal-card";
 import { isRunning, liveStatus } from "./live-status";
 import type { AttachedFile } from "@/lib/projects/chat-files";
-import { useAgentChat, type PendingAttachments } from "./use-agent-chat";
+import { useAgentChat, type AttachedImage, type PendingAttachments } from "./use-agent-chat";
 import { useMentionIndex } from "./use-mention-index";
 import type { IncomingMention } from "@/lib/mentions/types";
 import { useScheduledTasks } from "./use-scheduled-tasks";
@@ -115,6 +115,9 @@ export interface NewChatPanelProps {
   pendingAttachments?: PendingAttachments | null;
   /** Files a local host puts in the box with `pendingDraft`. */
   pendingFiles?: readonly AttachedFile[] | undefined;
+  pendingImages?: readonly AttachedImage[] | undefined;
+  /** Hears whether there is something in the box that hasn't been sent. */
+  onBox?: ((filled: boolean) => void) | undefined;
   /** El proyecto es una app: la caja vacía habla de la app. */
   esApp?: boolean;
   /** The app is a game (`data.game`, with games on): the empty chat and the composer talk about the game. */
@@ -244,17 +247,17 @@ function LocalChats({
   host: Extract<ChatHost, { kind: "local" }>;
   history: LocalHistory;
 }) {
-  const { runtime, views, chats, started } = useLocalChats(history, host.runtime, host.begin, host.onBegun);
+  const { runtime, views, chats, started, box } = useLocalChats(history, host.runtime, host);
   const inner = useMemo(() => ({ ...host, runtime }), [host, runtime]);
-  // The host's bar is one, and so is what is dropped on its window: both speak of the conversation on screen.
-  const unseen = useMemo(() => ({ ...inner, ...(host.Bar ? { Bar: NoBar } : {}), files: undefined }), [host.Bar, inner]);
+  // The host's bar and side are one, and so is what is dropped on its window: they speak of the conversation on screen.
+  const unseen = useMemo(() => ({ ...inner, ...(host.Bar ? { Bar: NoBar } : {}), ...(host.Sidebar ? { Sidebar: NoBar } : {}), files: undefined }), [host.Bar, host.Sidebar, inner]);
   if (views.length === 0) return <NoProject loading />;
   return (
     <>
       {views.map((v) => (
         <div key={v.slot} hidden={v.id !== chats.open.id} className="h-full">
           <ChatHostProvider value={v.id === chats.open.id ? inner : unseen}>
-          <AgentChatView {...props} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
+          <AgentChatView {...props} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
           </ChatHostProvider>
         </div>
       ))}
@@ -311,6 +314,8 @@ function AgentChatView({
   onPendingDraftConsumed,
   pendingAttachments = null,
   pendingFiles,
+  pendingImages,
+  onBox,
   esApp = false,
   esJuego = false,
   onClose,
@@ -408,6 +413,7 @@ function AgentChatView({
     onPendingDraftConsumed,
     pendingAttachments,
     pendingFiles,
+    pendingImages,
     ...(assistant ? { assistantId: assistant.id } : {}),
     conversationId: chats.open.id,
     newChatDraft: chats.open.draft === true && chats.open.id === null,
@@ -609,6 +615,12 @@ function AgentChatView({
   const overlayChats = isMobile || chatsOverlay || flotante;
   const [chatsOverlayOpen, setChatsOverlayOpen] = useState(false);
   const ChatsList = host?.Sidebar ?? ChatSessionsList;
+  const boxNow = useRef({ text: "", files: chat.attachedFiles, images: chat.attachedImages, begun: false });
+  boxNow.current = { text: chat.draft, files: chat.attachedFiles, images: chat.attachedImages, begun: chat.latest != null };
+  const boxFilled = chat.draft.trim() !== "" || chat.attachedFiles.length > 0 || chat.attachedImages.length > 0;
+  const tellBox = useRef(onBox);
+  tellBox.current = onBox;
+  useEffect(() => tellBox.current?.(boxFilled), [boxFilled]);
   const listed = !local || local.history !== undefined;
   const sidebarShown = !plegado && listed && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
   const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
@@ -994,7 +1006,7 @@ function AgentChatView({
             onToggleSectionSelect={onToggleSectionSelect}
             attachedImage={chat.attachedImage}
             {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
-            {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
+            {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} look={() => boxNow.current} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
             sideQuestions={asides}
             {...(local ? { canSteer: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}

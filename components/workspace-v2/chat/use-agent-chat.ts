@@ -341,6 +341,7 @@ export interface AgentChatOptions {
   pendingAttachments?: PendingAttachments | null;
   /** What goes in the box with a draft that isn't sent by itself (Len Desktop). */
   pendingFiles?: readonly AttachedFile[] | undefined;
+  pendingImages?: readonly AttachedImage[] | undefined;
   /** El turno de un «Aplicar» del modo Diseño acabó: `true` si terminó entero (ni error ni cortado). */
   onDesignSettled?: (ok: boolean) => void;
   /** THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio): every turn runs as it, in its conversation.
@@ -389,6 +390,7 @@ export function useAgentChat({
   onPendingDraftConsumed,
   pendingAttachments = null,
   pendingFiles,
+  pendingImages,
   onDesignSettled,
   assistantId,
   teamBody,
@@ -807,12 +809,14 @@ export function useAgentChat({
   // External draft push (post-swap "Update copy?" chip flow). Apply once,
   // focus the textarea so the user can edit or hit Send, then consume.
   useEffect(() => {
-    if (!pendingDraft) return;
+    // With files of the host's, an empty draft is one too: the box is theirs as it was.
+    if (!pendingDraft && !pendingFiles) return;
     // El envío automático tiene su propio efecto, más abajo: éste sólo
     // rellenaría el campo y consumiría el borrador antes de que aquél lo vea.
     if (pendingDraftAutoSend) return;
-    setDraft(pendingDraft);
+    setDraft(pendingDraft ?? "");
     if (pendingFiles) setAttachedFiles(pendingFiles);
+    if (pendingImages) setAttachedImages(pendingImages);
     // Defer focus until the textarea has the new value applied.
     queueMicrotask(() => {
       taRef.current?.focus();
@@ -821,7 +825,7 @@ export function useAgentChat({
       if (el) el.setSelectionRange(el.value.length, el.value.length);
     });
     onPendingDraftConsumed?.();
-  }, [pendingDraft, pendingDraftAutoSend, onPendingDraftConsumed, pendingFiles]);
+  }, [pendingDraft, pendingDraftAutoSend, onPendingDraftConsumed, pendingFiles, pendingImages]);
 
   useEffect(() => {
     const el = taRef.current;

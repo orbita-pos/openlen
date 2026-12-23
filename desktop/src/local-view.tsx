@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
 import type { LocalAgent } from "./claude";
@@ -12,6 +13,7 @@ import { ChangesPanel } from "./changes-panel";
 import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
 import { ClaudeFace } from "./claude-face";
 import { BelowBox } from "./below-box";
+import { EnginePicker } from "./engine";
 import { PlusMenu } from "./plus-menu";
 import { Prepare } from "./prepare";
 import { Scene } from "./scene";
@@ -48,7 +50,7 @@ function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], loca
 }
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
-export function LocalView({ agent, text, shown, theme, frame, tools }: {
+export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent, onSessions, again = 0 }: {
   readonly agent: LocalAgent;
   /** Its own: it speaks of this agent. */
   readonly text: DesktopText;
@@ -57,6 +59,12 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
   readonly frame: ChatFrame;
   /** Where the bar's buttons go. */
   readonly tools: HTMLElement | null;
+  /** Which chat it is to have on screen. */
+  readonly go?: LocalGo | undefined;
+  readonly onWent?: (n: number) => void;
+  readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
+  /** Another number: one of its chats was changed from outside, and they are asked for again. */
+  readonly again?: number;
 }) {
   const { own, locale, messages } = text;
   const { runtime } = agent;
@@ -103,7 +111,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
     const { models, folders, usage, openFolder, terminals } = agent;
     // What is dropped on the window is for whoever is in it.
     const files = shown ? agent.files : undefined;
-    if (!models || !folders) return {};
+    if (!models || !folders) return { Below: ({ chat, look }: LocalBelowProps) => <div className="below-box"><div className="ml-auto"><EnginePicker chat={chat} look={look} /></div></div> };
     return {
       ...(files ? { files } : {}),
       Plus: (menu: LocalPlusProps) => <PlusMenu {...menu} models={models} folders={folders} words={own.plus} modes={own.modes} />,
@@ -125,14 +133,14 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
   useEffect(() => agent.onChats?.(() => setAsked((n) => n + 1)), [agent]);
   // A new object each time: the chats are asked for again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const history = useMemo(() => agent.history && { ...agent.history }, [agent, asked]);
+  const history = useMemo(() => agent.history && { ...agent.history }, [agent, asked, again]);
   const host = useMemo<ChatHost>(
     () => ({
       kind: "local",
       runtime,
       ...frame,
       ...box,
-      ...(history ? { history, begin, onBegun: () => setBegin(null) } : {}),
+      ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), ...(onSessions ? { onSessions } : {}) } : {}),
       ...(trouble === "notInstalled" && agent.setup
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
         : trouble === "mayTrain" && agent.acceptModel
@@ -154,7 +162,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, locale, aside, begin, openlen, link, frame, box, kind, Face],
+    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, onSessions, openlen, link, frame, box, kind, Face],
   );
   const { openFolder } = agent;
   const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);

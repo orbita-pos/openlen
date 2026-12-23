@@ -64,7 +64,10 @@ async function mount(engine: "claude" | "chatgpt" | "gemini") {
 const asked = (command: string) => native.invoke.mock.calls.filter(([c]) => c === command).map(([, args]) => args);
 /** On screen: the others are there too, hidden. */
 const seen = <T extends HTMLElement>(what: string) => [...host.querySelectorAll<T>(what)].filter((e) => !e.closest("[hidden]"));
-const side = () => seen("[data-accounts]")[0];
+/** Under the box: which account, and the menu once it is open. */
+const now = () => seen("[data-account-now]")[0]?.textContent;
+const side = () => seen(".who-pop")[0];
+const openAccounts = async () => { await click(seen(".engine-now")[0]); await click(seen("[data-accounts-open]")[0]); };
 const button = (name: string) => seen("button").find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const click = (e: Element | null | undefined) => act(async () => (e as HTMLElement).click());
 const type = (field: HTMLInputElement | HTMLTextAreaElement, text: string) => act(async () => {
@@ -86,8 +89,8 @@ const notice = () => seen("[data-spent]")[0];
 it("has its own accounts, and speaks of its own program", async () => {
   says.add_account = () => { throw "notApart"; };
   await mount("gemini");
-  expect(side()!.textContent).toBe("Home");
-  await click(side()!.querySelector(".side-row"));
+  expect(now()).toBe("Home");
+  await openAccounts();
   expect(asked("read_account_limits").every((a) => a.agent === "gemini")).toBe(true);
   await click(button("Add account"));
   await type(side()!.querySelector("input")!, "Other");

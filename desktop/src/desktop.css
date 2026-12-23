@@ -26,15 +26,25 @@ body {
 /* The chats' side goes from top to bottom, and the bar starts beside it. Where it is a drawer, or the project is
    stacked over the chat, it stays under the bar. */
 .workspace-v2 { --side: 240px; background: var(--bg-sidebar); }
-.side-brand { height: 56px; }
+.side-top { height: 5px; }
+.side-len { flex: none; margin-top: 4px; padding: 6px 8px 8px; border-top: 1px solid var(--nc-line); }
+.side-row[data-to-len] { gap: 9px; }
+.back-to-chats { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; color: var(--fg-muted); }
+.back-to-chats:hover { color: var(--fg); }
 .side-row { display: flex; width: 100%; height: 34px; align-items: center; gap: 11px; padding: 0 10px; border-radius: 9px; font-size: 14px; color: var(--fg-muted); text-align: left; }
 .side-row > svg { flex: none; }
 .side-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-row:hover, .side-row[aria-expanded="true"], .side-row[data-searching] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 .side-row:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
-.engine-now { display: flex; width: 100%; height: 40px; align-items: center; gap: 10px; padding: 0 10px 0 8px; border-radius: 10px; font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--fg); text-align: left; }
-.engine-now:hover, .engine-now[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.engine-now:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.engine-now { flex-shrink: 1; color: var(--fg); }
+.engine-now > svg, .engine-now > span:first-child { flex: none; }
+.who-account { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-muted); }
+/* Its face says it: there is no room for the rest. */
+@media (max-width: 620px) { .engine-now .who-name, .engine-now .who-account { display: none; } }
+/* In a narrow window its menu is as far to the right as the box, or it would go out on the left. */
+@media (min-width: 621px) { .who-at { position: relative; } }
+/* The title goes first; the whole name of the account is said by the row when pointed at. */
+.side [data-chat-note] { max-width: 34%; }
 .nc .engine-row { gap: 11px; padding-block: 8px; }
 .side [data-chat-session-row] { font-size: 13.5px; }
 .side [data-chat-session-row] [data-chat-open] { height: 32px; padding-block: 0; }
@@ -61,7 +71,7 @@ body {
 [data-stage="local"] .nc-tools > div:empty { display: none; }
 
 /* Under the box. */
-.below-box { display: flex; min-height: 30px; align-items: center; gap: 2px; padding: 4px 6px 0; }
+.below-box { position: relative; display: flex; min-height: 30px; align-items: center; gap: 2px; padding: 4px 6px 0; }
 .below-folders { display: flex; min-width: 0; gap: 2px; overflow: hidden; }
 .below-btn { display: flex; min-width: 0; max-width: min(200px, 100%); height: 28px; align-items: center; gap: 6px; padding: 0 8px; border-radius: 8px; font-size: 13px; white-space: nowrap; color: var(--fg-muted); }
 .below-btn:not([data-still]):hover, .below-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
@@ -217,10 +227,10 @@ body {
 .dark .diff-minus, [data-scene="dark"] .diff-minus { color: #ff7b72; }
 
 /* The person's accounts, under who answers. */
-.nc .nc-pop.accounts-pop { position: absolute; top: calc(100% - 2px); left: 8px; z-index: 50; width: min(300px, calc(100vw - 24px)); max-height: calc(100vh - 130px); overflow-y: auto; border-radius: 14px; font-size: 13.5px; color: var(--fg); }
-.accounts-pop h3 { padding: 6px 10px 4px; font-size: 13px; font-weight: 600; color: var(--fg-muted); }
-.accounts-pop p { font-size: 12.5px; color: var(--fg-muted); }
-.accounts-pop p.nc-bad { color: var(--nc-bad); }
+.nc .nc-pop.who-pop { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 30; width: min(300px, calc(100vw - 24px)); max-height: min(520px, calc(100vh - 130px)); overflow-y: auto; border-radius: 14px; font-size: 13.5px; color: var(--fg); }
+.who-pop h3 { padding: 6px 10px 4px; font-size: 13px; font-weight: 600; color: var(--fg-muted); }
+.who-pop p { font-size: 12.5px; color: var(--fg-muted); }
+.who-pop p.nc-bad { color: var(--nc-bad); }
 .accounts-one { padding: 8px 10px 10px; }
 .accounts-one > p, .accounts-one [role="alertdialog"] { margin-top: 10px; }
 .accounts-back { display: flex; width: calc(100% + 8px); margin: 0 -4px 10px; align-items: center; gap: 6px; border-radius: 8px; padding: 4px; font-weight: 600; text-align: left; }

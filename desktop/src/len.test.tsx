@@ -156,8 +156,7 @@ it("goes from Claude to Len and back, and shows the person's project", async () 
   expect(button("Project page")).toBeUndefined();
   expect(localStorage.getItem("len:project")).toBe("p2");
 
-  await act(async () => button("Who you talk to: Len").click());
-  await act(async () => host.querySelector<HTMLElement>('[data-engine="claude"]')!.click());
+  await act(async () => host.querySelector<HTMLElement>("[data-to-chats]")!.click());
   expect(host.querySelector("[data-len-project]")!.closest("[hidden]")).not.toBeNull();
   expect(localStorage.getItem("len:engine")).toBe("claude");
   expect(problems).toEqual([]);
@@ -179,14 +178,14 @@ it("offers the browser when the server doesn't let this window show the page", a
   expect(invoke).toHaveBeenCalledWith("open_len", { path: "/en/new?project=p1" });
 });
 
-it("without OpenLen it says so and lets go back to Claude", async () => {
+it("without OpenLen it says so and lets go back to the chats", async () => {
   localStorage.setItem("len:engine", "len");
   web = {};
   await mount();
   await act(async () => tell("in"));
   await settle();
   expect(host.querySelector('[role="alert"]')!.textContent).toContain("can't be reached");
-  await act(async () => button("Back to Claude").click());
+  await act(async () => button("All chats").click());
   expect(host.querySelector("[data-stage]")!.closest("[hidden]")).toBeNull();
 });
 

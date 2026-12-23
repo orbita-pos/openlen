@@ -955,6 +955,35 @@ fn a_new_conversation_can_go_back_to_the_apps_own_folder() {
 }
 
 #[test]
+fn the_folders_go_with_an_empty_chat() {
+    let (t, other) = (runs(&[]), runs(&[]));
+    let (one, two) = (Folder::new(), Folder::new());
+    for f in [&one, &two] {
+        std::fs::create_dir_all(&f.0).unwrap();
+        t.add_folder("a", f.0.clone());
+    }
+    other.take_folders("a", &t);
+    let shown = other.runs.folders("a");
+    assert_eq!((&shown.folder, &shown.more), (&one.0, &vec![two.0.clone()]));
+    // Given up halfway, it still works where they said.
+    assert_eq!(t.runs.folders("a").folder, one.0);
+    // Back with none chosen, it has none: not the ones it had before.
+    other.remove_folder("a", &two.0);
+    other.remove_folder("a", &one.0);
+    t.add_folder("a", two.0.clone());
+    t.take_folders("a", &other);
+    assert!(t.runs.folders("a").own);
+    // Begun, it works where it began.
+    t.add_folder("a", one.0.clone());
+    Turn::start(&t, "a", "1", "place").end();
+    other.add_folder("a", two.0.clone());
+    t.take_folders("a", &other);
+    assert_eq!(t.runs.folders("a").folder, one.0);
+    other.take_folders("a", &t);
+    assert_eq!(other.runs.folders("a").folder, two.0);
+}
+
+#[test]
 fn a_conversation_changes_its_folder_only_before_it_begins() {
     let t = runs(&[]);
     let (one, two) = (Folder::new(), Folder::new());

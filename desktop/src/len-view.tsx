@@ -5,7 +5,7 @@ import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { ReplaceAssetModal } from "@/components/workspace-v2/replace-asset-modal";
 import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-del-lienzo";
-import { BackToClaude } from "./engine";
+import { BackToChats } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
 import { Scene } from "./scene";
@@ -50,7 +50,7 @@ function SignIn({ len, state, words, locale }: LenViewProps) {
         {waiting && <button type="button" className="nc-btn" onClick={() => void len.cancel()}>{words.cancel}</button>}
         <button type="button" className={waiting ? "nc-btn" : "nc-btn nc-btn-primary"} onClick={() => void len.signIn(locale).catch(() => {})}>{waiting ? words.again : words.signIn}</button>
       </div>
-      <BackToClaude />
+      <BackToChats className="back-to-chats" />
     </div>
   );
 }
@@ -84,7 +84,7 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
             {words.unreachable}
             <button type="button" className="nc-btn nc-btn-sm" onClick={retry}>{words.retry}</button>
             {/* With no project there is no side to go back from. */}
-            {!open && <BackToClaude />}
+            {!open && <BackToChats className="back-to-chats" />}
           </div>
         )}
         {open ? (

@@ -541,6 +541,22 @@ pub fn pick_folder(
     runs.folders(&id)
 }
 
+/// The same conversation, before it begins, with another agent. The page names no folder.
+#[tauri::command(async)]
+pub fn carry_folders(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    from: Option<Who>,
+    id: String,
+) -> Where {
+    let runs = &agents.of(agent).runs;
+    // With itself it would lose them.
+    if agent.unwrap_or(Who::Claude) != from.unwrap_or(Who::Claude) {
+        runs.take_folders(&id, &agents.of(from).runs);
+    }
+    runs.folders(&id)
+}
+
 #[tauri::command(async)]
 pub fn leave_folder(
     agents: State<'_, Agents>,

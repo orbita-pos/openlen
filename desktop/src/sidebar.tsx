@@ -1,28 +1,78 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Search, SquarePen, X } from "lucide-react";
-import { ChatRows, type ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
-import { AccountsMenu } from "./accounts-menu";
-import { EnginePicker } from "./engine";
+import { ChatRows, type ChatSessionsListProps, type RowOwner } from "@/components/workspace-v2/chat/chat-sessions-list";
+import type { Board, LocalEngine, Row } from "./board";
+import { BackToChats, ToLen } from "./engine";
 import { ProjectPicker } from "./len-projects";
 import type { Words } from "./title-bar";
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The window's side, from top to bottom: who answers, what it does, and the chats. */
-export function Sidebar({ onCreate, onHide: _, sessions, words, ...rows }: ChatSessionsListProps & {
-  readonly words: Words;
+/** What can be done with the chats of all of them, from any. */
+export interface AllChats {
+  readonly board: Board;
+  readonly owners: Readonly<Partial<Record<LocalEngine, RowOwner>>>;
+  open(row: Row): void;
+  /** Whatever was being opened, no longer. */
+  stay(): void;
+  rename(row: Row, title: string): Promise<void>;
+  remove(row: Row): Promise<"ok" | "busy" | "error">;
+  /** Each chat brings its own side: how far down the list was, and whether the keyboard was in it. */
+  readonly place: { top: number; focus: boolean };
+}
+
+type Props = ChatSessionsListProps & { readonly words: Words };
+
+/** The window's side: a new chat, looking for one, and those of everybody on this computer. */
+export function Sidebar({ all, onOpen, onCreate, onRename: _r, onDelete: _d, sessions: _s, ...rest }: Props & { readonly all: AllChats }) {
+  const rows = useSyncExternalStore(all.board.listen, all.board.rows);
+  const of = (id: string) => rows.find((r) => r.id === id);
+  return (
+    <Side
+      {...rest}
+      sessions={rows}
+      place={all.place}
+      ownerOf={(s) => all.owners[(s as Row).engine]}
+      onOpen={(id) => {
+        const row = of(id);
+        if (!row) return;
+        all.place.focus = true;
+        all.open(row);
+        // Where the list is a drawer, this is what closes it.
+        if (rest.current !== null) onOpen(rest.current);
+      }}
+      onCreate={() => { all.stay(); onCreate(); }}
+      onRename={async (id, title) => { const row = of(id); if (row) await all.rename(row, title); }}
+      onDelete={async (id) => { const row = of(id); return row ? all.remove(row) : "error"; }}
+    />
+  );
+}
+
+/** Len's: the page, and the chats of that page. */
+export const LenSidebar = (props: Props) => <Side {...props} len />;
+
+function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerOf, ...rows }: Props & {
+  readonly len?: boolean;
+  readonly place?: AllChats["place"];
+  readonly ownerOf?: (session: NonNullable<ChatSessionsListProps["sessions"]>[number]) => RowOwner | undefined;
 }) {
-  const [adding, setAdding] = useState(false);
   // Null: not searching.
   const [search, setSearch] = useState<string | null>(null);
   const found = search?.trim() ? (sessions ?? []).filter((s) => plain(s.title).includes(plain(search.trim()))) : sessions;
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const ul = list.current?.querySelector("ul");
+    if (!place || !ul) return;
+    ul.scrollTop = place.top;
+    const open = ul.querySelector<HTMLElement>("[aria-current]");
+    open?.scrollIntoView?.({ block: "nearest" });
+    if (place.focus && (document.activeElement === null || document.activeElement === document.body)) open?.focus({ preventScroll: true });
+    place.focus = false;
+  }, [place]);
   return (
     <nav className="side nc flex h-full min-h-0 flex-col text-[14px]" aria-label={words.chats}>
-      <div className="side-brand flex shrink-0 items-center px-2" data-tauri-drag-region="">
-        <EnginePicker onAddAccount={() => setAdding(true)} />
-      </div>
-      <AccountsMenu adding={adding} onAdding={setAdding} />
-      <ProjectPicker />
+      <div className="side-top shrink-0" data-tauri-drag-region="" />
+      {len && <><div className="shrink-0 px-2 pb-1"><BackToChats /></div><ProjectPicker /></>}
       <div className="flex shrink-0 flex-col gap-0.5 px-2">
         <button type="button" data-chat-new="" className="side-row" onClick={onCreate}>
           <SquarePen size={17} />
@@ -50,9 +100,10 @@ export function Sidebar({ onCreate, onHide: _, sessions, words, ...rows }: ChatS
           </div>
         )}
       </div>
-      <div className="mt-2 flex min-h-0 flex-1 flex-col">
-        {found?.length === 0 && search?.trim() ? <p className="m-0 px-[18px] pt-3 text-[13px] fg-muted" role="status">{words.nothing}</p> : <ChatRows {...rows} sessions={found} byDay />}
+      <div ref={list} className="mt-2 flex min-h-0 flex-1 flex-col" onScrollCapture={(e) => { if (place && !search) place.top = (e.target as HTMLElement).scrollTop; }}>
+        {found?.length === 0 && search?.trim() ? <p className="m-0 px-[18px] pt-3 text-[13px] fg-muted" role="status">{words.nothing}</p> : <ChatRows {...rows} sessions={found} ownerOf={ownerOf} byDay />}
       </div>
+      <ToLen />
     </nav>
   );
 }

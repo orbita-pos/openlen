@@ -8,8 +8,9 @@ import { createContext, useContext, type ComponentType, type ReactNode } from "r
 import type { ReplaceAssetModal } from "../replace-asset-modal";
 import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "./runtime/types";
-import type { AgentChat } from "./use-agent-chat";
+import type { AgentChat, AttachedImage } from "./use-agent-chat";
 import type { ChatSessionsListProps } from "./chat-sessions-list";
+import type { ChatSessionView } from "./use-chat-sessions";
 
 export interface NoticesProps {
   readonly projectId: string;
@@ -63,6 +64,8 @@ export interface LocalBelowProps {
   readonly chat: string | null;
   /** Absent when no conversations are kept. */
   readonly onNewChat?: () => void;
+  /** What the box holds at that moment. */
+  readonly look: () => { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[]; readonly begun: boolean };
 }
 
 /** A conversation the host begins for the person: its box is filled in and nothing is sent. */
@@ -70,6 +73,14 @@ export interface LocalStart {
   readonly id: string;
   readonly draft: string;
   readonly files: readonly AttachedFile[];
+  readonly images?: readonly AttachedImage[];
+}
+
+/** What the host wants on screen: one that is kept, one it begins, a new one, or a new one in the place of the one there is, even if it was already new. */
+export interface LocalGo {
+  /** Another number is another wish. */
+  readonly n: number;
+  readonly to: { readonly open: string } | { readonly begin: LocalStart } | "new" | "another";
 }
 
 export type ChatHost = HostFrame & (
@@ -98,6 +109,11 @@ export type ChatHost = HostFrame & (
       /** One to open, once; `onBegun` hears that it is. */
       readonly begin?: LocalStart | null;
       readonly onBegun?: () => void;
+      readonly go?: LocalGo | undefined;
+      /** Hears that it is on screen. One that can't be opened is never told. */
+      readonly onWent?: (n: number) => void;
+      /** Hears the list, null until it is known, and which is open. */
+      readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
       /** Over the conversation: what the person has to do before the agent can work. */
       readonly notice?: ReactNode;
       /** What can be attached; without it, nothing. */

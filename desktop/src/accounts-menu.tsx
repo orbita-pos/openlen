@@ -1,8 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ContextType, type KeyboardEvent } from "react";
-import { Check, ChevronLeft, ChevronsUpDown, CircleUserRound, Ellipsis, Plus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleUserRound, Ellipsis, Plus } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useToast } from "@/components/workspace-v2/toast";
-import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { MOST, useAccounts, type Account, type Accounts } from "./accounts";
 import type { DesktopText } from "./text";
 import { LimitRows, resetOf } from "./usage-menu";
@@ -11,7 +10,7 @@ import { LimitRows, resetOf } from "./usage-menu";
 export const AccountsContext = createContext<{ readonly accounts: Accounts; readonly own: DesktopText["own"]; signIn(id: string | null): Promise<void> } | null>(null);
 
 type Own = DesktopText["own"];
-type View = "list" | "add" | { readonly of: string | null };
+export type View = "list" | "add" | { readonly of: string | null };
 
 export const nameOf = (account: Account, own: Own) => account.name ?? own.accounts.usual;
 const reasonOf = (code: unknown, own: Own) => {
@@ -21,85 +20,76 @@ const reasonOf = (code: unknown, own: Own) => {
 /** What is written stays in the field: the arrows and Home go along the text, not along the menu. */
 const typing = (e: KeyboardEvent) => { if (e.key !== "Escape") e.stopPropagation(); };
 
-/** Which account new chats begin with, under who answers. With one there is nothing to see until `adding`. */
-export function AccountsMenu({ adding, onAdding }: { readonly adding: boolean; readonly onAdding: (on: boolean) => void }) {
+/** The name of the account that chat goes in. Nothing with only one. */
+export function AccountNow({ chat }: { readonly chat: string | null }) {
   const side = useContext(AccountsContext);
-  return side && <Menu {...side} adding={adding} onAdding={onAdding} />;
+  return side && <Now {...side} chat={chat} />;
 }
-
-/** «Add account», for the menu of who answers, while there is only one and so no menu of its own. */
-export function AddFirst({ onAdd }: { readonly onAdd: () => void }) {
-  const side = useContext(AccountsContext);
-  return side && <First {...side} onAdd={onAdd} />;
-}
-function First({ accounts, own, onAdd }: { readonly accounts: Accounts; readonly own: Own; readonly onAdd: () => void }) {
+function Now({ accounts, own, chat }: { readonly accounts: Accounts; readonly own: Own; readonly chat: string | null }) {
   useAccounts(accounts);
-  if (accounts.list().length > 1) return null;
-  return <button type="button" role="menuitem" className="nc-pop-row accounts-first" onClick={onAdd}><Plus size={15} className="shrink-0" />{own.accounts.add}</button>;
+  const all = accounts.list();
+  const its = all.find((a) => a.id === accounts.of(chat)) ?? all[0]!;
+  return all.length > 1 ? <span className="who-account" data-account-now="">{nameOf(its, own)}</span> : null;
 }
 
-function Menu({ accounts, own, signIn, adding, onAdding }: NonNullable<ContextType<typeof AccountsContext>> & { readonly adding: boolean; readonly onAdding: (on: boolean) => void }) {
+/** In the menu of who answers: which account new chats begin with, or «Add account» while there is only one. */
+export function AccountsRow({ onGo }: { readonly onGo: (to: View) => void }) {
+  const side = useContext(AccountsContext);
+  return side && <Entry {...side} onGo={onGo} />;
+}
+function Entry({ accounts, own, onGo }: { readonly accounts: Accounts; readonly own: Own; readonly onGo: (to: View) => void }) {
+  useAccounts(accounts);
+  const all = accounts.list();
+  if (all.length < 2) return <button type="button" role="menuitem" className="nc-pop-row accounts-first" onClick={() => onGo("add")}><Plus size={15} className="shrink-0" />{own.accounts.add}</button>;
+  const name = nameOf(all.find((a) => a.chosen) ?? all[0]!, own);
+  return (
+    <button type="button" role="menuitem" className="nc-pop-row accounts-first" data-accounts-open="" aria-label={`${own.accounts.title}: ${name}`} onClick={() => { accounts.look(); onGo("list"); }}>
+      <CircleUserRound size={15} className="shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <ChevronRight size={14} className="shrink-0" />
+    </button>
+  );
+}
+
+/** The accounts of who answers, in the place of that menu. */
+export function AccountsPanel({ view, onView, onClose }: { readonly view: View; readonly onView: (to: View | "who") => void; readonly onClose: () => void }) {
+  const side = useContext(AccountsContext);
+  return side && <Panel {...side} view={view} onView={onView} onClose={onClose} />;
+}
+function Panel({ accounts, own, signIn, view, onView, onClose }: NonNullable<ContextType<typeof AccountsContext>> & { readonly view: View; readonly onView: (to: View | "who") => void; readonly onClose: () => void }) {
   useAccounts(accounts);
   const toast = useToast();
-  const [view, setView] = useState<View | null>(null);
+  const here = useRef<HTMLDivElement>(null);
   const words = own.accounts;
   const list = accounts.list();
-  const waiting = accounts.adding();
-  const shown: View | null = adding ? "add" : view;
-  const go = (to: View | null) => { onAdding(false); setView(to); };
-  // A stray click doesn't undo a sign-in that is under way in the browser.
-  const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: shown !== null, cerrar: () => { if (!accounts.adding()) go(null); } });
-  // Back from one of them, what had the focus is gone.
+  // What had the focus is gone with the view it was in.
   useEffect(() => {
-    const menu = refContenedor.current;
-    if (shown === "list" && menu && !menu.contains(document.activeElement)) menu.querySelector<HTMLElement>("[role=menuitemradio]")?.focus();
-  }, [shown, refContenedor]);
-  const now = list.find((a) => a.chosen) ?? list[0]!;
-  const told = () => toast.success(words.willUse.replace("{name}", () => nameOf(accounts.list().find((a) => a.chosen) ?? now, own)));
+    const menu = here.current;
+    if (view === "list" && menu && !menu.contains(document.activeElement)) menu.querySelector<HTMLElement>("[role=menuitemradio]")?.focus();
+  }, [view]);
+  const told = () => toast.success(words.willUse.replace("{name}", () => nameOf(accounts.list().find((a) => a.chosen) ?? list[0]!, own)));
   const failed = (code: unknown) => toast.error(reasonOf(code, own));
-  if (list.length === 1 && shown === null && !waiting) return null;
-  const toggle = () => {
-    if (shown !== null) return go(null);
-    accounts.look();
-    go(waiting ? "add" : "list");
-  };
-  const of = typeof shown === "object" && shown !== null ? list.find((a) => a.id === shown.of) : undefined;
+  const back = () => onView(accounts.list().length > 1 ? "list" : "who");
+  if (view === "add") return <div ref={here}><Add accounts={accounts} own={own} onDone={() => { onClose(); told(); }} onBack={back} onFailed={failed} /></div>;
+  const of = typeof view === "object" ? list.find((a) => a.id === view.of) : undefined;
+  if (of) return <div ref={here}><One key={of.id} account={of} accounts={accounts} own={own} onBack={back} onFailed={failed} /></div>;
   return (
-    <div ref={refContenedor} className="relative px-2 pb-1" onKeyDown={alPulsarTecla} data-accounts="">
-      {(list.length > 1 || (waiting && shown === null)) && (
-        <button ref={refDisparador} type="button" className="side-row" aria-haspopup="menu" aria-expanded={shown !== null} aria-label={`${words.title}: ${nameOf(now, own)}`} title={nameOf(now, own)} onClick={toggle}>
-          <CircleUserRound size={17} />
-          <span className="min-w-0 flex-1 truncate">{nameOf(now, own)}</span>
-          <ChevronsUpDown size={14} className="shrink-0" />
-        </button>
-      )}
-      {shown !== null && (
-        <div className="nc-pop accounts-pop">
-          {shown === "add" ? (
-            <Add accounts={accounts} own={own} onDone={() => { go(null); told(); }} onBack={() => go(list.length > 1 ? "list" : null)} onFailed={failed} />
-          ) : of ? (
-            <One key={of.id} account={of} accounts={accounts} own={own} onBack={() => setView((v) => (typeof v === "object" && v?.of === of.id ? "list" : v))} onFailed={failed} />
-          ) : (
-            <div role="menu" aria-label={words.title}>
-              <h3>{words.title}</h3>
-              {list.map((a) => (
-                <Row
-                  key={a.id}
-                  account={a}
-                  accounts={accounts}
-                  own={own}
-                  onChoose={() => { go(null); if (!a.chosen) accounts.choose(a.id).then(told, failed); }}
-                  onSignIn={() => void signIn(a.id).catch((code) => { if (code !== "cancelled") failed(code); })}
-                  onMore={() => go({ of: a.id })}
-                />
-              ))}
-              {list.length < MOST ? (
-                <button type="button" role="menuitem" className="nc-pop-row" onClick={() => go("add")}><Plus size={15} className="shrink-0" />{words.add}</button>
-              ) : <p className="px-2.5 pb-1 pt-2">{words.why.tooMany}</p>}
-            </div>
-          )}
-        </div>
-      )}
+    <div ref={here} role="menu" aria-label={words.title}>
+      <button type="button" role="menuitem" className="accounts-back" onClick={() => onView("who")}><ChevronLeft size={15} className="shrink-0" /><span className="truncate">{words.title}</span></button>
+      {list.map((a) => (
+        <Row
+          key={a.id}
+          account={a}
+          accounts={accounts}
+          own={own}
+          onChoose={() => { onClose(); if (!a.chosen) accounts.choose(a.id).then(told, failed); }}
+          onSignIn={() => void signIn(a.id).catch((code) => { if (code !== "cancelled") failed(code); })}
+          onMore={() => onView({ of: a.id })}
+        />
+      ))}
+      {list.length < MOST ? (
+        <button type="button" role="menuitem" className="nc-pop-row" onClick={() => onView("add")}><Plus size={15} className="shrink-0" />{words.add}</button>
+      ) : <p className="px-2.5 pb-1 pt-2">{words.why.tooMany}</p>}
     </div>
   );
 }

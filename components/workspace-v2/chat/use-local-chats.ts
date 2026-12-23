@@ -5,12 +5,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { StoredChatTurn } from "@/lib/projects/types";
-import type { LocalStart } from "./chat-host";
+import type { ChatHost, LocalStart } from "./chat-host";
 import type { LocalHistory, LocalRuntime } from "./runtime/types";
 import type { ChatSessions } from "./use-chat-sessions";
 
-/** The chat on screen, for a reload of this window: a new one opens the latest. */
-const OPEN_KEY = "len:open-chat";
+type Asks = Pick<Extract<ChatHost, { kind: "local" }>, "begin" | "onBegun" | "go" | "onWent" | "onSessions">;
 
 interface View {
   readonly id: string;
@@ -25,15 +24,7 @@ interface Open {
   readonly views: readonly View[];
 }
 
-const remembered = () => {
-  try {
-    return window.sessionStorage.getItem(OPEN_KEY);
-  } catch {
-    return null;
-  }
-};
-
-export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, begin: LocalStart | null = null, onBegun?: () => void) {
+export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { begin = null, onBegun, go, onWent, onSessions }: Asks = {}) {
   const [listed, setListed] = useState<Awaited<ReturnType<LocalHistory["list"]>>>([]);
   const [open, setOpen] = useState<Open>({ id: null, views: [] });
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
@@ -48,48 +39,58 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, begi
   const used = useRef(new Set<string>());
   /** Left by the host's doing, not by the person's: what they were writing there stays until they come back. */
   const held = useRef<string | null>(null);
+  /** With something in their box that hasn't been sent: leaving them doesn't lose it. */
+  const filled = useRef(new Set<string>());
+  const kept = useCallback((id: string) => workingRef.current.has(id) || id === held.current || filled.current.has(id), []);
+  const box = useCallback((id: string, on: boolean) => void (on ? filled.current.add(id) : filled.current.delete(id)), []);
   const slots = useRef(0);
   const historyRef = useRef(history);
   historyRef.current = history;
 
   const show = useCallback((id: string, turns: StoredChatTurn[], start?: LocalStart) => {
     const view = { id, turns, slot: ++slots.current, ...(start ? { start } : {}) };
-    change({ id, views: [...openRef.current.views.filter((v) => v.id !== id && (workingRef.current.has(v.id) || v.id === held.current)), view] });
-    try {
-      window.sessionStorage.setItem(OPEN_KEY, id);
-    } catch {
-      /* a reload opens the latest */
-    }
-  }, [change]);
+    change({ id, views: [...openRef.current.views.filter((v) => v.id !== id && kept(v.id)), view] });
+  }, [change, kept]);
+
+  const listedRef = useRef(listed);
+  /** Whether the list has been said once. */
+  const known = useRef(false);
+  const read = useRef(new Set<string>());
 
   const clicks = useRef(0);
   const openChat = useCallback(
     async (id: string) => {
       const mine = ++clicks.current;
       if (id === openRef.current.id) return;
-      if (workingRef.current.has(id) || id === held.current) {
+      if (kept(id) && openRef.current.views.some((v) => v.id === id)) {
         if (id === held.current) held.current = null;
         change({ ...openRef.current, id });
         return;
       }
       try {
         const turns = await historyRef.current.read(id);
-        if (mine !== clicks.current) return;
+        // Not the host's any more, by the list that came meanwhile: it may be of somebody who is no longer signed in.
+        if (mine !== clicks.current || (known.current && !listedRef.current.some((c) => c.id === id))) return;
+        read.current.add(id);
         used.current.add(id);
         show(id, turns);
       } catch {
         /* stays on the chat it had */
       }
     },
-    [show, change],
+    [show, change, kept],
   );
 
   const create = useCallback(async () => {
     clicks.current += 1;
     const now = openRef.current.id;
-    if (now === null || used.current.has(now)) show(crypto.randomUUID(), []);
+    if (now !== null && !used.current.has(now)) return null;
+    // The one that was being written and hasn't begun is the new one.
+    const written = openRef.current.views.find((v) => filled.current.has(v.id) && !used.current.has(v.id));
+    if (written) change({ ...openRef.current, id: written.id });
+    else show(crypto.randomUUID(), []);
     return null;
-  }, [show]);
+  }, [show, change]);
 
   useEffect(() => {
     if (!begin || openRef.current.id === begin.id) return;
@@ -105,20 +106,54 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, begi
     change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === id ? { id, turns: v.turns, slot: v.slot } : v)) });
   }, [change]);
 
+  const told = useRef({ onWent, onSessions });
+  told.current = { onWent, onSessions };
+  /** The last wish of the host's, while it is read. */
+  const going = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    if (!go) return;
+    const { n, to } = go;
+    const went = () => told.current.onWent?.(n);
+    if (typeof to === "object" && "open" in to) {
+      going.current = openChat(to.open).then(() => { if (openRef.current.id === to.open) went(); });
+      return;
+    }
+    if (to === "new") void create();
+    else {
+      clicks.current += 1;
+      const start = to === "another" ? null : to.begin;
+      const now = openRef.current.id;
+      if (!start) {
+        // The one there was is another's now, or no more: neither it nor what is in its box stays.
+        if (now !== null) filled.current.delete(now);
+        show(crypto.randomUUID(), []);
+      } else if (start.draft || start.files.length > 0 || start.images?.length) {
+        filled.current.add(start.id);
+        show(start.id, [], start);
+      } else {
+        const written = openRef.current.views.find((v) => v.id !== start.id && filled.current.has(v.id) && !used.current.has(v.id));
+        if (written) change({ ...openRef.current, id: written.id });
+        else show(start.id, [], start);
+      }
+    }
+    went();
+  }, [go, openChat, create, show, change]);
+
   // Each ask is numbered: an answer that arrives after a newer one is dropped.
   const asked = useRef(0);
-  const listedRef = useRef(listed);
   const reload = useCallback(async () => {
     const mine = ++asked.current;
     try {
       const list = await historyRef.current.list();
       if (mine !== asked.current) return list;
       const had = listedRef.current;
+      const first = !known.current;
       listedRef.current = list;
+      known.current = true;
       setListed(list);
       // The host no longer has it: going on in it would begin another one under what is on screen.
       const { id } = openRef.current;
-      if (id !== null && had.some((c) => c.id === id) && !list.some((c) => c.id === id) && !workingRef.current.has(id)) {
+      if (id !== null && (had.some((c) => c.id === id) || (first && read.current.has(id))) && !list.some((c) => c.id === id) && !workingRef.current.has(id)) {
         if (list[0]) await openChat(list[0].id);
         if (openRef.current.id === id) await create();
       }
@@ -136,8 +171,9 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, begi
     listedOnce.current = true;
     void reload().then(async (list) => {
       if (!first) return;
-      const last = list?.find((c) => c.id === remembered()) ?? list?.[0];
-      if (last) await openChat(last.id);
+      await going.current;
+      if (openRef.current.id !== null) return;
+      if (list?.[0]) await openChat(list[0].id);
       if (openRef.current.id === null) await create();
     });
   }, [history, reload, openChat, create]);
@@ -208,9 +244,11 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, begi
     [listed, openChat, create, reload],
   );
 
+  const sessions = useMemo(() => listed.map((c) => ({ ...c, working: working.has(c.id) })), [listed, working]);
+  useEffect(() => told.current.onSessions?.(known.current ? sessions : null, open.id), [sessions, open.id]);
   const chats = useMemo<ChatSessions>(
     () => ({
-      sessions: listed.map((c) => ({ ...c, working: working.has(c.id) })),
+      sessions,
       open: { id: open.id, history: null, startsWith: null, slot: 0 },
       openChat,
       create,
@@ -221,7 +259,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, begi
       refresh: async () => {},
       reload: async () => void (await reload()),
     }),
-    [listed, working, open.id, openChat, create, rename, remove, reload],
+    [sessions, open.id, openChat, create, rename, remove, reload],
   );
-  return { runtime: tracked, chats, started, views: open.views.filter((v) => v.id === open.id || v.id === held.current || working.has(v.id)) };
+  return { runtime: tracked, chats, started, box, views: open.views.filter((v) => v.id === open.id || kept(v.id) || working.has(v.id)) };
 }
