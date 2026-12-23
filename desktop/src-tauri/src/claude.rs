@@ -162,6 +162,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
             let way = way(&account, &changers(here.chain(set_by(files))))?;
             billing.allow(home, way.clone())?;
             Ok(Ready {
+                cant: None,
                 program: None,
                 account: name_of(&account),
                 way,

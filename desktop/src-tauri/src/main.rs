@@ -47,16 +47,18 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let billing = Arc::new(Billing::new(data.join("billing.json")));
     let launch = claude::launch(for_claude, billing.clone());
     let more = if dev { "accounts-dev" } else { "accounts" };
-    let accounts = Accounts::new(
-        kept("accounts").with_extension("json"),
-        data.join(more).join("claude"),
-    );
+    let accounts = |file: &str, whose: &str| {
+        let file = kept(file).with_extension("json");
+        Arc::new(Accounts::new(file, data.join(more).join(whose)))
+    };
     let history = History::new(kept("threads"));
-    let runs = Runs::with_accounts(launch, GRACE, history, Arc::new(accounts));
+    let runs = Runs::with_accounts(launch, GRACE, history, accounts("accounts", "claude"));
     let claude = Agent::new(runs, billing);
     let billing = Arc::new(Billing::new(data.join("billing-codex.json")));
     let launch = codex::launch(for_codex, asks_codex.clone(), billing.clone());
-    let runs = Runs::new(launch, GRACE, History::new(kept("threads-codex")));
+    let history = History::new(kept("threads-codex"));
+    let theirs = accounts("accounts-codex", "codex");
+    let runs = Runs::with_accounts(launch, GRACE, history, theirs);
     let codex = Agent::new(runs, billing);
     let name = if dev {
         "len-desktop-dev"

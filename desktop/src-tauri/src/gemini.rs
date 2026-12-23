@@ -305,6 +305,7 @@ pub fn launch(cwd: PathBuf, gemini: Arc<Gemini>, billing: Arc<Billing>) -> Launc
                 return Err("startFailed");
             }
             Ok(Ready {
+                cant: None,
                 program: Some(cli.into()),
                 account,
                 way,

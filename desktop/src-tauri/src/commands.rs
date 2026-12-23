@@ -25,6 +25,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
+    process::Command,
     sync::{Arc, Mutex},
 };
 use tauri::{
@@ -85,13 +86,14 @@ pub fn read_models(
     folder: State<'_, Folder>,
 ) -> Result<Offer, Code> {
     let runs = &agents.of(agent).runs;
-    runs.last_account(&runs.accounts().chosen())?;
+    let home = runs.accounts().chosen();
+    runs.last_account(&home)?;
+    let own = runs.accounts().folder(&home)?;
     match agent {
-        Some(Who::Codex) => return Ok(agents.asks_codex.known()?.1.offer),
+        Some(Who::Codex) => return Ok(agents.asks_codex.known(own.as_deref())?.1.offer),
         Some(Who::Gemini) => return agents.asks_gemini.offer(),
         _ => {}
     }
-    let own = runs.accounts().folder(&runs.accounts().chosen())?;
     let mut claude = claude::command(own.as_deref())?;
     claude.current_dir(&folder.0);
     models::ask(claude)
@@ -109,80 +111,101 @@ pub fn read_limits(
     let chosen = || runs.accounts().chosen();
     let home = chat.map_or_else(chosen, |id| runs.home_of(&id));
     runs.last_account(&home)?;
-    match agent {
-        Some(Who::Codex) => return agents.asks_codex.limits(),
-        Some(Who::Gemini) => return agents.asks_gemini.limits(),
-        _ => {}
-    }
-    limits_of(runs, &home, &folder)
+    limits_of(&agents, agent, &home, &folder)
 }
 
-/// How much of the plan of one of their Claude accounts is used.
+/// How much of the plan of one of their accounts is used.
 #[tauri::command(async)]
 pub fn read_account_limits(
     agents: State<'_, Agents>,
+    agent: Option<Who>,
     folder: State<'_, Folder>,
     account: Home,
 ) -> Result<Limits, Code> {
-    let runs = &agents.claude.runs;
     // The person just looks: that one of them is signed out changes nothing of the one in use.
-    runs.last_account(&account)?;
-    limits_of(runs, &account, &folder)
+    agents.of(agent).runs.last_account(&account)?;
+    limits_of(&agents, agent, &account, &folder)
 }
 
-fn limits_of(runs: &Runs, home: &Home, folder: &Folder) -> Result<Limits, Code> {
-    let own = runs.accounts().folder(home)?;
+fn limits_of(
+    agents: &Agents,
+    agent: Option<Who>,
+    home: &Home,
+    folder: &Folder,
+) -> Result<Limits, Code> {
+    let own = agents.of(agent).runs.accounts().folder(home)?;
+    match agent {
+        Some(Who::Codex) => return agents.asks_codex.limits(own.as_deref()),
+        Some(Who::Gemini) => return agents.asks_gemini.limits(),
+        _ => {}
+    }
     let mut claude = claude::command(own.as_deref())?;
     claude.current_dir(&folder.0);
     models::limits(claude)
 }
 
-/// The person's Claude accounts, the usual one first.
+/// The person's accounts of that agent, the usual one first.
 #[tauri::command(async)]
-pub fn list_accounts(agents: State<'_, Agents>) -> Vec<Account> {
-    agents.claude.runs.accounts().list()
+pub fn list_accounts(agents: State<'_, Agents>, agent: Option<Who>) -> Vec<Account> {
+    agents.of(agent).runs.accounts().list()
 }
 
 /// New conversations begin with it. Only ever because the person said so.
 #[tauri::command(async)]
-pub fn choose_account(agents: State<'_, Agents>, account: Home) -> Result<(), Code> {
-    agents.claude.runs.accounts().choose(account)
+pub fn choose_account(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    account: Home,
+) -> Result<(), Code> {
+    agents.of(agent).runs.accounts().choose(account)
 }
 
 #[tauri::command(async)]
-pub fn rename_account(agents: State<'_, Agents>, account: Home, name: String) -> Result<(), Code> {
-    agents.claude.runs.accounts().rename(account, &name)
+pub fn rename_account(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    account: Home,
+    name: String,
+) -> Result<(), Code> {
+    agents.of(agent).runs.accounts().rename(account, &name)
 }
 
-/// One more, with Claude Code's own sign-in in the person's browser. Comes back when it is done.
+/// One more, with the agent's own sign-in in the person's browser. Comes back when it is done.
 #[tauri::command(async)]
-pub fn add_account(agents: State<'_, Agents>, name: String) -> Result<Home, Code> {
-    let mine = &agents.claude;
+pub fn add_account(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    name: String,
+) -> Result<Home, Code> {
+    let mine = agents.of(agent);
     // So that the same one twice is noticed. Signed out, there is nobody to be the same as.
     let _ = mine.runs.account(&None);
-    let sign_in = |own: &Path| {
-        let mut claude = claude::command(Some(own))?;
-        claude
-            .args(["auth", "login", "--claudeai"])
-            .current_dir(own);
-        mine.sign_in.run(claude)
-    };
-    mine.runs.accounts().add(&name, sign_in, claude::whose)
+    let sign_in = |own: &Path| mine.sign_in.run(agents.login(agent, own)?);
+    let whose = |own: &Path| agents.whose(agent, own);
+    mine.runs.accounts().add(&name, sign_in, whose)
 }
 
 /// Signs it out and forgets its conversations. The usual one isn't this app's to remove.
 #[tauri::command(async)]
 pub fn remove_account(
     agents: State<'_, Agents>,
+    agent: Option<Who>,
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
     account: String,
 ) -> Result<(), Code> {
-    let runs = &agents.claude.runs;
+    let mine = agents.of(agent);
+    let runs = &mine.runs;
     let home = Some(account.clone());
     runs.accounts().remove(&account, |own| {
+        // Finished after this, a sign-in would leave a session in a folder that is nobody's.
+        mine.sign_in.cancel();
+        if agent == Some(Who::Codex) {
+            mine.to_openlen.cancel();
+            runs.link().end(None);
+        }
         runs.stop_home(&home);
-        claude::sign_out(own)
+        agents.sign_out(agent, own)
     })?;
     for id in runs.forget_home(&home) {
         held.forget(&id);
@@ -216,8 +239,12 @@ pub fn list_threads(
 
 /// The same when the one in use can't work: the others go on.
 #[tauri::command(async)]
-pub fn list_kept_threads(agents: State<'_, Agents>, team: State<'_, Arc<Team>>) -> Vec<Listed> {
-    listed(&agents.claude.runs, &team)
+pub fn list_kept_threads(
+    agents: State<'_, Agents>,
+    team: State<'_, Arc<Team>>,
+    agent: Option<Who>,
+) -> Vec<Listed> {
+    listed(&agents.of(agent).runs, &team)
 }
 
 fn listed(runs: &Runs, team: &Team) -> Vec<Listed> {
@@ -293,32 +320,33 @@ pub fn sign_in(
     account: Home,
 ) -> Result<(), Code> {
     let mine = agents.of(agent);
-    let theirs = match agent {
-        Some(Who::Codex) => Some(codex::program()),
-        Some(Who::Gemini) => Some(gemini::program()),
-        _ => None,
-    };
-    if let Some(program) = theirs {
-        let program = program.ok_or("notInstalled")?;
-        let mut login = hidden(program);
-        login.arg("login");
+    let accounts = mine.runs.accounts();
+    if let Some(own) = accounts.folder(&account)? {
+        mine.sign_in.run(agents.login(agent, &own)?)?;
+        let back = agents.whose(agent, &own);
+        // Somebody else doesn't stay, nor whoever can't be told: later they would pass for who it was.
+        back.and_then(|back| accounts.still(&account, &back))
+            .inspect_err(|_| {
+                let _ = agents.sign_out(agent, &own);
+            })?;
+    } else {
+        let mut login = match agent {
+            Some(Who::Codex) => agents.asks_codex.sign_in(None)?,
+            Some(Who::Gemini) => hidden(gemini::program().ok_or("notInstalled")?),
+            _ => claude::command(None)?,
+        };
+        match agent {
+            Some(Who::Codex) => &mut login,
+            Some(Who::Gemini) => login.arg("login"),
+            // Claude Code keeps Console's sign-in outside an account's folder: only the usual one can go with it.
+            _ => login.args([
+                "auth",
+                "login",
+                if api { "--console" } else { "--claudeai" },
+            ]),
+        };
         mine.sign_in.run(login)?;
         agents.asks_gemini.forget();
-    } else {
-        let accounts = mine.runs.accounts();
-        let own = accounts.folder(&account)?;
-        // Claude Code keeps Console's sign-in outside that folder: it would be everybody's.
-        let api = api && own.is_none();
-        let mut claude = claude::command(own.as_deref())?;
-        let with = if api { "--console" } else { "--claudeai" };
-        claude.args(["auth", "login", with]);
-        mine.sign_in.run(claude)?;
-        if let Some(own) = own {
-            let back = claude::whose(&own)?;
-            accounts.still(&account, &back).inspect_err(|_| {
-                let _ = claude::sign_out(&own);
-            })?;
-        }
     }
     mine.runs.account(&account).map(|_| ())
 }
@@ -378,6 +406,27 @@ impl Agents {
             _ => &self.claude,
         }
     }
+    /// The sign-in with their plan, in an account's own folder.
+    fn login(&self, agent: Option<Who>, own: &Path) -> Result<Command, Code> {
+        if agent == Some(Who::Codex) {
+            return self.asks_codex.sign_in(Some(own));
+        }
+        let mut login = claude::command(Some(own))?;
+        login.args(["auth", "login", "--claudeai"]).current_dir(own);
+        Ok(login)
+    }
+    fn whose(&self, agent: Option<Who>, own: &Path) -> Result<String, Code> {
+        match agent {
+            Some(Who::Codex) => self.asks_codex.whose(own),
+            _ => claude::whose(own),
+        }
+    }
+    fn sign_out(&self, agent: Option<Who>, own: &Path) -> Result<(), Code> {
+        match agent {
+            Some(Who::Codex) => self.asks_codex.sign_out(own),
+            _ => claude::sign_out(own),
+        }
+    }
     /// The page that was listening is gone.
     pub fn leave(&self, window: &str) {
         for agent in self.all() {
@@ -385,7 +434,7 @@ impl Agents {
             agent.runs.leave_window(window);
         }
         // Its command went with the page.
-        self.codex.runs.link().end(false);
+        self.codex.runs.link().end(None);
     }
     pub fn shutdown(&self) {
         std::thread::scope(|all| {
@@ -556,10 +605,14 @@ pub fn pays_apart(agents: State<'_, Agents>, agent: Option<Who>, account: Home) 
     own.is_ok_and(|own| mine.billing.is_apart(own.as_deref()))
 }
 
-/// Whether that one of their Claude accounts can work now.
+/// Whether that one of their accounts can work now.
 #[tauri::command(async)]
-pub fn check_account(agents: State<'_, Agents>, account: Home) -> Result<(), Code> {
-    agents.claude.runs.account(&account).map(|_| ())
+pub fn check_account(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    account: Home,
+) -> Result<(), Code> {
+    agents.of(agent).runs.account(&account).map(|_| ())
 }
 
 /// Prepares `id`, which hasn't begun, to go on from `from` in that account: what was said there comes as a file. Nothing
@@ -567,12 +620,13 @@ pub fn check_account(agents: State<'_, Agents>, account: Home) -> Result<(), Cod
 #[tauri::command(async)]
 pub fn continue_with(
     agents: State<'_, Agents>,
+    agent: Option<Who>,
     held: State<'_, Files>,
     from: String,
     id: String,
     account: Home,
 ) -> Result<Shown, Code> {
-    let runs = &agents.claude.runs;
+    let runs = &agents.of(agent).runs;
     let turns = runs.history().read(&runs.whose(&from)?, &from);
     let said = handover::text(&turns.ok_or("stale")?);
     runs.begin_as(&from, &id, account)?;
@@ -582,8 +636,8 @@ pub fn continue_with(
 
 /// How many conversations go with it, also those somebody else left there.
 #[tauri::command(async)]
-pub fn count_chats(agents: State<'_, Agents>, account: Home) -> usize {
-    agents.claude.runs.history().list_in(&account).len()
+pub fn count_chats(agents: State<'_, Agents>, agent: Option<Who>, account: Home) -> usize {
+    agents.of(agent).runs.history().list_in(&account).len()
 }
 
 /// Hears whether OpenLen waits for the person to sign in: `none`, `signIn` or `waiting`.
@@ -604,17 +658,19 @@ pub fn connect_openlen(app: AppHandle, agent: Option<Who>) -> Result<(), Code> {
         Ok(url) => links::open(&url),
         // Codex gave no address: its command opens the browser, and takes as long as the person does.
         Err(_) if agent == Some(Who::Codex) => {
-            let program = codex::program().ok_or("notInstalled")?;
+            // In the account of the chat that asked for it, whichever is chosen.
+            let home = link.wanted().ok_or("stale")?;
+            let own = agents.codex.runs.accounts().folder(&home)?;
+            let mut login = agents.asks_codex.command(own.as_deref())?;
+            login.args(codex::openlen_sign_in());
             link.begin();
             let app = app.clone();
             std::thread::spawn(move || {
                 let mine = &app.state::<Agents>().codex;
-                let mut login = hidden(program);
-                login.args(codex::openlen_sign_in());
                 let done = mine.to_openlen.run(login);
                 // Another click took its place.
                 if done != Err("cancelled") {
-                    mine.runs.link().end(done.is_ok());
+                    mine.runs.link().end(done.is_ok().then_some(&home));
                 }
                 if done.is_ok() {
                     mine.runs.renew();

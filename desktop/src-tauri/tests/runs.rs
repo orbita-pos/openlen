@@ -10,7 +10,7 @@ use len_desktop::{
 use std::{
     path::PathBuf,
     sync::{
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         mpsc::{channel, Receiver},
         Arc, Mutex,
     },
@@ -32,6 +32,7 @@ fn ready(account: &'static str, env: &[(&str, &str)]) -> Check {
     let env: Vec<_> = env.iter().map(|(k, v)| (k.into(), v.into())).collect();
     Box::new(move |_, _| {
         Ok(Ready {
+            cant: None,
             program: None,
             account: account.into(),
             way: None,
@@ -700,7 +701,7 @@ fn codex_without_openlen_offers_to_sign_in_and_shows_no_failure() {
     assert_eq!(next(), "signIn");
     link.begin();
     assert_eq!(next(), "waiting");
-    link.end(true);
+    link.end(Some(&None));
     assert_eq!(next(), "none");
 }
 
@@ -768,6 +769,7 @@ fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
     let mut l = launch(&[]);
     l.check = Box::new(move |_, _| {
         asked.lock().unwrap().clone().map(|way| Ready {
+            cant: None,
             program: None,
             account: "me".into(),
             way,
@@ -1079,6 +1081,7 @@ impl Two {
         let mut l = launch(&[]);
         l.check = Box::new(move |_, home| {
             Ok(Ready {
+                cant: None,
                 program: None,
                 account: home.map_or("me", |_| *now.lock().unwrap()).into(),
                 way: None,
@@ -1247,4 +1250,55 @@ fn one_removed_while_it_begins_isnt_replaced_either() {
     let mut t = Turn::start(&two.test, "b", "2", "home");
     assert_eq!(t.end(), ended("failed", Some("stale")));
     assert!(t.text().is_empty());
+}
+
+#[test]
+fn openlen_is_wanted_in_the_account_of_that_chat() {
+    let two = Two::new();
+    two.accounts.choose(w()).unwrap();
+    Turn::start(&two.test, "b", "1", "codex signed out").end();
+    two.accounts.choose(None).unwrap();
+    assert_eq!(two.test.link().wanted(), Some(w()));
+    // Another account waits too: one done, it is still offered.
+    Turn::start(&two.test, "a", "1", "codex signed out").end();
+    let link = two.test.link();
+    assert_eq!(link.wanted(), Some(None));
+    let (tx, states) = channel();
+    link.watch(move |s| {
+        let _ = tx.send(s);
+    });
+    let next = || states.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(next(), "signIn");
+    link.begin();
+    link.end(Some(&None));
+    assert_eq!((next(), next()), ("waiting", "signIn"));
+    assert_eq!(link.wanted(), Some(w()));
+    // Nor is one that is gone.
+    two.test.forget_home(&w());
+    assert_eq!((next(), link.wanted()), ("none", None));
+}
+
+#[test]
+fn what_was_said_can_be_read_when_nothing_can_be_sent() {
+    let held = Arc::new(AtomicBool::new(false));
+    let now = held.clone();
+    let mut l = launch(&[]);
+    l.check = Box::new(move |_, _| {
+        Ok(Ready {
+            program: None,
+            account: "me".into(),
+            way: None,
+            env: vec![],
+            cant: now.load(Ordering::Relaxed).then_some("noSandbox"),
+        })
+    });
+    let t = with(l, Duration::from_millis(400));
+    assert_eq!(Turn::start(&t, "a", "1", "hello").end(), ended("ok", None));
+    held.store(true, Ordering::Relaxed);
+    let mut turn = Turn::start(&t, "a", "2", "hello");
+    assert_eq!(turn.end(), ended("failed", Some("noSandbox")));
+    assert!(turn.text().is_empty());
+    assert_eq!(t.account(&None), Err("noSandbox"));
+    assert_eq!(t.accounts().who(&None).as_deref(), Some("me"));
+    assert!(t.whose("a").is_ok() && t.list().len() == 1);
 }

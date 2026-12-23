@@ -211,7 +211,7 @@ it("shows a permission as the agent asked it, and it goes once answered", async 
 it("both languages have words for every way a turn can end", async () => {
   const [en, es] = [await loadText("en"), await loadText("es")];
   expect(Object.keys(es.own.ends)).toEqual(Object.keys(en.own.ends));
-  const rust = import.meta.glob<string>("../src-tauri/src/{runs,history,claude,billing,acp}.rs", { query: "?raw", import: "default", eager: true });
+  const rust = import.meta.glob<string>("../src-tauri/src/{runs,history,claude,codex,billing,acp}.rs", { query: "?raw", import: "default", eager: true });
   const source = Object.values(rust).join("\n");
   for (const code of Object.keys(en.own.ends).filter((c) => c !== "unknown" && c !== "interrupted")) expect(source, code).toContain(`"${code}"`);
 });

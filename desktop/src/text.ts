@@ -16,6 +16,7 @@ const OWN = {
       signedOut: "Claude Code isn't signed in. Sign in above, then send your message again.",
       unknownAccount: "Couldn't check which account Claude Code uses, so nothing was sent. Updating Claude Code may fix it.",
       paidApart: "Your Claude Code uses an API key or another account that may be charged apart from your Claude plan. Nothing has been sent.",
+      noSandbox: "What Claude Code touches on this computer couldn't be limited, so nothing was sent.",
       startFailed: "Claude Code didn't start. Send your message again to retry.",
       resumeFailed: "The conversation with Claude couldn't be recovered. Your next message starts a new one.",
       exited: "Claude Code closed before finishing. Send another message to reconnect and go on.",
@@ -73,6 +74,8 @@ const OWN = {
         signOutFailed: "It couldn't be signed out, so nothing was deleted. Try again.",
         notSaved: "It couldn't be saved on this computer. Try again.",
         stale: "That account is no longer here.",
+        apiAccount: "That sign-in uses an API key. Sign in with your plan's account.",
+        noSandbox: "What that account touches on this computer couldn't be limited, so it can't be used. Updating the program may fix it.",
       },
     },
     signIn: {
@@ -271,6 +274,7 @@ const OWN = {
       signedOut: "Claude Code no tiene la sesión iniciada. Iníciala arriba y vuelve a enviar tu mensaje.",
       unknownAccount: "No se pudo comprobar qué cuenta usa Claude Code, así que no se envió nada. Quizá haya que actualizar Claude Code.",
       paidApart: "Tu Claude Code usa una clave de API u otra cuenta que puede cobrarse aparte de tu plan de Claude. No se ha enviado nada.",
+      noSandbox: "No se pudo limitar lo que Claude Code toca en este ordenador, así que no se envió nada.",
       startFailed: "Claude Code no arrancó. Vuelve a enviar tu mensaje para reintentarlo.",
       resumeFailed: "No se pudo recuperar la conversación con Claude. Tu próximo mensaje empieza una nueva.",
       exited: "Claude Code se cerró antes de terminar. Envía otro mensaje para reconectar y seguir.",
@@ -328,6 +332,8 @@ const OWN = {
         signOutFailed: "No se pudo cerrar la sesión, así que no se borró nada. Inténtalo otra vez.",
         notSaved: "No se pudo guardar en este ordenador. Inténtalo otra vez.",
         stale: "Esa cuenta ya no está aquí.",
+        apiAccount: "Esa sesión usa una clave de API. Entra con la cuenta de tu plan.",
+        noSandbox: "No se pudo limitar lo que toca esa cuenta en este ordenador, así que no se puede usar. Quizá haya que actualizar el programa.",
       },
     },
     signIn: {
@@ -529,7 +535,10 @@ type Partly<T> = { readonly [K in keyof T]?: T[K] extends string ? string : Part
 const CODEX: Readonly<Record<keyof typeof OWN, Partly<DesktopText["own"]>>> = {
   en: {
     subtitle: "It works on this computer and asks before changing your files.",
-    ends: { notInstalled: "Codex wasn't found on this computer. It comes with the ChatGPT app: install it, then send your message again." },
+    ends: {
+      notInstalled: "Codex wasn't found on this computer. It comes with the ChatGPT app: install it, then send your message again.",
+      noSandbox: "Codex couldn't limit what it touches on this computer, so nothing was sent. Open the ChatGPT app, let it update and finish setting up, and try again.",
+    },
     signIn: { title: "Codex isn't signed in to ChatGPT on this computer.", start: "Sign in to ChatGPT" },
     modes: {
       auto: { says: "It works in its folders. Codex reviews the rest by itself and only asks about what may be risky." },
@@ -539,7 +548,10 @@ const CODEX: Readonly<Record<keyof typeof OWN, Partly<DesktopText["own"]>>> = {
   },
   es: {
     subtitle: "Trabaja en este ordenador y te pregunta antes de cambiar tus archivos.",
-    ends: { notInstalled: "No se encontró Codex en este ordenador. Viene con la app de ChatGPT: instálala y vuelve a enviar tu mensaje." },
+    ends: {
+      notInstalled: "No se encontró Codex en este ordenador. Viene con la app de ChatGPT: instálala y vuelve a enviar tu mensaje.",
+      noSandbox: "Codex no pudo limitar lo que toca en este ordenador, así que no se envió nada. Abre la app de ChatGPT, deja que se actualice y termine de prepararse, e inténtalo otra vez.",
+    },
     signIn: { title: "Codex no tiene la sesión de ChatGPT iniciada en este ordenador.", start: "Iniciar sesión en ChatGPT" },
     modes: {
       auto: { says: "Trabaja en sus carpetas. Lo demás lo revisa el propio Codex y sólo pregunta lo que puede ser arriesgado." },

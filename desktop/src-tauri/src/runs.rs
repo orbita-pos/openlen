@@ -925,6 +925,7 @@ impl Runs {
             drop(given);
             self.0.threads.lock().unwrap().remove(id);
         }
+        self.0.link.forget(home);
         ids
     }
 
@@ -1047,7 +1048,7 @@ impl Shared {
             }
             Err(_) => drop(works.remove(home)),
         }
-        ready
+        ready.and_then(|ready| ready.cant.map_or(Ok(ready), Err))
     }
 
     fn turn(&self, thread: &Thread, run: &Arc<Run>, home: &Home, message: Message) {
@@ -1083,7 +1084,7 @@ impl Shared {
                 run.openlen.lock().unwrap().restore(project);
             }
             run.keep(&ready.account, home, &folders, resume.clone());
-            match self.open(&ready, &folders, resume) {
+            match self.open(&ready, home, &folders, resume) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -1159,6 +1160,7 @@ impl Shared {
     fn open(
         &self,
         ready: &Ready,
+        home: &Home,
         folders: &Folders,
         resume: Option<String>,
     ) -> Result<Live, (Code, Option<String>)> {
@@ -1167,6 +1169,7 @@ impl Shared {
         let session: Arc<OnceLock<String>> = Arc::default();
         let (slot, ours, link) = (turn.clone(), session.clone(), self.link.clone());
         let mode: Mode = Arc::default();
+        let home = home.clone();
         let (asks, dialect) = (mode.clone(), launch.dialect);
         let program = ready.program.as_ref().unwrap_or(&launch.program);
         let own = folders.cwd.as_ref().unwrap_or(&launch.cwd);
@@ -1184,7 +1187,9 @@ impl Shared {
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
             match (message["method"].as_str(), message.get("id")) {
                 // It may come before the session is known here.
-                (Some("session/update"), None) if wants_openlen(&params["update"]) => link.want(),
+                (Some("session/update"), None) if wants_openlen(&params["update"]) => {
+                    link.want(&home);
+                }
                 (Some("session/update"), None) if mine => {
                     let update = &params["update"];
                     let now = dialect.mode_of(update).filter(|now| {

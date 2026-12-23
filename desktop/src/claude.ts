@@ -80,7 +80,7 @@ function told<T>(first: T) {
 }
 
 /** What the person can solve from the window; the rest is said in the turn itself. */
-const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart"]);
+const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox"]);
 
 /** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent. `files`: what is dropped is heard once for both. */
 export function createClaude({ own, messages }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
@@ -108,7 +108,8 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const drafts = new Map<string, Draft>();
   let open: string | null = null;
   const again = new Set<() => void>();
-  const accounts = claude ? createAccounts(call, (gone) => {
+  // Antigravity keeps one sign-in for the whole computer.
+  const accounts = kind !== "gemini" ? createAccounts(call, (gone) => {
     gone.forEach(forget);
     usage.settle();
     models.renew();
@@ -143,7 +144,8 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       return await call<T>(command, args);
     } catch (code) {
       await accounts.ready;
-      if (accounts.list().length < 2) throw code;
+      // Nothing can be sent, but whose they are is known.
+      if (accounts.list().length < 2 && code !== "noSandbox") throw code;
       stuck = typeof code === "string" ? code : "unknown";
       return call<T>("list_kept_threads");
     }

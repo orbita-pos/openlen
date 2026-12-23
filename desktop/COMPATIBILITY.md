@@ -17,9 +17,9 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
-## Decimoquinta iteración: varias cuentas de Claude
+## Decimoquinta iteración: varias cuentas de Claude y de ChatGPT
 
-La persona añade hasta cinco cuentas suyas de Claude, ve lo gastado de cada una y elige con cuál empiezan los chats nuevos. Con una sola, lo único nuevo es «Añadir cuenta» en el menú de «Claude».
+La persona añade hasta cinco cuentas suyas de Claude y otras cinco de ChatGPT, ve lo gastado de cada una y elige con cuál empiezan los chats nuevos. Con una sola, lo único nuevo es «Añadir cuenta» en el menú de «Claude» o «ChatGPT». Lo que sigue vale para los dos; lo propio de ChatGPT, al final.
 
 - **Una carpeta por cuenta** (`accounts.rs`): Claude Code la recibe en `CLAUDE_CONFIG_DIR` y allí guarda su sesión, sus ajustes y su historial. La de siempre no recibe nada. Len Desktop no lee ni copia credenciales; `accounts.json` guarda el nombre, un resumen de quién era y cuál está elegida, nunca un correo.
 - **Un chat sigue con la cuenta con la que empezó** (`history.rs`, `home`), también si se elige otra mientras trabaja. Los chats de antes son de la de siempre. Si en la carpeta de una cuenta entró otra persona, no se envía nada.
@@ -36,7 +36,22 @@ La persona añade hasta cinco cuentas suyas de Claude, ve lo gastado de cada una
 
 Probado con agentes de mentira (`tests/accounts.rs`, `tests/runs.rs`, `src/accounts*.test.*`). Con el Claude Code real y sin enviar ningún mensaje (`examples/accounts_probe.rs`): una carpeta nueva está sin sesión, y cerrar la sesión en ella no toca la cuenta de siempre.
 
-**Sin probar:** dos cuentas reales a la vez (hace falta que la persona entre con una segunda) y un límite agotado de verdad. Las cuentas de ChatGPT son la fase 3. Gemini no: Antigravity guarda una sola sesión por ordenador.
+**Sin probar:** dos cuentas reales a la vez (hace falta que la persona entre con una segunda) y un límite agotado de verdad. Gemini no: Antigravity guarda una sola sesión por ordenador.
+
+**Las de ChatGPT** (fase 3, `codex.rs`):
+
+- Cada una tiene su carpeta en `CODEX_HOME` y su lista (`accounts-codex.json`), aparte de las de Claude. En la carpeta de siempre (`~/.codex`) no se escribe nada.
+- 🔴 **Una carpeta nueva no tiene aislamiento en Windows**: medido con Codex 0.167.0-alpha.3.2 y sin enviar mensajes, sus comandos escribían fuera del proyecto también en modo de sólo lectura. Por eso, antes de que nadie entre, `prepare` escribe un `config.toml` con `[windows] sandbox = "mxc"` y, si no vale, `"unelevated"`; nunca `"elevated"`, que pide administrador. Si Codex sigue diciendo que no está preparado, la cuenta no se añade.
+- **Sin aislamiento no se envía nada** (`noSandbox`), tampoco con la cuenta de siempre. Se pregunta con `windowsSandbox/readiness`: vale `ready` y `updateRequired`; un Codex que no sepa contestar no vale. Una respuesta mala no se recuerda. Los chats de esa cuenta se siguen leyendo.
+- Si una cuenta añadida pierde el aislamiento (por ejemplo, porque otro Codex más nuevo no entiende `mxc`), se vuelve a poner sola en su carpeta, sin tocar lo demás de su `config.toml`. La de siempre la prepara la persona.
+- Volver a entrar no deja a nadie de quien no se sepa quién es: se cierra esa sesión. Quitar una cuenta cancela el inicio de sesión que esté a medias.
+- La sesión de la cuenta y la de sus servidores MCP van en archivos de su carpeta (`cli_auth_credentials_store`, `mcp_oauth_credentials_store`), no en el almacén de Windows, que es de todas.
+- Sólo se añaden cuentas del plan de ChatGPT, nunca una clave.
+- Conectar OpenLen se hace en la cuenta del chat que lo pidió, no en la elegida.
+- El aviso de agotada y «Seguir con otra» son los mismos: `codex-acp` contesta el mismo `-32003`.
+- Límite conocido: dos cuentas de ChatGPT con el mismo correo (la personal y la de una empresa) cuentan como una.
+
+Probado con un Codex de mentira (`tests/codex.rs`) y, con el real y sin mensajes (`examples/accounts_probe.rs <carpeta> codex`): la carpeta preparada queda aislada (escribe dentro, no fuera, y nada en sólo lectura), está sin sesión, y cerrarla no cambia la cuenta de siempre. **Sin probar:** entrar de verdad con una segunda cuenta de ChatGPT, dos a la vez y un límite agotado de verdad.
 
 La pregunta a Anthropic (abajo) tiene que incluir también las varias cuentas.
 

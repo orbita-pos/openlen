@@ -1,7 +1,10 @@
 //! OpenLen's own MCP server, given to the agent by this app: what its answers say about the project being edited, and
 //! the person's sign-in to it. Only what a tool answered counts here, never what the agent says it did.
 
-use crate::acp::{Code, Conn};
+use crate::{
+    accounts::Home,
+    acp::{Code, Conn},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -378,8 +381,9 @@ struct Waiting {
     hushed: bool,
     /// They are in their browser.
     going: bool,
-    /// Codex says nobody is signed in there, with no address to go to: its own command knows it.
-    wanted: bool,
+    /// Codex says nobody is signed in there, with no address to go to: its own command knows it. In which accounts, the
+    /// latest to ask last.
+    wanted: Vec<Home>,
     tell: Option<Box<dyn Fn(&'static str) + Send>>,
 }
 
@@ -387,7 +391,7 @@ impl Waiting {
     fn say(&mut self) {
         self.asked
             .retain(|a| a.conn.upgrade().is_some_and(|c| !c.is_closed()));
-        let nothing = self.asked.is_empty() && !self.wanted;
+        let nothing = self.asked.is_empty() && self.wanted.is_empty();
         if nothing {
             self.going = false;
         }
@@ -465,9 +469,22 @@ impl Link {
     }
 
     /// Somebody has to sign in with Codex's own command.
-    pub fn want(&self) {
+    pub fn want(&self, home: &Home) {
         let mut waiting = self.0.lock().unwrap();
-        waiting.wanted = true;
+        waiting.wanted.retain(|h| h != home);
+        waiting.wanted.push(home.clone());
+        waiting.say();
+    }
+
+    /// In which account.
+    pub fn wanted(&self) -> Option<Home> {
+        self.0.lock().unwrap().wanted.last().cloned()
+    }
+
+    /// That account is gone.
+    pub fn forget(&self, home: &Home) {
+        let mut waiting = self.0.lock().unwrap();
+        waiting.wanted.retain(|h| h != home);
         waiting.say();
     }
 
@@ -478,9 +495,10 @@ impl Link {
         waiting.say();
     }
 
-    pub fn end(&self, done: bool) {
+    /// `done`: the account it was done in. Whoever else still waits needs a click of its own.
+    pub fn end(&self, done: Option<&Home>) {
         let mut waiting = self.0.lock().unwrap();
-        waiting.wanted = waiting.wanted && !done;
+        waiting.wanted.retain(|h| Some(h) != done);
         waiting.going = false;
         waiting.say();
     }

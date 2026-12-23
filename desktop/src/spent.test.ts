@@ -246,3 +246,13 @@ it("a turn that ends well in a chat not listed yet counts too", async () => {
   await send("new");
   expect(now.aside).toBeNull();
 });
+
+it("counts Codex's limits by the names Codex gives", () => {
+  const now = Date.now();
+  // Its own hours come in seconds.
+  const main = limit(100, now / 1000 + 600);
+  expect(stopping(plan(main), ["gpt-6.3-astra", "GPT-6.3-Astra"], now)).toEqual(main);
+  const sol = plan(limit(5), limit(100, now / 1000 + 600, "GPT-6.2-Sol"));
+  expect(stopping(sol, ["gpt-6.2-sol", "GPT-6.2-Sol"], now)).toMatchObject({ of: "GPT-6.2-Sol" });
+  expect(stopping(sol, ["gpt-6.3-astra", "GPT-6.3-Astra"], now)).toBeNull();
+});

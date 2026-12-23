@@ -43,6 +43,8 @@ pub struct Ready {
     /// What pays, when it isn't the person's own plan: a process is only good for the one it began with.
     pub way: Option<String>,
     pub env: Vec<(OsString, OsString)>,
+    /// Why nothing can be sent with it all the same. Whose it is is known, and what it said can be read.
+    pub cant: Option<Code>,
 }
 
 #[derive(Debug, Clone)]

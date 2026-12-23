@@ -42,6 +42,7 @@ impl Test {
             lets: None,
             check: Box::new(move |_, _| {
                 Ok(Ready {
+                    cant: None,
                     program: None,
                     account: "me".into(),
                     way: way.map(Into::into),
