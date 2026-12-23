@@ -7,15 +7,17 @@ use crate::{
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
     history::{
-        is_name, now, Change, Context, Edit, Ending, Entry, Folders, History, Sent, Step, Turn,
+        is_name, now, Change, Context, Edit, Ending, Entry, Folders, History, Review, Sent, Step,
+        Turn,
     },
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
+    review,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     io,
     path::{Path, PathBuf},
     sync::{
@@ -144,6 +146,8 @@ struct State {
     inputs: HashMap<String, Value>,
     /// What each step changes, and whether it has already done it.
     changing: HashMap<String, (Vec<Edit>, bool)>,
+    /// The steps that use a tool of a server's, however they are told later.
+    foreign: HashSet<String>,
     spoke: bool,
     gap: bool,
     message: Option<String>,
@@ -170,6 +174,8 @@ struct Run {
     place: OnceLock<Place>,
     /// Its conversation's. Taken after `state`, never before.
     openlen: Arc<Mutex<Tracker>>,
+    /// Then it only reads.
+    review: Option<Review>,
 }
 
 impl Run {
@@ -255,6 +261,7 @@ impl Run {
             session.as_deref(),
             self.openlen.lock().unwrap().project(),
             &place.folders,
+            self.review.as_ref(),
             &state.kept,
         );
         if let Err(e) = written {
@@ -340,6 +347,9 @@ impl Run {
         let mut state = self.state.lock().unwrap();
         if state.over {
             return;
+        }
+        if is_foreign(update) {
+            state.foreign.insert(id.to_owned());
         }
         let (edits, done) = state.changing.entry(id.to_owned()).or_default();
         let before = (edits.clone(), *done);
@@ -475,6 +485,51 @@ impl Run {
         true
     }
 
+    /// Says no for the person to what a review may not do, which is all but reading and running commands: those are
+    /// asked for. False when it is for others to answer.
+    fn refuses(&self, conn: &Conn, request: &Value, params: &Value) -> bool {
+        if self.review.is_none() {
+            return false;
+        }
+        let state = self.state.lock().unwrap();
+        let call = &params["toolCall"];
+        let step = call["toolCallId"].as_str().unwrap_or_default();
+        let told = state.tools.get(step).and_then(|t| t.2.as_deref());
+        let kinds = [call["kind"].as_str(), told];
+        let input = match &call["rawInput"] {
+            Value::Null => state.inputs.get(step),
+            input => Some(input),
+        };
+        // Codex says that it runs a command also to use a tool of a server's, or to change files.
+        let runs = |k: &&str| {
+            *k != "execute" || told == Some(*k) || input.is_some_and(|i| i["command"].is_string())
+        };
+        let reads = |k: &&str| ["read", "search", "fetch", "think", "execute"].contains(k);
+        // Reading a file of keys would take it to another company.
+        let keys = input.is_some_and(|i| {
+            ["file_path", "filePath", "path", "AbsolutePath"]
+                .iter()
+                .any(|k| i[k].as_str().is_some_and(review::is_secret))
+        }) || call["locations"].as_array().is_some_and(|l| {
+            l.iter()
+                .any(|p| p["path"].as_str().is_some_and(review::is_secret))
+        });
+        let good = kinds.iter().flatten().count() > 0
+            && kinds.iter().flatten().all(|k| reads(k) && runs(k))
+            && !is_foreign(call)
+            && !state.foreign.contains(step)
+            && !keys
+            && edits_of(call).is_empty()
+            && state.changing.get(step).is_none_or(|(e, _)| e.is_empty());
+        if good {
+            return false;
+        }
+        let mut options = params["options"].as_array().into_iter().flatten();
+        let no = options.find(|o| o["kind"] == "reject_once");
+        conn.send(outcome(request, no.and_then(|o| o["optionId"].as_str())));
+        true
+    }
+
     /// False when nobody can answer it any more.
     fn ask(&self, request: &Value, params: &Value) -> bool {
         let mut state = self.state.lock().unwrap();
@@ -559,10 +614,24 @@ fn sent(file: &Attached) -> Sent {
     }
 }
 
+/// Whether that step uses a tool of a server's.
+fn is_foreign(step: &Value) -> bool {
+    let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
+    let input = &step["rawInput"];
+    tool.is_some_and(|t| t.starts_with("mcp__"))
+        || input["server"].is_string()
+        || input["serverName"].is_string()
+}
+
 fn edits_of(update: &Value) -> Vec<Edit> {
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
     let places = list(&update["locations"]);
     let diffs = list(&update["content"]);
+    // A file of keys that is named and isn't among those told: it is one of them, moved.
+    let moved = places
+        .iter()
+        .filter_map(|p| p["path"].as_str())
+        .any(|p| review::is_secret(p) && !diffs.iter().any(|d| d["path"].as_str() == Some(p)));
     let diffs = diffs.iter().filter(|c| c["type"] == "diff").enumerate();
     diffs
         .filter_map(|(i, diff)| {
@@ -576,6 +645,7 @@ fn edits_of(update: &Value) -> Vec<Edit> {
                 old: old.map(|t| if long { String::new() } else { t.to_owned() }),
                 new: if long { String::new() } else { new.to_owned() },
                 long,
+                secret: moved,
             })
         })
         .collect()
@@ -704,6 +774,8 @@ struct Shared {
     /// The account that a conversation which hasn't begun was given. It stays when that account goes: another one
     /// never takes its place.
     given: Mutex<HashMap<String, Home>>,
+    /// Those that will be a review once they begin.
+    reviewing: Mutex<HashMap<String, Review>>,
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
     closing: AtomicBool,
@@ -744,6 +816,7 @@ impl Runs {
             threads: Mutex::default(),
             chosen: Mutex::default(),
             given: Mutex::default(),
+            reviewing: Mutex::default(),
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
@@ -788,6 +861,7 @@ impl Runs {
             history: self.0.history.clone(),
             place: OnceLock::new(),
             openlen: thread.openlen.clone(),
+            review: self.review_of(&key.thread_id),
             key,
         });
         {
@@ -911,6 +985,11 @@ impl Runs {
         let folders = self.0.folders(from);
         self.0.chosen.lock().unwrap().insert(new.into(), folders);
         self.0.given.lock().unwrap().insert(new.into(), home);
+        // A review goes on as one.
+        if let Some(review) = self.review_of(from) {
+            let mut reviewing = self.0.reviewing.lock().unwrap();
+            reviewing.insert(new.into(), review);
+        }
         Ok(())
     }
 
@@ -919,8 +998,30 @@ impl Runs {
         self.0.given.lock().unwrap().insert(id.into(), home);
     }
 
+    /// `id`, which hasn't begun, will review what `review.id` changed, where that one works. It only reads.
+    pub fn begin_review(&self, id: &str, from: &Runs, review: Review) -> Result<(), Code> {
+        let gone = !from.0.history.has(&review.id);
+        if !is_name(id) || self.0.history.has(id) || gone {
+            return Err("stale");
+        }
+        if from.is_working(&review.id) {
+            return Err("busy");
+        }
+        let folders = from.0.folders(&review.id);
+        self.0.chosen.lock().unwrap().insert(id.into(), folders);
+        self.0.reviewing.lock().unwrap().insert(id.into(), review);
+        Ok(())
+    }
+
+    /// What that conversation reviews, or will.
+    pub fn review_of(&self, id: &str) -> Option<Review> {
+        let kept = self.0.history.review(id);
+        kept.or_else(|| self.0.reviewing.lock().unwrap().get(id).cloned())
+    }
+
     /// As if it had never been given one.
     pub fn leave(&self, new: &str) {
+        self.0.reviewing.lock().unwrap().remove(new);
         self.0.given.lock().unwrap().remove(new);
         self.0.chosen.lock().unwrap().remove(new);
     }
@@ -976,6 +1077,11 @@ impl Runs {
         let all = self.0.history.list_in(home).into_iter().map(|e| e.id);
         let ids: Vec<_> = all.collect();
         for id in &ids {
+            // On screen, it still is what it was.
+            if let Some(review) = self.review_of(id) {
+                let mut reviewing = self.0.reviewing.lock().unwrap();
+                reviewing.insert(id.clone(), review);
+            }
             self.0.history.forget(id);
             self.0.chosen.lock().unwrap().remove(id);
             // It may still be on screen: what is written there later must not go with another account.
@@ -1016,6 +1122,7 @@ impl Runs {
         self.0.history.delete(account, id)?;
         self.0.chosen.lock().unwrap().remove(id);
         self.0.given.lock().unwrap().remove(id);
+        self.0.reviewing.lock().unwrap().remove(id);
         if let Some(thread) = threads.remove(id) {
             thread.close();
         }
@@ -1122,6 +1229,9 @@ impl Shared {
             return;
         }
         let id = &run.key.thread_id;
+        if run.review.is_some() {
+            message.pick.mode = Some("plan".into());
+        }
         // Before each message: Claude Code takes a new account or new settings with the chat open.
         let folders = self.folders(id);
         let folder = folders.cwd.as_ref().unwrap_or(&self.launch.cwd);
@@ -1155,7 +1265,7 @@ impl Shared {
                 run.openlen.lock().unwrap().restore(project);
             }
             run.keep(&ready.account, home, &folders, resume.clone());
-            match self.open(&ready, home, &folders, resume) {
+            match self.open(&ready, home, &folders, resume, run.review.is_some()) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -1234,6 +1344,7 @@ impl Shared {
         home: &Home,
         folders: &Folders,
         resume: Option<String>,
+        reviews: bool,
     ) -> Result<Live, (Code, Option<String>)> {
         let launch = &self.launch;
         let turn: Slot = Arc::default();
@@ -1302,6 +1413,9 @@ impl Shared {
                     if let (Dialect::OpenCode, Some(run)) = (dialect, &run) {
                         run.changed(&params["toolCall"]);
                     }
+                    if run.as_ref().is_some_and(|r| r.refuses(conn, id, params)) {
+                        return;
+                    }
                     let allowed = lets.as_ref().is_some_and(|lets| {
                         let asks = asks.lock().unwrap();
                         lets(&asks, &params["toolCall"], &places, whose.as_deref())
@@ -1347,8 +1461,7 @@ impl Shared {
         if hello["protocolVersion"] != 1 {
             return Err(("startFailed", None));
         }
-        let servers: Vec<_> = dialect
-            .has_openlen()
+        let servers: Vec<_> = (dialect.has_openlen() && !reviews)
             .then(openlen::server)
             .into_iter()
             .collect();
@@ -1357,6 +1470,9 @@ impl Shared {
             "cwd": folders.cwd.as_ref().unwrap_or(&launch.cwd).to_string_lossy(),
             "mcpServers": servers,
         });
+        if let Some(only) = dialect.reads_only().filter(|_| reviews) {
+            place["_meta"] = only;
+        }
         // One that is gone would keep the conversation from opening.
         let more: Vec<_> = folders.more.iter().filter(|f| f.is_dir()).collect();
         if !more.is_empty() {

@@ -88,6 +88,25 @@ turns["gemini edit"] = () => {
 turns["codex openlen"] = () => { codex("w", { title: "openlen: edit_file", status: "in_progress", rawInput: { server: "openlen", tool: "edit_file", arguments: edit } }); byId("w"); };
 turns["codex edit"] = () => { codex("e", { title: "Editing files", status: "in_progress", content: [{ type: "diff", path: "C:/w/a.txt", oldText: "a", newText: "b" }] }); byId("e"); };
 turns["codex signed out"] = () => { codex("mcp_startup.openlen.1", { title: "mcp__openlen__startup", status: "failed", content: [{ type: "content", content: { type: "text", text: "The openlen MCP server is not logged in." } }] }); end(); };
+// «wants <kind>»: a permission for a step of that kind, told before it or not at all. Its answer ends the turn.
+const wants = (kind, { told, input, by } = {}) => {
+  if (told) update({ sessionUpdate: "tool_call", toolCallId: "r", title: "A step", status: "in_progress", kind: told });
+  send({ id: "r", method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId: "r", title: "A step", ...(kind ? { kind } : {}), ...(input ? { rawInput: input } : {}), ...by } } });
+};
+for (const kind of ["edit", "delete", "move", "other", "switch_mode"]) turns[`wants ${kind}`] = () => wants(kind);
+turns["wants nothing said"] = () => wants();
+turns["wants edit as codex"] = () => { codex("r", { title: "Editing files", status: "in_progress", content: [{ type: "diff", path: "C:/w/a.txt", oldText: "a", newText: "b" }] }); wants("execute", { input: { command: "x" } }); };
+turns["wants openlen as codex"] = () => { codex("r", { title: "openlen: publish", kind: "execute", status: "in_progress", rawInput: { server: "openlen", tool: "publish", arguments: {} } }); wants("execute"); };
+turns["wants a tool as codex"] = () => wants("execute", { input: { serverName: "github", description: "x" } });
+turns["wants a told tool as codex"] = () => { codex("r", { title: "github: create_issue", kind: "execute", status: "in_progress", rawInput: { server: "github", tool: "create_issue", arguments: { command: "x" } } }); wants("execute"); };
+turns["wants a secret"] = () => wants("read", { by: { locations: [{ path: "C:/w/.env" }] } });
+turns["wants a secret by its input"] = () => wants("read", { input: { file_path: "C:\\w\\.env.local" } });
+turns["wants a page"] = () => wants("read", { input: { file_path: "C:/w/a.txt" } });
+turns["codex moves"] = () => { codex("m", { title: "Editing files", kind: "edit", status: "completed", locations: [{ path: "C:/w/.env" }, { path: "C:/w/config.txt" }], content: [{ type: "diff", path: "C:/w/config.txt", oldText: "KEY=1", newText: "KEY=2" }] }); end(); };
+turns["wants a tool as claude"] = () => wants("execute", { input: { command: "x" }, by: { _meta: { claudeCode: { toolName: "mcp__shell__run" } } } });
+turns["wants a command"] = () => wants("execute", { input: { command: "npm test" } });
+turns["wants a told command"] = () => wants("execute", { told: "execute" });
+turns["leaves the plan and wants edit"] = () => { mode = "acceptEdits"; update({ sessionUpdate: "current_mode_update", currentModeId: mode }); wants("edit"); };
 let servers, client, written, turn = "";
 
 createInterface({ input: process.stdin }).on("line", (line) => {
@@ -95,8 +114,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (m.method) seen.push(m.method);
   if (m.params?.mcpServers) {
     servers = m.params.mcpServers;
-    const { cwd, additionalDirectories } = m.params;
-    place = { cwd, additionalDirectories };
+    const { cwd, additionalDirectories, _meta } = m.params;
+    place = { cwd, additionalDirectories, _meta };
   }
   if (m.method === "initialize") client = m.params.clientCapabilities;
   if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } });
@@ -121,5 +140,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
   if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
   if (m.id === "gemini" && prompt !== null && m.result.outcome.optionId === "allow") return written();
+  if (m.id === "r" && prompt !== null) { say(`${m.result.outcome.optionId ?? m.result.outcome.outcome} ${mode}`); return end(); }
   if (m.id === "p1" && prompt !== null) { say(` ${m.result.outcome.optionId ?? m.result.outcome.outcome}`); if (turn === "ask") end(); }
 });

@@ -32,6 +32,9 @@ pub struct Edit {
     /// Too long to keep: only that it changed.
     #[serde(default)]
     pub long: bool,
+    /// It was, or came with, a file of keys that has another name now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub secret: bool,
 }
 
 /// What one step of the agent changed.
@@ -88,6 +91,16 @@ pub struct Turn {
     pub end: Option<Ending>,
 }
 
+/// The conversation whose changes this one reviews.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Review {
+    /// Whose it is, by the name the window calls that agent.
+    pub of: String,
+    pub id: String,
+    /// What this one is called.
+    pub title: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Thread {
     version: u32,
@@ -105,6 +118,9 @@ struct Thread {
     project: Option<Project>,
     #[serde(default)]
     folders: Folders,
+    /// It only reads, from its first message on.
+    #[serde(default)]
+    review: Option<Review>,
     turns: Vec<Turn>,
 }
 
@@ -202,6 +218,7 @@ impl History {
         session: Option<&str>,
         project: Option<&Project>,
         folders: &Folders,
+        review: Option<&Review>,
         turn: &Turn,
     ) -> io::Result<()> {
         let _turn = self.turn.lock().unwrap();
@@ -215,11 +232,12 @@ impl History {
                 id: id.to_owned(),
                 account: account.to_owned(),
                 home: home.clone(),
-                title: short(&turn.text),
+                title: review.map_or_else(|| short(&turn.text), |r| short(&r.title)),
                 session: None,
                 active: 0,
                 project: None,
                 folders: Folders::default(),
+                review: review.cloned(),
                 turns: Vec::new(),
             },
         };
@@ -248,6 +266,13 @@ impl History {
         let _turn = self.turn.lock().unwrap();
         let path = is_name(id).then(|| self.file(id))?;
         self.load(&path).map(|t| t.home)
+    }
+
+    /// Absent: it isn't one.
+    pub fn review(&self, id: &str) -> Option<Review> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id))?;
+        self.load(&path)?.review
     }
 
     pub fn has(&self, id: &str) -> bool {
@@ -298,6 +323,9 @@ impl History {
         let _turn = self.turn.lock().unwrap();
         let mut thread = self.own(account, id).ok_or("stale")?;
         thread.title = match short(title) {
+            t if t.is_empty() && thread.review.is_some() => {
+                short(&thread.review.as_ref().expect("looked").title)
+            }
             t if t.is_empty() => thread.turns.first().map_or(t, |f| short(&f.text)),
             t => t,
         };

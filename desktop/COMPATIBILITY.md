@@ -17,6 +17,18 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimoctava iteración: que lo revise otro
+
+Lo que un chat cambió lo revisa otro agente, en un chat nuevo suyo que sólo lee. «Que lo revise…» está en «Archivos cambiados» y en el menú de debajo de la caja; «Pasar a Claude», bajo la última respuesta del revisor. Los dos dejan la caja escrita y ninguno envía.
+
+- **Qué recibe** (`src-tauri/src/review.rs`): `changes.md`, de 100.000 bytes como mucho, con lo que se pidió y el antes y el después de cada sitio. No van las explicaciones del agente. De un `.env` (y todo lo que empiece así), una clave o un certificado sólo se dice que cambió, también si se le cambió el nombre. Si no cabe, van los cambios últimos y se dice cuántos faltan.
+- **La marca** (`history.rs`, `Review`) la guarda Rust con el chat: sigue al reabrir la app, al seguir con otra cuenta y al cambiar de revisor antes de enviar. Con otra cuenta, `changes.md` se vuelve a escribir.
+- **No escribe** (`runs.rs`): cada mensaje va en modo Plan diga lo que diga la página; no se le da OpenLen; a Claude se le quitan además las herramientas de editar, porque las reglas propias de la persona podrían permitirlas sin preguntar; y todo permiso que no sea leer, buscar, consultar o ejecutar un comando se contesta que no sin preguntar. Codex dice «execute» también al usar una herramienta de un servidor: esos pasos se recuerdan y se niegan. Leer un archivo de claves, si pide permiso, también se niega.
+- **La vuelta** se escribe debajo de lo que hubiera en la caja, como cita y una sola vez, y los archivos adjuntos se quedan.
+- **Límites:** si un agente lee la carpeta sin pedir permiso, la aplicación no puede impedir que abra un `.env`: sólo se lo pide el mensaje. Lo que la persona escribió con una clave dentro también va. Los comandos se siguen preguntando, y uno que la persona acepte o ya tenga permitido puede cambiar algo, igual que una herramienta de un servidor MCP suyo que ya tenga permitida. Lo que cambió un comando no está en `changes.md`.
+
+**Con el agente real** (23/12/2026, `examples/review_probe.rs`, carpeta de usar y tirar con tres fallos puestos): Claude encontró los tres en 16 segundos, sin proponer un plan, y los archivos quedaron iguales. Fue antes de quitarle las herramientas de editar. ChatGPT no contestó: su plan estaba agotado, y la app lo recibió como `spent`. **Sin probar:** ChatGPT, Gemini y OpenCode revisando, y la app instalada.
+
 ## Decimoséptima iteración: una sola lista de chats
 
 El selector de agente de arriba ya no existe. La barra lleva los chats de Claude, ChatGPT, Gemini y OpenCode juntos, por día, cada uno con la cara de quien contesta, y un clic abre cualquiera.

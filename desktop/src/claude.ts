@@ -8,6 +8,7 @@ import { createChanges, type Changes } from "./changes";
 import { createFiles, shownAs, type Shown } from "./files";
 import { createFolders, type Call, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
+import { createReviews, type Reviews } from "./reviews";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createSpent, GEMINIS, type Aside } from "./spent";
 import { createTerminals, type Terminals } from "./terminals";
@@ -40,6 +41,9 @@ export interface LocalAgent {
   kept?(): Promise<readonly ChatSessionView[]>;
   /** A chat that hasn't begun is this one's now, with the folders it had with that other. */
   take?(chat: string, from: LocalRuntime["kind"]): Promise<unknown>;
+  readonly reviews?: Reviews;
+  /** Prepares a chat that reviews what that one of another agent's changed. Sends nothing. Rejects with a code. */
+  review?(of: LocalRuntime["kind"], from: string, title: string, draft: string): Promise<LocalStart>;
   /** Hears that the chats have to be asked for again. */
   onChats?(listener: () => void): () => void;
   /** The person's yes to an account that may be charged apart (`paidApart`). */
@@ -184,6 +188,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
   const terminals = createTerminals(own.terminal.failed, call);
+  const reviews = createReviews(call);
   /** Written to since the app opened. */
   const begun = new Set<string>();
   /** Why the chosen one can't work, when what is kept was listed all the same. */
@@ -231,6 +236,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     changes.forget(id);
     usage.forget(id);
     folders.forget(id);
+    reviews.forget(id);
     terminals.forget(id);
   };
   const signInTo = async (id: string | null, api = false) => {
@@ -254,9 +260,19 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     async continueWith(from: string, account: string | null) {
       const id = crypto.randomUUID();
       const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
-      const { url, name, size } = shownAs(await call<Shown>("continue_with", { from, id, account }));
+      const files = [shownAs(await call<Shown>("continue_with", { from, id, account }))];
       accounts.give(id, account);
-      return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: [{ url, name, size }] };
+      const review = reviews.of(from);
+      if (review) {
+        // What it was reviewing was attached to the other one. That chat may be gone, or at work.
+        const changes = await call<Shown>("review_chat", { of: review.of, from: review.id, id, title: review.title }).catch((code: unknown) => {
+          if (code === "stale" || code === "busy" || code === "nothingToReview") return null;
+          throw code;
+        });
+        if (changes) files.push(shownAs(changes));
+        reviews.prepared(id, review);
+      }
+      return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: files.map(({ url, name, size }) => ({ url, name, size })) };
     },
     acceptBilling: async () => {
       await call("accept_billing", { account: whose(open) });
@@ -302,6 +318,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       label,
       pick(threadId) {
         begun.add(threadId);
+        reviews.sent(threadId);
         return models.use(threadId);
       },
       onChange: changes.add,
@@ -328,6 +345,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
         terminals.open(id);
         changes.open(id);
         folders.open(id);
+        reviews.open(id);
         shown.tell(drafts.get(id) ?? null);
         if (drafts.has(id)) return;
         call<Pick<Draft, "id" | "title" | "editor"> | null>("read_project", { id }).then(
@@ -353,6 +371,13 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       await accounts.ready;
       const noteOf = whoseOf();
       return list.map((t) => { const note = noteOf(t); return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), working: false, ...(note === undefined ? {} : { note }) }; });
+    },
+    reviews,
+    async review(of, from, title, draft) {
+      const id = crypto.randomUUID();
+      const { url, name, size } = shownAs(await call<Shown>("review_chat", { of, from, id, title }));
+      reviews.prepared(id, { of, id: from, title });
+      return { id, draft, files: [{ url, name, size }], apart: true };
     },
     take: (id, from) => call("carry_folders", { id, from }),
     onTrouble: trouble.listen,

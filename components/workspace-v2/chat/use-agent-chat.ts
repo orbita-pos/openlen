@@ -334,6 +334,8 @@ export interface AgentChatOptions {
    * navegador eso sobra — pulsar un botón que dice «arréglalo» y tener que
    * pulsar «Enviar» después es preguntar dos veces lo mismo. */
   pendingDraftAutoSend?: boolean;
+  /** It goes after what the box holds, once. */
+  pendingDraftAdds?: boolean | undefined;
   onPendingDraftConsumed?: () => void;
   /** LO QUE VIAJA CON EL BORRADOR que se manda solo (plans/crear-es-len): las
    *  fotos y la referencia por URL del estado vacío, el primer mensaje de un
@@ -387,6 +389,7 @@ export function useAgentChat({
   onClearScope,
   pendingDraft = null,
   pendingDraftAutoSend = false,
+  pendingDraftAdds = false,
   onPendingDraftConsumed,
   pendingAttachments = null,
   pendingFiles,
@@ -814,7 +817,8 @@ export function useAgentChat({
     // El envío automático tiene su propio efecto, más abajo: éste sólo
     // rellenaría el campo y consumiría el borrador antes de que aquél lo vea.
     if (pendingDraftAutoSend) return;
-    setDraft(pendingDraft ?? "");
+    const said = pendingDraft ?? "";
+    setDraft((was) => (!pendingDraftAdds || !was.trim() ? said : was.includes(said) ? was : `${was.trimEnd()}\n\n${said}`));
     if (pendingFiles) setAttachedFiles(pendingFiles);
     if (pendingImages) setAttachedImages(pendingImages);
     // Defer focus until the textarea has the new value applied.
@@ -825,7 +829,7 @@ export function useAgentChat({
       if (el) el.setSelectionRange(el.value.length, el.value.length);
     });
     onPendingDraftConsumed?.();
-  }, [pendingDraft, pendingDraftAutoSend, onPendingDraftConsumed, pendingFiles, pendingImages]);
+  }, [pendingDraft, pendingDraftAutoSend, pendingDraftAdds, onPendingDraftConsumed, pendingFiles, pendingImages]);
 
   useEffect(() => {
     const el = taRef.current;

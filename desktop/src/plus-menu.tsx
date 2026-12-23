@@ -5,16 +5,19 @@ import type { Folders } from "./folders";
 import { ModeRows, type ModeWords } from "./mode-menu";
 import { focusIn } from "./model-menu";
 import { usePick, type Models } from "./models";
+import { useReview, type Reviews } from "./reviews";
 import type { DesktopText } from "./text";
 
 /** What the box's «+» opens: files, a folder and how much Claude asks. */
-export function PlusMenu({ chat, onFiles, onClose, models, folders, words, modes }: LocalPlusProps & {
+export function PlusMenu({ chat, onFiles, onClose, models, folders, words, modes, reviews }: LocalPlusProps & {
   readonly models: Models;
   readonly folders: Folders;
+  readonly reviews?: Reviews | undefined;
   readonly words: DesktopText["own"]["plus"];
   readonly modes: ModeWords;
 }) {
   const { mode = "default" } = usePick(models, chat);
+  const reads = useReview(reviews, chat) !== null;
   const [side, setSide] = useState(false);
   return (
     <>
@@ -29,7 +32,7 @@ export function PlusMenu({ chat, onFiles, onClose, models, folders, words, modes
           <span className="truncate">{words.folder}</span>
         </button>
       )}
-      <div
+      {!reads && <div
         className="relative"
         onKeyDown={(e) => {
           if (!side || e.key !== "ArrowLeft") return;
@@ -57,7 +60,7 @@ export function PlusMenu({ chat, onFiles, onClose, models, folders, words, modes
             <ModeRows models={models} chat={chat} words={modes} onDone={onClose} />
           </div>
         )}
-      </div>
+      </div>}
     </>
   );
 }

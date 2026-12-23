@@ -113,6 +113,8 @@ export interface NewChatPanelProps {
   onPendingDraftConsumed?: () => void;
   /** Ver `AgentChatOptions.pendingAttachments`. */
   pendingAttachments?: PendingAttachments | null;
+  /** Ver `AgentChatOptions.pendingDraftAdds`. */
+  pendingDraftAdds?: boolean | undefined;
   /** Files a local host puts in the box with `pendingDraft`. */
   pendingFiles?: readonly AttachedFile[] | undefined;
   pendingImages?: readonly AttachedImage[] | undefined;
@@ -257,7 +259,7 @@ function LocalChats({
       {views.map((v) => (
         <div key={v.slot} hidden={v.id !== chats.open.id} className="h-full">
           <ChatHostProvider value={v.id === chats.open.id ? inner : unseen}>
-          <AgentChatView {...props} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
+          <AgentChatView {...props} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, ...(v.start.adds ? { pendingDraftAdds: true } : { pendingFiles: v.start.files, pendingImages: v.start.images }), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
           </ChatHostProvider>
         </div>
       ))}
@@ -311,6 +313,7 @@ function AgentChatView({
   onIncomingMentionConsumed,
   pendingDraft = null,
   pendingDraftAutoSend = false,
+  pendingDraftAdds,
   onPendingDraftConsumed,
   pendingAttachments = null,
   pendingFiles,
@@ -410,6 +413,7 @@ function AgentChatView({
     onDesignSettled,
     pendingDraft,
     pendingDraftAutoSend,
+    pendingDraftAdds,
     onPendingDraftConsumed,
     pendingAttachments,
     pendingFiles,
@@ -931,6 +935,7 @@ function AgentChatView({
                 noPage={noPage || Boolean(assistant)}
                 {...(speaker ? { speaker } : {})}
               />
+              {local?.After && i === chat.turns.length - 1 && turn.status === "applied" && !chat.busy && turn.assistantReasoning.trim() && <local.After chat={chats.open.id} answer={turn.assistantReasoning} />}
             </div>
             ),
           )

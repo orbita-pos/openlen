@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
@@ -14,6 +14,8 @@ import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
 import { ClaudeFace } from "./claude-face";
 import { BelowBox } from "./below-box";
 import { EnginePicker } from "./engine";
+import { GiveBack, ReviewNote } from "./review";
+import { useReview } from "./reviews";
 import { PlusMenu } from "./plus-menu";
 import { Prepare } from "./prepare";
 import { Scene } from "./scene";
@@ -30,6 +32,7 @@ import { resetOf } from "./usage-menu";
 import type { Waits } from "./claude-runtime";
 
 const noPage = () => {};
+const ENGINES = { claude: "claude", codex: "chatgpt", gemini: "gemini", opencode: "opencode" } as const;
 const FACES = { claude: ClaudeFace, codex: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace };
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
@@ -108,19 +111,22 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
     setSide((s) => (s === to && !terminal ? null : to));
   };
   const box = useMemo(() => {
-    const { models, folders, usage, openFolder, terminals } = agent;
+    const { models, folders, usage, openFolder, terminals, reviews } = agent;
+    const After = (after: LocalAfterProps) => <GiveBack {...after} reviews={reviews} by={ENGINES[kind]} words={own.review} />;
     // What is dropped on the window is for whoever is in it.
     const files = shown ? agent.files : undefined;
-    if (!models || !folders) return { Below: ({ chat, look }: LocalBelowProps) => <div className="below-box"><div className="ml-auto"><EnginePicker chat={chat} look={look} /></div></div> };
+    if (!models || !folders) return { After, Below: ({ chat, look }: LocalBelowProps) => <div className="below-box"><div className="ml-auto"><EnginePicker chat={chat} look={look} /></div></div> };
     return {
+      After,
       ...(files ? { files } : {}),
-      Plus: (menu: LocalPlusProps) => <PlusMenu {...menu} models={models} folders={folders} words={own.plus} modes={own.modes} />,
+      Plus: (menu: LocalPlusProps) => <PlusMenu {...menu} models={models} folders={folders} words={own.plus} modes={own.modes} reviews={reviews} />,
       Below: (below: LocalBelowProps) => (
         <BelowBox
           {...below}
           models={models}
           folders={folders}
           own={own}
+          reviews={reviews}
           onCompact={() => setSay("/compact")}
           {...(usage ? { usage } : {})}
           {...(openFolder ? { onShow: (chat: string) => void openFolder(chat) } : {})}
@@ -128,19 +134,23 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         />
       ),
     };
-  }, [agent, own, shown]);
+  }, [agent, own, shown, kind]);
   const [asked, setAsked] = useState(0);
   useEffect(() => agent.onChats?.(() => setAsked((n) => n + 1)), [agent]);
   // A new object each time: the chats are asked for again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const history = useMemo(() => agent.history && { ...agent.history }, [agent, asked, again]);
+  /** The chat on screen, for what is said over it. */
+  const [chat, setChat] = useState<string | null>(null);
+  const heard = useMemo(() => (sessions: readonly ChatSessionView[] | null, id: string | null) => { setChat(id); onSessions?.(sessions, id); }, [onSessions]);
+  const reviewing = useReview(agent.reviews, chat) !== null;
   const host = useMemo<ChatHost>(
     () => ({
       kind: "local",
       runtime,
       ...frame,
       ...box,
-      ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), ...(onSessions ? { onSessions } : {}) } : {}),
+      ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
       ...(trouble === "notInstalled" && agent.setup
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
         : trouble === "mayTrain" && agent.acceptModel
@@ -153,7 +163,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
         : aside && agent.accounts && agent.continueWith && agent.signInTo
           ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} /> }
-        : openlen && link !== "none"
+        : openlen && link !== "none" && !reviewing
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
       agent: {
@@ -162,9 +172,10 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, onSessions, openlen, link, frame, box, kind, Face],
+    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face],
   );
-  const { openFolder } = agent;
+  const { openFolder, reviews } = agent;
+  const whole = useMemo(() => (reviews && host.kind === "local" ? { ...host, notice: <><ReviewNote reviews={reviews} chat={chat} by={ENGINES[kind]} words={own.review} />{host.notice}</> } : host), [reviews, host, chat, kind, own]);
   const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
@@ -179,7 +190,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         tools,
       )}
       <AccountsContext.Provider value={accounts}>
-      <ChatHostProvider value={host}>
+      <ChatHostProvider value={whole}>
         <div data-view="" hidden={!shown} className={!shown ? "hidden" : "flex min-h-0 flex-1 flex-col min-[900px]:flex-row"}>
           {!terminal && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
           {!terminal && side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
@@ -195,9 +206,9 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
               placeholder={own.placeholder}
               disclaimer={apart ? own.disclaimerApart : own.disclaimer}
               emptyState={{
-                title: own.title,
-                subtitle: own.subtitle,
-                suggestions: openlen ? [{ key: "projects", label: own.openlen.suggestion, text: own.openlen.suggestionText }] : [],
+                title: reviewing ? own.review.heading : own.title,
+                subtitle: reviewing ? own.review.readsSays : own.subtitle,
+                suggestions: openlen && !reviewing ? [{ key: "projects", label: own.openlen.suggestion, text: own.openlen.suggestionText }] : [],
               }}
             />
           </div>

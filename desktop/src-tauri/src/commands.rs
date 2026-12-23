@@ -10,7 +10,7 @@ use crate::{
     files::{Files, Shown},
     gemini::Gemini,
     handover,
-    history::Turn,
+    history::{Review, Turn},
     len::{writes_to_len, Ask, Len, Piece},
     limits::Limits,
     links,
@@ -18,6 +18,7 @@ use crate::{
     opencode::OpenCode,
     opencode_setup::Setup,
     openlen::Project,
+    review,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
     team::{Order, Team, TeamState, TIME},
@@ -671,6 +672,44 @@ pub fn continue_with(
     runs.begin_as(&from, &id, account)?;
     let file = held.write(&id, "conversation.md", said.as_bytes());
     file.inspect_err(|_| runs.leave(&id))
+}
+
+/// Prepares `id`, which hasn't begun, to review what `from` changed: that comes as a file, and it will only read. Nothing
+/// is sent.
+#[tauri::command(async)]
+pub fn review_chat(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    held: State<'_, Files>,
+    of: Option<Who>,
+    from: String,
+    id: String,
+    title: String,
+) -> Result<Shown, Code> {
+    let (by, of) = (agent.unwrap_or(Who::Claude), of.unwrap_or(Who::Claude));
+    if by == of {
+        return Err("stale");
+    }
+    let (runs, theirs) = (&agents.of(agent).runs, &agents.of(Some(of)).runs);
+    let turns = theirs.history().read(&theirs.whose(&from)?, &from);
+    let place = theirs.folders(&from).folder;
+    let said = review::text(&turns.ok_or("stale")?, Some(&place)).ok_or("nothingToReview")?;
+    let of = serde_json::to_value(of).expect("a name");
+    let of = of.as_str().expect("a name").to_owned();
+    let review = Review {
+        of,
+        id: from,
+        title,
+    };
+    runs.begin_review(&id, theirs, review)?;
+    let file = held.write(&id, "changes.md", said.as_bytes());
+    file.inspect_err(|_| runs.leave(&id))
+}
+
+/// What that conversation reviews, or will.
+#[tauri::command(async)]
+pub fn read_review(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Option<Review> {
+    agents.of(agent).runs.review_of(&id)
 }
 
 /// How many conversations go with it, also those somebody else left there.

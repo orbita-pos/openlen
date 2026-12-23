@@ -115,7 +115,15 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
     const { n, to } = go;
     const went = () => told.current.onWent?.(n);
     if (typeof to === "object" && "open" in to) {
-      going.current = openChat(to.open).then(() => { if (openRef.current.id === to.open) went(); });
+      going.current = openChat(to.open).then(() => {
+        if (openRef.current.id !== to.open) return;
+        if (to.add !== undefined) {
+          const start: LocalStart = { id: to.open, draft: to.add, files: [], adds: true };
+          filled.current.add(to.open);
+          change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === to.open ? { ...v, start } : v)) });
+        }
+        went();
+      });
       return;
     }
     if (to === "new") void create();
@@ -129,6 +137,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
         show(crypto.randomUUID(), []);
       } else if (start.draft || start.files.length > 0 || start.images?.length) {
         filled.current.add(start.id);
+        if (start.apart) used.current.add(start.id);
         show(start.id, [], start);
       } else {
         const written = openRef.current.views.find((v) => v.id !== start.id && filled.current.has(v.id) && !used.current.has(v.id));

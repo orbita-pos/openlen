@@ -88,6 +88,14 @@ impl Dialect {
         Some(known.map_or(mode, |(ours, _)| ours).to_owned())
     }
 
+    /// What a session that only reads is opened with. Claude's own rules may already let it edit without asking: there
+    /// it has nothing to edit with. The others are held by their Plan mode.
+    pub fn reads_only(self) -> Option<Value> {
+        let tools = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
+        (self == Dialect::Claude)
+            .then(|| json!({"claudeCode": {"options": {"disallowedTools": tools}}}))
+    }
+
     /// Whether it is given OpenLen. The others have no way to sign in to it from another window.
     pub fn has_openlen(self) -> bool {
         matches!(self, Dialect::Claude | Dialect::Codex)

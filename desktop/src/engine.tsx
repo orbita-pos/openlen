@@ -1,12 +1,16 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ScanSearch } from "lucide-react";
 import type { LocalBelowProps } from "@/components/workspace-v2/chat/chat-host";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { AccountNow, AccountsContext, AccountsPanel, AccountsRow, type View } from "./accounts-menu";
-import type { LocalEngine } from "./board";
+import type { Board, LocalEngine } from "./board";
+import type { Changes } from "./changes";
 import { ClaudeFace } from "./claude-face";
 import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
+import { ReviewerRows, useReviewers } from "./review";
+import type { Review } from "./reviews";
+import type { DesktopText } from "./text";
 
 /** Who answers in this window: Claude, ChatGPT, Gemini or OpenCode, on this computer, or Len, on OpenLen. */
 export type Engine = LocalEngine | "len";
@@ -21,6 +25,17 @@ export interface Engines {
   toChats(): void;
   /** That one answers instead: this chat if it hasn't begun, with what its box holds, or a new one. */
   give(to: LocalEngine, chat: string | null, look: LocalBelowProps["look"]): void;
+  readonly board: Board;
+  /** What the chats of who answers have changed. */
+  readonly changes: Changes | undefined;
+  /** The chat on screen. */
+  open(): string | undefined;
+  /** Prepares a review of what the chat on screen changed, by that other one. Rejects with a code. */
+  review(by: LocalEngine): Promise<void>;
+  engineOf(kind: Review["of"]): LocalEngine | undefined;
+  /** Opens that chat with this after what its box holds. */
+  giveBack(to: LocalEngine, chat: string, says: string): void;
+  readonly reviewWords: DesktopText["own"]["review"];
   readonly words: { readonly choose: string; readonly begun: string; readonly another: string; readonly all: string; readonly pages: string; readonly about: Readonly<Record<LocalEngine, string>> };
 }
 export const EngineContext = createContext<Engines | null>(null);
@@ -32,7 +47,8 @@ export const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiF
 export function EnginePicker({ chat, look }: Pick<LocalBelowProps, "chat" | "look">) {
   const engines = useContext(EngineContext);
   const side = useContext(AccountsContext);
-  const [view, setView] = useState<View | "who" | null>(null);
+  const reviewers = useReviewers();
+  const [view, setView] = useState<View | "who" | "review" | null>(null);
   // A stray click doesn't undo a sign-in that is under way in the browser.
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: view !== null, cerrar: () => { if (!side?.accounts.adding()) setView(null); } });
   const menu = useRef<HTMLDivElement>(null);
@@ -70,7 +86,19 @@ export function EnginePicker({ chat, look }: Pick<LocalBelowProps, "chat" | "loo
                   {now === engine && <Check size={15} className="shrink-0" />}
                 </button>
               ); })}
+              {reviewers && (
+                <button type="button" role="menuitem" data-to-review="" className="nc-pop-row engine-row" disabled={reviewers.busy} title={reviewers.busy ? reviewers.words.working.replace("{name}", reviewers.name) : undefined} onClick={() => setView("review")}>
+                  <ScanSearch size={18} className="mx-1 shrink-0" />
+                  <span className="min-w-0 flex-1 font-medium fg">{reviewers.words.ask}</span>
+                  <ChevronRight size={15} className="shrink-0" />
+                </button>
+              )}
               <AccountsRow onGo={setView} />
+            </div>
+          ) : view === "review" ? (
+            <div role="menu" aria-label={engines.reviewWords.ask}>
+              <button type="button" role="menuitem" autoFocus className="accounts-back" onClick={() => setView("who")}><ChevronLeft size={16} />{engines.reviewWords.ask}</button>
+              {reviewers && !reviewers.busy && <ReviewerRows reviewers={reviewers} onDone={() => { setView(null); refDisparador.current?.focus(); }} />}
             </div>
           ) : <AccountsPanel view={view} onView={setView} onClose={() => setView(null)} />}
         </div>

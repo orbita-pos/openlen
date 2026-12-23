@@ -134,10 +134,42 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     all: locals,
     words: own.len,
     ...(len ? { toLen: () => { stay(); choose("len"); } } : {}),
+    board,
+    changes: engine === "len" ? undefined : agents[engine]?.changes,
+    reviewWords: own.review,
+    open: () => open.current[localRef.current],
+    engineOf: (kind) => locals.find((e) => agents[e]!.runtime.kind === kind),
+    async review(by) {
+      const [from, id] = [localRef.current, open.current[localRef.current]];
+      const prepare = agents[by]?.review;
+      if (id === undefined || !prepare) throw "stale";
+      stay();
+      const mine = asks.current;
+      const title = board.rows().find((r) => r.engine === from && r.id === id)?.title ?? "";
+      const begin = await prepare(agents[from]!.runtime.kind, id, own.review.title.replace("{title}", () => title), own.review.draft);
+      // Meanwhile they went somewhere else.
+      if (asks.current === mine) wish(by, { begin });
+    },
+    giveBack: (to, chat, says) => wish(to, { open: chat, add: says }),
     toChats: () => { stay(); choose(localRef.current); },
     give(to, chat, look) {
       const from = localRef.current;
       if (chat === null || look().begun) return wish(to, "new");
+      // A review that hasn't been sent is prepared again for that one, with what it was going to be asked.
+      const its = agents[from]?.reviews?.of(chat);
+      if (its) {
+        const prepare = agents[to]?.review;
+        if (its.of === agents[to]?.runtime.kind || !prepare) return wish(to, "new");
+        stay();
+        const now = asks.current;
+        void prepare(its.of, its.id, its.title, look().text).then((begin) => {
+          if (asks.current !== now) return;
+          // Meanwhile they sent it.
+          if (look().begun) return wish(to, "new");
+          wish(to, { begin }, () => void tell(from, "another"));
+        }, () => { if (asks.current === now) wish(to, "new"); });
+        return;
+      }
       stay();
       const mine = asks.current;
       void Promise.resolve(agents[to]?.take?.(chat, agents[from]!.runtime.kind)).catch(() => {}).then(() => {

@@ -36,6 +36,7 @@ fn says_who_said_what() {
             old: Some("secret old".into()),
             new: "secret new".into(),
             long: false,
+            secret: false,
         }],
     }];
     let said = text(&[first, turn("And the footer?", "Also")]);

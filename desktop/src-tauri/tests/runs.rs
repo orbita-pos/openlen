@@ -3,7 +3,7 @@ use len_desktop::{
     acp::{Check, Launch, Ready},
     dialect::Dialect,
     files::Files,
-    history::History,
+    history::{History, Review},
     models::Pick,
     runs::{Event, Key, Message, Runs, Update},
 };
@@ -1352,4 +1352,197 @@ fn what_was_said_can_be_read_when_nothing_can_be_sent() {
     assert_eq!(t.account(&None), Err("noSandbox"));
     assert_eq!(t.accounts().who(&None).as_deref(), Some("me"));
     assert!(t.whose("a").is_ok() && t.list().len() == 1);
+}
+
+fn review() -> Review {
+    Review {
+        of: "codex".into(),
+        id: "from".into(),
+        title: "Review: the menu".into(),
+    }
+}
+/// A review of a conversation that changed something, by `t`.
+fn reviewing() -> (Test, Test) {
+    let (from, t) = (runs(&[]), runs(&[]));
+    Turn::start(&from, "from", "1", "edit").end();
+    t.begin_review("a", &from, review()).unwrap();
+    (from, t)
+}
+fn asked_the_person(t: &Turn) -> bool {
+    t.2.iter()
+        .any(|u| matches!(u.event, Event::Permission { .. }))
+}
+
+#[test]
+fn a_review_never_lets_it_write() {
+    let (_from, t) = reviewing();
+    for (n, words) in [
+        "wants edit",
+        "wants delete",
+        "wants move",
+        "wants other",
+        "wants switch_mode",
+        "wants nothing said",
+        "wants edit as codex",
+        "wants openlen as codex",
+        "wants a tool as codex",
+        "wants a tool as claude",
+        "wants a told tool as codex",
+        "wants a secret",
+        "wants a secret by its input",
+        "leaves the plan and wants edit",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut turn = Turn::start(&t, "a", &n.to_string(), words);
+        assert_eq!(turn.end(), ended("ok", None), "{words}");
+        assert!(!asked_the_person(&turn), "{words}");
+        assert!(turn.text().starts_with("no "), "{words}: {}", turn.text());
+    }
+    // Nor by the rules of who chose not to be asked.
+    let mut l = launch(&[]);
+    l.lets = Some(Arc::new(|_: &str, _: &_, _: &[PathBuf], _: Option<&_>| {
+        true
+    }));
+    let sure = with(l, Duration::from_millis(400));
+    sure.begin_review("a", &_from, review()).unwrap();
+    let mut turn = Turn::start(&sure, "a", "1", "wants edit");
+    turn.end();
+    assert!(turn.text().starts_with("no "));
+}
+
+#[test]
+fn what_was_in_a_secret_file_is_not_told_under_its_new_name() {
+    let t = runs(&[]);
+    Turn::start(&t, "a", "1", "codex moves").end();
+    let turns = t.history().read(&t.whose("a").unwrap(), "a").unwrap();
+    let said = len_desktop::review::text(&turns, None).unwrap();
+    assert!(
+        said.contains("config.txt") && !said.contains("KEY="),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_review_still_asks_for_commands() {
+    let (_from, t) = reviewing();
+    for (run, words) in [
+        ("1", "wants a command"),
+        ("2", "wants a told command"),
+        ("3", "wants a page"),
+    ] {
+        let mut turn = Turn::start(&t, "a", run, words);
+        let id = turn.permission();
+        t.decide("main", &turn.0, &id, "once").unwrap();
+        assert_eq!(turn.end(), ended("ok", None));
+        assert!(turn.text().starts_with("once "));
+    }
+    // Any other conversation is asked for everything, as always.
+    let mut turn = Turn::start(&t, "b", "1", "wants edit");
+    turn.permission();
+}
+
+#[test]
+fn a_review_goes_in_plan_whatever_was_chosen_and_without_openlen() {
+    let (_from, t) = reviewing();
+    let all = || Pick {
+        mode: Some("acceptEdits".into()),
+        ..Pick::default()
+    };
+    for (run, words) in [("1", "seen"), ("2", "leave the plan"), ("3", "seen")] {
+        let mut turn = Turn::with(&t, "a", run, words, all());
+        turn.end();
+        assert!(words != "seen" || turn.text().contains("mode\":\"plan\""));
+    }
+    let mut turn = Turn::start(&t, "a", "4", "servers");
+    turn.end();
+    assert!(turn.text().contains("servers\":[]"), "{}", turn.text());
+}
+
+#[test]
+fn claude_has_nothing_to_edit_with_in_a_review_also_on_coming_back() {
+    let (_from, t) = reviewing();
+    let place = |runs: &Runs, id: &str, run: &str| {
+        let mut turn = Turn::start(runs, id, run, "place");
+        turn.end();
+        turn.text()
+    };
+    let none = "disallowedTools\":[\"Edit\",\"MultiEdit\",\"Write\",\"NotebookEdit\"]";
+    assert!(place(&t, "a", "1").contains(none));
+    assert!(!place(&t, "b", "1").contains("disallowedTools"));
+    t.shutdown();
+    let again = reopened(&t, "me", &[]);
+    assert!(place(&again, "a", "2").contains(none));
+}
+
+#[test]
+fn a_review_works_where_the_other_did() {
+    let (from, t) = (runs(&[]), runs(&[]));
+    let (one, two) = (Folder::new(), Folder::new());
+    for f in [&one, &two] {
+        std::fs::create_dir_all(&f.0).unwrap();
+        from.add_folder("from", f.0.clone());
+    }
+    Turn::start(&from, "from", "1", "edit").end();
+    t.begin_review("a", &from, review()).unwrap();
+    assert_eq!(
+        (t.folders("a").folder, t.folders("a").more),
+        (one.0.clone(), vec![two.0.clone()])
+    );
+}
+
+#[test]
+fn a_review_is_still_one_after_a_restart() {
+    let (_from, t) = reviewing();
+    Turn::start(&t, "a", "1", "hello").end();
+    t.shutdown();
+    let again = reopened(&t, "me", &[]);
+    assert_eq!(again.review_of("a"), Some(review()));
+    let mut turn = Turn::start(&again, "a", "2", "wants edit");
+    turn.end();
+    assert!(turn.text().starts_with("no "));
+    let list = again.history().list(&[(None, "me".into())]);
+    assert_eq!(list[0].title, "Review: the menu");
+    // The person's own name for it stays.
+    again.history().rename("me", "a", "Mine").unwrap();
+    Turn::start(&again, "a", "3", "hello").end();
+    let list = again.history().list(&[(None, "me".into())]);
+    assert_eq!(list[0].title, "Mine");
+    assert_eq!(again.review_of("a"), Some(review()));
+}
+
+#[test]
+fn a_chat_at_work_or_gone_is_not_reviewed() {
+    let (from, t) = (runs(&[]), runs(&[]));
+    assert_eq!(t.begin_review("a", &from, review()), Err("stale"));
+    let mut turn = Turn::start(&from, "from", "1", "hang");
+    turn.until(|e| matches!(e, Event::Delta { .. }));
+    assert_eq!(t.begin_review("a", &from, review()), Err("busy"));
+    from.cancel("main", &turn.0);
+    turn.end();
+    Turn::start(&t, "used", "1", "hello").end();
+    assert_eq!(t.begin_review("used", &from, review()), Err("stale"));
+    assert_eq!(t.begin_review("../a", &from, review()), Err("stale"));
+    assert_eq!(t.review_of("a"), None);
+}
+
+#[test]
+fn a_review_that_goes_on_in_another_account_is_still_one() {
+    let (_from, t) = reviewing();
+    Turn::start(&t, "a", "1", "hello").end();
+    t.begin_as("a", "b", None).unwrap();
+    assert_eq!(t.review_of("b"), Some(review()));
+    let mut turn = Turn::start(&t, "b", "1", "wants edit");
+    turn.end();
+    assert!(turn.text().starts_with("no "));
+}
+
+#[test]
+fn leaving_a_review_unsent_leaves_nothing() {
+    let (_from, t) = reviewing();
+    assert_eq!(t.review_of("a"), Some(review()));
+    t.leave("a");
+    assert_eq!(t.review_of("a"), None);
+    assert!(!t.history().has("a"));
 }

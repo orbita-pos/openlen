@@ -236,6 +236,11 @@ body {
 .accounts-back { display: flex; width: calc(100% + 8px); margin: 0 -4px 10px; align-items: center; gap: 6px; border-radius: 8px; padding: 4px; font-weight: 600; text-align: left; }
 .accounts-back:hover { background: var(--nc-soft); }
 .accounts-back:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+/* What one agent changed, looked at by another. */
+.review-btn { display: inline-flex; align-items: center; gap: 6px; }
+.nc .nc-pop.review-pop { position: absolute; top: calc(100% - 2px); left: 16px; z-index: 30; width: min(240px, calc(100% - 32px)); }
+.review-back { display: flex; flex-wrap: wrap; margin: 0; align-items: center; gap: 10px; font-size: 13px; }
+.who-pop .engine-row:disabled { opacity: 0.55; }
 /* The other accounts, inside the notice that one is spent: a menu over it would be cut. */
 .spent-list { margin-top: 8px; border-top: 1px solid var(--nc-line); padding-top: 6px; }
 .spent-list p { padding: 6px 10px 0; font-size: 12.5px; color: var(--fg-muted); }

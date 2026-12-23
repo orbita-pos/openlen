@@ -68,19 +68,29 @@ export interface LocalBelowProps {
   readonly look: () => { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[]; readonly begun: boolean };
 }
 
+/** What goes under the last answer once it is whole. */
+export interface LocalAfterProps {
+  readonly chat: string | null;
+  readonly answer: string;
+}
+
 /** A conversation the host begins for the person: its box is filled in and nothing is sent. */
 export interface LocalStart {
   readonly id: string;
   readonly draft: string;
   readonly files: readonly AttachedFile[];
   readonly images?: readonly AttachedImage[];
+  /** `draft` goes after what the box already holds, and its files stay. */
+  readonly adds?: true;
+  /** It isn't the new one while it hasn't begun: a new one can be opened over it. */
+  readonly apart?: true;
 }
 
 /** What the host wants on screen: one that is kept, one it begins, a new one, or a new one in the place of the one there is, even if it was already new. */
 export interface LocalGo {
   /** Another number is another wish. */
   readonly n: number;
-  readonly to: { readonly open: string } | { readonly begin: LocalStart } | "new" | "another";
+  readonly to: { readonly open: string; /** Put in its box, after what there is. */ readonly add?: string } | { readonly begin: LocalStart } | "new" | "another";
 }
 
 export type ChatHost = HostFrame & (
@@ -121,6 +131,7 @@ export type ChatHost = HostFrame & (
       readonly Plus?: ComponentType<LocalPlusProps>;
       /** Under the box to write in: how this conversation is answered. */
       readonly Below?: ComponentType<LocalBelowProps>;
+      readonly After?: ComponentType<LocalAfterProps>;
       readonly agent: {
         readonly name: string;
         readonly face: ReactNode;
