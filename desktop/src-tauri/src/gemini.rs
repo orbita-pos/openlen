@@ -39,7 +39,17 @@ const OWN: &str = "antigravity-cli";
 const TOKEN: &str = "antigravity-oauth-token";
 const CHAT: [&str; 1] = ["acp"];
 /// What is in these can make the agent, or another program, run something later.
-const DELICATE: [&str; 6] = [".git", ".agents", ".gemini", ".claude", ".codex", ".vscode"];
+const DELICATE: [&str; 9] = [
+    ".git",
+    ".agents",
+    ".gemini",
+    ".claude",
+    ".codex",
+    ".vscode",
+    ".opencode",
+    "opencode.json",
+    "opencode.jsonc",
+];
 
 /// Antigravity's CLI, wherever its installers leave it. Looked up every time: it may arrive while the app is open.
 pub fn program() -> Option<PathBuf> {
@@ -143,7 +153,7 @@ fn real(path: &Path) -> Option<PathBuf> {
 
 /// Whether the person has already said yes to what the agent asks: they chose that it changes files of their folders
 /// without asking, or it only writes its own plans.
-fn lets(mode: &str, call: &Value, folders: &[PathBuf], own: &Path) -> bool {
+pub(crate) fn lets(mode: &str, call: &Value, folders: &[PathBuf], own: &Path) -> bool {
     let places = call["locations"].as_array();
     let places: Vec<_> = places.into_iter().flatten().collect();
     if call["kind"] != "edit" || places.is_empty() {
@@ -409,6 +419,8 @@ impl Gemini {
             cwd: self.folder.clone(),
             dialect: Dialect::Gemini,
             lets: None,
+            clears: None,
+            serves: None,
             check: Box::new(|_, _| Err("startFailed")),
         };
         let agent = Conn::open(&launch, &env, |_, _| {}).map_err(|_| "notInstalled")?;
@@ -451,6 +463,8 @@ pub fn launch(cwd: PathBuf, gemini: Arc<Gemini>, billing: Arc<Billing>) -> Launc
         args: vec![],
         cwd,
         dialect: Dialect::Gemini,
+        clears: None,
+        serves: None,
         lets: Some(Arc::new(move |mode, call, folders, home| {
             // Where it writes its own plans.
             lets(mode, call, folders, &its.own(home).join("brain"))
@@ -569,6 +583,9 @@ mod tests {
             ("acceptEdits", vec![work.join("../a.txt")]),
             ("acceptEdits", vec![work.join(".git/hooks/pre-commit")]),
             ("acceptEdits", vec![work.join(".Agents/hooks.json")]),
+            ("acceptEdits", vec![work.join(".opencode/plugins/a.js")]),
+            ("acceptEdits", vec![work.join("opencode.json")]),
+            ("acceptEdits", vec![work.join("opencode.jsonc")]),
             ("acceptEdits", vec![work.join("a.txt"), base.join("a.txt")]),
             ("acceptEdits", vec!["a.txt".into()]),
             ("acceptEdits", vec![]),

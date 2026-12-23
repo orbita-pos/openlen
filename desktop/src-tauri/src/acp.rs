@@ -28,7 +28,12 @@ pub struct Launch {
     pub check: Check,
     /// Says yes for the person to what they have already allowed, when the agent itself can't be told.
     pub lets: Option<Lets>,
+    /// Which variables of this app's environment the agent doesn't get, by their name in capitals.
+    pub clears: Option<fn(&str) -> bool>,
+    /// The model a message goes with, or why it can't go. Absent, the agent decides.
+    pub serves: Option<Serves>,
 }
+pub type Serves = Arc<dyn Fn(Option<&str>) -> Result<String, Code> + Send + Sync>;
 /// How much it asks now, what it asks for, the conversation's folders and its account's.
 pub type Lets = Arc<dyn Fn(&str, &Value, &[PathBuf], Option<&Path>) -> bool + Send + Sync>;
 /// For the folder it will work in: a folder can bring its own settings, and with them another way of paying. And in
@@ -141,7 +146,15 @@ impl Conn {
         (more, env): (&[OsString], &[(OsString, OsString)]),
         on_message: impl Fn(&Arc<Conn>, Value) + Send + 'static,
     ) -> io::Result<Arc<Conn>> {
-        let mut child = hidden(program)
+        let mut command = hidden(program);
+        if let Some(clears) = launch.clears {
+            for (name, _) in std::env::vars_os() {
+                if clears(&name.to_string_lossy().to_uppercase()) {
+                    command.env_remove(name);
+                }
+            }
+        }
+        let mut child = command
             .args(&launch.args)
             .args(more)
             .current_dir(&launch.cwd)

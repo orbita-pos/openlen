@@ -29,11 +29,36 @@ const OWN = {
       busy: "Claude is still finishing the previous message.",
       closing: "The app is closing.",
       otherAccount: "This chat belongs to another Claude account. Open a new one.",
+      mayTrain: "This model may learn from what is in this chat, including the files it reads. Nothing is sent to it until you accept.",
+      noneLeft: "None of the models that don't keep what you write is available now. Choose another below the box, if it suits you.",
+      usualGone: "The usual model isn't available now. Choose another below the box.",
+      /** After the agent's own words, where there is something else to try. */
+      tryAnother: "",
       spent: "This Claude account reached its limit.",
       stale: "This chat's account is no longer here, so nothing was sent. Open a new chat.",
       unreadable: "This chat's file can't be read. Open a new one.",
       interrupted: "Len Desktop closed before Claude finished. What it had written is here; send a message to go on.",
       unknown: "Claude couldn't finish. Send your message again to retry.",
+    },
+    /** Only of the agent that this app makes ready by itself. */
+    prepare: {
+      title: "A free agent on your computer",
+      says: "No account needed. It downloads 125 MB.",
+      privacy: "What you write, and the files it reads, go to the model you choose. The two it offers first say that they neither keep it nor train on it.",
+      start: "Set up OpenCode",
+      again: "Try again",
+      last: "Finishing…",
+      cancel: "Cancel",
+      accept: "Use this model",
+      busy: "The model is busy. It tries again by itself.",
+      busyUntil: "The model is busy. It tries again at {when}.",
+      why: {
+        noSpace: "It couldn't be saved. Make sure 600 MB are free on this computer.",
+        downloadFailed: "The download was cut short. Check your connection.",
+        badDownload: "What arrived isn't the file we expected, so it was thrown away.",
+        busy: "It is already being set up.",
+        unknown: "It couldn't be set up.",
+      },
     },
     accounts: {
       title: "Accounts",
@@ -143,7 +168,7 @@ const OWN = {
     len: {
       choose: "Who you talk to",
       back: "Back to Claude",
-      about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", len: "Your pages and apps" },
+      about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", opencode: "Free, no account", len: "Your pages and apps" },
       title: "Talk to Len",
       says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
       signIn: "Sign in to OpenLen",
@@ -160,7 +185,7 @@ const OWN = {
       browser: "Open in the browser",
       noPage: "The page can't be shown here yet. You can open it in the browser.",
     },
-    models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max", ultra: "Ultra" } },
+    models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", mayLearn: "", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max", ultra: "Ultra" } },
     modes: {
       title: "Permission mode",
       auto: { name: "Automatic", says: "It does what it sees as low risk, blocks the rest and rarely asks." },
@@ -289,11 +314,34 @@ const OWN = {
       busy: "Claude todavía está terminando el mensaje anterior.",
       closing: "La aplicación se está cerrando.",
       otherAccount: "Este chat es de otra cuenta de Claude. Abre uno nuevo.",
+      mayTrain: "Este modelo puede usar lo que hay en este chat para mejorar, también los archivos que lea. No se le envía nada hasta que lo aceptes.",
+      noneLeft: "Ahora no está disponible ninguno de los modelos que no guardan lo que escribes. Elige otro debajo de la caja, si te va bien.",
+      usualGone: "El modelo de siempre no está disponible ahora. Elige otro debajo de la caja.",
+      tryAnother: "",
       spent: "Esta cuenta de Claude llegó a su límite.",
       stale: "La cuenta de este chat ya no está aquí, así que no se envió nada. Abre un chat nuevo.",
       unreadable: "No se puede leer el archivo de este chat. Abre uno nuevo.",
       interrupted: "Len Desktop se cerró antes de que Claude terminara. Lo que llevaba escrito está aquí; envía un mensaje para seguir.",
       unknown: "Claude no pudo terminar. Vuelve a enviar tu mensaje para reintentarlo.",
+    },
+    prepare: {
+      title: "Un agente gratis en tu ordenador",
+      says: "No hace falta cuenta. Se bajan 125 MB.",
+      privacy: "Lo que escribas, y los archivos que lea, van al modelo que elijas. Los dos que ofrece primero dicen que ni lo guardan ni entrenan con ello.",
+      start: "Preparar OpenCode",
+      again: "Volver a intentar",
+      last: "Terminando…",
+      cancel: "Cancelar",
+      accept: "Usar este modelo",
+      busy: "El modelo está ocupado. Lo vuelve a intentar solo.",
+      busyUntil: "El modelo está ocupado. Lo reintenta a las {when}.",
+      why: {
+        noSpace: "No se pudo guardar. Comprueba que haya 600 MB libres en este ordenador.",
+        downloadFailed: "La descarga se cortó. Comprueba tu conexión.",
+        badDownload: "Lo que llegó no es el archivo que esperábamos, así que se ha descartado.",
+        busy: "Ya se está preparando.",
+        unknown: "No se pudo preparar.",
+      },
     },
     accounts: {
       title: "Cuentas",
@@ -403,7 +451,7 @@ const OWN = {
     len: {
       choose: "Con quién hablas",
       back: "Volver a Claude",
-      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", len: "Tus páginas y apps" },
+      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", opencode: "Gratis, sin cuenta", len: "Tus páginas y apps" },
       title: "Habla con Len",
       says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",
       signIn: "Entrar en OpenLen",
@@ -420,7 +468,7 @@ const OWN = {
       browser: "Abrir en el navegador",
       noPage: "La página todavía no se puede ver aquí. Puedes abrirla en el navegador.",
     },
-    models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo", ultra: "Ultra" } },
+    models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", mayLearn: "", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo", ultra: "Ultra" } },
     modes: {
       title: "Modo de permisos",
       auto: { name: "Automático", says: "Hace lo que ve de poco riesgo, bloquea lo demás y casi nunca pregunta." },
@@ -625,12 +673,54 @@ const GEMINI: typeof CODEX = {
   },
 };
 
+/** The same with OpenCode: nobody signs in to it and nobody pays. */
+const OPENCODE = {
+  en: {
+    subtitle: "Free, on this computer. It asks before changing your files or running commands.",
+    disclaimer: "OpenCode, on this computer, with free models. They can change or go away. It can make mistakes.",
+    ends: {
+      notInstalled: "OpenCode isn't set up yet. Set it up above, then send your message again.",
+      signedOut: "That model asks for an account, so nothing was sent. Choose another below the box.",
+      choiceRefused: "That model isn't offered any more, so nothing was sent. Choose another below the box.",
+      stale: "That chat is no longer here, so nothing was sent. Open a new one.",
+      spent: "That free model has no more to give for now. Choose another below the box.",
+      tryAnother: "You can try another free model below the box.",
+    },
+    models: { mayLearn: "They may learn from what you write." },
+    modes: {
+      default: { says: "It looks without asking, and asks before changing files or running commands." },
+      acceptEdits: { says: "It changes files in its folders without asking. It asks before leaving them or running commands." },
+    },
+    plus: { trust: "Choose a folder you trust: OpenCode will read its AGENTS.md" },
+  },
+  es: {
+    subtitle: "Gratis, en este ordenador. Pregunta antes de cambiar tus archivos o ejecutar comandos.",
+    disclaimer: "OpenCode, en este ordenador, con modelos gratis. Pueden cambiar o dejar de estar. Puede equivocarse.",
+    ends: {
+      notInstalled: "OpenCode todavía no está preparado. Prepáralo arriba y vuelve a enviar tu mensaje.",
+      signedOut: "Ese modelo pide una cuenta, así que no se envió nada. Elige otro debajo de la caja.",
+      choiceRefused: "Ese modelo ya no se ofrece, así que no se envió nada. Elige otro debajo de la caja.",
+      stale: "Ese chat ya no está aquí, así que no se envió nada. Abre uno nuevo.",
+      spent: "Ese modelo gratis no da más por ahora. Elige otro debajo de la caja.",
+      tryAnother: "Puedes probar otro modelo gratis debajo de la caja.",
+    },
+    models: { mayLearn: "Pueden usar lo que escribas para mejorar." },
+    modes: {
+      default: { says: "Mira sin preguntar, y pregunta antes de cambiar archivos o ejecutar comandos." },
+      acceptEdits: { says: "Cambia archivos de sus carpetas sin preguntar. Pregunta antes de salir de ellas o ejecutar comandos." },
+    },
+    plus: { trust: "Elige una carpeta en la que confíes: OpenCode leerá su AGENTS.md" },
+  },
+};
+
 /** The same words, about their ChatGPT. */
 export const aboutChatGPT = (text: DesktopText) => about(text, "ChatGPT", "Codex", CODEX);
 /** The same words, about their Gemini. */
 export const aboutGemini = (text: DesktopText) => about(text, "Gemini", "Antigravity", GEMINI);
+/** The same words, about OpenCode. */
+export const aboutOpenCode = (text: DesktopText) => about(text, "OpenCode", "OpenCode", OPENCODE);
 
-function about(text: DesktopText, name: string, program: string, own: typeof CODEX): DesktopText {
+function about(text: DesktopText, name: string, program: string, own: { readonly en: object; readonly es: object }): DesktopText {
   const said = <T,>(value: T, apart: unknown = {}): T => {
     if (typeof value === "string") return (typeof apart === "string" ? apart : value.replaceAll("Claude Code", program).replaceAll("Claude", name)) as T;
     return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, said(v, (apart as Record<string, unknown>)[k])])) as T;

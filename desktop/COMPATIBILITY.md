@@ -17,6 +17,32 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Decimosexta iteración: OpenCode, gratis y sin cuenta
+
+Un cuarto agente para quien no tiene ningún plan. Se prepara con un clic: baja [OpenCode](https://opencode.ai) 2.6.7 (125 MB) y habla con sus modelos gratis por ACP. No hay cuentas, ni límites de un plan, ni OpenLen dentro, y no entra en el equipo de Len.
+
+- **La descarga** (`opencode_setup.rs`): una sola versión, de su propia casa en GitHub, y sólo si su SHA-256 es el fijado. Lo que queda a medias se borra. Al acabar se abre una vez, porque el primer arranque es lento (unos 39 s medidos, con otro trabajo pesado a la vez; después, 4 s).
+- **Cómo arranca** (`opencode.rs`, `OpenCode::begin`), medido con el programa real:
+  - 🔴 Por defecto lo permite todo. Aquí pregunta por todo menos leer y listar dentro de las carpetas del chat, y también por los `.env`.
+  - 🔴 Buscar dentro de los archivos (`grep`) también pregunta: su permiso dice qué se busca y no dónde, y con un `allow` enseñaba un `.env` sin preguntar.
+  - 🔴 `OPENCODE_DISABLE_CLAUDE_CODE` no apaga `~/.agents/skills`: mandaba los nombres y descripciones de las skills de la persona en cada mensaje. La regla `skill: deny` lo quita.
+  - Los subagentes están apagados: podían usar un modelo que la persona no aceptó.
+  - 🔴 Una carpeta ajena puede traer plugins, servidores y permisos que corren solos. `OPENCODE_DISABLE_PROJECT_CONFIG=1` lo apaga; el `AGENTS.md` o `CLAUDE.md` del proyecto se le dice por su nombre, sin seguir enlaces.
+  - 🔴 Sin `OPENCODE_DISABLE_CLAUDE_CODE=1` envía el `~/.claude/CLAUDE.md` de la persona.
+  - Sus carpetas son de la app (`XDG_*`): no ve ni toca un OpenCode que ya esté instalado. Las variables `OPENCODE_*` heredadas se quitan, y sólo se admite el proveedor `opencode`: una clave del entorno no añade modelos de pago.
+  - El agente que pone títulos está apagado: usaba otro modelo.
+- **Qué modelo recibe lo escrito**: 🔴 si el modelo pedido no está, OpenCode usa `big-pickle` sin avisar, y puede entrenar con ello. Por eso cada mensaje lleva su modelo. Los dos que [dicen no guardar ni entrenar](https://opencode.ai/docs/zen) (`QUIET`) van primero; cualquier otro espera el sí de la persona, que se guarda para ese modelo. Si no queda ninguno de los dos, no se elige otro: se dice.
+- «Permitir siempre» no se ofrece: OpenCode lo guardaría donde la persona no puede verlo ni quitarlo.
+- Un archivo nuevo sólo se ve entero en la petición de permiso; de ahí sale lo que enseña «Archivos cambiados».
+
+**Con el OpenCode real** (`examples/opencode_probe.rs`, 23/12, tres mensajes al modelo por defecto): descarga y comprobación en 30 s; dentro de una carpeta hostil, con una clave falsa en el entorno, leyó una carpeta añadida, pidió permiso para escribir, siguió el chat después de cerrarse, vio una foto y, con un «no», no ejecutó la orden. No corrió nada de esa carpeta y no apareció nada en las carpetas propias de OpenCode. Las tres últimas reglas se comprobaron después con el mismo programa y un modelo de mentira en este equipo, mirando lo que se enviaba: antes salían el `.env` y las skills; ahora, no.
+
+**Pendiente, menor:** la lista de modelos se pide una vez por apertura; cualquier fallo al descomprimir se achaca a la falta de espacio; cerrar la app a media preparación deja hasta 400 MB hasta que se vuelva a preparar; al borrar un chat queda la copia de OpenCode en la carpeta de la app; y «puedes probar otro modelo» sale también cuando falla la red.
+
+**Sin probar:** la ventana instalada (las capturas son con un OpenCode de mentira), un modelo gratis agotado de verdad y un Windows limpio.
+
+**Antes de repartirlo:** preguntar a OpenCode (`help@anoma.ly`) si sus modelos gratis se pueden usar desde otra aplicación.
+
 ## Decimoquinta iteración: varias cuentas de Claude y de ChatGPT
 
 La persona añade hasta cinco cuentas suyas de Claude y otras cinco de ChatGPT, ve lo gastado de cada una y elige con cuál empiezan los chats nuevos. Con una sola, lo único nuevo es «Añadir cuenta» en el menú de «Claude» o «ChatGPT». Lo que sigue vale para los dos; lo propio de ChatGPT, al final.

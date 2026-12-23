@@ -41,6 +41,8 @@ impl Test {
             cwd: here,
             dialect: Dialect::Claude,
             lets: None,
+            clears: None,
+            serves: None,
             check: Box::new(move |_, _| {
                 Ok(Ready {
                     cant: None,

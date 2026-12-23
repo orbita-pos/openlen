@@ -67,6 +67,8 @@ export function createModels(ask: () => Promise<Offer>, whose = "") {
     },
     /** The account is another: what it offers may be too. */
     renew() { asked = false; this.refresh(); },
+    /** What a message of that conversation would go with. */
+    of: (chat: string | null) => pickOf(chat).model ?? offer?.model ?? null,
     /** For that conversation from its next message on, and for the new ones. */
     pick(chat: string | null, { model, effort }: Omit<Pick, "mode">) {
       const { mode: was } = pickOf(chat);

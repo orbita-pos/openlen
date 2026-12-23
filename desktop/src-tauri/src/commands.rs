@@ -15,6 +15,8 @@ use crate::{
     limits::Limits,
     links,
     models::{self, Offer, Pick},
+    opencode::OpenCode,
+    opencode_setup::Setup,
     openlen::Project,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
@@ -92,7 +94,8 @@ pub fn read_models(
     match agent {
         Some(Who::Codex) => return Ok(agents.asks_codex.known(own.as_deref())?.1.offer),
         Some(Who::Gemini) => return agents.asks_gemini.offer(own.as_deref()),
-        _ => {}
+        Some(Who::OpenCode) => return agents.asks_opencode.offer(),
+        None | Some(Who::Claude) => {}
     }
     let mut claude = claude::command(own.as_deref())?;
     claude.current_dir(&folder.0);
@@ -137,7 +140,9 @@ fn limits_of(
     match agent {
         Some(Who::Codex) => return agents.asks_codex.limits(own.as_deref()),
         Some(Who::Gemini) => return agents.asks_gemini.limits(own.as_deref()),
-        _ => {}
+        // It doesn't say, of the free ones.
+        Some(Who::OpenCode) => return Ok(Limits::default()),
+        None | Some(Who::Claude) => {}
     }
     let mut claude = claude::command(own.as_deref())?;
     claude.current_dir(&folder.0);
@@ -177,6 +182,9 @@ pub fn add_account(
     agent: Option<Who>,
     name: String,
 ) -> Result<Home, Code> {
+    if agent == Some(Who::OpenCode) {
+        return Err("stale");
+    }
     let mine = agents.of(agent);
     // So that the same one twice is noticed. Signed out, there is nobody to be the same as.
     let _ = mine.runs.account(&None);
@@ -335,12 +343,13 @@ pub fn sign_in(
         let mut login = match agent {
             Some(Who::Codex) => agents.asks_codex.sign_in(None)?,
             Some(Who::Gemini) => agents.asks_gemini.sign_in(None)?,
-            _ => claude::command(None)?,
+            Some(Who::OpenCode) => return Err("stale"),
+            None | Some(Who::Claude) => claude::command(None)?,
         };
         match agent {
-            Some(Who::Codex | Who::Gemini) => &mut login,
+            Some(Who::Codex | Who::Gemini | Who::OpenCode) => &mut login,
             // Claude Code keeps Console's sign-in outside an account's folder: only the usual one can go with it.
-            _ => login.args([
+            None | Some(Who::Claude) => login.args([
                 "auth",
                 "login",
                 if api { "--console" } else { "--claudeai" },
@@ -364,6 +373,8 @@ pub enum Who {
     Claude,
     Codex,
     Gemini,
+    #[serde(rename = "opencode")]
+    OpenCode,
 }
 
 pub struct Agent {
@@ -393,18 +404,21 @@ pub struct Agents {
     pub claude: Agent,
     pub codex: Agent,
     pub gemini: Agent,
+    pub opencode: Agent,
     pub asks_codex: Arc<Codex>,
     pub asks_gemini: Arc<Gemini>,
+    pub asks_opencode: Arc<OpenCode>,
 }
 impl Agents {
-    fn all(&self) -> [&Agent; 3] {
-        [&self.claude, &self.codex, &self.gemini]
+    fn all(&self) -> [&Agent; 4] {
+        [&self.claude, &self.codex, &self.gemini, &self.opencode]
     }
     fn of(&self, who: Option<Who>) -> &Agent {
         match who {
             Some(Who::Codex) => &self.codex,
             Some(Who::Gemini) => &self.gemini,
-            _ => &self.claude,
+            Some(Who::OpenCode) => &self.opencode,
+            None | Some(Who::Claude) => &self.claude,
         }
     }
     /// The sign-in with their plan, in an account's own folder.
@@ -412,7 +426,9 @@ impl Agents {
         match agent {
             Some(Who::Codex) => return self.asks_codex.sign_in(Some(own)),
             Some(Who::Gemini) => return self.asks_gemini.sign_in(Some(own)),
-            _ => {}
+            // Nobody signs in to it.
+            Some(Who::OpenCode) => return Err("stale"),
+            None | Some(Who::Claude) => {}
         }
         let mut login = claude::command(Some(own))?;
         login.args(["auth", "login", "--claudeai"]).current_dir(own);
@@ -422,14 +438,16 @@ impl Agents {
         match agent {
             Some(Who::Codex) => self.asks_codex.whose(own),
             Some(Who::Gemini) => self.asks_gemini.whose(own),
-            _ => claude::whose(own),
+            Some(Who::OpenCode) => Err("stale"),
+            None | Some(Who::Claude) => claude::whose(own),
         }
     }
     fn sign_out(&self, agent: Option<Who>, own: &Path) -> Result<(), Code> {
         match agent {
             Some(Who::Codex) => self.asks_codex.sign_out(own),
             Some(Who::Gemini) => self.asks_gemini.sign_out(own),
-            _ => claude::sign_out(own),
+            Some(Who::OpenCode) => Err("stale"),
+            None | Some(Who::Claude) => claude::sign_out(own),
         }
     }
     /// The page that was listening is gone.
@@ -826,4 +844,81 @@ pub fn start_team_run(
 #[tauri::command(async)]
 pub fn stop_len(len: State<'_, Len>, id: u32) {
     len.stop(id);
+}
+
+/// How much of OpenCode has come.
+#[derive(Clone, Copy, Serialize)]
+pub struct Progress {
+    done: u64,
+    all: u64,
+}
+
+/// Makes OpenCode ready, because the person asked. Which one and from where isn't for the page to say.
+#[tauri::command(async)]
+pub fn prepare_opencode(
+    setup: State<'_, Setup>,
+    agents: State<'_, Agents>,
+    steps: Channel<Progress>,
+) -> Result<(), Code> {
+    setup.run(|done, all| {
+        let _ = steps.send(Progress { done, all });
+    })?;
+    // The first time it takes long to open: here, where the person already waits, and not in their first message.
+    let _ = agents.asks_opencode.offer();
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn cancel_opencode(setup: State<'_, Setup>) {
+    setup.cancel();
+}
+
+/// The person's yes to one of OpenCode's that may learn from what they write.
+#[tauri::command(async)]
+pub fn accept_model(agents: State<'_, Agents>, model: String) -> Result<(), Code> {
+    agents.asks_opencode.accept(&model)
+}
+
+/// Whether a message can go with that one, or it waits for their yes.
+#[tauri::command(async)]
+pub fn check_model(agents: State<'_, Agents>, model: String) -> Result<(), Code> {
+    agents.asks_opencode.serves(Some(&model)).map(drop)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{history::History, opencode};
+    use std::time::Duration;
+
+    #[test]
+    fn opencode_never_falls_to_claude() {
+        let dir = std::env::temp_dir().join(format!("len-commands-{}", std::process::id()));
+        let asks_opencode = Arc::new(OpenCode::new(dir.clone()));
+        let agent = |name: &str| {
+            let launch = opencode::launch(dir.clone(), asks_opencode.clone());
+            let history = History::new(dir.join(name));
+            let billing = Arc::new(Billing::new(dir.join("billing.json")));
+            Agent::new(Runs::new(launch, Duration::ZERO, history), billing)
+        };
+        let agents = Agents {
+            claude: agent("a"),
+            codex: agent("b"),
+            gemini: agent("c"),
+            opencode: agent("d"),
+            asks_codex: Arc::new(Codex::new(dir.clone())),
+            asks_gemini: Arc::new(Gemini::new(dir.clone(), "len-desktop-test")),
+            asks_opencode: asks_opencode.clone(),
+        };
+        let who: Option<Who> = serde_json::from_str("\"opencode\"").unwrap();
+        assert_eq!(who, Some(Who::OpenCode));
+        assert!(std::ptr::eq(agents.of(who), &agents.opencode));
+        assert!(std::ptr::eq(agents.of(None), &agents.claude));
+        assert_eq!(agents.login(who, &dir).err(), Some("stale"));
+        assert_eq!(agents.whose(who, &dir), Err("stale"));
+        assert_eq!(agents.sign_out(who, &dir), Err("stale"));
+        assert_eq!(agents.all().len(), 4);
+        let limits = limits_of(&agents, who, &None, &Folder(dir.clone())).unwrap();
+        assert!(limits.limits.is_empty());
+    }
 }

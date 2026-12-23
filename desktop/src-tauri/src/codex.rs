@@ -241,6 +241,8 @@ impl Codex {
             cwd: self.folder.clone(),
             dialect: Dialect::Codex,
             lets: None,
+            clears: None,
+            serves: None,
             check: Box::new(|_, _| Err("startFailed")),
         };
         let env: Vec<_> = home
@@ -382,6 +384,8 @@ pub fn launch(parts: Parts, codex: Arc<Codex>, billing: Arc<Billing>) -> Launch 
         cwd: parts.cwd,
         dialect: Dialect::Codex,
         lets: None,
+        clears: None,
+        serves: None,
         // The folder changes nothing here: Codex doesn't let one choose who is asked nor who pays.
         check: Box::new(move |_, home| {
             if !adapter.is_file() || fs::create_dir_all(&own).is_err() {

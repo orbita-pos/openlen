@@ -11,6 +11,8 @@ use len_desktop::{
     history::History,
     len::{self, Credential, Len},
     links,
+    opencode::{self, OpenCode},
+    opencode_setup::{Package, Setup},
     runs::Runs,
     team::Team,
     terminal::{shell, Terminals},
@@ -67,14 +69,22 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     };
     let asks_gemini = Arc::new(Gemini::new(env::temp_dir(), name));
     let billing = Arc::new(Billing::new(data.join("billing-gemini.json")));
-    let launch = gemini::launch(own, asks_gemini.clone(), billing.clone());
+    let launch = gemini::launch(own.clone(), asks_gemini.clone(), billing.clone());
     let history = History::new(kept("threads-gemini"));
     let theirs = accounts("accounts-gemini", "gemini");
     let runs = Runs::with_accounts(launch, GRACE, history, theirs);
     let gemini = Agent::new(runs, billing);
+    let its = kept("opencode");
+    let asks_opencode = Arc::new(OpenCode::new(its.clone()));
+    app.manage(Setup::new(its, Package::pinned()));
+    let launch = opencode::launch(own, asks_opencode.clone());
+    let runs = Runs::new(launch, GRACE, History::new(kept("threads-opencode")));
+    // Nobody pays for it: it is never written.
+    let billing = Arc::new(Billing::new(data.join("billing-opencode.json")));
+    let opencode = Agent::new(runs, billing);
     let files = Files::new(kept("pasted"));
     files.sweep(|t| {
-        let all = [&claude, &codex, &gemini];
+        let all = [&claude, &codex, &gemini, &opencode];
         all.iter().any(|a| a.runs.history().has(t))
     });
     app.manage(files);
@@ -82,8 +92,10 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
         claude,
         codex,
         gemini,
+        opencode,
         asks_codex,
         asks_gemini,
+        asks_opencode,
     })
 }
 
@@ -158,7 +170,11 @@ fn main() {
             commands::rename_account,
             commands::add_account,
             commands::remove_account,
-            commands::read_account_limits
+            commands::read_account_limits,
+            commands::prepare_opencode,
+            commands::cancel_opencode,
+            commands::accept_model,
+            commands::check_model
         ])
         .setup(|app| {
             app.manage(agents(app.handle())?);
@@ -193,6 +209,7 @@ fn main() {
                     if page.event() == PageLoadEvent::Started {
                         window.state::<Terminals>().close_all();
                         window.state::<Len>().stop_all();
+                        window.state::<Setup>().cancel();
                         window.state::<Agents>().leave(window.label());
                     }
                 })
@@ -224,6 +241,7 @@ fn main() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<Terminals>().close_all();
+                app.state::<Setup>().cancel();
                 app.state::<Agents>().shutdown();
             }
         });

@@ -84,6 +84,12 @@ pub enum Event {
     Mode {
         mode: &'static str,
     },
+    /// The model is busy and the agent will ask it again by itself, or has just gone on.
+    Retry {
+        waiting: bool,
+        /// In milliseconds since 1970, when it says.
+        at: Option<u64>,
+    },
     /// The permission no longer waits for anybody.
     Settled {
         id: String,
@@ -219,6 +225,7 @@ impl Run {
             Event::Permission { .. }
             | Event::Project { .. }
             | Event::Mode { .. }
+            | Event::Retry { .. }
             | Event::Settled { .. } => false,
         };
         // Before the page hears of it: one that asks again right after the end finds the whole turn.
@@ -441,6 +448,14 @@ impl Run {
                     self.emit(&mut state, Event::Context(now));
                 }
             }
+            Some("session_info_update") => {
+                let Some(retry) = update["_meta"].get("opencode/retry") else {
+                    return;
+                };
+                let at = retry["nextRetryAt"].as_str().and_then(millis);
+                let waiting = !retry.is_null();
+                self.emit(&mut state, Event::Retry { waiting, at });
+            }
             _ => {}
         }
     }
@@ -575,6 +590,31 @@ fn written(edits: &[Edit]) -> String {
         format!("{}\n{old}{}", e.path, lines('+', &e.new))
     };
     edits.iter().map(one).collect::<Vec<_>>().join("\n")
+}
+
+/// Of `2026-10-02T12:00:05.000Z`, the only way it is told.
+fn millis(iso: &str) -> Option<u64> {
+    let (date, time) = iso.strip_suffix('Z')?.split_once('T')?;
+    let numbers = |text: &str, by| -> Option<Vec<u64>> {
+        let parts = text.split(by);
+        parts.map(|p| p.parse().ok()).collect()
+    };
+    let (time, more) = time.split_once('.').unwrap_or((time, "0"));
+    let (date, time) = (numbers(date, '-')?, numbers(time, ':')?);
+    let ([year, month @ 1..=12, day @ 1..=31], [hours, minutes, seconds]) = (&*date, &*time) else {
+        return None;
+    };
+    // Counted from March, so that February's last day is the year's.
+    let year = if *month > 2 {
+        *year
+    } else {
+        year.checked_sub(1)?
+    };
+    let days = 365 * year + year / 4 - year / 100 + year / 400;
+    let days = days + (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days = days.checked_sub(719_468)?;
+    let more: u64 = format!("{more:0<3}").get(..3)?.parse().ok()?;
+    Some((((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000 + more)
 }
 
 fn outcome(request: &Value, option: Option<&str>) -> Value {
@@ -1062,7 +1102,7 @@ impl Shared {
         ready.and_then(|ready| ready.cant.map_or(Ok(ready), Err))
     }
 
-    fn turn(&self, thread: &Thread, run: &Arc<Run>, home: &Home, message: Message) {
+    fn turn(&self, thread: &Thread, run: &Arc<Run>, home: &Home, mut message: Message) {
         let mut live = thread.live.lock().unwrap();
         if run.is_over() {
             return;
@@ -1080,6 +1120,12 @@ impl Shared {
         };
         if message.plan_only && ready.way.is_some() {
             return run.end("failed", Some("paidApart"), None);
+        }
+        if let Some(serves) = &self.launch.serves {
+            match serves(message.pick.model.as_deref()) {
+                Ok(model) => message.pick.model = Some(model),
+                Err(code) => return run.end("failed", Some(code), None),
+            }
         }
         let same =
             |l: &Live| l.account == ready.account && l.way == ready.way && l.folders == folders;
@@ -1196,6 +1242,9 @@ impl Shared {
             if let Some(call) = message.pointer_mut("/params/toolCall") {
                 dialect.plain(call);
             }
+            if let Some(options) = message.pointer_mut("/params/options") {
+                dialect.offers(options);
+            }
             let params = &message["params"];
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
             match (message["method"].as_str(), message.get("id")) {
@@ -1205,7 +1254,8 @@ impl Shared {
                 }
                 (Some("session/update"), None) if mine => {
                     let update = &params["update"];
-                    let now = dialect.mode_of(update).filter(|now| {
+                    let now = dialect.mode_of(update, &asks.lock().unwrap());
+                    let now = now.filter(|now| {
                         let mut asks = asks.lock().unwrap();
                         let new = *asks != *now;
                         asks.clone_from(now);
@@ -1234,6 +1284,10 @@ impl Shared {
                     }
                 }
                 (Some("session/request_permission"), Some(id)) => {
+                    // Of a new file, only what it asks with says what would be in it.
+                    if let (Dialect::OpenCode, Some(run)) = (dialect, &run) {
+                        run.changed(&params["toolCall"]);
+                    }
                     let allowed = lets.as_ref().is_some_and(|lets| {
                         let asks = asks.lock().unwrap();
                         lets(&asks, &params["toolCall"], &places, whose.as_deref())

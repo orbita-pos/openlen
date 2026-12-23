@@ -8,6 +8,8 @@ export interface ModelWords {
   readonly effort: string;
   readonly more: string;
   readonly credits: string;
+  /** Said once over the ones kept apart, when they may learn from what is written. */
+  readonly mayLearn: string;
   readonly levels: Readonly<Record<string, string>>;
 }
 type Model = Offer["models"][number];
@@ -97,7 +99,7 @@ export function ModelMenu({ models, chat, words }: { readonly models: Models; re
               <span className="model-end">{e === effort && <Check size={18} className="model-check" />}</span>
             </button>
           )))}
-          {more.length > 0 && aside("more", words.more, model?.more ? model.name : null, more.map((m) => row(m)))}
+          {more.length > 0 && aside("more", words.more, model?.more ? model.name : null, [words.mayLearn && <p key="learn" className="model-learn">{words.mayLearn}</p>, ...more.map((m) => row(m))])}
         </div>
       )}
     </div>

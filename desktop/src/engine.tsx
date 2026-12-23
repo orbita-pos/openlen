@@ -4,10 +4,10 @@ import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { AddFirst } from "./accounts-menu";
 import { ClaudeFace } from "./claude-face";
-import { ChatGPTFace, GeminiFace } from "./other-faces";
+import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
 
-/** Who answers in this window: Claude, ChatGPT or Gemini, on this computer, or Len, on OpenLen. */
-export type Engine = "claude" | "chatgpt" | "gemini" | "len";
+/** Who answers in this window: Claude, ChatGPT, Gemini or OpenCode, on this computer, or Len, on OpenLen. */
+export type Engine = "claude" | "chatgpt" | "gemini" | "opencode" | "len";
 
 export interface Engines {
   readonly now: Engine;
@@ -19,9 +19,9 @@ export interface Engines {
 /** Null where there is only one. */
 export const EngineContext = createContext<Engines | null>(null);
 
-const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", len: "Len" };
+const NAMES: Readonly<Record<Engine, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", opencode: "OpenCode", len: "Len" };
 
-const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, len: LenFace };
+const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace, len: LenFace };
 
 /** At the top of the side: who the person is talking to, and the others. */
 export function EnginePicker({ onAddAccount }: { readonly onAddAccount?: () => void }) {

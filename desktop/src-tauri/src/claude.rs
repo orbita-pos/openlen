@@ -150,6 +150,8 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
         cwd: parts.cwd,
         dialect: Dialect::Claude,
         lets: None,
+        clears: None,
+        serves: None,
         check: Box::new(move |folder, home| {
             let cli = program().ok_or("notInstalled")?;
             if !adapter.is_file() || std::fs::create_dir_all(&own).is_err() {

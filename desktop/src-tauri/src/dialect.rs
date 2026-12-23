@@ -7,6 +7,7 @@ pub enum Dialect {
     Claude,
     Codex,
     Gemini,
+    OpenCode,
 }
 
 /// Codex's ways of asking by the names of `models::MODES`. Planning is something else there: with the one that asks.
@@ -23,7 +24,7 @@ impl Dialect {
     /// Its option for how hard the model thinks.
     pub fn effort(self) -> &'static str {
         match self {
-            Dialect::Claude => "effort",
+            Dialect::Claude | Dialect::OpenCode => "effort",
             Dialect::Codex => "reasoning_effort",
             Dialect::Gemini => "thought_level",
         }
@@ -41,6 +42,9 @@ impl Dialect {
             Dialect::Claude => return vec![set(mode)],
             Dialect::Gemini if mode == ACCEPT.0 => return vec![set(ACCEPT.1)],
             Dialect::Gemini => return vec![set(mode)],
+            // It has two: planning, and doing things as its rules say. Here they say that it asks.
+            Dialect::OpenCode if mode == "plan" => return vec![set("plan")],
+            Dialect::OpenCode => return vec![set("build")],
             Dialect::Codex => {}
         }
         let known = CODEX.iter().find(|(ours, _)| *ours == mode);
@@ -54,8 +58,18 @@ impl Dialect {
         ]
     }
 
-    /// The mode the agent says it is in now, when the update tells.
-    pub fn mode_of(self, update: &Value) -> Option<String> {
+    /// The mode the agent says it is in now, when the update tells. `was`: the one it was in.
+    pub fn mode_of(self, update: &Value, was: &str) -> Option<String> {
+        if self == Dialect::OpenCode {
+            let mode = update["currentModeId"].as_str()?;
+            // Out of the plan by itself, it asks for everything; any other time nothing changes.
+            let now = match mode {
+                "plan" => "plan",
+                _ if was == "plan" => "default",
+                _ => return None,
+            };
+            return Some(now.to_owned());
+        }
         if self != Dialect::Codex {
             let mode = update["currentModeId"].as_str()?;
             let ours = self == Dialect::Gemini && mode == ACCEPT.1;
@@ -74,15 +88,26 @@ impl Dialect {
         Some(known.map_or(mode, |(ours, _)| ours).to_owned())
     }
 
-    /// Whether it is given OpenLen. Gemini's has no way to sign in to it from another window.
+    /// Whether it is given OpenLen. The others have no way to sign in to it from another window.
     pub fn has_openlen(self) -> bool {
-        self != Dialect::Gemini
+        matches!(self, Dialect::Claude | Dialect::Codex)
+    }
+
+    /// Takes out of a permission what can't be offered here.
+    pub fn offers(self, options: &mut Value) {
+        // OpenCode would keep a "always" where the person can neither see it nor take it back.
+        if let (Dialect::OpenCode, Some(options)) = (self, options.as_array_mut()) {
+            options.retain(|o| o["kind"] != "allow_always");
+        }
     }
 
     /// A step, told as Claude Code tells it.
     pub fn plain(self, update: &mut Value) {
         if self == Dialect::Gemini {
             return of_gemini(update);
+        }
+        if self == Dialect::OpenCode {
+            return of_opencode(update);
         }
         let input = &update["rawInput"];
         if self == Dialect::Claude || input["server"] != "openlen" {
@@ -133,6 +158,33 @@ fn of_gemini(step: &mut Value) {
     };
 }
 
+/// OpenCode's steps carry only their tool's name, or only what it is for.
+fn of_opencode(step: &mut Value) {
+    let Some(name) = step["name"].as_str().or(step["title"].as_str()) else {
+        return;
+    };
+    if step["title"].is_null() {
+        return;
+    }
+    let input = &step["rawInput"];
+    let asked = |key: &str| input[key].as_str();
+    let place = step["locations"][0]["path"].as_str();
+    let title = match asked("command") {
+        Some(command) => command.to_owned(),
+        None => place
+            .or_else(|| asked("pattern"))
+            .or_else(|| asked("url"))
+            .or_else(|| asked("query"))
+            .map_or(name.to_owned(), |what| format!("{name} {what}")),
+    };
+    step["title"] = json!(title);
+    // The change itself says it better, once there is one.
+    let told = step["sessionUpdate"].is_string() || step["content"][0]["type"] == "diff";
+    if step["kind"] == "edit" && told {
+        step["rawInput"] = Value::Null;
+    }
+}
+
 /// Codex couldn't use OpenLen because nobody has signed in to it there.
 pub fn wants_openlen(update: &Value) -> bool {
     let id = update["toolCallId"].as_str().unwrap_or_default();
@@ -156,15 +208,15 @@ mod tests {
             assert_eq!(asked[0].1["modeId"], theirs);
             assert_eq!(asked[1].1["value"], plan);
             let said = json!({"configOptions": [{"id": "mode", "currentValue": theirs}, {"id": PLAN, "currentValue": plan}]});
-            assert_eq!(Dialect::Codex.mode_of(&said).as_deref(), Some(mode));
+            assert_eq!(Dialect::Codex.mode_of(&said, "").as_deref(), Some(mode));
         }
         // Whatever isn't one of ours is never taken for one.
         let open = json!({"configOptions": [{"id": "mode", "currentValue": "agent-full-access"}]});
         assert_eq!(
-            Dialect::Codex.mode_of(&open).as_deref(),
+            Dialect::Codex.mode_of(&open, "").as_deref(),
             Some("agent-full-access")
         );
-        assert_eq!(Dialect::Codex.mode_of(&json!({"title": "x"})), None);
+        assert_eq!(Dialect::Codex.mode_of(&json!({"title": "x"}), ""), None);
     }
 
     #[test]
@@ -176,7 +228,7 @@ mod tests {
         );
         let said = json!({"sessionUpdate": "current_mode_update", "currentModeId": "accept-edits"});
         assert_eq!(
-            Dialect::Gemini.mode_of(&said).as_deref(),
+            Dialect::Gemini.mode_of(&said, "").as_deref(),
             Some("acceptEdits")
         );
         let input = json!({"Path": r"C:\w\a.txt", "Content": "x", "Overwrite": true});
@@ -196,6 +248,48 @@ mod tests {
         let mut words = json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "x"}});
         Dialect::Gemini.plain(&mut words);
         assert_eq!(words["content"]["text"], "x");
+    }
+
+    #[test]
+    fn opencodes_modes_and_steps() {
+        let open = Dialect::OpenCode;
+        let set = |mode| open.set_mode("s", mode)[0].1["modeId"].clone();
+        assert_eq!(set("plan"), "plan");
+        for asks in ["default", "acceptEdits", "auto"] {
+            assert_eq!(set(asks), "build");
+        }
+        let said = |mode: &str| json!({"currentModeId": mode});
+        assert_eq!(open.mode_of(&said("build"), "acceptEdits"), None);
+        let out = open.mode_of(&said("build"), "plan");
+        assert_eq!(out.as_deref(), Some("default"));
+        assert!(!open.has_openlen());
+        let place = json!([{"path": r"C:\w\a.txt"}]);
+        for (mut step, title) in [
+            (
+                json!({"name": "edit", "title": "edit", "locations": place}),
+                r"edit C:\w\a.txt",
+            ),
+            // What it asks with has the path alone.
+            (
+                json!({"name": "edit", "title": r"C:\w\a.txt", "locations": place}),
+                r"edit C:\w\a.txt",
+            ),
+            (
+                json!({"name": "glob", "title": "glob", "rawInput": {"pattern": "**/a"}}),
+                "glob **/a",
+            ),
+            (
+                json!({"name": "shell", "title": "shell", "rawInput": {"command": "dir"}}),
+                "dir",
+            ),
+            (json!({"title": "read"}), "read"),
+        ] {
+            open.plain(&mut step);
+            assert_eq!(step["title"], title);
+        }
+        let mut words = json!({"content": {"type": "text", "text": "x"}});
+        open.plain(&mut words);
+        assert!(words.get("title").is_none());
     }
 
     #[test]

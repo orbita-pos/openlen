@@ -13,6 +13,8 @@ pub mod len;
 pub mod limits;
 pub mod links;
 pub mod models;
+pub mod opencode;
+pub mod opencode_setup;
 pub mod openlen;
 pub mod runs;
 pub mod sign_in;

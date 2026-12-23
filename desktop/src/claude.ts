@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
-import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
 import { createFiles, shownAs, type Shown } from "./files";
@@ -41,6 +41,12 @@ export interface LocalAgent {
   acceptBilling?(): Promise<void>;
   /** Hears whether what is in use may be charged apart from their plan. */
   onApart?(listener: (apart: boolean) => void): () => void;
+  /** Leaves the agent's own program ready on this computer. */
+  readonly setup?: Setup;
+  /** The person's yes to the model of the chat on screen, which may learn from what they write (`mayTrain`). */
+  acceptModel?(): Promise<void>;
+  /** Hears that the model of the chat on screen is busy, and when it is asked again. */
+  onRetry?(listener: (at: Waits) => void): () => void;
   readonly openlen?: OpenLen;
   readonly models?: Models;
   readonly usage?: Usage;
@@ -50,6 +56,16 @@ export interface LocalAgent {
   readonly files?: LocalFiles;
   readonly folders?: Folders;
   readonly terminals?: Terminals;
+}
+
+/** How far it is, `null` when it isn't being set up, and the code of why it wasn't the last time. */
+export interface SetupStep { readonly percent: number | null; readonly failed: string | null }
+
+/** It goes on whichever chat is on screen. */
+export interface Setup {
+  start(): Promise<void>;
+  cancel(): Promise<void>;
+  onStep(listener: (step: SetupStep) => void): () => void;
 }
 
 /** The person's OpenLen, as far as the agent's tools have shown it. */
@@ -84,9 +100,10 @@ function told<T>(first: T) {
 /** What the person can solve from the window; the rest is said in the turn itself. */
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox", "notApart"]);
 
-/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent. `files`: what is dropped is heard once for both. */
+/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, or OpenCode, which needs no account. `files`: what is dropped is heard once for both. */
 export function createClaude({ own, messages }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
   const claude = kind === "claude";
+  const free = kind === "opencode";
   // Without a name, Rust understands Claude.
   const call: Call = claude ? invoke : (command, args) => invoke(command, { ...args, agent: kind });
   const trouble = told<string | null>(null);
@@ -100,7 +117,26 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     const note = spent.of(open) ?? null;
     if (JSON.stringify(note) !== JSON.stringify(aside.get())) aside.tell(note);
   };
+  /** Whether the chosen model waits for a yes: said as soon as it is chosen, not once something was written. */
+  const look = () => {
+    const model = models.of(open);
+    const about = troubles.get(null);
+    const mine = about === undefined || about === "mayTrain" || about === "noneLeft" || about === "usualGone";
+    const good = () => { if (mine && troubles.delete(null)) say(); };
+    if (model === null) {
+      // It never takes by itself one that may learn from what is written.
+      const offer = models.offer();
+      if (mine && offer) { troubles.set(null, offer.models.some((m) => !m.more) ? "usualGone" : "noneLeft"); say(); }
+      return;
+    }
+    void call<null>("check_model", { model }).then(() => { if (models.of(open) === model) good(); }, (code) => {
+      if (code !== "mayTrain" || models.of(open) !== model || !mine) return;
+      troubles.set(null, code);
+      say();
+    });
+  };
   const works = () => {
+    if (free) return look();
     const id = whose(open);
     void call<boolean>("pays_apart", { account: id }).then((now) => { if (whose(open) === id) apart.tell(now); }, () => {});
   };
@@ -127,7 +163,15 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const models = createModels(() => call<Offer>("read_models"), claude ? "" : `:${kind}`);
   const spent = createSpent(accounts, models, () => say(), kind === "gemini" ? GEMINIS : undefined);
   // Another model may have plan left.
-  models.listen(() => say());
+  models.listen(() => { say(); if (free) look(); });
+  /** The chats whose model is busy, and until when. */
+  const waits = new Map<string, Waits>();
+  const waiting = told<Waits>(false);
+  const setting = told<SetupStep>({ percent: null, failed: null });
+  const wait = (chat: string, at: Waits) => {
+    waits.set(chat, at);
+    if (chat === open) waiting.tell(at);
+  };
   // A timer may be late after the computer has slept.
   window.addEventListener("focus", () => say());
   const usualUsage = createUsage(() => call<Limits>("read_account_limits", { account: null }));
@@ -147,7 +191,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     } catch (code) {
       await accounts.ready;
       // Nothing can be sent, but whose they are is known.
-      if (accounts.list().length < 2 && code !== "noSandbox") throw code;
+      if (accounts.list().length < 2 && code !== "noSandbox" && !free) throw code;
       stuck = typeof code === "string" ? code : "unknown";
       return call<T>("list_kept_threads");
     }
@@ -198,6 +242,31 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     accounts.renew(id);
     say();
   };
+  /** Only where there is somebody to be signed in as. */
+  const signing = {
+    onAside: aside.listen,
+    async continueWith(from: string, account: string | null) {
+      const id = crypto.randomUUID();
+      const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
+      const { url, name, size } = shownAs(await call<Shown>("continue_with", { from, id, account }));
+      accounts.give(id, account);
+      return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: [{ url, name, size }] };
+    },
+    acceptBilling: async () => {
+      await call("accept_billing", { account: whose(open) });
+      troubles.delete(whose(open));
+      say();
+    },
+    signIn: (api: boolean) => signInTo(whose(open), api),
+    accounts,
+    isUsual: () => whose(open) === null,
+    signInTo: async (id: string | null) => {
+      await signInTo(id);
+      for (const listener of again) listener();
+      accounts.look();
+    },
+    cancelSignIn: () => call<void>("cancel_sign_in"),
+  };
   return {
     openFolder: (id) => call("open_folder", { id }),
     models,
@@ -209,13 +278,14 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     terminals,
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code, threadId, reason) {
+        wait(threadId, false);
         folders.look();
         usage.stale();
         usualUsage.stale();
-        if (code === null) works();
         if (code !== null && SOLVABLE.has(code)) troubles.set(whose(threadId), code);
         else if (code === null) troubles.delete(whose(threadId));
         say();
+        if (code === null) works();
         if (reason === "ok") spent.went(threadId);
         else if (code !== null) void spent.failed(threadId, code);
       },
@@ -231,6 +301,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       onChange: changes.add,
       onMode: models.setMode,
       onContext: usage.set,
+      onRetry: wait,
       about: (about) => sayAbout(own.openlen, about),
     }, call, kind),
     history: {
@@ -244,6 +315,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
         // A new conversation left without a word is gone, and nobody could go back to its terminal.
         if (open !== null && open !== id && !begun.has(open) && !folders.of(open)?.begun) terminals.forget(open);
         open = id;
+        waiting.tell(waits.get(id) ?? false);
         usage.open(id);
         say();
         works();
@@ -263,8 +335,8 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
         );
       },
     },
-    // Gemini's agent can't sign in to it from here.
-    ...(kind === "gemini" ? {} : { openlen: {
+    // Theirs can't sign in to it from here.
+    ...(kind === "gemini" || free ? {} : { openlen: {
       onProject: shown.listen,
       onLink: link.listen,
       connect: () => call("connect_openlen"),
@@ -273,28 +345,33 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     onTrouble: trouble.listen,
     onApart: apart.listen,
     shown: () => open,
-    onAside: aside.listen,
-    async continueWith(from: string, account: string | null) {
-      const id = crypto.randomUUID();
-      const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
-      const { url, name, size } = shownAs(await call<Shown>("continue_with", { from, id, account }));
-      accounts.give(id, account);
-      return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: [{ url, name, size }] };
-    },
-    acceptBilling: async () => {
-      await call("accept_billing", { account: whose(open) });
-      troubles.delete(whose(open));
-      say();
-    },
-    signIn: (api) => signInTo(whose(open), api),
-    accounts,
-    isUsual: () => whose(open) === null,
-    signInTo: async (id) => {
-      await signInTo(id);
-      for (const listener of again) listener();
-      accounts.look();
-    },
+    ...(free ? {
+      onRetry: waiting.listen,
+      setup: {
+        async start() {
+          const steps = new Channel<{ done: number; all: number }>();
+          steps.onmessage = ({ done, all }) => setting.tell({ percent: Math.floor((done / all) * 100), failed: null });
+          setting.tell({ percent: 0, failed: null });
+          try {
+            await call("prepare_opencode", { steps });
+          } catch (code) {
+            return setting.tell({ percent: null, failed: code === "cancelled" ? null : String(code) });
+          }
+          setting.tell({ percent: null, failed: null });
+          troubles.delete(null);
+          say();
+          for (const listener of again) listener();
+        },
+        cancel: () => call<void>("cancel_opencode"),
+        onStep: setting.listen,
+      },
+      acceptModel: async () => {
+        const model = models.of(open);
+        if (model !== null) await call("accept_model", { model });
+        if (troubles.get(null) === "mayTrain") troubles.delete(null);
+        say();
+      },
+    } : signing),
     onChats: (listener) => { again.add(listener); return () => void again.delete(listener); },
-    cancelSignIn: () => call("cancel_sign_in"),
   };
 }

@@ -52,6 +52,10 @@ fn main() {
         "add_account",
         "remove_account",
         "read_account_limits",
+        "prepare_opencode",
+        "cancel_opencode",
+        "accept_model",
+        "check_model",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

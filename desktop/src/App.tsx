@@ -12,7 +12,7 @@ import { LocalView } from "./local-view";
 import { Sidebar } from "./sidebar";
 import type { TeamLink } from "./team";
 import { TeamButton, type TeamProject } from "./team-panel";
-import { aboutChatGPT, aboutGemini, type DesktopText } from "./text";
+import { aboutChatGPT, aboutGemini, aboutOpenCode, type DesktopText } from "./text";
 import { BarTools, ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
 import { useTheme } from "./themes";
 
@@ -20,9 +20,9 @@ const ENGINE = "len:engine";
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, text, native, len, team }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len, team }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink }) {
   const { own, locale, messages, lenMessages } = text;
-  const all = useMemo<readonly Engine[]>(() => ["claude", ...(chatgpt ? ["chatgpt" as const] : []), ...(gemini ? ["gemini" as const] : []), ...(len ? ["len" as const] : [])], [chatgpt, gemini, len]);
+  const all = useMemo<readonly Engine[]>(() => ["claude", ...(chatgpt ? ["chatgpt" as const] : []), ...(gemini ? ["gemini" as const] : []), ...(opencode ? ["opencode" as const] : []), ...(len ? ["len" as const] : [])], [chatgpt, gemini, opencode, len]);
   const [engine, setEngine] = useState<Engine>(() => all.find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
   const engines = useMemo(
     () => all.length > 1 ? { now: engine, all, words: own.len, choose: (to: Engine) => { localStorage.setItem(ENGINE, to); setEngine(to); } } : null,
@@ -54,7 +54,8 @@ export function DesktopApp({ agent, chatgpt, gemini, text, native, len, team }: 
   const others = useMemo(() => [
     { engine: "chatgpt" as const, agent: chatgpt, text: aboutChatGPT(text) },
     { engine: "gemini" as const, agent: gemini, text: aboutGemini(text) },
-  ], [chatgpt, gemini, text]);
+    { engine: "opencode" as const, agent: opencode, text: aboutOpenCode(text) },
+  ], [chatgpt, gemini, opencode, text]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
       <EngineContext.Provider value={engines}>

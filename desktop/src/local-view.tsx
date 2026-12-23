@@ -9,10 +9,11 @@ import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
 import { useChanges } from "./changes";
 import { ChangesPanel } from "./changes-panel";
-import { ChatGPTFace, GeminiFace } from "./other-faces";
+import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
 import { ClaudeFace } from "./claude-face";
 import { BelowBox } from "./below-box";
 import { PlusMenu } from "./plus-menu";
+import { Prepare } from "./prepare";
 import { Scene } from "./scene";
 import type { Aside } from "./spent";
 import { SpentNotice } from "./spent-notice";
@@ -23,10 +24,28 @@ import { TerminalPanel } from "./terminal-panel";
 import { useTerminals } from "./terminals";
 import type { useTheme } from "./themes";
 import { Trouble } from "./trouble";
+import { resetOf } from "./usage-menu";
+import type { Waits } from "./claude-runtime";
 
 const noPage = () => {};
-const FACES = { claude: ClaudeFace, codex: ChatGPTFace, gemini: GeminiFace };
+const FACES = { claude: ClaudeFace, codex: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace };
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+
+/** One line over the chat, and what can be done about it. */
+function Note({ says, action, onAction }: { readonly says: string; readonly action?: string; readonly onAction?: () => Promise<void> }) {
+  return (
+    <div className="nc shrink-0 px-4 py-2" data-note="">
+      <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-xl border bd bg-elev px-3.5 py-2 text-[14px] fg" role="status">
+        <span className="min-w-[180px] flex-1">{says}</span>
+        {onAction && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onAction()}>{action}</button>}
+      </div>
+    </div>
+  );
+}
+function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], locale: string) {
+  const when = at === null ? null : resetOf(at / 1000, locale);
+  return when ? words.busyUntil.replace("{when}", () => when) : words.busy;
+}
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
 export function LocalView({ agent, text, shown, theme, frame, tools }: {
@@ -49,6 +68,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
   useEffect(() => agent.onApart?.(setApart), [agent]);
   const [aside, setAside] = useState<Aside | null>(null);
   useEffect(() => agent.onAside?.(setAside), [agent]);
+  const [waits, setWaits] = useState<Waits>(false);
+  useEffect(() => agent.onRetry?.(setWaits), [agent]);
   /** The chat that was prepared and isn't open yet. */
   const [begin, setBegin] = useState<LocalStart | null>(null);
   const { openlen } = agent;
@@ -112,7 +133,15 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
       ...frame,
       ...box,
       ...(history ? { history, begin, onBegun: () => setBegin(null) } : {}),
-      ...(trouble && agent.signIn && agent.cancelSignIn
+      ...(trouble === "notInstalled" && agent.setup
+        ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
+        : trouble === "mayTrain" && agent.acceptModel
+        ? { notice: <Note says={own.ends.mayTrain} action={own.prepare.accept} onAction={agent.acceptModel} /> }
+        : trouble === "noneLeft" || trouble === "usualGone"
+        ? { notice: <Note says={own.ends[trouble]} /> }
+        : waits !== false
+        ? { notice: <Note says={busyUntil(waits, own.prepare, locale)} /> }
+        : trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
         : aside && agent.accounts && agent.continueWith && agent.signInTo
           ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} /> }
@@ -125,7 +154,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, aside, begin, openlen, link, frame, box, kind, Face],
+    [runtime, own, agent, history, trouble, waits, locale, aside, begin, openlen, link, frame, box, kind, Face],
   );
   const { openFolder } = agent;
   const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);

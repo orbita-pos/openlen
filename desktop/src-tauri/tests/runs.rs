@@ -25,6 +25,8 @@ fn launch(env: &[(&str, &str)]) -> Launch {
         cwd: here,
         dialect: Dialect::Claude,
         lets: None,
+        clears: None,
+        serves: None,
         check: ready("me", env),
     }
 }

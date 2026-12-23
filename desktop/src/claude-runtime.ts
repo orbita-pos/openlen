@@ -17,6 +17,7 @@ type NativeEvent =
   | { kind: "project"; draft: Draft }
   | ({ kind: "change" } & Change)
   | { kind: "mode"; mode: Mode }
+  | { kind: "retry"; waiting: boolean; at: number | null }
   | ({ kind: "context" } & Context)
   | End;
 /** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
@@ -26,6 +27,10 @@ interface Update { readonly key: Key; readonly seq: number; readonly event: Nati
 export type Words = Readonly<Record<string, string>> & { readonly unknown: string };
 const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && Object.hasOwn(words, code) ? words[code]! : words.unknown);
 
+export type Waits = number | null | false;
+/** The agent's own words and, where there is something else to try, what. */
+const inFull = (words: Words, code: unknown, detail: string) => (code === "agent" && words.tryAnother ? `${detail}\n\n${words.tryAnother}` : detail);
+
 /** What the runtime tells the window besides the conversation, and how it names OpenLen's tools. */
 export interface Ears {
   /** Why each turn ended badly, or null. */
@@ -34,6 +39,8 @@ export interface Ears {
   readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
   readonly onMode?: (threadId: string, mode: Mode) => void;
   readonly onContext?: (threadId: string, context: Context) => void;
+  /** The model is busy and is asked again at that time, or at one that isn't known. False once it goes on. */
+  readonly onRetry?: (threadId: string, at: Waits) => void;
   readonly label?: (label: string) => string;
   /** What that conversation is answered with. */
   readonly pick?: (threadId: string) => Pick;
@@ -41,7 +48,7 @@ export interface Ears {
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, label = (l) => l, about, pick }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -63,6 +70,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "project") return onProject?.(key.threadId, event.draft);
         if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }]);
         if (event.kind === "mode") return onMode?.(key.threadId, event.mode);
+        if (event.kind === "retry") return onRetry?.(key.threadId, event.waiting && event.at);
         if (event.kind === "context") return onContext?.(key.threadId, { used: event.used, size: event.size });
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
@@ -72,7 +80,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind !== "end") return push(event);
         const { reason, code, detail } = event;
         onEnd?.(code, key.threadId, reason);
-        push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
+        push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail ? inFull(words, code, detail) : say(code) });
       };
       const started = call<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
         push({ kind: "end", reason: "failed", message: say(code) });
@@ -133,7 +141,7 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
       : { actions: tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "" })) }),
     ...(end?.reason === "ok"
       ? { status: "applied", noDocChange: true }
-      : { status: "error", errorText: end === null ? say("interrupted") : end.reason === "cancelled" ? cancelled : end.detail || say(end.code) }),
+      : { status: "error", errorText: end === null ? say("interrupted") : end.reason === "cancelled" ? cancelled : end.detail ? inFull(words, end.code, end.detail) : say(end.code) }),
   });
   return {
     async list() {
