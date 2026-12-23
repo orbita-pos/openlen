@@ -60,7 +60,7 @@ export function DesktopApp({ agent, chatgpt, gemini, text, native, len, team }: 
       <EngineContext.Provider value={engines}>
         <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
           <TitleBar slot={setSlot} tools={setTools} words={own.window} locale={locale} native={native} />
-          {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
+          {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} />
             {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} />)}

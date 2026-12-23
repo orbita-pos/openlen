@@ -150,7 +150,8 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     if (now() - looked < FRESH) return Promise.resolve();
     looking ??= (async () => {
       try {
-        await invoke("list_threads", { agent: "gemini" });
+        // The usual account, whichever is chosen: it is where he works.
+        await invoke("check_account", { agent: "gemini", account: null });
         ready = (await invoke<boolean>("pays_apart", { agent: "gemini" })) ? "paidApart" : "ok";
         looked = now();
       } catch (code) {

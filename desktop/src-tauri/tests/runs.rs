@@ -34,6 +34,7 @@ fn ready(account: &'static str, env: &[(&str, &str)]) -> Check {
         Ok(Ready {
             cant: None,
             program: None,
+            args: vec![],
             account: account.into(),
             way: None,
             env: env.clone(),
@@ -709,7 +710,7 @@ fn codex_without_openlen_offers_to_sign_in_and_shows_no_failure() {
 fn gemini_asks_for_a_file_and_the_window_answers_for_who_chose_so() {
     let mut l = launch(&[]);
     l.dialect = Dialect::Gemini;
-    l.lets = Some(Arc::new(|mode, call, folders| {
+    l.lets = Some(Arc::new(|mode, call, folders, _| {
         mode == "acceptEdits" && call["kind"] == "edit" && folders.len() == 1
     }));
     let runs = with(l, Duration::from_millis(400));
@@ -771,6 +772,7 @@ fn paid_by(then: Result<Option<String>, &'static str>) -> (Test, Turn, String) {
         asked.lock().unwrap().clone().map(|way| Ready {
             cant: None,
             program: None,
+            args: vec![],
             account: "me".into(),
             way,
             env: vec![],
@@ -1070,6 +1072,9 @@ fn w() -> Home {
 }
 impl Two {
     fn new() -> Two {
+        Two::of(Dialect::Claude)
+    }
+    fn of(dialect: Dialect) -> Two {
         let folder = Folder::new();
         let (file, root) = (folder.0.join("of/accounts.json"), folder.0.join("of/all"));
         std::fs::create_dir_all(root.join("w")).unwrap();
@@ -1079,10 +1084,12 @@ impl Two {
         let whose_w = Arc::new(Mutex::new("worker"));
         let now = whose_w.clone();
         let mut l = launch(&[]);
+        l.dialect = dialect;
         l.check = Box::new(move |_, home| {
             Ok(Ready {
                 cant: None,
                 program: None,
+                args: vec![],
                 account: home.map_or("me", |_| *now.lock().unwrap()).into(),
                 way: None,
                 env: home
@@ -1148,6 +1155,18 @@ fn another_person_in_that_folder_gets_nothing() {
     assert_eq!(t.end(), ended("failed", Some("otherAccount")));
     assert!(t.text().is_empty());
     assert!(two.test.list().is_empty());
+}
+
+#[test]
+fn somebody_else_in_one_of_geminis_doesnt_pass_for_its_owner() {
+    let two = Two::of(Dialect::Gemini);
+    two.test.account(&w()).unwrap();
+    *two.whose_w.lock().unwrap() = "me";
+    // Also in a conversation that hasn't begun: it would go to the usual account.
+    assert_eq!(two.test.account(&w()).err(), Some("signedOut"));
+    assert_eq!(two.accounts.who(&w()).as_deref(), Some("worker"));
+    *two.whose_w.lock().unwrap() = "worker";
+    two.test.account(&w()).unwrap();
 }
 
 #[test]
@@ -1286,6 +1305,7 @@ fn what_was_said_can_be_read_when_nothing_can_be_sent() {
     l.check = Box::new(move |_, _| {
         Ok(Ready {
             program: None,
+            args: vec![],
             account: "me".into(),
             way: None,
             env: vec![],

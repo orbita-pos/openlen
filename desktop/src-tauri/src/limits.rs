@@ -89,6 +89,9 @@ pub fn of_gemini(said: &Value) -> Limits {
         let of = (i > 0).then(|| text(&group["name"])).flatten();
         let mut its: Vec<_> = list(&group["buckets"])
             .filter_map(|b| {
+                // It leaves out what is zero: with a time to come back and no figure, nothing is left.
+                let left = b["remaining_fraction"].as_f64();
+                let left = left.or_else(|| b["reset_time"].is_string().then_some(0.0))?;
                 Some(Limit {
                     minutes: match b["window"].as_str()? {
                         "5h" => HOURS,
@@ -96,7 +99,7 @@ pub fn of_gemini(said: &Value) -> Limits {
                         _ => return None,
                     },
                     of: of.clone(),
-                    used: (1.0 - b["remaining_fraction"].as_f64()?) * 100.0,
+                    used: (1.0 - left) * 100.0,
                     resets: b["reset_time"].clone(),
                 })
             })
@@ -171,5 +174,11 @@ mod tests {
                 (10080, theirs, 90)
             ]
         );
+        let bare = json!({"window": "5h"});
+        let spent = json!({"window": "weekly", "reset_time": "2026-12-25T20:02:24Z"});
+        let of = of_gemini(
+            &json!({"command": {"data": {"groups": [{"name": "Gemini Models", "buckets": [bare, spent]}]}}}),
+        );
+        assert_eq!(seen(&of), [(10080, None, 100)]);
     }
 }

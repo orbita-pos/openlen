@@ -397,6 +397,7 @@ pub fn launch(parts: Parts, codex: Arc<Codex>, billing: Arc<Billing>) -> Launch 
             env.extend(home.map(|h| (FOLDER.into(), h.into())));
             Ok(Ready {
                 program: None,
+                args: vec![],
                 account: known.account,
                 way: known.way,
                 env,

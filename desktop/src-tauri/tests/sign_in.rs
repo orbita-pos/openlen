@@ -57,3 +57,19 @@ fn cancelling_closes_it_but_not_what_it_opened() {
     assert!(!alive(own));
     assert!(alive(browser), "the browser was closed with it");
 }
+
+#[test]
+fn cancelled_while_it_gets_ready_it_never_opens() {
+    let sign_in = SignIn::default();
+    let file = std::env::temp_dir().join(format!("len-sign-in-no-{}", std::process::id()));
+    let path = file.to_string_lossy().replace('\\', "/");
+    let done = sign_in.run_once(|| {
+        sign_in.cancel();
+        let script = format!("require('fs').writeFileSync('{path}','')");
+        Ok(command("node", &["-e", &script]))
+    });
+    assert_eq!(done, Err("cancelled"));
+    assert!(!file.exists());
+    assert_eq!(sign_in.run_once(|| Err("notApart")), Err("notApart"));
+    assert_eq!(sign_in.run(command("node", &["-e", ""])), Ok(()));
+}

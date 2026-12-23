@@ -19,10 +19,25 @@ function backAt({ resets }: Limit) {
 }
 const full = (limits: Limits | null, now: number) => limits?.limits.filter((l) => l.used >= 100 && backAt(l) > now) ?? [];
 
-/** The one that stops it: the last to be back, of the spent ones that count for that model, which is known by `names`. */
-export function stopping(limits: Limits | null, names: readonly string[], now: number): Limit | null {
-  const counts = (l: Limit) => l.of === null || names.some((n) => n.toLowerCase().includes(l.of!.toLowerCase()));
-  return full(limits, now).filter(counts).reduce<Limit | null>((a, l) => (a && backAt(a) >= backAt(l) ? a : l), null);
+export interface Rules {
+  /** Whether that limit is one of that model's, which is known by `names`. */
+  counts(limit: Limit, names: readonly string[]): boolean;
+  /** Its turns may end well with no plan left: the figures are looked at after each one, and only they tell. */
+  readonly everyTurn: boolean;
+}
+const USUAL: Rules = {
+  counts: (l, names) => l.of === null || names.some((n) => n.toLowerCase().includes(l.of!.toLowerCase())),
+  everyTurn: false,
+};
+/** Antigravity has one plan for Google's own models, the one without a name, and another for all the rest. */
+export const GEMINIS: Rules = {
+  counts: (l, names) => (l.of === null) === names.every((n) => n.toLowerCase().startsWith("gemini")),
+  everyTurn: true,
+};
+
+/** The one that stops it: the last to be back, of the spent ones that count for that model. */
+export function stopping(limits: Limits | null, names: readonly string[], now: number, { counts }: Rules = USUAL): Limit | null {
+  return full(limits, now).filter((l) => counts(l, names)).reduce<Limit | null>((a, l) => (a && backAt(a) >= backAt(l) ? a : l), null);
 }
 
 interface Mark {
@@ -41,8 +56,8 @@ function until({ limits, at }: Mark) {
   return last === Infinity ? at + UNKNOWN : last;
 }
 
-/** Which accounts have no plan left, as far as a turn that failed has shown. Nothing here chooses one nor sends. */
-export function createSpent(accounts: Accounts, models: Models, tell: () => void) {
+/** Which accounts have no plan left, as far as a turn has shown. Nothing here chooses one nor sends. */
+export function createSpent(accounts: Accounts, models: Models, tell: () => void, rules: Rules = USUAL) {
   const marks = new Map<string | null, Mark>();
   /** The last time each one's figures were asked for here: the answers to the others are dropped. */
   const rounds = new Map<string | null, number>();
@@ -70,7 +85,7 @@ export function createSpent(accounts: Accounts, models: Models, tell: () => void
     tell();
   };
   /** Whether the figures say something of that model, be it over or not: then they are what counts. */
-  const speaks = (limits: Limits | null, names: readonly string[]) => stopping(limits, names, -Infinity) !== null;
+  const speaks = (limits: Limits | null, names: readonly string[]) => stopping(limits, names, -Infinity, rules) !== null;
   // The person looks at them in a menu: they are newer than ours.
   accounts.subscribe(() => {
     let changed = false;
@@ -84,6 +99,34 @@ export function createSpent(accounts: Accounts, models: Models, tell: () => void
     }
     if (changed) settle();
   });
+  /** Asks for the figures of that chat's account. `said`: the agent itself said that it has no plan left. */
+  const look = async (chat: string, said: Mark["said"]) => {
+    if (accounts.list().length < 2) return;
+    const account = accounts.of(chat);
+    const mine = (rounds.get(account) ?? 0) + 1;
+    rounds.set(account, mine);
+    if (said) {
+      marks.set(account, { limits: null, said, at: Date.now() });
+      settle();
+    }
+    asking.add(account);
+    const left = await accounts.ask(account);
+    if (rounds.get(account) !== mine) return;
+    asking.delete(account);
+    seen.set(account, left);
+    const limits = left !== null && typeof left === "object" ? left : null;
+    if (!said && rules.everyTurn) {
+      if (limits === null) return;
+      // Whatever model this one used: `of` says which chats it stops.
+      if (full(limits, Date.now()).length === 0) {
+        if (!marks.has(account)) return;
+        drop(account);
+        return settle();
+      }
+    } else if (!said && !stopping(limits, namesOf(chat), Date.now(), rules)) return;
+    marks.set(account, { limits, said, at: Date.now() });
+    settle();
+  };
   return {
     of(chat: string | null): Aside | null {
       const all = accounts.list();
@@ -94,13 +137,14 @@ export function createSpent(accounts: Accounts, models: Models, tell: () => void
       const mark = marks.get(account);
       if (!mark) return null;
       const names = namesOf(chat);
-      const limit = stopping(mark.limits, names, Date.now());
+      const limit = stopping(mark.limits, names, Date.now(), rules);
       if (limit) return { kind: "spent", account, of: limit.of, resets: limit.resets };
       const here = mark.said?.chat === chat && mark.said.model === modelOf(chat) && !speaks(mark.limits, names);
       return here ? { kind: "spent", account, of: null, resets: null } : null;
     },
     /** A turn there ended well: whatever stopped that model is over. */
     went(chat: string) {
+      if (rules.everyTurn) return void look(chat, null);
       const account = accounts.of(chat);
       const mark = marks.get(account);
       // Another model may have plan left while this one doesn't.
@@ -110,24 +154,7 @@ export function createSpent(accounts: Accounts, models: Models, tell: () => void
     },
     /** A turn there failed. */
     async failed(chat: string, code: string) {
-      if ((code !== "spent" && code !== "agent") || accounts.list().length < 2) return;
-      const account = accounts.of(chat);
-      const mine = (rounds.get(account) ?? 0) + 1;
-      rounds.set(account, mine);
-      const said = code === "spent" ? { chat, model: modelOf(chat) } : null;
-      if (said) {
-        marks.set(account, { limits: null, said, at: Date.now() });
-        settle();
-      }
-      asking.add(account);
-      const left = await accounts.ask(account);
-      if (rounds.get(account) !== mine) return;
-      asking.delete(account);
-      seen.set(account, left);
-      const limits = left !== null && typeof left === "object" ? left : null;
-      if (!said && !stopping(limits, namesOf(chat), Date.now())) return;
-      marks.set(account, { limits, said, at: Date.now() });
-      settle();
+      if (code === "spent" || code === "agent") await look(chat, code === "spent" ? { chat, model: modelOf(chat) } : null);
     },
   };
 }

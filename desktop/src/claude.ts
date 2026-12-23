@@ -8,7 +8,7 @@ import { createFiles, shownAs, type Shown } from "./files";
 import { createFolders, type Call, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
-import { createSpent, type Aside } from "./spent";
+import { createSpent, GEMINIS, type Aside } from "./spent";
 import { createTerminals, type Terminals } from "./terminals";
 import type { DesktopText } from "./text";
 import { createUsage, type Limits, type Usage } from "./usage";
@@ -44,6 +44,8 @@ export interface LocalAgent {
   readonly openlen?: OpenLen;
   readonly models?: Models;
   readonly usage?: Usage;
+  /** Of the usual account, whichever is chosen: it is the one that Len's team works in. */
+  readonly usualUsage?: Usage;
   readonly changes?: Changes;
   readonly files?: LocalFiles;
   readonly folders?: Folders;
@@ -80,7 +82,7 @@ function told<T>(first: T) {
 }
 
 /** What the person can solve from the window; the rest is said in the turn itself. */
-const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox"]);
+const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox", "notApart"]);
 
 /** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent. `files`: what is dropped is heard once for both. */
 export function createClaude({ own, messages }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
@@ -95,12 +97,12 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const say = () => {
     const now = troubles.get(whose(open)) ?? null;
     if (now !== trouble.get()) trouble.tell(now);
-    const note = spent?.of(open) ?? null;
+    const note = spent.of(open) ?? null;
     if (JSON.stringify(note) !== JSON.stringify(aside.get())) aside.tell(note);
   };
   const works = () => {
     const id = whose(open);
-    void call<boolean>("pays_apart", accounts ? { account: id } : undefined).then((now) => { if (whose(open) === id) apart.tell(now); }, () => {});
+    void call<boolean>("pays_apart", { account: id }).then((now) => { if (whose(open) === id) apart.tell(now); }, () => {});
   };
   const shown = told<Draft | null>(null);
   const link = told<LinkState>("none");
@@ -108,15 +110,14 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const drafts = new Map<string, Draft>();
   let open: string | null = null;
   const again = new Set<() => void>();
-  // Antigravity keeps one sign-in for the whole computer.
-  const accounts = kind !== "gemini" ? createAccounts(call, (gone) => {
+  const accounts = createAccounts(call, (gone) => {
     gone.forEach(forget);
     usage.settle();
     models.renew();
     say();
     for (const listener of again) listener();
-  }) : null;
-  const whose = (chat: string | null) => accounts?.of(chat) ?? null;
+  });
+  const whose = (chat: string | null) => accounts.of(chat);
   const states = new Channel<LinkState>();
   states.onmessage = link.tell;
   // Without it there is only no offer to connect: the conversation goes on.
@@ -124,12 +125,13 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
   const models = createModels(() => call<Offer>("read_models"), claude ? "" : `:${kind}`);
-  const spent = accounts && createSpent(accounts, models, () => say());
+  const spent = createSpent(accounts, models, () => say(), kind === "gemini" ? GEMINIS : undefined);
   // Another model may have plan left.
-  if (spent) models.listen(() => say());
+  models.listen(() => say());
   // A timer may be late after the computer has slept.
-  if (spent) window.addEventListener("focus", () => say());
-  const usage = createUsage((chat) => call<Limits>("read_limits", accounts ? { chat } : undefined), claude, whose);
+  window.addEventListener("focus", () => say());
+  const usualUsage = createUsage(() => call<Limits>("read_account_limits", { account: null }));
+  const usage = createUsage((chat) => call<Limits>("read_limits", { chat }), claude, whose);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
   const terminals = createTerminals(own.terminal.failed, call);
@@ -138,7 +140,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   /** Why the chosen one can't work, when the chats of the others were listed all the same. */
   let stuck: string | null = null;
   const listing: Call = async <T,>(command: string, args?: Record<string, unknown>) => {
-    if (!accounts || command !== "list_threads") return call<T>(command, args);
+    if (command !== "list_threads") return call<T>(command, args);
     stuck = null;
     try {
       return await call<T>(command, args);
@@ -167,11 +169,11 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     works();
     models.refresh();
   }, label, changes.add, listing, usage.set, async (list) => {
-    await accounts?.ready;
-    accounts?.heard(list);
+    await accounts.ready;
+    accounts.heard(list);
     usage.settle();
     say();
-    const all = accounts?.list() ?? [];
+    const all = accounts.list();
     return ({ home = null }) => (all.length > 1 ? all.find((a) => a.id === home)?.name ?? own.accounts.usual : undefined);
   });
   const forget = (id: string) => {
@@ -183,22 +185,24 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   };
   const signInTo = async (id: string | null, api = false) => {
     usage.stale();
+    usualUsage.stale();
     try {
-      await call("sign_in", accounts ? { api, account: id } : { api });
+      await call("sign_in", { api, account: id });
     } catch (code) {
       // Signed in, and there is still something else to solve.
-      if (accounts && typeof code === "string" && SOLVABLE.has(code)) troubles.set(id, code);
+      if (typeof code === "string" && SOLVABLE.has(code)) troubles.set(id, code);
       say();
       throw code;
     }
     troubles.delete(id);
-    accounts?.renew(id);
+    accounts.renew(id);
     say();
   };
   return {
     openFolder: (id) => call("open_folder", { id }),
     models,
     usage,
+    usualUsage,
     changes,
     files,
     folders,
@@ -207,12 +211,13 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
       onEnd(code, threadId, reason) {
         folders.look();
         usage.stale();
+        usualUsage.stale();
         if (code === null) works();
         if (code !== null && SOLVABLE.has(code)) troubles.set(whose(threadId), code);
         else if (code === null) troubles.delete(whose(threadId));
         say();
-        if (reason === "ok") spent?.went(threadId);
-        else if (code !== null) void spent?.failed(threadId, code);
+        if (reason === "ok") spent.went(threadId);
+        else if (code !== null) void spent.failed(threadId, code);
       },
       onProject(threadId, draft) {
         drafts.set(threadId, draft);
@@ -241,7 +246,7 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
         open = id;
         usage.open(id);
         say();
-        if (accounts) works();
+        works();
         terminals.open(id);
         changes.open(id);
         folders.open(id);
@@ -268,27 +273,26 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     onTrouble: trouble.listen,
     onApart: apart.listen,
     shown: () => open,
-    ...(accounts ? {
-      onAside: aside.listen,
-      async continueWith(from: string, account: string | null) {
-        const id = crypto.randomUUID();
-        const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
-        const { url, name, size } = shownAs(await call<Shown>("continue_with", { from, id, account }));
-        accounts.give(id, account);
-        return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: [{ url, name, size }] };
-      },
-    } : {}),
+    onAside: aside.listen,
+    async continueWith(from: string, account: string | null) {
+      const id = crypto.randomUUID();
+      const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
+      const { url, name, size } = shownAs(await call<Shown>("continue_with", { from, id, account }));
+      accounts.give(id, account);
+      return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: [{ url, name, size }] };
+    },
     acceptBilling: async () => {
-      await call("accept_billing", accounts ? { account: whose(open) } : undefined);
+      await call("accept_billing", { account: whose(open) });
       troubles.delete(whose(open));
       say();
     },
     signIn: (api) => signInTo(whose(open), api),
-    ...(accounts ? { accounts, isUsual: () => whose(open) === null } : {}),
+    accounts,
+    isUsual: () => whose(open) === null,
     signInTo: async (id) => {
       await signInTo(id);
       for (const listener of again) listener();
-      accounts?.look();
+      accounts.look();
     },
     onChats: (listener) => { again.add(listener); return () => void again.delete(listener); },
     cancelSignIn: () => call("cancel_sign_in"),

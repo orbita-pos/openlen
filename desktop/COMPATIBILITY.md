@@ -36,7 +36,20 @@ La persona añade hasta cinco cuentas suyas de Claude y otras cinco de ChatGPT, 
 
 Probado con agentes de mentira (`tests/accounts.rs`, `tests/runs.rs`, `src/accounts*.test.*`). Con el Claude Code real y sin enviar ningún mensaje (`examples/accounts_probe.rs`): una carpeta nueva está sin sesión, y cerrar la sesión en ella no toca la cuenta de siempre.
 
-**Sin probar:** dos cuentas reales a la vez (hace falta que la persona entre con una segunda) y un límite agotado de verdad. Gemini no: Antigravity guarda una sola sesión por ordenador.
+**Sin probar:** dos cuentas reales a la vez (hace falta que la persona entre con una segunda) y un límite agotado de verdad.
+
+**Las de Gemini** (fase 4, `gemini.rs`), medido con `agy` 1.6.2 y sin enviar mensajes:
+
+- Cada una tiene su carpeta (`agy --gemini_dir <carpeta>`; con guion bajo, porque con guion no vale delante de `login` ni de `usage`) y su lista (`accounts-gemini.json`). La cuenta de siempre se llama igual que antes.
+- 🔴 **La carpeta sola no basta**: sin `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, Antigravity contesta con la cuenta de siempre y no avisa. Las dos cosas se ponen en un solo sitio (`Gemini::begin`).
+- 🔴 **Esa variable no está documentada** y una actualización podría quitarla. Por eso se pregunta también por una carpeta siempre vacía: si allí hay alguien, las cuentas no están separadas (`notApart`) y con las añadidas no se envía nada. Se mira antes de iniciar sesión, y otra vez a los cinco minutos o cuando cambia el programa. Sólo vale que Antigravity diga «not signed in»: si la pregunta falla, no se sigue.
+- Hueco conocido: si la variable dejara de valer y además la cuenta de siempre no tuviera sesión, la cuenta que se intenta añadir quedaría como la de siempre. No se guarda como añadida ni se pierde ninguna sesión.
+- Antes de cada mensaje, si en la carpeta de una cuenta añadida hay otra persona, no se envía nada (`signedOut`).
+- Al quitar una se borran sus archivos de sesión, sin leerlos. `agy logout` no se usa: nada dice que no cierre la de siempre.
+- Un turno sin plan puede acabar bien, con el aviso escrito como texto. Con dos cuentas o más se leen los límites después de cada turno, y sólo ellos deciden. Los modelos de Google tienen un plan y los de otras casas, otro. El JSON puede omitir la cifra cuando es cero (`omitempty` en el programa): sin cifra y con hora de vuelta se toma como agotado. Eso no se ha visto con un plan agotado de verdad.
+- El equipo de Len trabaja siempre en la cuenta de siempre, y su panel enseña los límites de esa.
+
+**Sin probar con Gemini:** una segunda cuenta real, `agy acp` en una carpeta con sesión después de esta versión, y un límite agotado de verdad.
 
 **Las de ChatGPT** (fase 3, `codex.rs`):
 

@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let asks = Arc::new(Gemini::new(env::temp_dir(), "len-desktop-dev"));
     let used = |when: &str| {
-        let limits = asks.limits().unwrap_or_default().limits;
+        let limits = asks.limits(None).unwrap_or_default().limits;
         for l in &limits {
             println!(
                 "LIMIT {when}: {:?} {} min, {} %, until {}",

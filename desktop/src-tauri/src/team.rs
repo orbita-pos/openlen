@@ -227,6 +227,8 @@ impl Team {
             project_id: "team".into(),
         };
         runs.move_to(order.id, folder);
+        // The account whose plan was looked at.
+        runs.begin_in(order.id, None);
         let message = Message {
             text: order.text,
             pick: Pick {

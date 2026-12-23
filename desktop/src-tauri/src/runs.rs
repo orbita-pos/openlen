@@ -860,6 +860,11 @@ impl Runs {
         Ok(())
     }
 
+    /// `id`, if it hasn't begun, goes in that account whichever is chosen.
+    pub fn begin_in(&self, id: &str, home: Home) {
+        self.0.given.lock().unwrap().insert(id.into(), home);
+    }
+
     /// As if it had never been given one.
     pub fn leave(&self, new: &str) {
         self.0.given.lock().unwrap().remove(new);
@@ -1039,7 +1044,13 @@ impl Shared {
 
     fn check(&self, folder: &Path, home: &Home) -> Result<Ready, Code> {
         let own = self.accounts.folder(home)?;
-        let ready = (self.launch.check)(folder, own.as_deref());
+        let mut ready = (self.launch.check)(folder, own.as_deref());
+        // Somebody else in an added one: its owner isn't there. Taken for them, the usual one could be answering.
+        let was = home.as_ref().and_then(|_| self.accounts.who(home));
+        let other = |r: &Ready| was.as_ref().is_some_and(|was| *was != r.account);
+        if self.launch.dialect == Dialect::Gemini && ready.as_ref().is_ok_and(other) {
+            ready = Err("signedOut");
+        }
         let mut works = self.works.lock().unwrap();
         match &ready {
             Ok(ready) => {
@@ -1175,7 +1186,9 @@ impl Shared {
         let own = folders.cwd.as_ref().unwrap_or(&launch.cwd);
         let places: Vec<_> = [own].into_iter().chain(&folders.more).cloned().collect();
         let lets = launch.lets.clone();
-        let conn = Conn::start(program, launch, &ready.env, move |conn, mut message| {
+        let whose = self.accounts.folder(&home).map_err(|code| (code, None))?;
+        let with = (&*ready.args, &*ready.env);
+        let conn = Conn::start(program, launch, with, move |conn, mut message| {
             let run = slot.lock().unwrap().clone();
             if let Some(update) = message.pointer_mut("/params/update") {
                 dialect.plain(update);
@@ -1222,7 +1235,8 @@ impl Shared {
                 }
                 (Some("session/request_permission"), Some(id)) => {
                     let allowed = lets.as_ref().is_some_and(|lets| {
-                        lets(&asks.lock().unwrap(), &params["toolCall"], &places)
+                        let asks = asks.lock().unwrap();
+                        lets(&asks, &params["toolCall"], &places, whose.as_deref())
                     });
                     let shown = run.is_some_and(|run| {
                         allowed && run.lets(conn, id, params) || run.ask(id, params)

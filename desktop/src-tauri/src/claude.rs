@@ -164,6 +164,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
             Ok(Ready {
                 cant: None,
                 program: None,
+                args: vec![],
                 account: name_of(&account),
                 way,
                 env: [("CLAUDE_CODE_EXECUTABLE".into(), cli.into())]

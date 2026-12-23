@@ -1,6 +1,7 @@
 //! What the app keeps for Len's team, whatever the window asks.
 
 use len_desktop::{
+    accounts::Accounts,
     acp::{hidden, say, Launch, Ready},
     commands::Who,
     dialect::Dialect,
@@ -44,6 +45,7 @@ impl Test {
                 Ok(Ready {
                     cant: None,
                     program: None,
+                    args: vec![],
                     account: "me".into(),
                     way: way.map(Into::into),
                     env: vec![],
@@ -51,9 +53,11 @@ impl Test {
             }),
         };
         let history = History::new(dir.join("threads"));
+        let accounts = Accounts::new(dir.join("accounts.json"), dir.join("accounts"));
+        let grace = Duration::from_millis(400);
         Test {
             team: Arc::new(Team::new(dir.join("team.json"))),
-            runs: Runs::new(launch, Duration::from_millis(400), history),
+            runs: Runs::with_accounts(launch, grace, history, Arc::new(accounts)),
             dir,
         }
     }
@@ -216,7 +220,8 @@ fn an_account_paid_apart_sends_nothing() {
 #[test]
 fn thirty_minutes_without_counting_what_waits_for_the_person() {
     let t = Test::on(None);
-    let limit = Duration::from_millis(1500);
+    // Starting it counts, and with every test at once that takes a while.
+    let limit = Duration::from_secs(5);
     let rx = t.start("a", "ask", limit);
     let id = asked(&rx);
     std::thread::sleep(limit * 2);
@@ -303,4 +308,18 @@ fn settled_says_whether_it_was_allowed() {
     let step = until(&rx, |e| matches!(e, Event::Tool { state: "done", .. }));
     assert!(matches!(step, Event::Tool { kind: Some(k), .. } if k == "fetch"));
     end(&rx);
+}
+
+#[test]
+fn it_stays_in_the_usual_account() {
+    let t = Test::on(None);
+    let work = t
+        .runs
+        .accounts()
+        .add("Work", |_| Ok(()), |_| Ok("w".into()));
+    assert_eq!(t.runs.home_of("one of the person's"), work.unwrap());
+    let rx = t.start("t1", "hello", LONG);
+    assert_eq!(t.runs.home_of("t1"), None);
+    assert_eq!(end(&rx).0, "ok");
+    assert_eq!(t.runs.home_of("t1"), None);
 }

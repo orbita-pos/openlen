@@ -106,14 +106,6 @@ it("adds one of ChatGPT, and speaks of its own program", async () => {
   expect(side()!.textContent).not.toContain("Claude");
 });
 
-it("Gemini has only one", async () => {
-  await mount("gemini");
-  expect(side()).toBeUndefined();
-  await click(seen(".engine-now")[0]);
-  expect(button("Add account")).toBeUndefined();
-  expect(asked("list_accounts").map(of).sort()).toEqual(["claude", "codex"]);
-});
-
 it("a spent ChatGPT goes on in another, and nothing is sent", async () => {
   await mount("chatgpt");
   await send();

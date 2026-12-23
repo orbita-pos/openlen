@@ -17,6 +17,7 @@ const OWN = {
       unknownAccount: "Couldn't check which account Claude Code uses, so nothing was sent. Updating Claude Code may fix it.",
       paidApart: "Your Claude Code uses an API key or another account that may be charged apart from your Claude plan. Nothing has been sent.",
       noSandbox: "What Claude Code touches on this computer couldn't be limited, so nothing was sent.",
+      notApart: "This version of the program can't keep accounts apart, so nothing was sent.",
       startFailed: "Claude Code didn't start. Send your message again to retry.",
       resumeFailed: "The conversation with Claude couldn't be recovered. Your next message starts a new one.",
       exited: "Claude Code closed before finishing. Send another message to reconnect and go on.",
@@ -76,6 +77,7 @@ const OWN = {
         stale: "That account is no longer here.",
         apiAccount: "That sign-in uses an API key. Sign in with your plan's account.",
         noSandbox: "What that account touches on this computer couldn't be limited, so it can't be used. Updating the program may fix it.",
+        notApart: "This version of the program can't keep accounts apart, so that one can't be used.",
       },
     },
     signIn: {
@@ -275,6 +277,7 @@ const OWN = {
       unknownAccount: "No se pudo comprobar qué cuenta usa Claude Code, así que no se envió nada. Quizá haya que actualizar Claude Code.",
       paidApart: "Tu Claude Code usa una clave de API u otra cuenta que puede cobrarse aparte de tu plan de Claude. No se ha enviado nada.",
       noSandbox: "No se pudo limitar lo que Claude Code toca en este ordenador, así que no se envió nada.",
+      notApart: "Esta versión del programa no puede guardar las cuentas por separado, así que no se envió nada.",
       startFailed: "Claude Code no arrancó. Vuelve a enviar tu mensaje para reintentarlo.",
       resumeFailed: "No se pudo recuperar la conversación con Claude. Tu próximo mensaje empieza una nueva.",
       exited: "Claude Code se cerró antes de terminar. Envía otro mensaje para reconectar y seguir.",
@@ -334,6 +337,7 @@ const OWN = {
         stale: "Esa cuenta ya no está aquí.",
         apiAccount: "Esa sesión usa una clave de API. Entra con la cuenta de tu plan.",
         noSandbox: "No se pudo limitar lo que toca esa cuenta en este ordenador, así que no se puede usar. Quizá haya que actualizar el programa.",
+        notApart: "Esta versión del programa no puede guardar las cuentas por separado, así que esa no se puede usar.",
       },
     },
     signIn: {
@@ -572,6 +576,17 @@ const GEMINI: typeof CODEX = {
       paidApart: "Your Antigravity uses an account that may be charged apart from your Google plan. Nothing has been sent.",
       choiceRefused: "Gemini couldn't use that model, effort or mode, so nothing was sent. Your plan may not include it. Choose another below the box.",
       otherAccount: "This chat belongs to another Google account. Open a new one.",
+      notApart: "This version of Antigravity can't keep accounts apart, so nothing was sent. Your usual one still works.",
+    },
+    accounts: {
+      removeAsk: "Its sign-in and its {n} chats are deleted from this computer. To withdraw Antigravity's access too, do it in your Google account.",
+      removeOne: "Its sign-in and its chat are deleted from this computer. To withdraw Antigravity's access too, do it in your Google account.",
+      removeNone: "Its sign-in is deleted from this computer. It has no chats here. To withdraw Antigravity's access too, do it in your Google account.",
+      why: {
+        signOutFailed: "It couldn't be signed out completely, so the account is still here. Try again.",
+        apiAccount: "That sign-in isn't a personal Google account. Sign in with your Google account.",
+        notApart: "This version of Antigravity can't keep accounts apart, so that one can't be used.",
+      },
     },
     signIn: { title: "Antigravity isn't signed in to Google on this computer.", start: "Sign in to Google" },
     modes: {
@@ -589,6 +604,17 @@ const GEMINI: typeof CODEX = {
       paidApart: "Tu Antigravity usa una cuenta que puede cobrarse aparte de tu plan de Google. No se ha enviado nada.",
       choiceRefused: "Gemini no pudo usar ese modelo, esfuerzo o modo, así que no se envió nada. Quizá tu plan no lo incluya. Elige otro debajo de la caja.",
       otherAccount: "Este chat es de otra cuenta de Google. Abre uno nuevo.",
+      notApart: "Esta versión de Antigravity no puede guardar las cuentas por separado, así que no se envió nada. La de siempre sigue funcionando.",
+    },
+    accounts: {
+      removeAsk: "Se borran de este ordenador su sesión y sus {n} chats. Para retirar también el permiso de Antigravity, hazlo en tu cuenta de Google.",
+      removeOne: "Se borran de este ordenador su sesión y su chat. Para retirar también el permiso de Antigravity, hazlo en tu cuenta de Google.",
+      removeNone: "Se borra su sesión de este ordenador. No tiene chats aquí. Para retirar también el permiso de Antigravity, hazlo en tu cuenta de Google.",
+      why: {
+        signOutFailed: "No se pudo cerrar la sesión del todo, así que la cuenta sigue aquí. Inténtalo otra vez.",
+        apiAccount: "Esa sesión no es de una cuenta de Google personal. Entra con tu cuenta de Google.",
+        notApart: "Esta versión de Antigravity no puede guardar las cuentas por separado, así que esa no se puede usar.",
+      },
     },
     signIn: { title: "Antigravity no tiene la sesión de Google iniciada en este ordenador.", start: "Iniciar sesión en Google" },
     modes: {

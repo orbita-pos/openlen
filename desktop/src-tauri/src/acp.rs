@@ -29,8 +29,8 @@ pub struct Launch {
     /// Says yes for the person to what they have already allowed, when the agent itself can't be told.
     pub lets: Option<Lets>,
 }
-/// How much it asks now, what it asks for and the conversation's folders.
-pub type Lets = Arc<dyn Fn(&str, &Value, &[PathBuf]) -> bool + Send + Sync>;
+/// How much it asks now, what it asks for, the conversation's folders and its account's.
+pub type Lets = Arc<dyn Fn(&str, &Value, &[PathBuf], Option<&Path>) -> bool + Send + Sync>;
 /// For the folder it will work in: a folder can bring its own settings, and with them another way of paying. And in
 /// which account's: absent, the usual one.
 pub type Check = Box<dyn Fn(&Path, Option<&Path>) -> Result<Ready, Code> + Send + Sync>;
@@ -38,6 +38,8 @@ pub type Check = Box<dyn Fn(&Path, Option<&Path>) -> Result<Ready, Code> + Send 
 pub struct Ready {
     /// The agent's own program, when it moves: in the place of the launch's.
     pub program: Option<OsString>,
+    /// After the launch's.
+    pub args: Vec<OsString>,
     /// Whose account it is, so that nobody reads another's conversations. Never their address.
     pub account: String,
     /// What pays, when it isn't the person's own plan: a process is only good for the one it began with.
@@ -70,20 +72,35 @@ pub fn hidden(program: impl AsRef<std::ffi::OsStr>) -> Command {
 
 /// What a short command says. One that takes longer than `limit` is closed, and says nothing.
 pub fn say(command: &mut Command, limit: Duration) -> io::Result<Output> {
+    ask(command.stderr(Stdio::null()), limit)
+}
+
+/// Also what it complains of.
+pub fn say_all(command: &mut Command, limit: Duration) -> io::Result<Output> {
+    ask(command.stderr(Stdio::piped()), limit)
+}
+
+fn ask(command: &mut Command, limit: Duration) -> io::Result<Output> {
     let until = Instant::now() + limit;
-    let command = command.stdin(Stdio::null()).stderr(Stdio::null());
+    let command = command.stdin(Stdio::null());
     let mut child = command.stdout(Stdio::piped()).spawn()?;
-    let mut out = child.stdout.take().expect("piped");
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut said = vec![];
-        let _ = io::Read::read_to_end(&mut out, &mut said);
-        let _ = tx.send(said);
-    });
+    fn read(mut from: impl io::Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut said = vec![];
+            let _ = from.read_to_end(&mut said);
+            let _ = tx.send(said);
+        });
+        rx
+    }
+    let errors = child.stderr.take().map(read);
+    let rx = read(child.stdout.take().expect("piped"));
     let stdout = rx.recv_timeout(limit);
     while let Ok(stdout) = &stdout {
         if let Some(status) = child.try_wait()? {
-            let (stdout, stderr) = (stdout.clone(), vec![]);
+            let left = until.saturating_duration_since(Instant::now());
+            let errors = errors.and_then(|e| e.recv_timeout(left).ok());
+            let (stdout, stderr) = (stdout.clone(), errors.unwrap_or_default());
             return Ok(Output {
                 status,
                 stdout,
@@ -114,18 +131,19 @@ impl Conn {
         env: &[(OsString, OsString)],
         on_message: impl Fn(&Arc<Conn>, Value) + Send + 'static,
     ) -> io::Result<Arc<Conn>> {
-        Conn::start(&launch.program, launch, env, on_message)
+        Conn::start(&launch.program, launch, (&[], env), on_message)
     }
 
     /// `on_message` gets the agent's notifications and requests, in order, on the reader's thread.
     pub fn start(
         program: &OsString,
         launch: &Launch,
-        env: &[(OsString, OsString)],
+        (more, env): (&[OsString], &[(OsString, OsString)]),
         on_message: impl Fn(&Arc<Conn>, Value) + Send + 'static,
     ) -> io::Result<Arc<Conn>> {
         let mut child = hidden(program)
             .args(&launch.args)
+            .args(more)
             .current_dir(&launch.cwd)
             .envs(env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::piped())

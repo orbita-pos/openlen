@@ -3,12 +3,12 @@
 
 use crate::{
     accounts::{Account, Home},
-    acp::{hidden, Code},
+    acp::Code,
     billing::Billing,
     claude,
     codex::{self, Codex},
     files::{Files, Shown},
-    gemini::{self, Gemini},
+    gemini::Gemini,
     handover,
     history::Turn,
     len::{writes_to_len, Ask, Len, Piece},
@@ -91,7 +91,7 @@ pub fn read_models(
     let own = runs.accounts().folder(&home)?;
     match agent {
         Some(Who::Codex) => return Ok(agents.asks_codex.known(own.as_deref())?.1.offer),
-        Some(Who::Gemini) => return agents.asks_gemini.offer(),
+        Some(Who::Gemini) => return agents.asks_gemini.offer(own.as_deref()),
         _ => {}
     }
     let mut claude = claude::command(own.as_deref())?;
@@ -136,7 +136,7 @@ fn limits_of(
     let own = agents.of(agent).runs.accounts().folder(home)?;
     match agent {
         Some(Who::Codex) => return agents.asks_codex.limits(own.as_deref()),
-        Some(Who::Gemini) => return agents.asks_gemini.limits(),
+        Some(Who::Gemini) => return agents.asks_gemini.limits(own.as_deref()),
         _ => {}
     }
     let mut claude = claude::command(own.as_deref())?;
@@ -180,7 +180,7 @@ pub fn add_account(
     let mine = agents.of(agent);
     // So that the same one twice is noticed. Signed out, there is nobody to be the same as.
     let _ = mine.runs.account(&None);
-    let sign_in = |own: &Path| mine.sign_in.run(agents.login(agent, own)?);
+    let sign_in = |own: &Path| mine.sign_in.run_once(|| agents.login(agent, own));
     let whose = |own: &Path| agents.whose(agent, own);
     mine.runs.accounts().add(&name, sign_in, whose)
 }
@@ -322,22 +322,23 @@ pub fn sign_in(
     let mine = agents.of(agent);
     let accounts = mine.runs.accounts();
     if let Some(own) = accounts.folder(&account)? {
-        mine.sign_in.run(agents.login(agent, &own)?)?;
+        mine.sign_in.run_once(|| agents.login(agent, &own))?;
         let back = agents.whose(agent, &own);
         // Somebody else doesn't stay, nor whoever can't be told: later they would pass for who it was.
         back.and_then(|back| accounts.still(&account, &back))
+            // Removed meanwhile, its folder is nobody's.
+            .and_then(|()| accounts.folder(&account).map(drop))
             .inspect_err(|_| {
                 let _ = agents.sign_out(agent, &own);
             })?;
     } else {
         let mut login = match agent {
             Some(Who::Codex) => agents.asks_codex.sign_in(None)?,
-            Some(Who::Gemini) => hidden(gemini::program().ok_or("notInstalled")?),
+            Some(Who::Gemini) => agents.asks_gemini.sign_in(None)?,
             _ => claude::command(None)?,
         };
         match agent {
-            Some(Who::Codex) => &mut login,
-            Some(Who::Gemini) => login.arg("login"),
+            Some(Who::Codex | Who::Gemini) => &mut login,
             // Claude Code keeps Console's sign-in outside an account's folder: only the usual one can go with it.
             _ => login.args([
                 "auth",
@@ -408,8 +409,10 @@ impl Agents {
     }
     /// The sign-in with their plan, in an account's own folder.
     fn login(&self, agent: Option<Who>, own: &Path) -> Result<Command, Code> {
-        if agent == Some(Who::Codex) {
-            return self.asks_codex.sign_in(Some(own));
+        match agent {
+            Some(Who::Codex) => return self.asks_codex.sign_in(Some(own)),
+            Some(Who::Gemini) => return self.asks_gemini.sign_in(Some(own)),
+            _ => {}
         }
         let mut login = claude::command(Some(own))?;
         login.args(["auth", "login", "--claudeai"]).current_dir(own);
@@ -418,12 +421,14 @@ impl Agents {
     fn whose(&self, agent: Option<Who>, own: &Path) -> Result<String, Code> {
         match agent {
             Some(Who::Codex) => self.asks_codex.whose(own),
+            Some(Who::Gemini) => self.asks_gemini.whose(own),
             _ => claude::whose(own),
         }
     }
     fn sign_out(&self, agent: Option<Who>, own: &Path) -> Result<(), Code> {
         match agent {
             Some(Who::Codex) => self.asks_codex.sign_out(own),
+            Some(Who::Gemini) => self.asks_gemini.sign_out(own),
             _ => claude::sign_out(own),
         }
     }
@@ -801,8 +806,8 @@ pub fn start_team_run(
     text: String,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
-    // An agent that doesn't say how much is used doesn't stop it.
-    let limits = agents.asks_gemini.limits().unwrap_or_default().limits;
+    // Always the usual account. An agent that doesn't say how much is used doesn't stop it.
+    let limits = agents.asks_gemini.limits(None).unwrap_or_default().limits;
     let mine = limits.iter().filter(|l| l.of.is_none()).map(|l| l.used);
     let used = mine.reduce(f64::max);
     let order = Order {

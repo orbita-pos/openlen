@@ -69,7 +69,8 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let billing = Arc::new(Billing::new(data.join("billing-gemini.json")));
     let launch = gemini::launch(own, asks_gemini.clone(), billing.clone());
     let history = History::new(kept("threads-gemini"));
-    let runs = Runs::new(launch, GRACE, history);
+    let theirs = accounts("accounts-gemini", "gemini");
+    let runs = Runs::with_accounts(launch, GRACE, history, theirs);
     let gemini = Agent::new(runs, billing);
     let files = Files::new(kept("pasted"));
     files.sweep(|t| {

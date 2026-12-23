@@ -20,7 +20,7 @@ function world(over: { on?: boolean; signedIn?: SignedIn } = {}) {
     offered: [] as (typeof OFFER)[],
     answers: {} as Record<string, () => Response | Promise<Response>>,
     asked: [] as { path: string; body: Record<string, unknown> }[],
-    rust: { list_threads: () => [], pays_apart: () => false } as Record<string, (args: never) => unknown>,
+    rust: { check_account: () => [], pays_apart: () => false } as Record<string, (args: never) => unknown>,
     say: (_event: object) => {},
     attention: vi.fn(),
     sign: (_state: SignedIn) => {},
@@ -99,8 +99,8 @@ it("an agent that can't be used isn't in what goes to Len", async () => {
   expect(w.team.body("p1")).toEqual({ team: { deviceId: DEVICE, agents: ["gemini"] } });
   expect(w.team.body("p2")).toEqual({});
   for (const [rust, why] of [
-    [{ list_threads: () => { throw "notInstalled"; } }, "notInstalled"],
-    [{ list_threads: () => { throw "signedOut"; } }, "signedOut"],
+    [{ check_account: () => { throw "notInstalled"; } }, "notInstalled"],
+    [{ check_account: () => { throw "signedOut"; } }, "signedOut"],
     [{ pays_apart: () => true }, "paidApart"],
   ] as const) {
     const other = world();
@@ -109,6 +109,8 @@ it("an agent that can't be used isn't in what goes to Len", async () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(other.team.ready()).toBe(why);
     expect(other.team.body("p1")).toEqual({});
+    // Not of the one chosen for the person's own chats: he always works in the usual one.
+    expect(other.invoked("check_account")[0]).toEqual({ agent: "gemini", account: null });
   }
 });
 
