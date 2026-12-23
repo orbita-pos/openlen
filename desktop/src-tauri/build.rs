@@ -46,6 +46,7 @@ fn main() {
         "list_kept_threads",
         "check_account",
         "count_chats",
+        "continue_with",
         "choose_account",
         "rename_account",
         "add_account",

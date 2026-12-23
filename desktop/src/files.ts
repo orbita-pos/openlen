@@ -3,11 +3,11 @@ import type { LocalFile, LocalFiles } from "@/components/workspace-v2/chat/runti
 import { LOCAL_FILE } from "@/lib/projects/chat-files";
 
 /** `files.rs`'s Shown. */
-interface Shown { readonly id: string; readonly name: string; readonly size: number; readonly image: string | null }
+export interface Shown { readonly id: string; readonly name: string; readonly size: number; readonly image: string | null }
 type Drag = { kind: "over" | "out" } | { kind: "dropped"; files: readonly Shown[] };
 
 // Rust's name for the file goes at the end of its address: a picture is its own address.
-const shownAs = ({ id, name, size, image }: Shown): LocalFile => ({ url: `${image ?? LOCAL_FILE}#${id}`, name, size, image: image !== null });
+export const shownAs = ({ id, name, size, image }: Shown): LocalFile => ({ url: `${image ?? LOCAL_FILE}#${id}`, name, size, image: image !== null });
 export const idOf = (url: string) => url.slice(url.lastIndexOf("#") + 1);
 
 const base64 = (file: File) =>

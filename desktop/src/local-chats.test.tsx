@@ -206,3 +206,59 @@ it("signs in with the API, and uses it only once the person says yes", async () 
   expect(host.textContent).toContain("What you use may be charged apart");
   expect(rows().map((r) => r.textContent)).toEqual(["first"]);
 });
+
+const start = { id: "next", draft: "Go on.\n\nlast words", files: [{ url: "len-file:#9", name: "conversation.md", size: 12 }] };
+/** An agent whose first chat is spent, and that goes on in «Work». */
+const goesOn = (m: ReturnType<typeof memory>) => {
+  const accounts = {
+    subscribe: () => () => {}, version: () => 0, adding: () => false, look() {}, limits: () => null,
+    list: () => [{ id: null, name: null, chosen: true }, { id: "w", name: "Work", chosen: false }],
+  };
+  return {
+    ...m,
+    accounts, signInTo: async () => {}, continueWith: async () => start, shown: () => "a",
+    onAside: (l: (aside: unknown) => void) => { l({ kind: "spent", account: null, of: null, resets: null }); return () => {}; },
+  } as unknown as LocalAgent;
+};
+const goOn = async () => {
+  await click([...shown().querySelectorAll("button")].find((b) => b.textContent === "Go on with Work")!);
+  await click(shown().querySelector('[data-account="w"] [role="menuitem"]')!);
+};
+const boxText = () => shown().querySelector("textarea")!.value;
+const write = (text: string) => act(async () => {
+  const box = shown().querySelector("textarea")!;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, text);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+it("the host begins a chat with its box filled in, and nothing is sent", async () => {
+  const m = memory(["a", [turn("1", "first", "one")]]);
+  await mount(goesOn(m));
+  await goOn();
+  expect(turns()).toHaveLength(0);
+  expect(boxText()).toBe(start.draft);
+  expect(shown().textContent).toContain("conversation.md");
+  expect(document.activeElement).toBe(shown().querySelector("textarea"));
+  expect(m.start).not.toHaveBeenCalled();
+  // As the person leaves it.
+  await send("changed");
+  expect(m.start).toHaveBeenCalledWith(expect.objectContaining({ threadId: "next" }), "changed", [expect.stringContaining("#9")]);
+});
+
+it("what was being written in the other chat is still there", async () => {
+  const m = memory(["a", [turn("1", "first", "one")]]);
+  await mount(goesOn(m));
+  await write("half a thought");
+  await goOn();
+  expect(boxText()).toBe(start.draft);
+  await click(row("first").querySelector("[data-chat-open]")!);
+  expect(boxText()).toBe("half a thought");
+  expect(turns()).toHaveLength(1);
+});
+
+it("a normal new chat can be opened over one that was prepared", async () => {
+  await mount(goesOn(memory(["a", [turn("1", "first", "one")]])));
+  await goOn();
+  await click(shown().querySelector("[data-chat-new]")!);
+  expect(boxText()).toBe("");
+});

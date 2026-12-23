@@ -1,12 +1,14 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
-import { createFiles } from "./files";
+import { createFiles, shownAs, type Shown } from "./files";
 import { createFolders, type Call, type Folders } from "./folders";
 import { createModels, type Models, type Offer } from "./models";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
+import { createSpent, type Aside } from "./spent";
 import { createTerminals, type Terminals } from "./terminals";
 import type { DesktopText } from "./text";
 import { createUsage, type Limits, type Usage } from "./usage";
@@ -27,6 +29,12 @@ export interface LocalAgent {
   signInTo?(id: string | null): Promise<void>;
   /** Whether what doesn't work is the account the agent uses by itself: the only one that can go with an API key. */
   isUsual?(): boolean;
+  /** Hears what there is to say of the account of the chat on screen, or null. */
+  onAside?(listener: (aside: Aside | null) => void): () => void;
+  /** Prepares a chat that goes on from that one in another account. Sends nothing. Rejects with a code. */
+  continueWith?(from: string, account: string | null): Promise<LocalStart>;
+  /** The chat on screen. */
+  shown?(): string | null;
   /** Hears that the chats have to be asked for again. */
   onChats?(listener: () => void): () => void;
   /** The person's yes to an account that may be charged apart (`paidApart`). */
@@ -81,11 +89,14 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const call: Call = claude ? invoke : (command, args) => invoke(command, { ...args, agent: kind });
   const trouble = told<string | null>(null);
   const apart = told(false);
+  const aside = told<Aside | null>(null);
   /** Why each account can't work. Only what concerns the chat on screen is said. */
   const troubles = new Map<string | null, string>();
   const say = () => {
     const now = troubles.get(whose(open)) ?? null;
     if (now !== trouble.get()) trouble.tell(now);
+    const note = spent?.of(open) ?? null;
+    if (JSON.stringify(note) !== JSON.stringify(aside.get())) aside.tell(note);
   };
   const works = () => {
     const id = whose(open);
@@ -112,6 +123,11 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
   const models = createModels(() => call<Offer>("read_models"), claude ? "" : `:${kind}`);
+  const spent = accounts && createSpent(accounts, models, () => say());
+  // Another model may have plan left.
+  if (spent) models.listen(() => say());
+  // A timer may be late after the computer has slept.
+  if (spent) window.addEventListener("focus", () => say());
   const usage = createUsage((chat) => call<Limits>("read_limits", accounts ? { chat } : undefined), claude, whose);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
@@ -186,13 +202,15 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     folders,
     terminals,
     runtime: createClaudeRuntime(own.ends, {
-      onEnd(code, threadId) {
+      onEnd(code, threadId, reason) {
         folders.look();
         usage.stale();
         if (code === null) works();
         if (code !== null && SOLVABLE.has(code)) troubles.set(whose(threadId), code);
         else if (code === null) troubles.delete(whose(threadId));
         say();
+        if (reason === "ok") spent?.went(threadId);
+        else if (code !== null) void spent?.failed(threadId, code);
       },
       onProject(threadId, draft) {
         drafts.set(threadId, draft);
@@ -247,6 +265,17 @@ export function createClaude({ own, messages }: DesktopText, files: LocalFiles =
     } }),
     onTrouble: trouble.listen,
     onApart: apart.listen,
+    shown: () => open,
+    ...(accounts ? {
+      onAside: aside.listen,
+      async continueWith(from: string, account: string | null) {
+        const id = crypto.randomUUID();
+        const turns = await call<readonly { readonly text: string }[]>("read_thread", { id: from });
+        const { url, name, size } = shownAs(await call<Shown>("continue_with", { from, id, account }));
+        accounts.give(id, account);
+        return { id, draft: `${own.accounts.spent.draft}\n\n${turns.at(-1)?.text ?? ""}`.trim(), files: [{ url, name, size }] };
+      },
+    } : {}),
     acceptBilling: async () => {
       await call("accept_billing", accounts ? { account: whose(open) } : undefined);
       troubles.delete(whose(open));

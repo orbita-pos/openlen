@@ -37,6 +37,7 @@ const turns = {
   deaf() { say("half"); },
   die() { ask("p1"); setTimeout(() => process.exit(1), 100); },
   fail() { send({ id: prompt, error: { code: -32603, message: "Usage limit reached" } }); },
+  spent() { say("half"); send({ id: prompt, error: { code: -32003, message: "You've hit your limit" } }); },
   // Claude dies and its adapter doesn't: the session is gone from it, and it says so to every message after.
   lost() { say("half"); gone = true; send({ id: prompt, error: { code: -32603, message: "Internal error: The Claude Agent process exited unexpectedly. Please start a new session." } }); },
   signedout() { send({ id: prompt, error: { code: -32000, message: "Authentication required" } }); },

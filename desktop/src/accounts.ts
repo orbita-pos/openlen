@@ -22,6 +22,8 @@ export function createAccounts(call: Call, onChange: (gone: readonly string[]) =
   let looking = false;
   let version = 0;
   const homes = new Map<string, string | null>();
+  /** Those given to a chat that hasn't begun. */
+  const given = new Map<string, string | null>();
   const read = new Map<string | null, { readonly left: Left; readonly at: number }>();
   const listeners = new Set<() => void>();
   const tell = () => { version++; for (const l of listeners) l(); };
@@ -32,6 +34,12 @@ export function createAccounts(call: Call, onChange: (gone: readonly string[]) =
     tell();
   };
   const chosen = () => all.find((a) => a.chosen)?.id ?? null;
+  const figure = async (id: string | null) => {
+    const left = await call<Limits>("read_account_limits", { account: id }).catch((why): Left => (why === "signedOut" ? "out" : null));
+    read.set(id, { left: left ?? null, at: Date.now() });
+    tell();
+    return left ?? null;
+  };
   const due = () => all.find((a) => Date.now() - (read.get(a.id)?.at ?? 0) >= FRESH);
   return {
     subscribe: (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); },
@@ -48,7 +56,11 @@ export function createAccounts(call: Call, onChange: (gone: readonly string[]) =
       for (const { id, home } of chats) homes.set(id, home ?? null);
     },
     /** The account that chat goes on in or, if it hasn't begun, would begin in. */
-    of: (chat: string | null) => (chat !== null && homes.has(chat) ? homes.get(chat)! : chosen()),
+    of: (chat: string | null) => (chat !== null && homes.has(chat) ? homes.get(chat)! : chat !== null && given.has(chat) ? given.get(chat)! : chosen()),
+    begun: (chat: string) => homes.has(chat),
+    given: (chat: string) => given.has(chat),
+    /** That chat, which hasn't begun, will do it in that account. */
+    give: (chat: string, id: string | null) => void given.set(chat, id),
     /** How many chats go with it, also those that aren't listed. */
     count: (id: string) => call<number>("count_chats", { account: id }),
     /** When the person looks. One after another: each takes a process of the agent's a few seconds. */
@@ -59,14 +71,13 @@ export function createAccounts(call: Call, onChange: (gone: readonly string[]) =
       tell();
       void (async () => {
         for (let next = due(); next; next = due()) {
-          const { id } = next;
-          const left = await call<Limits>("read_account_limits", { account: id }).catch((why): Left => (why === "signedOut" ? "out" : null));
-          read.set(id, { left, at: Date.now() });
-          tell();
+          await figure(next.id);
         }
         looking = false;
       })();
     },
+    /** Now, whatever its age. */
+    ask: figure,
     async choose(id: string | null) {
       await call("choose_account", { account: id });
       await again();

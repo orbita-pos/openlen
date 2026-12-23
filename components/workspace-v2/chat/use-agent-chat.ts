@@ -339,6 +339,8 @@ export interface AgentChatOptions {
    *  fotos y la referencia por URL del estado vacío, el primer mensaje de un
    *  proyecto en blanco. Se consume con el borrador. */
   pendingAttachments?: PendingAttachments | null;
+  /** What goes in the box with a draft that isn't sent by itself (Len Desktop). */
+  pendingFiles?: readonly AttachedFile[] | undefined;
   /** El turno de un «Aplicar» del modo Diseño acabó: `true` si terminó entero (ni error ni cortado). */
   onDesignSettled?: (ok: boolean) => void;
   /** THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio): every turn runs as it, in its conversation.
@@ -386,6 +388,7 @@ export function useAgentChat({
   pendingDraftAutoSend = false,
   onPendingDraftConsumed,
   pendingAttachments = null,
+  pendingFiles,
   onDesignSettled,
   assistantId,
   teamBody,
@@ -809,6 +812,7 @@ export function useAgentChat({
     // rellenaría el campo y consumiría el borrador antes de que aquél lo vea.
     if (pendingDraftAutoSend) return;
     setDraft(pendingDraft);
+    if (pendingFiles) setAttachedFiles(pendingFiles);
     // Defer focus until the textarea has the new value applied.
     queueMicrotask(() => {
       taRef.current?.focus();
@@ -817,7 +821,7 @@ export function useAgentChat({
       if (el) el.setSelectionRange(el.value.length, el.value.length);
     });
     onPendingDraftConsumed?.();
-  }, [pendingDraft, pendingDraftAutoSend, onPendingDraftConsumed]);
+  }, [pendingDraft, pendingDraftAutoSend, onPendingDraftConsumed, pendingFiles]);
 
   useEffect(() => {
     const el = taRef.current;

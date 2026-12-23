@@ -13,7 +13,7 @@ export const AccountsContext = createContext<{ readonly accounts: Accounts; read
 type Own = DesktopText["own"];
 type View = "list" | "add" | { readonly of: string | null };
 
-const nameOf = (account: Account, own: Own) => account.name ?? own.accounts.usual;
+export const nameOf = (account: Account, own: Own) => account.name ?? own.accounts.usual;
 const reasonOf = (code: unknown, own: Own) => {
   const words: Readonly<Record<string, string>> = { ...own.ends, ...own.accounts.why };
   return typeof code === "string" && Object.hasOwn(words, code) ? words[code]! : own.accounts.failed;
@@ -104,25 +104,35 @@ function Menu({ accounts, own, signIn, adding, onAdding }: NonNullable<ContextTy
   );
 }
 
-function Row({ account, accounts, own, onChoose, onSignIn, onMore }: { readonly account: Account; readonly accounts: Accounts; readonly own: Own; readonly onChoose: () => void; readonly onSignIn: () => void; readonly onMore: () => void }) {
+/** Its name, its plan and how much of it is used. */
+export function AccountLine({ account, accounts, own }: { readonly account: Account; readonly accounts: Accounts; readonly own: Own }) {
   const locale = useLocale();
-  const name = nameOf(account, own);
   const left = accounts.limits(account.id);
   const known = left !== null && typeof left === "object" ? left : null;
   // The one that stops them first, of those for every model.
   const most = known?.limits.filter((l) => l.of === null).reduce<(typeof known.limits)[number] | null>((a, l) => (a && a.used >= l.used ? a : l), null);
   const when = most && most.used >= 100 ? resetOf(most.resets, locale) : null;
   return (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{nameOf(account, own)}</span>
+        {when && <span className="block text-[12px] fg-muted">{own.accounts.back.replace("{when}", () => when)}</span>}
+      </span>
+      {left === "asking" ? <span className="shrink-0 fg-muted" aria-label={own.usage.looking}>…</span> : known && (
+        <span className="shrink-0 fg-muted">{known.plan && `${planOf(known.plan)} `}{most && `${Math.min(100, Math.round(most.used))} %`}</span>
+      )}
+    </>
+  );
+}
+
+function Row({ account, accounts, own, onChoose, onSignIn, onMore }: { readonly account: Account; readonly accounts: Accounts; readonly own: Own; readonly onChoose: () => void; readonly onSignIn: () => void; readonly onMore: () => void }) {
+  const name = nameOf(account, own);
+  const left = accounts.limits(account.id);
+  return (
     <div className="flex items-center" data-account={account.id ?? ""}>
       <button type="button" role="menuitemradio" aria-checked={account.chosen} title={name} className="nc-pop-row min-w-0 flex-1" onClick={onChoose}>
         <Check size={14} className={`shrink-0 ${account.chosen ? "" : "invisible"}`} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate">{name}</span>
-          {when && <span className="block text-[12px] fg-muted">{own.accounts.back.replace("{when}", () => when)}</span>}
-        </span>
-        {left === "asking" ? <span className="shrink-0 fg-muted" aria-label={own.usage.looking}>…</span> : known && (
-          <span className="shrink-0 fg-muted">{known.plan && `${planOf(known.plan)} `}{most && `${Math.min(100, Math.round(most.used))} %`}</span>
-        )}
+        <AccountLine account={account} accounts={accounts} own={own} />
       </button>
       {left === "out" && <button type="button" role="menuitem" className="nc-btn nc-btn-sm shrink-0" onClick={onSignIn}>{own.accounts.signIn}</button>}
       <button type="button" role="menuitem" className="nc-icon-btn shrink-0" aria-label={own.accounts.more.replace("{name}", () => name)} title={own.accounts.more.replace("{name}", () => name)} onClick={onMore}><Ellipsis size={14} /></button>

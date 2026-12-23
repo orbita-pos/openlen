@@ -9,6 +9,7 @@ use crate::{
     codex::{self, Codex},
     files::{Files, Shown},
     gemini::{self, Gemini},
+    handover,
     history::Turn,
     len::{writes_to_len, Ask, Len, Piece},
     limits::Limits,
@@ -559,6 +560,24 @@ pub fn pays_apart(agents: State<'_, Agents>, agent: Option<Who>, account: Home) 
 #[tauri::command(async)]
 pub fn check_account(agents: State<'_, Agents>, account: Home) -> Result<(), Code> {
     agents.claude.runs.account(&account).map(|_| ())
+}
+
+/// Prepares `id`, which hasn't begun, to go on from `from` in that account: what was said there comes as a file. Nothing
+/// is sent, and which account new conversations begin with stays as it was.
+#[tauri::command(async)]
+pub fn continue_with(
+    agents: State<'_, Agents>,
+    held: State<'_, Files>,
+    from: String,
+    id: String,
+    account: Home,
+) -> Result<Shown, Code> {
+    let runs = &agents.claude.runs;
+    let turns = runs.history().read(&runs.whose(&from)?, &from);
+    let said = handover::text(&turns.ok_or("stale")?);
+    runs.begin_as(&from, &id, account)?;
+    let file = held.write(&id, "conversation.md", said.as_bytes());
+    file.inspect_err(|_| runs.leave(&id))
 }
 
 /// How many conversations go with it, also those somebody else left there.

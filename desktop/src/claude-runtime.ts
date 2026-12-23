@@ -29,7 +29,7 @@ const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && 
 /** What the runtime tells the window besides the conversation, and how it names OpenLen's tools. */
 export interface Ears {
   /** Why each turn ended badly, or null. */
-  readonly onEnd?: (code: string | null, threadId: string) => void;
+  readonly onEnd?: (code: string | null, threadId: string, reason: End["reason"]) => void;
   readonly onProject?: (threadId: string, draft: Draft) => void;
   readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
   readonly onMode?: (threadId: string, mode: Mode) => void;
@@ -71,7 +71,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         }
         if (event.kind !== "end") return push(event);
         const { reason, code, detail } = event;
-        onEnd?.(code, key.threadId);
+        onEnd?.(code, key.threadId, reason);
         push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail || say(code) });
       };
       const started = call<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {

@@ -150,6 +150,7 @@ fn main() {
             commands::list_kept_threads,
             commands::check_account,
             commands::count_chats,
+            commands::continue_with,
             commands::choose_account,
             commands::rename_account,
             commands::add_account,

@@ -7,6 +7,7 @@ pub mod commands;
 pub mod dialect;
 pub mod files;
 pub mod gemini;
+pub mod handover;
 pub mod history;
 pub mod len;
 pub mod limits;

@@ -33,6 +33,8 @@ const SAVE: Duration = Duration::from_secs(1);
 /// The longest change of a file that is kept whole.
 const LONG: usize = 200_000;
 const AUTH_REQUIRED: i64 = -32000;
+/// The plan has nothing left until it is back: the adapter says it apart from other failures.
+const QUOTA_EXCEEDED: i64 = -32003;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -591,6 +593,10 @@ fn explain(fail: Fail, otherwise: Code) -> (Code, Option<String>) {
             code: AUTH_REQUIRED,
             ..
         } => ("signedOut", None),
+        Fail::Rpc {
+            code: QUOTA_EXCEEDED,
+            message,
+        } => ("spent", Some(message).filter(|m| !m.is_empty())),
         // The adapters' words for the agent's own death: they live on, without the session.
         Fail::Rpc { message, .. }
             if message.contains("process exited") || message.contains("process has exited") =>
@@ -655,6 +661,9 @@ struct Shared {
     threads: Mutex<HashMap<String, Arc<Thread>>>,
     /// The folders chosen for conversations that haven't been written to since.
     chosen: Mutex<HashMap<String, Folders>>,
+    /// The account that a conversation which hasn't begun was given. It stays when that account goes: another one
+    /// never takes its place.
+    given: Mutex<HashMap<String, Home>>,
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
     closing: AtomicBool,
@@ -694,6 +703,7 @@ impl Runs {
             works: Mutex::default(),
             threads: Mutex::default(),
             chosen: Mutex::default(),
+            given: Mutex::default(),
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
@@ -832,7 +842,28 @@ impl Runs {
     /// The account that conversation goes on in or, if it hasn't begun, would begin in.
     pub fn home_of(&self, id: &str) -> Home {
         let kept = self.0.history.home(id);
-        kept.unwrap_or_else(|| self.0.accounts.chosen())
+        let given = || self.0.given.lock().unwrap().get(id).cloned();
+        kept.or_else(given)
+            .unwrap_or_else(|| self.0.accounts.chosen())
+    }
+
+    /// `new`, which hasn't begun, will go on in that account and in the folders of `from`.
+    pub fn begin_as(&self, from: &str, new: &str, home: Home) -> Result<(), Code> {
+        let history = &self.0.history;
+        if !is_name(new) || history.has(new) || !history.has(from) {
+            return Err("stale");
+        }
+        self.0.accounts.folder(&home)?;
+        let folders = self.0.folders(from);
+        self.0.chosen.lock().unwrap().insert(new.into(), folders);
+        self.0.given.lock().unwrap().insert(new.into(), home);
+        Ok(())
+    }
+
+    /// As if it had never been given one.
+    pub fn leave(&self, new: &str) {
+        self.0.given.lock().unwrap().remove(new);
+        self.0.chosen.lock().unwrap().remove(new);
     }
 
     /// Who the agent would answer as right now.
@@ -888,6 +919,10 @@ impl Runs {
         for id in &ids {
             self.0.history.forget(id);
             self.0.chosen.lock().unwrap().remove(id);
+            // It may still be on screen: what is written there later must not go with another account.
+            let mut given = self.0.given.lock().unwrap();
+            given.insert(id.clone(), home.clone());
+            drop(given);
             self.0.threads.lock().unwrap().remove(id);
         }
         ids
@@ -920,6 +955,7 @@ impl Runs {
         }
         self.0.history.delete(account, id)?;
         self.0.chosen.lock().unwrap().remove(id);
+        self.0.given.lock().unwrap().remove(id);
         if let Some(thread) = threads.remove(id) {
             thread.close();
         }

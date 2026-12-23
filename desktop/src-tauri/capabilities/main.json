@@ -49,6 +49,7 @@
     "allow-list-kept-threads",
     "allow-check-account",
     "allow-count-chats",
+    "allow-continue-with",
     "allow-choose-account",
     "allow-rename-account",
     "allow-add-account",

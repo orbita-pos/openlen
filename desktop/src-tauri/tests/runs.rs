@@ -1048,6 +1048,9 @@ fn what_is_pasted_is_kept_with_its_conversation() {
     paste("b", "x").unwrap();
     assert_eq!(paste("../b", "x"), Err("notAttached"));
     assert_eq!(files.paste("a", "x", "not base64"), Err("notAttached"));
+    let ours = files.write("a", "talk.md", b"hi").unwrap();
+    assert_eq!((&*ours.name, ours.size), ("1-talk.md", 2));
+    assert_eq!(files.write("../b", "x", b"hi"), Err("notAttached"));
     files.sweep(|thread| thread == "b");
     assert!(!here.0.join("a").exists() && here.0.join("b").exists());
     files.forget("b");
@@ -1173,4 +1176,75 @@ fn a_conversation_from_before_is_of_the_usual_one() {
     two.accounts.choose(w()).unwrap();
     assert_eq!(two.test.home_of("a"), None);
     assert_eq!(two.answers("a", "2").0, "usual");
+}
+
+#[test]
+fn a_spent_plan_has_its_own_code() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "spent");
+    assert_eq!(t.end(), ended("failed", Some("spent")));
+    let last = t.2.last().map(|u| &u.event);
+    assert!(
+        matches!(last, Some(Event::End { detail: Some(d), .. }) if d == "You've hit your limit")
+    );
+    let mut other = Turn::start(&runs, "a", "2", "fail");
+    assert_eq!(other.end(), ended("failed", Some("agent")));
+}
+
+#[test]
+fn it_goes_on_in_the_account_that_was_asked_for() {
+    let two = Two::new();
+    let place = std::env::temp_dir();
+    two.test.move_to("a", place.clone());
+    two.answers("a", "1");
+    two.test.begin_as("a", "b", w()).unwrap();
+    assert_eq!(two.test.home_of("b"), w());
+    assert_eq!(two.test.folders("b").folder, place);
+    assert_eq!(two.answers("b", "1").0, "w");
+    assert_eq!(two.test.history().home("b"), Some(w()));
+    assert_eq!(two.accounts.chosen(), None);
+    assert_eq!(two.answers("a", "2").0, "usual");
+}
+
+#[test]
+fn one_that_is_gone_isnt_replaced() {
+    let two = Two::new();
+    two.answers("a", "1");
+    two.test.begin_as("a", "b", w()).unwrap();
+    two.accounts.remove("w", |_| Ok(())).unwrap();
+    two.test.forget_home(&w());
+    let mut t = Turn::start(&two.test, "b", "1", "home");
+    assert_eq!(t.end(), ended("failed", Some("stale")));
+    assert!(t.text().is_empty() && !two.test.history().has("b"));
+}
+
+#[test]
+fn only_a_new_conversation_can_be_given_an_account() {
+    let two = Two::new();
+    two.answers("a", "1");
+    two.answers("b", "1");
+    assert_eq!(two.test.begin_as("a", "b", w()), Err("stale"));
+    assert_eq!(two.test.home_of("b"), None);
+    for (from, new, home) in [
+        ("a", "c", Some("nobody".into())),
+        ("a", "../c", w()),
+        ("never", "c", w()),
+    ] {
+        assert_eq!(two.test.begin_as(from, new, home), Err("stale"));
+    }
+    assert_eq!(two.test.home_of("c"), None);
+}
+
+#[test]
+fn one_removed_while_it_begins_isnt_replaced_either() {
+    let two = Two::new();
+    two.answers("a", "1");
+    two.test.begin_as("a", "b", w()).unwrap();
+    // Written down by its first turn, and gone with its account.
+    two.answers("b", "1");
+    two.accounts.remove("w", |_| Ok(())).unwrap();
+    two.test.forget_home(&w());
+    let mut t = Turn::start(&two.test, "b", "2", "home");
+    assert_eq!(t.end(), ended("failed", Some("stale")));
+    assert!(t.text().is_empty());
 }

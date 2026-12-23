@@ -6,6 +6,7 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 
 import type { ReplaceAssetModal } from "../replace-asset-modal";
+import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { LocalFiles, LocalHistory, LocalRuntime } from "./runtime/types";
 import type { AgentChat } from "./use-agent-chat";
 import type { ChatSessionsListProps } from "./chat-sessions-list";
@@ -64,6 +65,13 @@ export interface LocalBelowProps {
   readonly onNewChat?: () => void;
 }
 
+/** A conversation the host begins for the person: its box is filled in and nothing is sent. */
+export interface LocalStart {
+  readonly id: string;
+  readonly draft: string;
+  readonly files: readonly AttachedFile[];
+}
+
 export type ChatHost = HostFrame & (
   | {
       readonly kind: "web";
@@ -87,6 +95,9 @@ export type ChatHost = HostFrame & (
       readonly runtime: LocalRuntime;
       /** Without it there is one conversation, in memory. */
       readonly history?: LocalHistory;
+      /** One to open, once; `onBegun` hears that it is. */
+      readonly begin?: LocalStart | null;
+      readonly onBegun?: () => void;
       /** Over the conversation: what the person has to do before the agent can work. */
       readonly notice?: ReactNode;
       /** What can be attached; without it, nothing. */

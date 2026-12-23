@@ -31,9 +31,12 @@ La persona añade hasta cinco cuentas suyas de Claude, ve lo gastado de cada una
 - El sí a un cobro aparte es de cada cuenta (`billing.rs`).
 - La cuenta añadida empieza sin los ajustes, skills ni servidores de la otra; los de cada proyecto sí valen. OpenLen se conecta otra vez en cada una.
 
+- **Cuando se agota** (fase 2, `spent.ts`, `spent-notice.tsx`): el adaptador contesta `-32003` cuando el plan no da más y Rust lo llama `spent`; el texto del error no se interpreta. Después se leen los límites de esa cuenta para saber de qué modelo es y cuándo vuelve. Si el turno falló con otro error del agente, sólo se avisa si algún límite está al 100 %. El aviso sale en los chats de esa cuenta que usan ese modelo, y se va a su hora o cuando un turno acaba bien.
+- **Seguir con otra** (`continue_with`, `handover.rs`): prepara un chat nuevo en esa cuenta y en las mismas carpetas, con lo hablado en `conversation.md` (100.000 bytes como mucho: el primer mensaje y los últimos; nunca lo que leyeron los pasos ni el contenido de los cambios) y la caja escrita. No envía nada, no cambia la cuenta elegida y no toca el chat viejo. Si esa cuenta se quita antes de enviar, el mensaje no sale con otra.
+
 Probado con agentes de mentira (`tests/accounts.rs`, `tests/runs.rs`, `src/accounts*.test.*`). Con el Claude Code real y sin enviar ningún mensaje (`examples/accounts_probe.rs`): una carpeta nueva está sin sesión, y cerrar la sesión en ella no toca la cuenta de siempre.
 
-**Sin probar:** dos cuentas reales a la vez. Hace falta que la persona entre con una segunda. Tampoco está el aviso al gastarse un plan ni las cuentas de ChatGPT: son las fases 2 y 3. Gemini no: Antigravity guarda una sola sesión por ordenador.
+**Sin probar:** dos cuentas reales a la vez (hace falta que la persona entre con una segunda) y un límite agotado de verdad. Las cuentas de ChatGPT son la fase 3. Gemini no: Antigravity guarda una sola sesión por ordenador.
 
 La pregunta a Anthropic (abajo) tiene que incluir también las varias cuentas.
 

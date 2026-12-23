@@ -87,10 +87,18 @@ impl Files {
     }
 
     pub fn paste(&self, thread: &str, name: &str, base64: &str) -> Result<Shown, Code> {
-        if !is_name(thread) || base64.len() / 4 * 3 > PASTED {
+        if base64.len() / 4 * 3 > PASTED {
             return Err("notAttached");
         }
         let bytes = BASE64_STANDARD.decode(base64).map_err(|_| "notAttached")?;
+        self.write(thread, name, &bytes)
+    }
+
+    /// One the app makes: it is kept with the conversation, like what is pasted.
+    pub fn write(&self, thread: &str, name: &str, bytes: &[u8]) -> Result<Shown, Code> {
+        if !is_name(thread) {
+            return Err("notAttached");
+        }
         let folder = self.pasted.join(thread);
         let path = (0..)
             .map(|n| folder.join(plain(name, n)))

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalPlusProps } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalBelowProps, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
 import type { LocalAgent } from "./claude";
@@ -14,6 +14,8 @@ import { ClaudeFace } from "./claude-face";
 import { BelowBox } from "./below-box";
 import { PlusMenu } from "./plus-menu";
 import { Scene } from "./scene";
+import type { Aside } from "./spent";
+import { SpentNotice } from "./spent-notice";
 import type { DesktopText } from "./text";
 import { BarTools } from "./title-bar";
 import type { ChatFrame } from "./chat-frame";
@@ -45,6 +47,10 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
   useEffect(() => agent.onTrouble?.(setTrouble), [agent]);
   const [apart, setApart] = useState(false);
   useEffect(() => agent.onApart?.(setApart), [agent]);
+  const [aside, setAside] = useState<Aside | null>(null);
+  useEffect(() => agent.onAside?.(setAside), [agent]);
+  /** The chat that was prepared and isn't open yet. */
+  const [begin, setBegin] = useState<LocalStart | null>(null);
   const { openlen } = agent;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [link, setLink] = useState<LinkState>("none");
@@ -105,9 +111,11 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
       runtime,
       ...frame,
       ...box,
-      ...(history ? { history } : {}),
+      ...(history ? { history, begin, onBegun: () => setBegin(null) } : {}),
       ...(trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
+        : aside && agent.accounts && agent.continueWith && agent.signInTo
+          ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} /> }
         : openlen && link !== "none"
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
@@ -117,7 +125,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools }: {
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, openlen, link, frame, box, kind, Face],
+    [runtime, own, agent, history, trouble, aside, begin, openlen, link, frame, box, kind, Face],
   );
   const { openFolder } = agent;
   const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);
