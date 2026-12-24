@@ -323,3 +323,45 @@ it("refreshes types before validating a newly created type", async () => {
   expect(result.response.ok).toBe(true);
   expect(launched).toMatchObject([{ preset: "reviewer" }]);
 });
+
+describe("model: a subagent in Len Spark", () => {
+  const withSpark = (answer: Record<string, unknown> = {}) => {
+    const { deps, launched } = launching();
+    const launch = deps.subagents!.launch;
+    (deps.subagents as { launch: unknown }).launch = async (o: never) => ({ ...(await launch(o)), ...answer });
+    (deps.subagents as { sparkAvailable?: boolean }).sparkAvailable = true;
+    return { deps, launched };
+  };
+
+  it("passes the model on, and its card says which one it runs", async () => {
+    const { deps, launched } = withSpark({ model: "len-spark" });
+    const out = await toolSubagent(session, deps, { description: "x", prompt: "y", model: "len-spark" });
+    expect(launched).toEqual([{ description: "x", prompt: "y", preset: "general-purpose", model: "len-spark" }]);
+    expect(out.subagent).toEqual({ id: "r1", preset: "general-purpose", model: "len-spark" });
+  });
+
+  it("the card follows the launcher: a type whose file fixes the model shows it with nothing asked", async () => {
+    const { deps, launched } = withSpark({ model: "len-spark" });
+    expect((await toolSubagent(session, deps, { description: "x", prompt: "y" })).subagent).toMatchObject({ model: "len-spark" });
+    expect(launched[0]).not.toHaveProperty("model");
+  });
+
+  it("refuses another model where the parameter is offered", async () => {
+    const { deps, launched } = withSpark();
+    expect((await toolSubagent(session, deps, { description: "x", prompt: "y", model: "haiku" })).response).toEqual({ ok: false, error: "invalid_arguments", message: "model must be len-spark; omit it to use your own model." });
+    expect(launched).toEqual([]);
+  });
+
+  it("where it is not offered, another model is ignored as before and len-spark is refused, never run at Len's price in silence", async () => {
+    const { deps, launched } = launching();
+    expect((await toolSubagent(session, deps, { description: "x", prompt: "y", model: "haiku" })).response.ok).toBe(true);
+    expect(launched).toEqual([{ description: "x", prompt: "y", preset: "general-purpose" }]);
+    expect((await toolSubagent(session, deps, { description: "x", prompt: "y", model: "len-spark" })).response).toEqual({ ok: false, error: "invalid_arguments", message: "len-spark is not available here; omit model to use your own." });
+    expect(launched).toHaveLength(1);
+  });
+
+  it("a child woken by send_message keeps its label", async () => {
+    const deps = { subagents: { send: async () => ({ ok: true, resumed: true, preset: "Explore", description: "Find", model: "len-spark" }) } } as unknown as AgentDeps;
+    expect((await toolSendMessage(session, deps, { agent_id: "r1", message: "go on" })).subagent).toEqual({ id: "r1", preset: "Explore", model: "len-spark" });
+  });
+});

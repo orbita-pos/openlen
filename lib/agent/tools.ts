@@ -150,6 +150,7 @@ import {
   type ScheduledTasksDeps,
 } from "@/lib/agent/schedule-tools";
 import { INTERRUPT_AGENT_TOOL, LIST_AGENTS_TOOL, SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL, SUBAGENT_TOOL } from "@/lib/agent/subagents/enabled";
+import type { SubagentRef } from "@/lib/agent/subagents/card";
 import { toolInterruptAgent, toolListAgents, toolSendMessage, toolSubagent, toolSubagentFork, type SubagentsDeps } from "@/lib/agent/subagents/tool";
 import { TODO_WRITE, type TodoItem } from "@/lib/agent/todo-list";
 import { toolTodoWrite } from "@/lib/agent/todo-write";
@@ -1596,7 +1597,7 @@ export interface ToolOutcome {
   /** The pages `web_search` or `web_fetch` looked at, for the chat only: the model reads them in `response`. */
   sources?: readonly WebSource[];
   /** The run a `subagent` call started (spec local 2026-11-01-subagentes-de-len): its card finds it again after a reload. */
-  subagent?: { readonly id: string; readonly preset: string };
+  subagent?: SubagentRef;
   /** What her `ask_len` passed (spec local 2026-11-16-movil-es-tu-asistente, §5.4): Len's row and project, for her card. */
   lenRequest?: import("@/lib/assistants/len-request-ref").LenRequestRef;
   /** LOTE 7-8 · el dueño DESCARTÓ la pregunta para hablar (el `ASK_CANCELLED`

@@ -103,6 +103,27 @@ describe("a subagent's card", () => {
   });
 });
 
+describe("a child in Len Spark", () => {
+  const label = (host: HTMLElement) => host.querySelector("[data-subagent-model]")?.textContent ?? null;
+
+  it("its card says «Len Spark»; one in Len's own model says nothing", () => {
+    expect(label(paint(<SubagentCard run={{ ...RUN, model: "len-spark" }} onStop={() => {}} />))).toBe("Len Spark");
+    expect(label(paint(<SubagentCard run={RUN} onStop={() => {}} />))).toBeNull();
+  });
+
+  it("from the launch's step before anything is read, from the stream, and from the server after a reload", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    const action = { tool: "subagent", status: "done" as const, summary: "Find", subagent: { id: "r1", preset: "Explore", model: "len-spark" as const } };
+    expect(label(paint(<SubagentCards actions={[action]} projectId="p1" rowId="row1" />))).toBe("Len Spark");
+    subagentsLive.event("p1", { type: "subagent", id: "r2", preset: "Explore", description: "x", status: "running", model: "len-spark" });
+    // An event without it (an older server's) does not take it away.
+    subagentsLive.event("p1", { type: "subagent", id: "r2", preset: "Explore", description: "x", status: "completed" });
+    subagentsLive.fromServer("p1", [{ ...RUN, id: "r3", model: "len-spark" }, { ...RUN, id: "r4", model: "gpt" }]);
+    const runs = subagentsLive.snapshot();
+    expect(["r2", "r3", "r4"].map((id) => runs.get(id)!.model)).toEqual(["len-spark", "len-spark", undefined]);
+  });
+});
+
 describe("a child's steps", () => {
   it("its own send_message reads as a message to Len", () => {
     const host = paint(<SubagentCard run={{ ...RUN, status: "completed", actions: [{ tool: "send_message", status: "done", summary: "" }] }} onStop={() => {}} />);

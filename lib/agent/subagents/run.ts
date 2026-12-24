@@ -13,6 +13,7 @@
 // Len's prefix is untouched, and the notice is appended to Len's conversation later.
 
 import type { Message } from "@/lib/ai-gateway";
+import { SPARK_MODEL, type SubagentModel } from "./card";
 import type { LaunchOptions } from "./tool";
 import { buildAgentMessages, type BuildAgentMessagesArgs } from "@/lib/agent/context";
 import type { AgentMode } from "@/lib/agent/dynamis";
@@ -52,6 +53,7 @@ import {
   belongsToAnotherParentError,
   messageDeliveredLine,
   parentGoneError,
+  SPARK_UNAVAILABLE,
   SUBAGENT_GUIDANCE,
   unavailableError,
   type SendResult,
@@ -65,6 +67,8 @@ export interface SubagentEvent {
   readonly preset: string;
   readonly description: string;
   readonly status: SubagentStatus;
+  /** It runs in Len Spark. */
+  readonly model?: SubagentModel;
   readonly step?: Omit<Extract<AgentStreamEvent, { type: "action" }>, "type">;
   /** An isolated child (phase 4): working in its copy, then how the copy came back. */
   readonly worktree?: { readonly state: "working" } | WorktreeOutcome;
@@ -102,6 +106,9 @@ export interface LaunchContext {
   readonly forkSeed: readonly Message[];
   /** Len's tool declarations: the child gets its preset's share (`childToolDeclarations`). */
   readonly declarations: readonly Record<string, unknown>[];
+  /** Its children can run in Len Spark (./spark.ts). `declarations`: Len's tools as Len and Len Spark declare them —
+   *  the same as above but in an Odyssey turn, whose list is worded for Odyssey and has tools of its own. */
+  readonly spark?: { readonly declarations: readonly Record<string, unknown>[] };
   /** Len's deps, without what only the turn has (questions, plan mode, goal, scheduled tasks). */
   readonly deps: AgentDeps;
   readonly sessionBase: Pick<AgentSession, "skills" | "attachments" | "uiLocale" | "zonaHoraria" | "ownerEmail" | "tool" | "game" | "ownerPaid" | "wokenByAgent" | "space" | "artifactWatch">;
@@ -124,7 +131,7 @@ export interface SubagentBrain {
 }
 
 export interface SubagentRunStore {
-  createRun(r: { id: string; projectId: string; chatRowId: string; turnId: string; personId: string; preset: string; description: string; prompt: string; forked: boolean; planMode: boolean }): Promise<void>;
+  createRun(r: { id: string; projectId: string; chatRowId: string; turnId: string; personId: string; preset: string; description: string; prompt: string; forked: boolean; planMode: boolean; model?: SubagentModel }): Promise<void>;
   saveProgress(id: string, p: { transcript: unknown; actions: unknown[]; toolUses: number; durationMs: number }): Promise<void>;
   settleRun(
     id: string,
@@ -142,8 +149,9 @@ export interface SubagentRunStore {
 }
 
 export interface RunnerIO {
-  /** `signal`: the child's own stop (its card's ■, the project deleted), never the launching turn's. */
-  brain(tools: Record<string, unknown>[], runId: string, signal: AbortSignal, effort?: NivelEsfuerzo): SubagentBrain;
+  /** `signal`: the child's own stop (its card's ■, the project deleted), never the launching turn's. `mode`: the
+   *  child's, which is the launching turn's unless it runs in Len Spark. */
+  brain(tools: Record<string, unknown>[], runId: string, signal: AbortSignal, effort: NivelEsfuerzo | undefined, mode: AgentMode): SubagentBrain;
   runTool(session: AgentSession, deps: AgentDeps, name: string, args: Record<string, unknown>): Promise<ToolOutcome>;
   readonly store: SubagentRunStore;
   /** Charges the owner (ledger surface `subagent`); the centicredits that moved. */
@@ -294,6 +302,8 @@ interface ChildSpec {
   readonly description: string;
   readonly preset: string;
   readonly type: ChildType;
+  /** It runs in Len Spark whatever its Len runs in; absent, in his mode. */
+  readonly model?: SubagentModel;
   /** A `subagent_fork` child: its requests are Len's, plan section included. */
   readonly forked: boolean;
   /** The conversation it starts from, its system prompt first. */
@@ -347,10 +357,15 @@ type PreloadedMessage = Message & { readonly loadedSkill?: string; readonly runn
 const NOTHING_YET: ChildSpec["prior"] = { toolUses: 0, durationMs: 0, charged: 0, usage: NO_USAGE, actions: [] };
 
 export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): SubagentsDeps {
-  const defaultRate = creditRateForRole(ctx.mode === "dynamis" ? "odyssey" : roleForOperation("subagent"));
-  const centicreditsOf = (g: Usage, rate: CreditRate = defaultRate) =>
+  const defaultRateOf = (mode: AgentMode) => creditRateForRole(mode === "dynamis" ? "odyssey" : roleForOperation("subagent"));
+  const centicreditsOf = (g: Usage, rate: CreditRate) =>
     g.inputTokens + g.outputTokens > 0 ? Math.max(1, creditsForUsage(g.inputTokens, g.outputTokens, rate, g.cachedTokens)) : 0;
   const log = io.log ?? ((line: string) => console.warn(line));
+
+  /** What Len Spark changes for a child: its mode, its tools and the turn pieces its messages are built from. */
+  const modeFor = (model: SubagentModel | undefined): AgentMode => (model === SPARK_MODEL ? "mini" : ctx.mode);
+  const declarationsFor = (model: SubagentModel | undefined) => (model && ctx.spark ? ctx.spark.declarations : ctx.declarations);
+  const turnArgsFor = (model: SubagentModel | undefined): BuildAgentMessagesArgs => (model ? { ...ctx.turnArgs, mode: modeFor(model) } : ctx.turnArgs);
 
   function preload(type: ChildType, messages: Message[]): Message[] {
     if (type.kind !== "custom") return messages;
@@ -371,6 +386,9 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
 
   async function run(spec: ChildSpec, abort: AbortController): Promise<void> {
     const { id, preset, description } = spec;
+    const mode = modeFor(spec.model);
+    const defaultRate = defaultRateOf(mode);
+    const marked = spec.model ? { model: spec.model } : {};
     const running = spec.messages.findLast((m: PreloadedMessage) => !!m.runningSkill) as PreloadedMessage | undefined;
     const startedAt = io.now();
     /** What its `structured_output` handed back (DeepSeek's activation output). */
@@ -385,7 +403,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       turnId: ctx.turnId,
       terminalHolderId: id,
       isSubagent: true,
-      mode: ctx.mode,
+      mode,
       app: ctx.app,
       page: null,
       imageEditsThisTurn: 0,
@@ -458,7 +476,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       await io.openTerminal(session, id);
       // An isolated child's changes undo with what its copy brought back, not with a photo of the copy.
       if (!spec.worktree) before = await io.snapshot(session).catch(() => null);
-      const b = (brain = io.brain(tools, id, abort.signal, definition?.effort ?? undefined));
+      const b = (brain = io.brain(tools, id, abort.signal, definition?.effort ?? undefined, mode));
       // A fork in plan mode whose inherited conversation does not carry the mode's prompt yet (it was launched
       // in the turn that entered the mode): the prompt goes into the fork's own conversation, once, where its
       // later requests keep it. Appended to each request instead, it moved, and each one paid it again.
@@ -510,7 +528,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
           const i = actions.findIndex((a) => a.tool === step.tool && a.status === "running");
           if (step.status !== "running" && i >= 0) actions[i] = step;
           else actions.push(step);
-          ctx.emit?.({ type: "subagent", id, preset, description, status: "running", step });
+          ctx.emit?.({ type: "subagent", id, preset, description, status: "running", ...marked, step });
         },
         liveTranscript: (read) => {
           live.read = read;
@@ -528,7 +546,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
         // Its spend so far counts for Len and the other children too (`track`), not only for itself.
         excedePresupuesto: (g) => {
           if (g.inputTokens + g.outputTokens === 0) return false;
-          ctx.spend.track(id, centicreditsOf(g));
+          ctx.spend.track(id, centicreditsOf(g, defaultRate));
           return ctx.spend.over();
         },
         ...loopExtras,
@@ -555,7 +573,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     // (`excedePresupuesto`) is still counted at the list rate; once settled, the turn's cap counts what it paid.
     const list = centicreditsOf(usage, rate);
     const charged =
-      list > 0 && brain ? Math.max(1, creditsForTurnMode(ctx.mode, usage, rate, [{ provider: brain.lastProvider(), model: brain.modelId }])) : list;
+      list > 0 && brain ? Math.max(1, creditsForTurnMode(mode, usage, rate, [{ provider: brain.lastProvider(), model: brain.modelId }])) : list;
     ctx.spend.settle(id, charged);
     if (charged > 0) {
       await io
@@ -669,7 +687,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       });
     }
     release(ctx.projectId, id);
-    ctx.emit?.({ type: "subagent", id, preset, description, status, ...(worktree ? { worktree } : {}) });
+    ctx.emit?.({ type: "subagent", id, preset, description, status, ...marked, ...(worktree ? { worktree } : {}) });
     if (toLen && spec.delivery !== "caller") wakeLen();
     if (spec.delivery === "caller") {
       void spec.onSettled?.({ id, status, structured, finalText }).catch((e: unknown) => log(`[subagents] run=${id} onSettled failed: ${String(e)}`));
@@ -765,7 +783,10 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     await ctx.refreshAgentTypes?.();
     const type = childTypeOf(preset, ctx.agentTypes);
     if (!type) return { ok: false, code: "unavailable", message: `subagent "${id}" has no agent preset projection for restoration` };
-    const childTools = childToolsFor(ctx.declarations, type, first.planMode || ctx.planMode || ctx.readOnly === true);
+    // As it started; if Len Spark is gone from the account since, it goes on in its Len's mode.
+    const model = first.model && ctx.spark ? first.model : undefined;
+    const marked = model ? { model } : {};
+    const childTools = childToolsFor(declarationsFor(model), type, first.planMode || ctx.planMode || ctx.readOnly === true);
     if (!childTools.length) return { ok: false, code: "unavailable", message: `agent type "${preset}" leaves the subagent no tools to work with` };
     if (ctx.spend.over()) return { ok: false, code: "turn_budget_reached", message: TURN_BUDGET_REACHED };
     const abort = new AbortController();
@@ -799,12 +820,13 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     // A run saved before its task was kept in its transcript (phase 1 kept only its own messages, which open with its
     // first answer), or cut before its first save: its task goes first, as it started. Without an <original_task>: what
     // the person typed when it started is gone, and the waking turn's words are not it.
-    const head = !row.forked && transcript[0]?.role !== "user" ? preload(type, childMessages(ctx.turnArgs, type, row.prompt)).slice(1) : [];
+    const head = !row.forked && transcript[0]?.role !== "user" ? preload(type, childMessages(turnArgsFor(model), type, row.prompt)).slice(1) : [];
     const spec: ChildSpec = {
       id,
       description: row.description,
       preset,
       type,
+      ...marked,
       forked: row.forked,
       planMode: scope,
       messages: [
@@ -812,6 +834,9 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
           role: "system",
           content: row.forked
             ? ctx.lenSystemPrompt
+            : model
+              ? // Of its own mode, as when it started: an Odyssey turn's prompt is not Len's.
+                childMessages(turnArgsFor(model), type, row.prompt)[0]!.content
             : childSystemPromptFor(ctx.lenSystemPrompt, type, SUBAGENT_GUIDANCE, {
                 app: ctx.app,
                 game: ctx.turnArgs.game,
@@ -835,9 +860,9 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
         actions: row.actions as ChildStep[],
       },
     };
-    ctx.emit?.({ type: "subagent", id, preset, description: row.description, status: "running", ...(w ? { worktree: { state: "working" as const } } : {}) });
+    ctx.emit?.({ type: "subagent", id, preset, description: row.description, status: "running", ...marked, ...(w ? { worktree: { state: "working" as const } } : {}) });
     void run(spec, abort).catch((e: unknown) => log(`[subagents] run=${id} crashed: ${String(e)}`));
-    return { ok: true, resumed: true, preset, description: row.description };
+    return { ok: true, resumed: true, preset, description: row.description, ...marked };
   }
 
   /** Whether `id` is one of Len's children: a run of the project's current conversation. */
@@ -882,10 +907,15 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
   return {
     refreshTypes: ctx.refreshAgentTypes,
     typeNames: () => ctx.agentTypes.names(),
+    sparkAvailable: ctx.spark !== undefined,
     async launch(o) {
       await ctx.refreshAgentTypes?.();
       const type = childTypeOf(o.preset, ctx.agentTypes);
-      const tools = type ? childToolsFor(ctx.declarations, type, ctx.planMode || ctx.readOnly === true) : [];
+      if (o.model && !ctx.spark) return { ok: false, code: "model_unavailable", message: SPARK_UNAVAILABLE };
+      const asked = o.model ?? (type?.kind === "custom" ? type.type.agent.model : null);
+      const model = asked && ctx.spark ? asked : undefined;
+      const marked = model ? { model } : {};
+      const tools = type ? childToolsFor(declarationsFor(model), type, ctx.planMode || ctx.readOnly === true) : [];
       if (!type || !tools.length) return { ok: false, code: "no_tools", message: `agent type "${o.preset}" leaves the subagent no tools to work with` };
       if (ctx.spend.over()) return { ok: false, code: "turn_budget_reached", message: TURN_BUDGET_REACHED };
       const id = io.newId();
@@ -893,7 +923,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       if (!reserve(ctx.projectId, id, abort)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
       let w: AgentWorktree | null | undefined;
       try {
-        await io.store.createRun({ id, projectId: ctx.projectId, chatRowId: ctx.chatRowId, turnId: ctx.turnId, personId: ctx.personId, preset: o.preset, description: o.description, prompt: o.prompt, forked: false, planMode: ctx.planMode || ctx.readOnly === true });
+        await io.store.createRun({ id, projectId: ctx.projectId, chatRowId: ctx.chatRowId, turnId: ctx.turnId, personId: ctx.personId, preset: o.preset, description: o.description, prompt: o.prompt, forked: false, planMode: ctx.planMode || ctx.readOnly === true, ...marked });
         w = isolates(id, type, ctx.planMode || ctx.readOnly === true, o.isolation) ? await makeCopy(id) : undefined;
         if (w === null) { await failUnstarted(id); release(ctx.projectId, id); return { ok: false, code: "worktree_failed", message: WORKTREE_FAILED }; }
         if (w) await io.store.setWorktree?.(id, w);
@@ -903,15 +933,16 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
         release(ctx.projectId, id);
         throw e;
       }
-      ctx.emit?.({ type: "subagent", id, preset: o.preset, description: o.description, status: "running", ...(w ? { worktree: { state: "working" as const } } : {}) });
+      ctx.emit?.({ type: "subagent", id, preset: o.preset, description: o.description, status: "running", ...marked, ...(w ? { worktree: { state: "working" as const } } : {}) });
       const spec: ChildSpec = {
         id,
         description: o.description,
         preset: o.preset,
         type,
+        ...marked,
         forked: false,
         planMode: ctx.planMode,
-        messages: preload(type, childMessages(ctx.turnArgs, type, o.prompt, ctx.originalTask)).map((m, i, all) =>
+        messages: preload(type, childMessages(turnArgsFor(model), type, o.prompt, ctx.originalTask)).map((m, i, all) =>
           i === all.length - 1 ? withLine(o.fromSkill ? { ...m, runningSkill: o.fromSkill } : m, w ?? null) : m,
         ),
         // Delivered to its caller (DeepSeek's `delivery: "caller"`): it reports only through its output, so it has no
@@ -927,7 +958,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
         ...(o.onSettled ? { onSettled: o.onSettled } : {}),
       };
       void run(spec, abort).catch((e: unknown) => log(`[subagents] run=${id} crashed: ${String(e)}`));
-      return { ok: true, id };
+      return { ok: true, id, ...marked };
     },
     // DeepSeek's fork: Len's system prompt, tools and completed turns as they are, so his cached prefix carries over;
     // the delegation statement and the return guidance go in its task (a context contribution in DeepSeek, not a

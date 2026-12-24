@@ -84,6 +84,10 @@ function setup(
     /** The database fails when a settled run is reopened. */
     reopenFails?: boolean;
     planMode?: boolean;
+    /** The model its brain says it ran. */
+    modelId?: string;
+    /** Children may run in Len Spark (their tool declarations, by name). */
+    spark?: string[];
     /** What the person typed this turn (absent: the server started it, no one wrote anything). */
     originalTask?: string;
     /** Len's tool declarations, by name (the usual ones otherwise). */
@@ -107,6 +111,8 @@ function setup(
   const brainSignals: (AbortSignal | undefined)[] = [];
   const brainTools: Record<string, unknown>[][] = [];
   const brainEfforts: unknown[] = [];
+  const brainModes: unknown[] = [];
+  const brainModel = o.modelId ?? "m";
   const closeOuts: Message[][] = [];
   const logs: string[] = [];
   const browsersClosed: AgentSession[] = [];
@@ -131,11 +137,12 @@ function setup(
       return { outcome: o.worktree?.outcome ?? { state: "brought", files: ["/src/a.ts"] }, changes: o.worktree?.changes ?? null };
     },
     log: (line) => void logs.push(line),
-    brain: (tools, _runId, signal, effort) => {
+    brain: (tools, _runId, signal, effort, mode) => {
+      brainModes.push(mode);
       brainEfforts.push(effort);
       brainSignals.push(signal);
       brainTools.push(tools);
-      return { openStream: g.abrir, closeOut: (m) => { closeOuts.push(m); return g.abrir(m); }, modelId: "m", lastProvider: () => "deepinfra" };
+      return { openStream: g.abrir, closeOut: (m) => { closeOuts.push(m); return g.abrir(m); }, modelId: brainModel, lastProvider: () => "deepinfra" };
     },
     runTool: async (session, _deps, name, args): Promise<ToolOutcome> => {
       if (!sessions.includes(session)) sessions.push(session);
@@ -211,6 +218,7 @@ function setup(
     turnArgs: TURN_ARGS,
     ...(o.originalTask !== undefined ? { originalTask: o.originalTask } : {}),
     lenSystemPrompt: "LEN SYSTEM PROMPT",
+    ...(o.spark ? { spark: { declarations: o.spark.map((name) => ({ name })) } } : {}),
     forkSeed: o.forkSeed ?? [],
     declarations: (o.declarations ?? ["Read", "Edit", "Write", "skill", "publish", "subagent", "send_message", "subagent_fork", "interrupt_agent", "list_agents"]).map((name) => ({ name })),
     deps: {} as AgentDeps,
@@ -224,7 +232,7 @@ function setup(
     for (let i = 0; i < 200 && rows.get(id)?.status === "running"; i++) await new Promise((r) => setTimeout(r, 2));
     return rows.get(id)!;
   };
-  return { g, io, rows, reopens, saves, flushes, sessions, ran, charges, terminals, noticeTurns, changes, events, brainSignals, brainTools, brainEfforts, closeOuts, logs, browsersClosed, worktreesMade, finishes, ctx, launcher, settled, setLen: (v: number) => (lenSpent = v) };
+  return { g, io, rows, reopens, saves, flushes, sessions, ran, charges, terminals, noticeTurns, changes, events, brainSignals, brainTools, brainEfforts, brainModes, closeOuts, logs, browsersClosed, worktreesMade, finishes, ctx, launcher, settled, setLen: (v: number) => (lenSpent = v) };
 }
 
 describe("the launcher of Len's subagents", () => {
@@ -1483,5 +1491,98 @@ describe("an isolated child (phase 4)", () => {
     expect(s.sessions[0]!.artifactWatch).toBeDefined();
     s.sessions[0]!.artifactWatch!.add({ id: "a1", slug: "budget", title: "Budget" });
     expect(watched).toEqual([{ id: "a1", slug: "budget", title: "Budget" }]);
+  });
+});
+
+// LEN CALLS LEN SPARK (as Claude Code's Agent tool takes `model`): one child of a Len turn in Len Spark.
+describe("a subagent in Len Spark", () => {
+  const DEEPINFRA_1214 = "deepseek-ai/DeepSeek-V4.1-Flash-1214";
+  const TOOLS = ["Read", "Edit", "Write", "send_message"];
+  // As in the Len mini test above: 42 centicredits at cost, far more at the list rate.
+  const used: StreamEvent = { type: "usage", inputTokens: 100_000, outputTokens: 10_000, cachedTokens: 90_000, thinkingTokens: 0 };
+  const answer: StreamEvent[] = [{ type: "text_delta", text: "ok" }, used, done];
+  const ask = { description: "Find", prompt: "Find it", preset: "general-purpose" };
+  const text = (m: Message[]) => m.map((x) => x.content).join("\n");
+
+  it("thinks, compacts and is charged as Len Spark while its Len stays Len; the row and the chat know it", async () => {
+    const compactedAs: unknown[] = [];
+    const s = setup({ spark: TOOLS, modelId: DEEPINFRA_1214, scripts: [answer], loopExtras: (session) => (compactedAs.push(session.mode), {}) });
+    expect(await s.launcher.launch({ ...ask, model: "len-spark" })).toEqual({ ok: true, id: "r1", model: "len-spark" });
+    const row = await s.settled("r1");
+    expect(s.brainModes).toEqual(["mini"]);
+    expect(compactedAs).toEqual(["mini"]);
+    expect(text(s.g.seen[0]!)).toContain("LEN SPARK: this turn runs at low reasoning effort");
+    expect(row).toMatchObject({ model: "len-spark", chargedCenticredits: 42 });
+    expect((s.charges[0] as { centicredits: number }).centicredits).toBe(42);
+    expect(s.events.every((e) => e.model === "len-spark")).toBe(true);
+  });
+
+  it("🔴 without a model nothing changes: Len's mode, no guidance, the list rate, no mark", async () => {
+    const s = setup({ spark: TOOLS, modelId: DEEPINFRA_1214, scripts: [answer] });
+    expect(await s.launcher.launch(ask)).toEqual({ ok: true, id: "r1" });
+    const row = await s.settled("r1");
+    expect(s.brainModes).toEqual(["len"]);
+    expect(text(s.g.seen[0]!)).not.toContain("LEN SPARK");
+    expect(Number(row.chargedCenticredits)).toBeGreaterThan(42);
+    expect(row).not.toHaveProperty("model");
+    expect(s.events.some((e) => "model" in e)).toBe(false);
+  });
+
+  it("a type whose file says model: len-spark runs in it, and in Len's own model where Spark is not available", async () => {
+    const on = setup({ spark: TOOLS, agentTypes: customTypes("model: len-spark"), scripts: [answer] });
+    expect(await on.launcher.launch({ ...ask, preset: "reviewer" })).toMatchObject({ ok: true, model: "len-spark" });
+    await on.settled("r1");
+    expect(on.brainModes).toEqual(["mini"]);
+    forgetAllSubagents();
+    const off = setup({ agentTypes: customTypes("model: len-spark"), scripts: [answer] });
+    expect(await off.launcher.launch({ ...ask, preset: "reviewer" })).toEqual({ ok: true, id: "r1" });
+    await off.settled("r1");
+    expect(off.brainModes).toEqual(["len"]);
+  });
+
+  it("🔴 woken later it is still Len Spark, whatever its Len is now; with Spark gone, it goes on as its Len", async () => {
+    const s = setup({ spark: TOOLS, scripts: [answer] });
+    await s.launcher.launch({ ...ask, model: "len-spark" });
+    await s.settled("r1");
+    await vi.waitFor(() => expect(isLive("p", "r1")).toBe(false));
+    expect(await s.launcher.send({ id: "r1", message: "And the footer?" })).toMatchObject({ ok: true, resumed: true, model: "len-spark" });
+    await s.settled("r1");
+    expect(s.brainModes).toEqual(["mini", "mini"]);
+    await vi.waitFor(() => expect(isLive("p", "r1")).toBe(false));
+    const { spark: _gone, ...without } = s.ctx;
+    const woken = await createSubagentLauncher(without, s.io).send({ id: "r1", message: "More" });
+    expect(woken).toEqual({ ok: true, resumed: true, preset: "general-purpose", description: "Find" });
+    await s.settled("r1");
+    expect(s.brainModes).toEqual(["mini", "mini", "len"]);
+  });
+
+  it("🔴 of an Odyssey turn: Len's tools and prompt, not Odyssey's, and Spark's price; the same when it is woken", async () => {
+    const s = setup({ spark: TOOLS, modelId: DEEPINFRA_1214, declarations: [...TOOLS, "run_code"], scripts: [answer] });
+    const ctx = { ...s.ctx, mode: "dynamis" as const, turnArgs: { ...TURN_ARGS, mode: "dynamis" as const }, lenSystemPrompt: "ODYSSEY PROMPT" };
+    const odyssey = createSubagentLauncher(ctx, s.io);
+    await odyssey.launch({ ...ask, model: "len-spark" });
+    const row = await s.settled("r1");
+    expect(row.chargedCenticredits).toBe(42);
+    await vi.waitFor(() => expect(isLive("p", "r1")).toBe(false));
+    await odyssey.send({ id: "r1", message: "And the footer?" });
+    await s.settled("r1");
+    expect(s.brainTools.map((t) => t.map((d) => d.name))).toEqual([TOOLS, TOOLS]);
+    expect(s.g.seen).toHaveLength(2);
+    // Its system prompt does not move between its runs.
+    expect(s.g.seen[1]![0]).toEqual(s.g.seen[0]![0]);
+    expect(s.g.seen[1]![0]!.content).not.toContain("ODYSSEY PROMPT");
+  });
+
+  it("asked where it is not available, it does not start", async () => {
+    const s = setup();
+    expect(await s.launcher.launch({ ...ask, model: "len-spark" })).toMatchObject({ ok: false, code: "model_unavailable" });
+    expect(s.rows.size).toBe(0);
+  });
+
+  it("a fork inherits Len's model, his cached conversation with it", async () => {
+    const s = setup({ spark: TOOLS, scripts: [answer], forkSeed: [{ role: "system", content: "S" }] });
+    await s.launcher.fork({ description: "Fork", prompt: "Go on" });
+    await s.settled("r1");
+    expect(s.brainModes).toEqual(["len"]);
   });
 });

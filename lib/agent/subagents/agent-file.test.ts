@@ -8,7 +8,7 @@ const base = "name: reviewer\ndescription: Reviews copy";
 describe("parseAgentFile", () => {
   it("parses every key of the subset", () => {
     const r = parseAgentFile(
-      file(`${base}\ntools: Read, Grep, Glob\ndisallowedTools: [bash]\nskills: dataviz, pdf\neffort: high\nmaxTurns: 12\nomitLenMd: true\nomitBasePrompt: true\nisolation: worktree\nreadOnly: true\ninitialPrompt: Hola, empecemos con tu nivel`),
+      file(`${base}\ntools: Read, Grep, Glob\ndisallowedTools: [bash]\nskills: dataviz, pdf\neffort: high\nmodel: len-spark\nmaxTurns: 12\nomitLenMd: true\nomitBasePrompt: true\nisolation: worktree\nreadOnly: true\ninitialPrompt: Hola, empecemos con tu nivel`),
       "reviewer",
     );
     expect(r).toEqual({
@@ -20,6 +20,7 @@ describe("parseAgentFile", () => {
         disallowedTools: ["bash"],
         skills: ["dataviz", "pdf"],
         effort: "high",
+        model: "len-spark",
         maxTurns: 12,
         omitLenMd: true,
         omitBasePrompt: true,
@@ -95,4 +96,14 @@ it("refuses malformed or multiline permission fields instead of widening the typ
     const parsed = parseAgentFile(file(`${base}\n${front}`), "reviewer");
     expect(parsed.ok, front).toBe(false);
   }
+});
+
+it("model: len-spark is kept; Claude Code's models are ignored, as before", () => {
+  const model = (line: string) => {
+    const r = parseAgentFile(`---\nname: finder\ndescription: Finds things\n${line}---\nFind it.`, "finder");
+    return r.ok ? r.agent.model : r.error;
+  };
+  expect(model("model: len-spark\n")).toBe("len-spark");
+  expect(model("")).toBeNull();
+  for (const other of ["sonnet", "inherit", "claude-haiku-5-5"]) expect(model(`model: ${other}\n`)).toBeNull();
 });

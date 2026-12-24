@@ -3404,6 +3404,8 @@ export const subagentRuns = pgTable(
     worktreeCopyId: text("worktreeCopyId"),
     worktreeBranch: text("worktreeBranch"),
     worktreeBase: text("worktreeBase"),
+    /** `len-spark` when it runs in Len Spark (lib/agent/subagents/spark.ts), so a later wake keeps it; null, in Len's mode. */
+    model: text("model").$type<import("@/lib/agent/subagents/card").SubagentModel>(),
     /** How its copy came back into the draft (`WorktreeOutcome`, lib/agent/subagents/notice.ts). */
     worktreeOutcome: jsonb("worktreeOutcome").$type<import("@/lib/agent/subagents/notice").WorktreeOutcome>(),
   },

@@ -62,4 +62,6 @@ export const ALTER_SUBAGENT_RUNS: readonly string[] = [
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "worktreeBranch" text;`,
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "worktreeBase" text;`,
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "worktreeOutcome" jsonb;`,
+  // A child in Len Spark (`len-spark`): it stays there when it is woken. Null: in Len's mode, as every run before.
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "model" text;`,
 ];

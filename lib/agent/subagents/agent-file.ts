@@ -3,8 +3,9 @@
  * the type's section, like Claude Code's `.claude/agents/*.md`. The keys are a subset of Claude Code's: `name`,
  * `description`, `tools`, `disallowedTools`, `skills`, `effort`, `maxTurns`, `omitLenMd` (its `omitClaudeMd`),
  * `readOnly` (the server refuses every write, as in Explore and Plan) and, since phase 4, `isolation` (only
- * `worktree`); the others (`model`, `color`…) are ignored, not refused, as the
- * skills do. A key that grants or limits something
+ * `worktree`). `model` takes OpenLen's one value, `len-spark` (./spark.ts: the type runs in Len Spark, whose effort is
+ * its own, so `effort` is then not used); Claude Code's (`sonnet`, `inherit`…) and the other keys (`color`…) are
+ * ignored, not refused, as the skills do. A key that grants or limits something
  * and is malformed drops the type: ignoring it would change what the type may do.
  *
  * Read like a SKILL.md (`lib/agent/skills/skill-file.ts`): line by line, `key: value`; lists on one line, comma
@@ -15,6 +16,8 @@
 import { findSecret } from "@/lib/agent/memory/secrets";
 import { NIVELES, type NivelEsfuerzo } from "@/lib/agent/esfuerzo";
 import { SKILL_NAME, SKILL_NAME_MAX } from "@/lib/agent/skills/skill-file";
+
+import { SPARK_MODEL, type SubagentModel } from "./card";
 
 export const AGENT_BODY_MAX = 20_000;
 /** Claude Code preloads up to 32 skills in an agent. */
@@ -32,6 +35,8 @@ export interface AgentDefinition {
   /** Preloaded in full before its first call. */
   readonly skills: readonly string[];
   readonly effort: NivelEsfuerzo | null;
+  /** Its subagents run in Len Spark (./spark.ts); `null` = in the mode of the Len that starts them. */
+  readonly model: SubagentModel | null;
   /** Model calls before it must answer. */
   readonly maxTurns: number | null;
   /** Without `/LEN.md` and the person's notes (Claude Code's `omitClaudeMd`). */
@@ -54,7 +59,7 @@ export interface AgentDefinition {
 const TRUE = new Set(["true", "yes", "on", "1"]);
 const FALSE = new Set(["false", "no", "off", "0"]);
 const ITEM = /^[A-Za-z_][\w-]*$/;
-const KEYS = new Set(["name", "description", "tools", "disallowedTools", "skills", "effort", "maxTurns", "omitLenMd", "omitBasePrompt", "isolation", "readOnly", "initialPrompt"]);
+const KEYS = new Set(["name", "description", "tools", "disallowedTools", "skills", "effort", "model", "maxTurns", "omitLenMd", "omitBasePrompt", "isolation", "readOnly", "initialPrompt"]);
 
 function template(name: string): string {
   return `---\nname: ${name}\ndescription: <what it does and when to use it, in one line>\ntools: Read, Grep, Glob\n---\n\n<the instructions for this type of subagent>\n`;
@@ -108,6 +113,7 @@ export function parseAgentFile(text: string, expectedName: string | null): { ok:
   const effortText = fields.get("effort");
   const effort = effortText === undefined ? null : (NIVELES as readonly string[]).includes(effortText) ? (effortText as NivelEsfuerzo) : undefined;
   if (effort === undefined) return fail(`effort must be one of ${NIVELES.join(", ")}.`);
+  const model = fields.get("model") === SPARK_MODEL ? SPARK_MODEL : null;
   const turnsText = fields.get("maxTurns");
   const maxTurns = turnsText === undefined ? null : /^\d+$/.test(turnsText) ? Number(turnsText) : NaN;
   if (maxTurns !== null && !(maxTurns >= 1 && maxTurns <= AGENT_MAX_TURNS_MAX)) return fail(`maxTurns must be a whole number from 1 to ${AGENT_MAX_TURNS_MAX}.`);
@@ -130,5 +136,5 @@ export function parseAgentFile(text: string, expectedName: string | null): { ok:
   if (body.length > AGENT_BODY_MAX) return fail(`The instructions are longer than ${AGENT_BODY_MAX} characters.`);
   const secret = findSecret(`${description}\n${initialPrompt ?? ""}\n${body}`);
   if (secret) return { ok: false, error: `The type seems to contain a ${secret}. Never save credentials in a subagent type.` };
-  return { ok: true, agent: { name, description, tools, disallowedTools, skills, effort, maxTurns, omitLenMd, omitBasePrompt, isolation, readOnly, initialPrompt, body } };
+  return { ok: true, agent: { name, description, tools, disallowedTools, skills, effort, model, maxTurns, omitLenMd, omitBasePrompt, isolation, readOnly, initialPrompt, body } };
 }

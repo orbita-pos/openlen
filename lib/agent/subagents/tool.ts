@@ -17,6 +17,7 @@ import type { AgentDeps, AgentSession, ToolOutcome } from "@/lib/agent/tools";
 import type { SubagentStopReason } from "./notice";
 
 import { ALL_BUNDLED_AGENT_TYPES, BUNDLED_AGENT_TYPES } from "./bundled-types";
+import { SPARK_MODEL, type SubagentModel } from "./card";
 import { INTERRUPT_AGENT_TOOL, LIST_AGENTS_TOOL, SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL, SUBAGENT_TOOL } from "./enabled";
 import { LEN_AGENT_ID, startedLine } from "./notice";
 import { SUBAGENT_PRESETS } from "./presets";
@@ -75,19 +76,30 @@ const ISOLATION_PARAMETER = {
     '"worktree": the subagent works in its own copy of the project, on its own git branch. What it changes in the project\'s folder comes back into your files when it finishes; if it changes nothing, the copy is removed; what it leaves outside the folder (/tmp) is lost. Use it when several subagents write at the same time.',
 };
 
-type Declaration = Record<string, unknown> & { parameters: { properties: Record<string, Record<string, unknown>> } };
-
-const withIsolation = (d: Record<string, unknown>, isolation: boolean): Record<string, unknown> => {
-  if (!isolation) return d;
-  const parameters = (d as Declaration).parameters;
-  return { ...d, parameters: { ...parameters, properties: { ...parameters.properties, isolation: ISOLATION_PARAMETER } } };
+/** Claude Code's `model` parameter with our one value: offered to the accounts that have Len Spark (./spark.ts). When
+ *  to use it is ours: what a low effort does well, and what stays with Len. */
+const MODEL_PARAMETER = {
+  type: "STRING",
+  enum: [SPARK_MODEL],
+  description:
+    'Optional model override for this subagent. "len-spark" is Len Spark: your same tools at low reasoning effort, and it costs the user far fewer credits. Use it for clear, closed work whose result you can check: finding something across the project, reviewing texts, repeating the same change on many pages. Keep design, hard bugs and anything that takes judgment for yourself or for a subagent without it, and do a job of a couple of steps yourself. Check what it hands back before you call it done. Omitted: the model in the custom type\'s file (a `model: len-spark` line in its frontmatter), or else your own.',
 };
 
-/** `subagent`, with `isolation` when git is on (phase 4) and Odyssey's clean-prompt specialists (`len-builder`,
+type Declaration = Record<string, unknown> & { parameters: { properties: Record<string, Record<string, unknown>> } };
+
+const withParameter = (d: Record<string, unknown>, name: string, parameter: Record<string, unknown>): Record<string, unknown> => {
+  const parameters = (d as Declaration).parameters;
+  return { ...d, parameters: { ...parameters, properties: { ...parameters.properties, [name]: parameter } } };
+};
+
+const withIsolation = (d: Record<string, unknown>, isolation: boolean): Record<string, unknown> => (isolation ? withParameter(d, "isolation", ISOLATION_PARAMETER) : d);
+
+/** `subagent`, with `isolation` when git is on (phase 4), `model` for the accounts with Len Spark, and Odyssey's clean-prompt specialists (`len-builder`,
  *  `len-qa`) when `odyssey` is true. Normal Len's declaration stays byte-for-byte identical. */
-export function subagentDeclaration(opts: { isolation: boolean; odyssey?: boolean } = { isolation: false }): Record<string, unknown> {
+export function subagentDeclaration(opts: { isolation: boolean; odyssey?: boolean; spark?: boolean } = { isolation: false }): Record<string, unknown> {
   const base = opts.odyssey ? { ...SUBAGENT_DECLARATION, description: ODYSSEY_DESCRIPTION } : SUBAGENT_DECLARATION;
-  return withIsolation(base, opts.isolation);
+  const declaration = withIsolation(base, opts.isolation);
+  return opts.spark ? withParameter(declaration, "model", MODEL_PARAMETER) : declaration;
 }
 
 /** `subagent_fork`, with `isolation` when git is on (phase 4). */
@@ -195,11 +207,11 @@ export function parentGoneError(): string {
   return "direct parent is not live; the message was not delivered";
 }
 
-export type LaunchRefusal = "too_many_subagents" | "turn_budget_reached" | "subagents_disabled" | "no_tools" | "worktree_failed";
+export type LaunchRefusal = "too_many_subagents" | "turn_budget_reached" | "subagents_disabled" | "no_tools" | "worktree_failed" | "model_unavailable";
 
 /** What `send` answers: delivered into a running child's inbox (`resumed: false`), or it woke from its transcript. */
 export type SendResult =
-  | { ok: true; resumed: boolean; preset: string; description: string }
+  | { ok: true; resumed: boolean; preset: string; description: string; model?: SubagentModel }
   | { ok: false; code: "unavailable" | "too_many_subagents" | "turn_budget_reached"; message: string };
 
 /** What a launch carries. `outputSchema`, `delivery` and `onSettled` are DeepSeek's activation options
@@ -212,6 +224,8 @@ export interface LaunchOptions {
   preset: string;
   fromSkill?: string;
   isolation?: "worktree";
+  /** Asked in the call: it wins over the type's file. */
+  model?: SubagentModel;
   outputSchema?: { readonly type: "object"; readonly properties: Readonly<Record<string, { readonly type: string }>>; readonly required: readonly string[] };
   delivery?: "caller";
   onSettled?: (r: { id: string; status: SubagentStopReason; structured: Record<string, unknown> | null; finalText: string }) => Promise<void>;
@@ -221,7 +235,10 @@ export interface SubagentsDeps {
   /** Re-read project/speaker types after their files changed, before validating a launch. */
   refreshTypes?(): Promise<void>;
   typeNames(): readonly string[];
-  launch(o: LaunchOptions): Promise<{ ok: true; id: string } | { ok: false; code: LaunchRefusal; message: string }>;
+  /** Whether `model` is offered in this turn (./spark.ts). */
+  readonly sparkAvailable?: boolean;
+  /** `model` in the answer: the one it runs in, from the call or from its type's file. */
+  launch(o: LaunchOptions): Promise<{ ok: true; id: string; model?: SubagentModel } | { ok: false; code: LaunchRefusal; message: string }>;
   /** `subagent_fork`: a general-purpose child seeded with Len's completed turns (phase 2). */
   fork(o: { description: string; prompt: string; isolation?: "worktree" }): Promise<{ ok: true; id: string } | { ok: false; code: LaunchRefusal; message: string }>;
   /** Len's `send_message` to one of his children (phase 2). */
@@ -241,6 +258,17 @@ function isolationOf(args: Record<string, unknown>): { isolation?: "worktree" } 
 }
 const BAD_ISOLATION = "isolation must be worktree.";
 
+/** What a launch that asks for Len Spark hears where the account doesn't have it. */
+export const SPARK_UNAVAILABLE = `${SPARK_MODEL} is not available here; omit model to use your own.`;
+
+/** `model`, when given, can only be Len Spark. Where it is not offered, any other value is ignored, as it was before
+ *  the parameter existed; Len Spark is refused instead of run at Len's price without saying so. */
+function modelOf(args: Record<string, unknown>, offered: boolean): { model?: SubagentModel } | string {
+  if (args.model === undefined) return {};
+  if (args.model === SPARK_MODEL) return offered ? { model: SPARK_MODEL } : SPARK_UNAVAILABLE;
+  return offered ? `model must be ${SPARK_MODEL}; omit it to use your own model.` : {};
+}
+
 export async function toolSubagent(_session: AgentSession, deps: AgentDeps, args: Record<string, unknown>): Promise<ToolOutcome> {
   const description = typeof args.description === "string" ? args.description.trim() : "";
   const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
@@ -256,12 +284,14 @@ export async function toolSubagent(_session: AgentSession, deps: AgentDeps, args
   }
   const type = preset;
   if (!deps.subagents) return { response: { ok: false, error: "subagents_disabled", message: "Subagents are not available in this session." } };
-  const r = await deps.subagents.launch({ description, prompt, preset: type, ...isolation });
+  const model = modelOf(args, deps.subagents.sparkAvailable === true);
+  if (typeof model === "string") return invalid(model);
+  const r = await deps.subagents.launch({ description, prompt, preset: type, ...isolation, ...model });
   if (!r.ok) return { response: { ok: false, error: r.code, message: r.message } };
   return {
     response: { ok: true, tool_result: startedLine(r.id) },
     action: { tool: SUBAGENT_TOOL, ok: true, summary: description },
-    subagent: { id: r.id, preset: type },
+    subagent: { id: r.id, preset: type, ...(r.model ? { model: r.model } : {}) },
   };
 }
 
@@ -298,7 +328,7 @@ export async function toolSendMessage(_session: AgentSession, deps: AgentDeps, a
   if (!r.ok) return { response: { ok: false, error: r.code, message: r.message } };
   return {
     response: { ok: true, tool_result: messageDeliveredLine(id) },
-    ...(r.resumed ? { action: { tool: SEND_MESSAGE_TOOL, ok: true, summary: r.description }, subagent: { id, preset: r.preset } } : {}),
+    ...(r.resumed ? { action: { tool: SEND_MESSAGE_TOOL, ok: true, summary: r.description }, subagent: { id, preset: r.preset, ...(r.model ? { model: r.model } : {}) } } : {}),
   };
 }
 

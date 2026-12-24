@@ -44,6 +44,7 @@ import { agentListingMessage } from "@/lib/agent/subagents/agent-listing";
 import { SUGGEST_CONNECTORS_TOOL } from "@/lib/mcp-connectors/tool-names";
 import { connectorToolsMessage } from "@/lib/mcp-connectors/tools-delta";
 import { createSubagentLauncher, type RunnerIO } from "@/lib/agent/subagents/run";
+import { sparkSubagentsAvailable } from "@/lib/agent/subagents/spark";
 import { createTurnSpend } from "@/lib/agent/subagents/spend";
 import { hasNotices, liveCount, noticeTurnPending, setNoticeTurnPending, takeNotices, waitForNoticeOrIdle } from "@/lib/agent/subagents/registry";
 import { createRun, markNoticeDelivered, reopenRun, runOfCurrentConversation, runsOfCurrentConversation, saveProgress, settleRun, setWorktree, setWorktreeOutcome } from "@/lib/agent/subagents/store";
@@ -1048,7 +1049,11 @@ async function correrTurno(
   // The custom agent types are never in the declarations (as in Claude Code): creating or
   // deleting one mid-turn reaches Len as an appended message (`agentListing` of the loop), and the tools stay byte for
   // byte — on 24/11 a `Write ~/.len/agents/language-teacher.md` rebuilt them here and the next call was a cache break.
-  const tools = conPostura(buildFunctionDeclarations(process.env, { functionSecrets: functionsEnabled(), artifactKinds, realTerminal, gitRemote }, mode, appDelTurno));
+  // By the account that has Len Spark (as `modeOfTurn`), never by the turn's mode: its prefix doesn't move with it.
+  const sparkSubagents = sparkSubagentsAvailable({ userId }, process.env);
+  const toolsOfMode = (m: AgentMode) =>
+    conPostura(buildFunctionDeclarations(process.env, { functionSecrets: functionsEnabled(), artifactKinds, realTerminal, gitRemote, sparkSubagents }, m, appDelTurno));
+  const tools = toolsOfMode(mode);
   /** Claude Code's gate on its delta: only where the tool that takes the types is offered. */
   const listsAgentTypes = subagentsOn && tools.some((d) => d.name === SUBAGENT_TOOL);
   let typesRefresh = Promise.resolve();
@@ -2649,11 +2654,11 @@ async function correrTurno(
           : undefined;
         // LEN'S SUBAGENTS: the launcher of this turn's children, with what the turn has and the real world (`RunnerIO`).
         const subagentIo: RunnerIO = {
-          brain: (childTools, runId, signal, effort) => {
+          brain: (childTools, runId, signal, effort, childMode) => {
             const recorder =
               process.env.OPENLEN_STEP_TELEMETRY === "0"
                 ? null
-                : createStepRecorder({ projectId, turnId: turnIdDelCliente ?? turnoId, hasHistory: false, store: stepStore(), log: console.warn, subagentId: runId, mode });
+                : createStepRecorder({ projectId, turnId: turnIdDelCliente ?? turnoId, hasHistory: false, store: stepStore(), log: console.warn, subagentId: runId, mode: childMode });
             const b = createAgentBrain({
               ...(recorder ? { onCall: recorder.onCall } : {}),
               tools: childTools,
@@ -2661,7 +2666,7 @@ async function correrTurno(
               signal,
               esfuerzoDelTurno: effort ?? esfuerzoDelTurno,
               esfuerzoDelUsuario,
-              mode,
+              mode: childMode,
               // The provider Len is on now: its cache holds his prefix (a fork's whole request).
               preferredProvider: brain.lastProvider(),
             });
@@ -2705,7 +2710,8 @@ async function correrTurno(
           addTurnChanges: async (pid, rowId, before, after) => {
             await addChangesToTurn(pid, rowId, cambiosDelTurnoParaDeshacer(before, after));
           },
-          loopExtras: (session) => ({ compaction: { policy: compactionPolicyFor(mode), firstIndex: 2 }, lateDiagnostics: () => takeTypesAndLint(session) }),
+          // The child's own mode: Len Spark inside a Len turn compacts as Len Spark.
+          loopExtras: (session) => ({ compaction: { policy: compactionPolicyFor(session.mode ?? mode), firstIndex: 2 }, lateDiagnostics: () => takeTypesAndLint(session) }),
           flushOnExit,
           now: Date.now,
           newId: randomUUID,
@@ -2745,6 +2751,7 @@ async function correrTurno(
                 // plan-mode notice, spliced in just before that message.
                 forkSeed: messages.slice(0, planDelTurno.notice ? -2 : -1),
                 declarations: tools,
+                ...(sparkSubagents ? { spark: { declarations: mode === "dynamis" ? toolsOfMode("mini") : tools } } : {}),
                 // A child's page checks open their own browser: the turn's pool closes with the turn, and one
                 // reopened after that would never be closed.
                 deps: { ...deps, observarPagina: (input: Parameters<typeof observarPagina>[0]) => observarPagina(input) },

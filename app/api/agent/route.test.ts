@@ -5270,7 +5270,7 @@ describe("POST /api/agent — Len mini", () => {
     expect(ctx.mode).toBe("mini");
     expect(io.loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
     stepDb.upsert.mockClear();
-    io.brain([], "run-1", new AbortController().signal);
+    io.brain([], "run-1", new AbortController().signal, undefined, "mini");
     const childBrain = (mocks.createAgentBrain.mock.calls.at(-1) as unknown as [{ mode?: string; onCall?: (c: unknown) => void }])[0];
     expect(childBrain.mode).toBe("mini");
     childBrain.onCall?.({
@@ -5286,6 +5286,27 @@ describe("POST /api/agent — Len mini", () => {
     vi.stubEnv("OPENLEN_LEN_MINI", "");
     await postTurn();
     expect(launcherArgs()[1].loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 838_860, retainTokens: 157_286 });
+  });
+
+  // LEN CALLS LEN SPARK (lib/agent/subagents/spark.ts): one child in Len Spark inside a turn that stays Len's.
+  it("a Len turn of an account with Len Spark can start a child in it: its brain and its compaction are Spark's, the turn's are not", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    const offered = () => mocks.buildFunctionDeclarations.mock.calls.map((c) => (c as unknown as [unknown, { sparkSubagents?: boolean }])[1].sparkSubagents);
+    const asLen = async () => readEvents(await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "cambia el título" }) })));
+    await asLen();
+    const [ctx, io] = launcherArgs() as unknown as [import("@/lib/agent/subagents/run").LaunchContext, import("@/lib/agent/subagents/run").RunnerIO];
+    expect(ctx.mode).toBe("len");
+    expect(ctx.spark?.declarations).toBe(ctx.declarations);
+    expect(offered().at(-1)).toBe(true);
+    expect(loopArgs().compaction?.policy.thresholdTokens).toBe(838_860);
+    expect(io.loopExtras?.({ mode: "mini" } as never).compaction?.policy.thresholdTokens).toBe(167_000);
+    io.brain([], "run-1", new AbortController().signal, undefined, "mini");
+    expect(modeOfTheBrain()).toBe("mini");
+
+    vi.stubEnv("OPENLEN_SUBAGENT_SPARK", "0");
+    await asLen();
+    expect(launcherArgs()[0]).not.toHaveProperty("spark");
+    expect(offered().at(-1)).toBe(false);
   });
 
   it("the main turn's step rows say mini", async () => {
@@ -5452,7 +5473,7 @@ describe("POST /api/agent — Len's subagents", () => {
   it("passes a custom type's effort as the child's turn pin", async () => {
     await pedir();
     const io = launcherArgs()[1] as unknown as import("@/lib/agent/subagents/run").RunnerIO;
-    io.brain([], "r1", new AbortController().signal, "high");
+    io.brain([], "r1", new AbortController().signal, "high", "len");
     expect(mocks.createAgentBrain).toHaveBeenLastCalledWith(expect.objectContaining({ esfuerzoDelTurno: "high" }));
   });
 

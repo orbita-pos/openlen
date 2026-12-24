@@ -4,6 +4,7 @@
 // live bar read the same runs.
 
 import type { AgentAction } from "../agent-action-card";
+import { SPARK_MODEL, type SubagentModel } from "@/lib/agent/subagents/card";
 import type { SubagentStatus, WorktreeOutcome } from "@/lib/agent/subagents/notice";
 import { sourcesFrom } from "@/lib/agent/web/sources";
 
@@ -19,6 +20,8 @@ export interface SubagentRunView {
   readonly durationMs: number | null;
   /** Phase 2: a `subagent_fork` child, seeded with Len's conversation. */
   readonly forked?: boolean;
+  /** It runs in Len Spark. */
+  readonly model?: SubagentModel;
   readonly worktree?: { readonly state: "working" } | WorktreeOutcome | null;
 }
 
@@ -55,6 +58,7 @@ function runFrom(projectId: string, v: unknown): SubagentRunView | null {
     toolUses: typeof o.toolUses === "number" && Number.isFinite(o.toolUses) ? o.toolUses : 0,
     durationMs: typeof o.durationMs === "number" && Number.isFinite(o.durationMs) ? o.durationMs : null,
     ...(o.forked === true ? { forked: true } : {}),
+    ...(o.model === SPARK_MODEL ? { model: o.model } : {}),
     worktree: (o.worktree ?? null) as SubagentRunView["worktree"],
   };
 }
@@ -107,6 +111,7 @@ export const subagentsLive = {
         durationMs: prev?.durationMs ?? null,
         worktree: o.worktree === undefined ? prev?.worktree : o.worktree as SubagentRunView["worktree"],
         ...(prev?.forked ? { forked: true } : {}),
+        ...(o.model === SPARK_MODEL ? { model: o.model } : prev?.model ? { model: prev.model } : {}),
       },
     ]);
   },

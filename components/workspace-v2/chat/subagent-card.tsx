@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { Bot, ChevronRight, Square } from "lucide-react";
 
-import { SUBAGENT_CARD_TOOLS, subagentRefFrom } from "@/lib/agent/subagents/card";
+import { SPARK_NAME, SUBAGENT_CARD_TOOLS, subagentRefFrom, type SubagentRef } from "@/lib/agent/subagents/card";
 import { SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL } from "@/lib/agent/subagents/enabled";
 
 import { AgentActionCard, type AgentAction } from "../agent-action-card";
@@ -50,6 +50,7 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
         </span>
         {run.toolUses > 0 && <span className="tabular-nums">{t("subagent.steps", { n: run.toolUses })}</span>}
         {(forked || run.forked) && <span data-subagent-forked="">{t("subagent.forked")}</span>}
+        {run.model && <span data-subagent-model="">{SPARK_NAME}</span>}
         {run.preset !== "general-purpose" && (
           <span className="min-w-0 truncate" data-subagent-preset="">
             {run.preset}
@@ -84,7 +85,7 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
 export function SubagentCards({ actions, projectId, rowId }: { actions: readonly AgentAction[] | undefined; projectId: string; rowId: string }) {
   const launched = useMemo(() => {
     // One card per run: a turn that launched a child and then woke it, or woke it twice, shows it once.
-    const byId = new Map<string, { id: string; preset: string; description: string; forked: boolean; woken: boolean }>();
+    const byId = new Map<string, SubagentRef & { description: string; forked: boolean; woken: boolean }>();
     for (const a of actions ?? []) {
       if (!SUBAGENT_CARD_TOOLS.has(a.tool) || !a.subagent) continue;
       const l = { ...a.subagent, description: a.summary, forked: a.tool === SUBAGENT_FORK_TOOL, woken: a.tool === SEND_MESSAGE_TOOL };
@@ -129,6 +130,7 @@ export function SubagentCards({ actions, projectId, rowId }: { actions: readonly
           id: ref.id,
           projectId,
           preset: ref.preset,
+          ...(ref.model ? { model: ref.model } : {}),
           description: l.description,
           status: "running" as const,
           actions: [],
