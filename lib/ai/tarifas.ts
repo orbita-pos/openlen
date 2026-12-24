@@ -70,16 +70,16 @@ const V4P1_FLASH = { input: 0.15, output: 0.60, cached: 0.003 } as const;
 
 /**
  * Qwen3.8 27B en DeepInfra, a PRECIO DE LISTA. El papel `judge` (el juez de Len-Bench, que nunca se le
- * cobra a nadie: sólo frena y cuenta las corridas del banco). Leído el 15/11/2026 en la API pública
- * `GET https://api.deepinfra.com/models/list` (`Qwen/Qwen3.8-27B`): `cents_per_input_token` 0.00002,
- * `cents_per_output_token` 0.00025, `rate_per_input_token_cached` 0.25 (de la entrada). La lista anuncia además
- * `discount: 0.25`; no se resta: equivocarse hacia arriba frena el banco antes, hacia abajo lo deja pasarse.
+ * cobra a nadie: sólo frena y cuenta las corridas del banco). Leído el 24/12/2026 en la API pública
+ * `GET https://api.deepinfra.com/models/list` (`Qwen/Qwen3.8-27B`): `cents_per_input_token` 0.000015,
+ * `cents_per_output_token` 0.0001875, `rate_per_input_token_cached` 0.25 (de la entrada). Hasta entonces eran
+ * 0.2/2.5 con un `discount: 0.25` aparte, que no se restaba; ahora la lista ya trae la rebaja y `discount` es null.
  * `npm run modelos:comprobar` lo vuelve a cotejar contra esa misma API.
  *
  * ⚰️ Aquí estaba `qwen-3p8-flash` (0.113/0.382), el juez de unas horas del 15/11: lo sirve un socio de DeepInfra
  * (ver `model-policy.ts`). Se quita la fila con él, por lo mismo que se quitaron las de Gemini (abajo).
  */
-const QWEN3P8_27B = { input: 0.2, output: 2.5, cached: 0.05 } as const;
+const QWEN3P8_27B = { input: 0.15, output: 1.875, cached: 0.0375 } as const;
 
 /** DeepSeek V4 Pro. Hoy no lo corre ningún papel (lo montaba a mano
  *  `lib/agent/redesign.ts`, retirado con Len 2.0). Se queda: es la vuelta

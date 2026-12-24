@@ -245,8 +245,12 @@ async function tablaPublicada(): Promise<Map<string, FilaDePrecio[]> | string> {
   const md = await r.text();
 
   const porId = new Map<string, FilaDePrecio[]>();
+  let deAdaptadores = false;
   for (const linea of md.split("\n")) {
-    if (!linea.startsWith("|")) continue;
+    // La página repite los modelos base en la sección de los adaptadores LoRA (visto el 2026-12-24), que no
+    // usamos. Se salta por su título, no por el precio: una fila repetida en la tabla normal sigue en rojo.
+    if (linea.startsWith("## ")) deAdaptadores = /^## Specialized Model Inference\b/.test(linea);
+    if (deAdaptadores || !linea.startsWith("|")) continue;
     const m = /^\|\s*\[([^\]]+)\]\(([^)]+)\)\s*\|([^|]*)\|/.exec(linea);
     if (!m) continue;
     const [, etiqueta, enlace, estandar] = m;

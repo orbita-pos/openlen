@@ -10,8 +10,8 @@ const label = "DeepSeek V4.1 Flash 1214";
 const row = (name: string, prices = "$0.15 / $0.003 / $0.60") => "| [" + name + "](" + link + ") | " + prices + " | — |";
 
 // DeepInfra's public models list, as the judge's price is read from it (15/11): Qwen3.8 27B at its list price,
-// served by DeepInfra itself (`is_partner: false`).
-const QWEN = { model_name: "Qwen/Qwen3.8-27B", type: "text-generation", is_partner: false, pricing: { type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00025, rate_per_input_token_cached: 0.25 } };
+// served by DeepInfra itself (`is_partner: false`). Its list price since 24/12.
+const QWEN = { model_name: "Qwen/Qwen3.8-27B", type: "text-generation", is_partner: false, pricing: { type: "tokens", cents_per_input_token: 0.000015, cents_per_output_token: 0.0001875, rate_per_input_token_cached: 0.25 } };
 // The policy's other DeepInfra models (the reasoner/vision/agent's DeepSeek 1214 since 15/12, odyssey's Kimi since 25/11),
 // as DeepInfra's list showed them on 2026-12-15, and Kimi's standard row on Fireworks' page.
 const DEEPSEEK = { model_name: "deepseek-ai/DeepSeek-V4.1-Flash-1214", type: "text-generation", is_partner: false, pricing: { discount: 0.51, type: "tokens", cents_per_input_token: 0.00002, cents_per_output_token: 0.00006, rate_per_input_token_cached: 0.03 } };
@@ -78,7 +78,17 @@ describe("modelos:comprobar asks each provider the policy names (the judge is De
   it("a judge whose list price moved is a drift, not a pass", () => {
     const r = check([row(label)], { deepinfraList: [{ ...QWEN, pricing: { ...QWEN.pricing, cents_per_output_token: 0.0004 } }, DEEPSEEK, KIMI] });
     expect(r.status).toBe(1);
-    expect(r.stdout).toMatch(/salida: nosotros 2\.5, ellos 4\b/);
+    expect(r.stdout).toMatch(/salida: nosotros 1\.875, ellos 4\b/);
+  });
+  // 24/12: Fireworks' page lists the base models again under its LoRA adapters' heading.
+  const LORA = "## Specialized Model Inference on Serverless";
+  it("the rows of the LoRA adapters' section are not ours", () => {
+    const r = check([row(label), LORA, row(label), "## Other base models"]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+  });
+  it("a model listed only for LoRA adapters is not a pass, and the next section counts again", () => {
+    expect(check([LORA, row(label), "## Other base models"]).status).toBe(1);
+    expect(check([row(label), LORA, "## Other base models", row(label)]).status).toBe(1);
   });
   it("without DeepInfra's key it is not a pass", () => {
     const r = check([row(label)], { env: { DEEPINFRA_API_KEY: "" } });
