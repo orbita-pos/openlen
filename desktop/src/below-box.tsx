@@ -1,4 +1,4 @@
-import { Folder, X } from "lucide-react";
+import { Folder, GitBranch, X } from "lucide-react";
 import type { LocalBelowProps } from "@/components/workspace-v2/chat/chat-host";
 import { EnginePicker } from "./engine";
 import { FolderMenu } from "./folder-menu";
@@ -30,6 +30,12 @@ export function BelowBox({ chat, onNewChat, look, models, folders, usage, review
       {where && chat !== null && (
         <>
           <FolderMenu chat={chat} where={where} folders={folders} words={own.plus} {...(onNewChat ? { onNewChat } : {})} {...(onShow ? { onShow: () => onShow(chat) } : {})} {...(onTerminal ? { onTerminal } : {})} />
+          {where.branch && (
+            <span className="below-btn" data-still="" data-branch="" title={`${own.plus.branch}: ${where.branch}`}>
+              <GitBranch size={14} className="shrink-0" />
+              <span className="truncate">{where.branch}</span>
+            </span>
+          )}
           {where.more.length > 0 && (
             <div className="below-folders">
               {where.more.map((f) => <Chip key={f} folder={f} leave={own.plus.leave} onLeave={() => void folders.leave(chat, f)} />)}

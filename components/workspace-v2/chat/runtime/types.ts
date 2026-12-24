@@ -1,4 +1,5 @@
 import type { StoredChatTurn } from "@/lib/projects/types";
+import type { TodoItem } from "@/lib/agent/todo-list";
 import type { EarlierPart } from "../chat-host";
 
 export type Key = { threadId: string; runId: string; projectId: string };
@@ -20,11 +21,15 @@ export type Activity =
 export type LocalEvent =
   | { kind: "delta"; text: string }
   | Activity
+  /** The agent's list of things to do, whole each time. */
+  | { kind: "tasks"; tasks: readonly TodoItem[] }
   | { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; message?: string };
 
 export interface Run {
   events: AsyncIterable<LocalEvent>;
   cancel(): Promise<void>;
+  /** Something more, while it works. False when it can't be taken in now: it is for another message. */
+  add?(text: string, files: readonly string[]): Promise<boolean>;
   decide(id: string, optionId: string): Promise<void>;
 }
 

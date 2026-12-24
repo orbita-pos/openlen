@@ -149,6 +149,14 @@ export type ChatHost = HostFrame & (
       /** Under the box to write in: how this conversation is answered. */
       readonly Below?: ComponentType<LocalBelowProps>;
       readonly After?: ComponentType<LocalAfterProps>;
+      /** What is written while the agent works. Without it, it stays in the box. */
+      readonly later?: {
+        /** Over a message that waits for the agent to finish. */
+        readonly waits: string;
+        readonly take: string;
+        /** Said before writing, where the agent can never be corrected. */
+        readonly box?: { readonly placeholder: string; readonly send: string };
+      };
       readonly agent: {
         readonly name: string;
         readonly face: ReactNode;

@@ -6,6 +6,8 @@ export interface Where {
   readonly folder: string;
   /** The app's own: nobody has chosen another. */
   readonly own: boolean;
+  /** The git branch it is on, or the commit. */
+  readonly branch?: string | null;
   readonly more: readonly string[];
   /** The first one no longer moves. */
   readonly begun: boolean;

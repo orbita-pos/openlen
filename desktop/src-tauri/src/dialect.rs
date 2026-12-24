@@ -168,6 +168,14 @@ fn of_gemini(step: &mut Value) {
 
 /// OpenCode's steps carry only their tool's name, or only what it is for.
 fn of_opencode(step: &mut Value) {
+    // Its list of things to do comes as one more step; the others tell theirs apart.
+    if step["sessionUpdate"].is_string() && step["title"] == "todowrite" {
+        *step = match step["rawInput"]["todos"].take() {
+            Value::Array(entries) => json!({"sessionUpdate": "plan", "entries": entries}),
+            _ => Value::Null,
+        };
+        return;
+    }
     let Some(name) = step["name"].as_str().or(step["title"].as_str()) else {
         return;
     };

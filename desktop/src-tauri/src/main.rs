@@ -123,6 +123,7 @@ fn main() {
         .manage(Drags::default())
         .invoke_handler(tauri::generate_handler![
             commands::start_run,
+            commands::add_to_run,
             commands::cancel_run,
             commands::decide_permission,
             commands::list_threads,

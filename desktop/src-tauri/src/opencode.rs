@@ -67,6 +67,8 @@ pub fn config(folder: &Path) -> Value {
             rule("external_directory", "*", "ask"),
             rule("skill", "*", "deny"),
             rule("subagent", "*", "deny"),
+            // It only writes its own list of things to do.
+            rule("todowrite", "*", "allow"),
         ],
         "instructions": instructions(folder),
         "share": "disabled",

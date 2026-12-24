@@ -101,6 +101,13 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [terminals, shown]);
+  // Another program may have changed the branch meanwhile.
+  const { folders } = agent;
+  useEffect(() => {
+    if (!folders || !shown) return;
+    window.addEventListener("focus", folders.look);
+    return () => window.removeEventListener("focus", folders.look);
+  }, [folders, shown]);
   // One at a time beside the chat.
   const [side, setSide] = useState<"project" | "changes" | null>("project");
   const turn = (to: "project" | "changes") => {
@@ -148,6 +155,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
       runtime,
       ...frame,
       ...box,
+      later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
       ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
       ...(trouble === "notInstalled" && agent.setup
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }

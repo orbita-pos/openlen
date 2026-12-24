@@ -53,10 +53,11 @@ import { liveMentions, sameMention } from "@/lib/mentions/in-text";
 import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
 import { createWebRuntime, stopWebTurn } from "./runtime/web";
 import { consumeTurn, singleStop } from "./runtime/turn";
+import { taskCard } from "./task-card";
 import type { LocalRuntime, PermissionAsked, Run } from "./runtime/types";
 import type { AgentErrorCode, AgentStreamEvent } from "@/lib/agent/loop";
 import { accionesAlRecargar, historialParaElAgente, type HistoryEntry } from "@/lib/chat/historial-del-agente";
-import { todosFrom } from "@/lib/agent/todo-list";
+import { todosFrom, type TodoItem } from "@/lib/agent/todo-list";
 import { SHOW_WIDGET, widgetFrom } from "@/lib/agent/visuals/widget";
 import { cleanVisualContext, VISUAL_STATES_MAX, visualStatesPayload } from "@/lib/agent/visuals/model-context";
 import { deliveredFrom } from "@/lib/agent/skills/present";
@@ -303,6 +304,13 @@ const STOP_FALLBACK_MS = 20_000;
 // means here. Once true, `send()` skips the agent branch outright and goes
 // straight to classic ai-design for every later turn in this session.
 let agentKilledThisSession = false;
+
+/** A message for when the local agent finishes. */
+export interface WaitingMessage {
+  readonly text: string;
+  readonly images: readonly AttachedImage[];
+  readonly files: readonly AttachedFile[];
+}
 
 export interface AgentChatOptions {
   runtime?: LocalRuntime;
@@ -605,6 +613,9 @@ export function useAgentChat({
   const agentStreamOpenRef = useRef(false);
   const webRun = useRef<ReturnType<typeof createWebRuntime> | null>(null);
   const localRun = useRef<Run | null>(null);
+  /** What a local agent couldn't take in while it worked: it goes when it finishes. */
+  const [waiting, setWaiting] = useState<WaitingMessage | null>(null);
+  const adding = useRef(false);
   const localThread = useRef<string | null>(null);
   useEffect(() => () => {
     const run = localRun.current;
@@ -1545,7 +1556,9 @@ export function useAgentChat({
         let run: Run | undefined;
         // One card per tool id, in the order they started.
         const tools = new Map<string, AgentAction>();
-        const showTools = () => updateTurn(turnId, { actions: [...tools.values()] });
+        let tasks: readonly TodoItem[] = [];
+        // The list is painted as Len's is: from the last card of his that has one.
+        const showTools = () => updateTurn(turnId, { actions: [...tools.values(), ...(tasks.length > 0 ? [taskCard(tasks)] : [])] });
         let asked: readonly PermissionAsked[] = [];
         try {
           const current = singleStop(runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url)));
@@ -1557,7 +1570,10 @@ export function useAgentChat({
               tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "" });
               showTools();
             } else if (event.kind === "delta") appendReasoning(turnId, event.text);
-            else {
+            else if (event.kind === "tasks") {
+              tasks = event.tasks;
+              showTools();
+            } else {
               asked = asked.filter((x) => x.id !== event.id);
               if (event.kind === "permission") asked = [...asked, event];
               updateTurn(turnId, { permissions: asked });
@@ -2834,10 +2850,76 @@ export function useAgentChat({
     [visualStatesForBody],
   );
 
+  /** The same for a local agent: into its work if it can take it in, or waiting for its end. The files go with it. */
+  const addToLocal = useCallback(
+    async (overrideText?: string, onAccepted?: () => void) => {
+      const run = localRun.current;
+      const rawDraft = draft.trim();
+      const text = (overrideText ?? draft).trim();
+      if (!run || !text || adding.current) return;
+      if (text.length > MAX_PROMPT) {
+        toast.error(t("errors.promptLength"));
+        return;
+      }
+      adding.current = true;
+      const turn = turnsRef.current[turnsRef.current.length - 1];
+      const [images, files] = [attachedImages, attachedFiles];
+      try {
+        const taken = (await run.add?.(text, [...images, ...files].map((f) => f.url))) ?? false;
+        if (!taken) {
+          setWaiting((w) => ({ text: w ? `${w.text}\n\n${text}` : text, images: [...(w?.images ?? []), ...images], files: [...(w?.files ?? []), ...files] }));
+        } else if (turn) {
+          setTurns((prev) => prev.map((x) => {
+            if (x.id !== turn.id) return x;
+            const pictures = [...(x.attachedImages ?? (x.attachedImage ? [x.attachedImage] : [])), ...images];
+            const others = [...(x.attachedFiles ?? []), ...files];
+            return {
+              ...x,
+              userText: `${x.userText}\n↳ ${text}`,
+              ...(pictures.length > 0 ? { attachedImage: pictures[0], attachedImages: pictures } : {}),
+              ...(others.length > 0 ? { attachedFiles: others } : {}),
+            };
+          }));
+        }
+        // Only what went: the person may have gone on writing.
+        setDraft((d) => (d.trim() === rawDraft ? "" : d));
+        setAttachedImages((now) => now.filter((i) => !images.includes(i)));
+        setAttachedFiles((now) => now.filter((f) => !files.includes(f)));
+        onAccepted?.();
+      } catch (error) {
+        // It stays in the box.
+        console.error("[local agent]", error);
+        toast.error(t("errors.generic"));
+      } finally {
+        adding.current = false;
+      }
+    },
+    [attachedFiles, attachedImages, draft, setDraft, t],
+  );
+  /** Back in the box, before what there is. */
+  const takeBack = useCallback(() => {
+    if (!waiting) return;
+    setWaiting(null);
+    setDraft((d) => (d.trim() ? `${waiting.text}\n\n${d}` : waiting.text));
+    setAttachedImages((now) => [...waiting.images, ...now]);
+    setAttachedFiles((now) => [...waiting.files, ...now]);
+  }, [setDraft, waiting]);
+  useEffect(() => {
+    if (!runtime || !waiting || sending) return;
+    // Stopped or failed, what was to come after may no longer make sense: the person decides.
+    if (turns[turns.length - 1]?.status !== "applied") return takeBack();
+    setWaiting(null);
+    void send(waiting.text, null, { images: waiting.images, files: waiting.files });
+    // Sending empties the box, and what is in it now is another message.
+    setDraft(draft);
+    setAttachedImages(attachedImages);
+    setAttachedFiles(attachedFiles);
+  }, [attachedFiles, attachedImages, draft, runtime, send, sending, setDraft, takeBack, turns, waiting]);
+
   const submit = useCallback(
     (overrideText?: string, onAccepted?: () => void) => {
       if (sending || reenganche) {
-        if (runtime) return;
+        if (runtime) return void addToLocal(overrideText, onAccepted);
         const rawDraft = draft.trim();
         const texto = (overrideText ?? draft).trim();
         if (!texto) return;
@@ -2869,7 +2951,7 @@ export function useAgentChat({
       }
       void send(nextPrompt, undefined, { comentarios });
     },
-    [comentarios, correct, draft, reenganche, runtime, send, sending],
+    [addToLocal, comentarios, correct, draft, reenganche, runtime, send, sending],
   );
 
   /** LA LISTA DE PROGRESO (spec local 2026-10-15) and A VISUAL'S «↗» (`sendPrompt`): that text goes as the owner's
@@ -3071,6 +3153,8 @@ export function useAgentChat({
     agentModeUI,
     send,
     submit,
+    waiting,
+    takeBack,
     handleRetry,
     handleCancel,
     decidePermission,

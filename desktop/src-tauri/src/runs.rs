@@ -4,11 +4,12 @@
 use crate::{
     accounts::{Accounts, Home},
     acp::{Code, Conn, Fail, Launch, Ready},
+    branch,
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
     history::{
         is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Origin,
-        Review, Sent, Step, Turn,
+        Review, Sent, Step, Task, Turn,
     },
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
@@ -24,10 +25,12 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc, Arc, Mutex, OnceLock, Weak,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const START: Duration = Duration::from_secs(60);
+/// For the agent to take in what is added while it works.
+const ADD: Duration = Duration::from_secs(20);
 /// For the agent to write its history down once nobody needs it.
 const CLOSE: Duration = Duration::from_millis(1500);
 /// While it writes, how often what it has said is put on disk.
@@ -82,6 +85,10 @@ pub enum Event {
     },
     /// What a step that ended well changed in files. Said again, it takes the place of the one before.
     Change(Change),
+    /// Its list of things to do, whole each time.
+    Tasks {
+        tasks: Vec<Task>,
+    },
     /// The agent changed how much it asks, as when a plan is accepted.
     Mode {
         mode: &'static str,
@@ -139,6 +146,8 @@ struct State {
     prompted: bool,
     /// The words are on the wire: a stop before this would arrive ahead of them and be ignored.
     sent: bool,
+    /// The agent can be told more while it works.
+    steers: bool,
     asked: HashMap<String, Asked>,
     asks: u64,
     tools: HashMap<String, (String, &'static str, Option<String>)>,
@@ -222,6 +231,10 @@ impl Run {
                     Some(old) => old.clone_from(change),
                     None => kept.push(change.clone()),
                 }
+                false
+            }
+            Event::Tasks { tasks } => {
+                state.kept.tasks.clone_from(tasks);
                 false
             }
             Event::Context(context) => {
@@ -448,6 +461,23 @@ impl Run {
                     },
                 );
             }
+            Some("plan") => {
+                let entries = update["entries"].as_array().into_iter().flatten();
+                let tasks: Vec<_> = entries
+                    .filter_map(|e| {
+                        let status = e["status"].as_str()?;
+                        ["pending", "in_progress", "completed"]
+                            .contains(&status)
+                            .then_some(Task {
+                                content: e["content"].as_str()?.to_owned(),
+                                status: status.to_owned(),
+                            })
+                    })
+                    .collect();
+                if state.kept.tasks != tasks {
+                    self.emit(&mut state, Event::Tasks { tasks });
+                }
+            }
             Some("usage_update") => {
                 let (used, size) = (update["used"].as_u64(), update["size"].as_u64());
                 let (Some(used @ 1..), Some(size @ 1..)) = (used, size) else {
@@ -614,6 +644,13 @@ fn sent(file: &Attached) -> Sent {
     }
 }
 
+/// `/compact` is; `/src/a.ts is wrong` isn't.
+fn is_command(text: &str) -> bool {
+    let word = text.split_whitespace().next().unwrap_or_default();
+    word.strip_prefix('/')
+        .is_some_and(|w| !w.is_empty() && !w.contains(['/', '.']))
+}
+
 /// Whether that step uses a tool of a server's.
 fn is_foreign(step: &Value) -> bool {
     let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
@@ -728,6 +765,8 @@ struct Thread {
 }
 struct Live {
     conn: Arc<Conn>,
+    /// It takes in what is said while it works.
+    steers: bool,
     dialect: Dialect,
     turn: Slot,
     session: String,
@@ -789,6 +828,8 @@ pub struct Where {
     pub folder: PathBuf,
     /// It is the app's own: nobody has chosen another.
     pub own: bool,
+    /// The git branch that folder is on, if it has one.
+    pub branch: Option<String>,
     pub more: Vec<PathBuf>,
     /// It no longer moves: only more folders can be added.
     pub begun: bool,
@@ -906,6 +947,7 @@ impl Runs {
         let folders = self.0.folders(id);
         let own = folders.cwd.is_none();
         Where {
+            branch: folders.cwd.as_deref().and_then(branch::of),
             folder: folders.cwd.unwrap_or_else(|| self.0.launch.cwd.clone()),
             own,
             more: folders.more,
@@ -1173,6 +1215,56 @@ impl Runs {
         }
     }
 
+    /// Tells the agent something more while it works. False when it can't take it in now: it is for another message.
+    pub fn add(
+        &self,
+        window: &str,
+        key: &Key,
+        text: &str,
+        files: &[Attached],
+    ) -> Result<bool, Code> {
+        let run = self.find(window, key).ok_or("stale")?;
+        // Put in the middle of a turn, the agent wouldn't obey it: it would read it.
+        if is_command(text) {
+            return Ok(false);
+        }
+        let until = Instant::now() + START;
+        let steers = loop {
+            {
+                let state = run.state.lock().unwrap();
+                if state.over || state.stopping || Instant::now() > until {
+                    return Ok(false);
+                }
+                if state.sent {
+                    break state.steers;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        };
+        let (Some((conn, session)), true) = (run.agent.get(), steers) else {
+            return Ok(false);
+        };
+        let mut prompt = vec![json!({"type": "text", "text": text})];
+        for file in files {
+            prompt.push(files::block(file).map_err(|_| "fileGone" as Code)?);
+        }
+        // Without this, one that has just finished would begin another turn that nobody here follows.
+        let idle = json!({"steering": {"idleBehavior": "promptRequired"}});
+        let asked = json!({"sessionId": session, "prompt": prompt, "_meta": idle});
+        match conn.call("_session/steering", asked, ADD) {
+            Ok(said) if said["outcome"] == "injected" => {}
+            // It may have it or not: the person decides.
+            Err(Fail::Timeout) => return Err("notAdded"),
+            _ => return Ok(false),
+        }
+        self.0.link.heard(text);
+        let mut state = run.state.lock().unwrap();
+        state.kept.added.push(text.to_owned());
+        state.kept.files.extend(files.iter().map(sent));
+        run.save(&mut state);
+        Ok(true)
+    }
+
     pub fn decide(&self, window: &str, key: &Key, id: &str, option: &str) -> Result<(), Code> {
         let run = self.find(window, key).ok_or("stale")?;
         let (conn, _) = run.agent.get().ok_or("stale")?;
@@ -1346,6 +1438,7 @@ impl Shared {
             }
             let _ = run.agent.set((agent.conn.clone(), agent.session.clone()));
             state.prompted = true;
+            state.steers = agent.steers;
         }
         self.passed.lock().unwrap().remove(id);
         *agent.turn.lock().unwrap() = Some(run.clone());
@@ -1551,6 +1644,7 @@ impl Shared {
         let _ = session.set(id.clone());
         Ok(Live {
             conn,
+            steers: hello["_meta"]["steering"]["supported"] == true,
             dialect,
             turn,
             session: id,

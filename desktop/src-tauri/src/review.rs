@@ -42,7 +42,7 @@ pub fn text(turns: &[Turn], root: Option<&Path>, known: &[String]) -> Option<Str
     let mut kept = 0;
     let mut said = Vec::new();
     'all: for turn in turns.iter().rev() {
-        let asked = format!("\n## Asked\n\n{}\n", start(&turn.text, ASKED));
+        let asked = format!("\n## Asked\n\n{}\n", start(&turn.asked(), ASKED));
         let before = said.len();
         for edit in edits(turn).iter().rev() {
             let around = if said.len() == before { asked.len() } else { 0 };

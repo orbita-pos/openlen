@@ -74,6 +74,17 @@ turns.edit = () => {
   end();
 };
 turns.fetches = () => { update({ sessionUpdate: "tool_call", toolCallId: "f", title: "Reading a page", kind: "fetch", status: "in_progress" }); update({ sessionUpdate: "tool_call_update", toolCallId: "f", status: "completed" }); end(); };
+// What is added while it works; «finish» lets the turn end.
+const added = [];
+turns.works = () => say("half");
+turns.tasks = () => {
+  const list = (...entries) => update({ sessionUpdate: "plan", entries: entries.map(([content, status]) => ({ content, status, priority: "medium" })) });
+  list(["Read", "in_progress"], ["Write", "pending"]);
+  list(["Read", "in_progress"], ["Write", "pending"]);
+  update({ sessionUpdate: "plan", entries: [{ content: "A helper's", status: "pending" }], _meta: { claudeCode: { parentToolUseId: "t1" } } });
+  list(["Read", "completed"], ["Write", "in_progress"], ["Drop", "cancelled"]);
+  end();
+};
 turns["about openlen"] = () => end();
 // The same as Codex's adapter reports it: the permission names only the step.
 const codex = (id, more) => update({ sessionUpdate: "tool_call", toolCallId: id, ...more });
@@ -118,7 +129,15 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     place = { cwd, additionalDirectories, _meta };
   }
   if (m.method === "initialize") client = m.params.clientCapabilities;
-  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } });
+  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {}, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
+  if (m.method === "_session/steering") {
+    if (prompt === null || m.params.prompt[0].text === "too late") return send({ id: m.id, result: { outcome: m.params._meta?.steering?.idleBehavior === "promptRequired" ? "promptRequired" : "startedNewTurn" } });
+    added.push(m.params);
+    say(` +${m.params.prompt.map((p) => p.text ?? p.type).join("+")}`);
+    send({ id: m.id, result: { outcome: "injected" } });
+    if (m.params.prompt[0].text === "finish") end();
+    return;
+  }
   if (m.method === "session/new") {
     if (process.env.FAKE_SIGNED_OUT) return send({ id: m.id, error: { code: -32000, message: "Authentication required" } });
     return setTimeout(() => send({ id: m.id, result: { sessionId: session } }), Number(process.env.FAKE_SLOW ?? 0));

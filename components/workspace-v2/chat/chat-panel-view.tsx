@@ -628,7 +628,7 @@ function AgentChatView({
   const boxNow = useRef<ReturnType<LocalBelowProps["look"]>>({ text: "", files: chat.attachedFiles, images: chat.attachedImages, begun: false });
   const lost = local && chat.latest?.status === "error" ? chat.latest : null;
   boxNow.current = { text: chat.draft, files: chat.attachedFiles, images: chat.attachedImages, begun: chat.latest != null, ...(lost ? { failed: { text: lost.userText, files: lost.attachedFiles ?? [], images: lost.attachedImages ?? (lost.attachedImage ? [lost.attachedImage] : []) } } : {}) };
-  const boxFilled = chat.draft.trim() !== "" || chat.attachedFiles.length > 0 || chat.attachedImages.length > 0;
+  const boxFilled = chat.waiting !== null || chat.draft.trim() !== "" || chat.attachedFiles.length > 0 || chat.attachedImages.length > 0;
   const tellBox = useRef(onBox);
   tellBox.current = onBox;
   useEffect(() => tellBox.current?.(boxFilled), [boxFilled]);
@@ -994,6 +994,15 @@ function AgentChatView({
             onClose={sideQuestion.closePanel}
           />
         )}
+        {local?.later && chat.waiting && (
+          <div role="status" data-waiting="" className="nc-soft mb-2 flex items-center gap-2 px-3.5 py-2 text-[13.5px]">
+            <span className="min-w-0 flex-1">
+              <span className="block fg-muted">{local.later.waits}</span>
+              <span className="line-clamp-2 fg" title={chat.waiting.text}>{chat.waiting.text}</span>
+            </span>
+            <button type="button" className="nc-btn nc-btn-sm shrink-0" onClick={chat.takeBack}>{local.later.take}</button>
+          </div>
+        )}
         {soloLectura && !equipo.compartido ? (
           <p className="nc-soft m-3 px-4 py-3 text-[13.5px] fg-muted" data-solo-lectura="">
             {t("composer.soloLectura")}
@@ -1021,7 +1030,7 @@ function AgentChatView({
             {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
             {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} look={() => boxNow.current} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
             sideQuestions={asides}
-            {...(local ? { canSteer: false } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
+            {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
             attachedImages={chat.attachedImages}
             onRemoveImage={(url) => chat.setAttachedImages((prev) => prev.filter((i) => i.url !== url))}

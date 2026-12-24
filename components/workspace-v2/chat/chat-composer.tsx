@@ -97,6 +97,7 @@ export function ChatComposer({
   quotes = [],
   onRemoveQuote,
   canSteer = true,
+  later,
   sideQuestions = true,
   plus: localPlus,
 }: {
@@ -104,6 +105,8 @@ export function ChatComposer({
   plus?: (close: () => void) => ReactNode;
   /** What is written while a turn runs corrects it. Without it, it waits in the box and the button stays the stop. */
   canSteer?: boolean;
+  /** Where what is written while a turn runs waits for its end instead: how the box and the button say it. */
+  later?: { readonly placeholder: string; readonly send: string } | undefined;
   /** `/btw` asks aside; without it, it is text like any other. */
   sideQuestions?: boolean;
   value: string;
@@ -210,6 +213,7 @@ export function ChatComposer({
   const isBtw = sideQuestions && parseBtwCommand(value) !== null;
   const onlyStop = busy && !canSteer;
   const hasPlus = Boolean(localPlus || onAttachImage || onAttachPdf || onTogglePlan || onToggleGoal || onToggleSectionSelect);
+  const steer = later?.send ?? t("composer.steer");
   const sendOverrideLabel = etiquetaEnviar ?? (isBtw ? t("sideQuestion.ask") : undefined);
   const images = attachedImages ?? (attachedImage ? [attachedImage] : []);
   // A message waits for its uploads: what's still uploading would be left behind.
@@ -407,7 +411,7 @@ export function ChatComposer({
             },
             rows: 1,
             placeholder: busy && canSteer
-              ? t("composer.placeholderRunning")
+              ? (later?.placeholder ?? t("composer.placeholderRunning"))
               : goalChip && onToggleGoal
                 ? t("newChat.goal.placeholder")
                 : scopedSelection
@@ -444,7 +448,7 @@ export function ChatComposer({
               aria-haspopup="menu"
               aria-expanded={plusOpen}
               onClick={() => setPlusOpen((x) => !x)}
-              disabled={busy}
+              disabled={busy && !(localPlus && canSteer)}
               className={`grid place-items-center rounded-full transition disabled:opacity-40 ${compacta ? "h-[30px] w-[30px]" : "h-9 w-9"} ${
                 attachedImage || scopedSelection ? "fg" : "fg-muted"
               } hover:bg-hover hover:fg`}
@@ -587,8 +591,8 @@ export function ChatComposer({
             // Sending, as opposed to stopping or waiting: what her place tints with her color (tokens.css).
             data-send={hasContent && !(bloqueado && typed) && !(busy && !typed) && !onlyStop ? "send" : "other"}
             disabled={(!busy && !hasContent) || (bloqueado && typed) || (uploading && typed)}
-            aria-label={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed && !onlyStop ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
-            title={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed && !onlyStop ? t("composer.steer") : t("composer.stop")) : t("composer.send")}
+            aria-label={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed && !onlyStop ? steer : t("composer.stop")) : t("composer.send")}
+            title={sendOverrideLabel && typed ? sendOverrideLabel : busy ? (typed && !onlyStop ? steer : t("composer.stop")) : t("composer.send")}
             className={`order-4 ml-1 flex shrink-0 items-center justify-center gap-1.5 rounded-full transition active:scale-95 disabled:cursor-default disabled:active:scale-100 motion-reduce:active:scale-100 ${
               compacta ? "h-8 min-w-8" : "h-9 min-w-9"
             } ${
@@ -606,7 +610,7 @@ export function ChatComposer({
             ) : (
               <>
                 <ArrowUp size={18} />
-                {busy && !sendOverrideLabel && <span>{t("composer.steer")}</span>}
+                {busy && !sendOverrideLabel && <span>{steer}</span>}
               </>
             )}
           </button>

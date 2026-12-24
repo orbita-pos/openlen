@@ -44,6 +44,14 @@ pub struct Change {
     pub edits: Vec<Edit>,
 }
 
+/// One of the things the agent says it will do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Task {
+    pub content: String,
+    /// `pending`, `in_progress` or `completed`.
+    pub status: String,
+}
+
 /// A file that went with a message: what it was called, not what it held.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sent {
@@ -77,18 +85,32 @@ pub struct Context {
 pub struct Turn {
     pub id: String,
     pub text: String,
+    /// What the person added while it worked. Its files are with the others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub added: Vec<String>,
     #[serde(default)]
     pub files: Vec<Sent>,
     pub answer: String,
     pub tools: Vec<Step>,
     #[serde(default)]
     pub changes: Vec<Change>,
+    /// Its list of things to do, as it last was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tasks: Vec<Task>,
     #[serde(default)]
     pub context: Option<Context>,
     pub started: u64,
     pub ended: Option<u64>,
     /// Absent: still going, or the app died with it.
     pub end: Option<Ending>,
+}
+
+impl Turn {
+    /// All that the person said in it.
+    pub fn asked(&self) -> String {
+        let added = self.added.iter().map(|a| format!("\n\n{a}"));
+        self.text.clone() + &added.collect::<String>()
+    }
 }
 
 /// The conversation whose changes this one reviews.

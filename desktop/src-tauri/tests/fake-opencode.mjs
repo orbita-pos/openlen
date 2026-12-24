@@ -39,6 +39,14 @@ const turns = {
     update({ sessionUpdate: "session_info_update", title: "x" });
     end();
   },
+  // As the real one: its list is one more step, and what ends it says nothing of it.
+  tasks() {
+    const step = { toolCallId: "t", kind: "other", locations: [] }, todos = [{ content: "Read", status: "in_progress" }];
+    update({ sessionUpdate: "tool_call", ...step, name: "todowrite", title: "todowrite", status: "pending", rawInput: {} });
+    update({ sessionUpdate: "tool_call_update", ...step, title: "todowrite", status: "in_progress", rawInput: { todos } });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t", status: "completed", locations: [], content: [], rawOutput: { metadata: { todos } } });
+    end();
+  },
   spent() { send({ id: prompt, error: { code: -32603, message: "Free usage exceeded" } }); prompt = null; },
   leave() { mode = "build"; update({ sessionUpdate: "current_mode_update", currentModeId: mode }); end(); },
 };

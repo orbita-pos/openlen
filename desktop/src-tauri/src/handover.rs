@@ -124,7 +124,7 @@ fn whole(said: &Said) -> String {
     for path in paths {
         let _ = writeln!(done, "- Changed: {path}");
     }
-    one(said, &turn.text, &done, &turn.answer)
+    one(said, &turn.asked(), &done, &turn.answer)
 }
 
 /// In that many bytes: the steps go first, then the end of what was asked and the beginning of what was answered.
@@ -137,7 +137,7 @@ fn part(said: &Said, most: usize) -> String {
     let around = one(said, "", &done, "").len() + 2 * CUT.len();
     let room = most.saturating_sub(around);
     let asked = (room / 2).max(room.saturating_sub(turn.answer.len()));
-    let asked = start(&turn.text, asked);
+    let asked = start(&turn.asked(), asked);
     let answer = end(&turn.answer, room - asked.len().min(room));
     let said = one(said, &asked, &done, &answer);
     // Only the names of its files can still be too long.

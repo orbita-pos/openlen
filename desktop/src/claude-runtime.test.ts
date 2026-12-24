@@ -119,3 +119,31 @@ it("what changed and the way of asking go to the window, not to the conversation
   expect(onChange).toHaveBeenCalledWith("a", [{ id: "t", edits }]);
   expect(onMode).toHaveBeenCalledWith("a", "acceptEdits");
 });
+
+it("adds to the turn with its key, once it has begun and while it goes on", async () => {
+  let begun = () => {};
+  native.invoke.mockImplementation((command: string, args: { updates: { onmessage: typeof send } }) => {
+    if (command !== "start_run") return Promise.resolve(true);
+    send = (update) => args.updates.onmessage(update);
+    return new Promise<void>((r) => { begun = r; });
+  });
+  const run = start();
+  const added = run.add!("blue", ["data:image/png;base64,AA#7"]);
+  await Promise.resolve();
+  expect(native.invoke).not.toHaveBeenCalledWith("add_to_run", expect.anything());
+  begun();
+  expect(await added).toBe(true);
+  expect(native.invoke).toHaveBeenLastCalledWith("add_to_run", { key, text: "blue", files: ["7"] });
+  native.invoke.mockClear();
+  update(0, ok);
+  await all(run);
+  expect(await run.add!("late", [])).toBe(false);
+  expect(native.invoke).not.toHaveBeenCalled();
+});
+
+it("reads again what was added and the list as it was", async () => {
+  native.invoke.mockResolvedValue([{ id: "1", text: "paint", added: ["blue", "matte"], answer: "", tools: [], tasks: [{ content: "Door", status: "completed" }], started: 1, ended: 2, end: { reason: "ok", code: null, detail: null } }]);
+  const [turn] = await createClaudeHistory(words, "Stopped").read("a");
+  expect(turn!.userText).toBe("paint\n↳ blue\n↳ matte");
+  expect(turn!.actions).toEqual([{ tool: "todo_write", status: "done", summary: "", todos: [{ content: "Door", status: "completed" }] }]);
+});

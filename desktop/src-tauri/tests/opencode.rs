@@ -194,6 +194,7 @@ fn it_asks_for_everything_but_looking_inside() {
             rule("external_directory", "*", "ask"),
             rule("skill", "*", "deny"),
             rule("subagent", "*", "deny"),
+            rule("todowrite", "*", "allow"),
         ])
     );
     assert_eq!(c["share"], "disabled");
@@ -447,4 +448,18 @@ fn spent_it_keeps_its_words() {
     assert_eq!((&*reason, code.as_deref()), ("failed", Some("agent")));
     assert_eq!(detail.as_deref(), Some("Free usage exceeded"));
     assert_eq!(place.heard("session/prompt"), 1);
+}
+
+#[test]
+fn its_list_is_told_as_the_others_tell_theirs() {
+    let place = Place::new();
+    let runs = place.runs(place.opencode());
+    let mut turn = Turn::new(&runs, "1", "tasks", None, "default");
+    good(&mut turn);
+    let mut told = turn.seen.iter().map(|e| json!(e));
+    let first = told.next().unwrap();
+    let tasks = json!([{"content": "Read", "status": "in_progress"}]);
+    assert_eq!(first, json!({"kind": "tasks", "tasks": tasks}));
+    // And not as a step besides.
+    assert_eq!(told.next().unwrap()["kind"], "end");
 }

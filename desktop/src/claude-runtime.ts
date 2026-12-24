@@ -1,6 +1,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Key, LocalEvent, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import type { StoredChatTurn } from "@/lib/projects/types";
+import { taskCard } from "@/components/workspace-v2/chat/task-card";
+import type { TodoItem } from "@/lib/agent/todo-list";
 import { LOCAL_FILE } from "@/lib/projects/chat-files";
 import type { Change } from "./changes";
 import { idOf } from "./files";
@@ -102,6 +104,10 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           await started;
           await call("cancel_run", { key });
         },
+        async add(more, attached) {
+          await started;
+          return over ? false : call<boolean>("add_to_run", { key, text: more, files: attached.map(idOf) });
+        },
         decide: (id, option) => call("decide_permission", { key, id, option }),
       };
     },
@@ -112,10 +118,13 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
 export interface Kept {
   readonly id: string;
   readonly text: string;
+  /** Said while it worked. */
+  readonly added?: readonly string[];
   readonly files?: readonly { readonly name: string; readonly size: number }[];
   readonly answer: string;
   readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed" }[];
   readonly changes?: readonly Change[];
+  readonly tasks?: readonly TodoItem[];
   readonly context?: Context | null;
   readonly started: number;
   readonly ended: number | null;
@@ -128,17 +137,22 @@ export interface Listed { readonly id: string; readonly home?: string | null; re
 /** A turn as the panel paints it. `words`: those of the agent that answered it. */
 export const restorer = (words: Words, cancelled: string, label: (label: string) => string) => {
   const say = sayer(words);
-  return ({ id, text, files = [], answer, tools, started, ended, end }: Kept): StoredChatTurn => ({
+  return ({ id, text, added = [], files = [], answer, tools, tasks = [], started, ended, end }: Kept): StoredChatTurn => ({
     id,
-    userText: text,
+    userText: [text, ...added].join("\n↳ "),
     // Their names are kept, not where they were.
     ...(files.length > 0 ? { attachedFiles: files.map(({ name, size }, i) => ({ url: `${LOCAL_FILE}${id}/${i}`, name, size })) } : {}),
     assistantReasoning: answer,
     appliedAt: ended ?? started,
     ...(ended === null ? {} : { durationMs: ended - started }),
-    ...(tools.length === 0
+    ...(tools.length + tasks.length === 0
       ? {}
-      : { actions: tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "" })) }),
+      : {
+          actions: [
+            ...tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "" })),
+            ...(tasks.length > 0 ? [taskCard(tasks)] : []),
+          ],
+        }),
     ...(end?.reason === "ok"
       ? { status: "applied", noDocChange: true }
       : { status: "error", errorText: end === null ? say("interrupted") : end.reason === "cancelled" ? cancelled : end.detail ? inFull(words, end.code, end.detail) : say(end.code) }),

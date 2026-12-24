@@ -62,6 +62,22 @@ pub fn start_run(
     })
 }
 
+/// False when it has to wait for the agent to finish.
+#[tauri::command(async)]
+pub fn add_to_run(
+    window: WebviewWindow,
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    held: State<'_, Files>,
+    key: Key,
+    text: String,
+    files: Option<Vec<String>>,
+) -> Result<bool, Code> {
+    let files = held.find(&files.unwrap_or_default())?;
+    let runs = &agents.of(agent).runs;
+    runs.add(window.label(), &key, &text, &files)
+}
+
 #[tauri::command(async)]
 pub fn cancel_run(window: WebviewWindow, agents: State<'_, Agents>, agent: Option<Who>, key: Key) {
     let runs = &agents.of(agent).runs;

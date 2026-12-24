@@ -1725,3 +1725,98 @@ fn a_review_goes_on_with_another_agent_as_one() {
     assert!(turn.text().starts_with("no "));
     assert_eq!(t.earlier_of("b").unwrap().id, "a");
 }
+
+fn add(t: &Runs, turn: &Turn, text: &str) -> Result<bool, &'static str> {
+    t.add("main", &turn.0, text, &[])
+}
+
+#[test]
+fn what_is_added_while_it_works_goes_into_the_same_turn() {
+    let t = runs(&[("FAKE_STEERS", "1")]);
+    let mut turn = Turn::start(&t, "a", "1", "works");
+    turn.until(|e| matches!(e, Event::Delta { .. }));
+    let place = Folder::new();
+    std::fs::create_dir_all(&place.0).unwrap();
+    std::fs::write(place.0.join("n.txt"), "note").unwrap();
+    let files = Files::new(place.0.join("pasted"));
+    let shown = files.admit(vec![place.0.join("n.txt")]);
+    let held = files.find(&[shown[0].id.clone()]).unwrap();
+    assert_eq!(t.add("main", &turn.0, "blue", &held), Ok(true));
+    assert_eq!(add(&t, &turn, "finish"), Ok(true));
+    assert_eq!(turn.end(), ended("ok", None));
+    assert!(turn.text().starts_with("half +blue+"), "{}", turn.text());
+    // It is read again after a restart, with its file, and whoever goes on hears all of it.
+    let kept = &t.folder.history().read("me", "a").unwrap()[0];
+    assert_eq!(kept.added, ["blue", "finish"]);
+    assert_eq!(kept.files[0].name, "n.txt");
+    assert_eq!(kept.asked(), "works\n\nblue\n\nfinish");
+}
+
+#[test]
+fn what_is_written_before_it_hears_the_message_goes_in_too() {
+    let t = runs(&[("FAKE_STEERS", "1"), ("FAKE_SLOW", "400")]);
+    let mut turn = Turn::start(&t, "a", "1", "works");
+    assert_eq!(add(&t, &turn, "finish"), Ok(true));
+    assert_eq!(turn.end(), ended("ok", None));
+}
+
+#[test]
+fn what_cant_go_in_waits() {
+    let cant = runs(&[]);
+    let mut turn = Turn::start(&cant, "a", "1", "works");
+    assert_eq!(add(&cant, &turn, "blue"), Ok(false));
+    cant.cancel("main", &turn.0);
+    turn.end();
+    let t = runs(&[("FAKE_STEERS", "1")]);
+    let mut turn = Turn::start(&t, "a", "1", "works");
+    turn.until(|e| matches!(e, Event::Delta { .. }));
+    assert_eq!(add(&t, &turn, "too late"), Ok(false));
+    assert_eq!(add(&t, &turn, "/compact now"), Ok(false));
+    assert_eq!(add(&t, &turn, "/src/a.ts is wrong"), Ok(true));
+    // Nobody else's window adds to it.
+    assert_eq!(t.add("other", &turn.0, "x", &[]), Err("stale"));
+    t.cancel("main", &turn.0);
+    turn.end();
+    assert_eq!(add(&t, &turn, "blue"), Ok(false));
+    assert!(!turn.text().contains("blue"));
+    let kept = &t.folder.history().read("me", "a").unwrap()[0];
+    assert_eq!(kept.added, ["/src/a.ts is wrong"]);
+}
+
+#[test]
+fn its_tasks_are_told_and_kept() {
+    let t = runs(&[]);
+    let mut turn = Turn::start(&t, "a", "1", "tasks");
+    assert_eq!(turn.end(), ended("ok", None));
+    let told = turn.2.iter().filter_map(|u| match &u.event {
+        Event::Tasks { tasks } => Some(
+            tasks
+                .iter()
+                .map(|t| format!("{} {}", t.content, t.status))
+                .collect::<Vec<_>>(),
+        ),
+        _ => None,
+    });
+    let told: Vec<_> = told.collect();
+    let last = ["Read completed", "Write in_progress"];
+    assert_eq!(
+        told,
+        [vec!["Read in_progress", "Write pending"], last.to_vec()]
+    );
+    let kept = &t.folder.history().read("me", "a").unwrap()[0];
+    assert_eq!(
+        serde_json::json!(kept.tasks),
+        serde_json::json!([{"content": "Read", "status": "completed"}, {"content": "Write", "status": "in_progress"}])
+    );
+}
+
+#[test]
+fn the_branch_goes_with_the_folder() {
+    let t = runs(&[]);
+    assert_eq!(t.runs.folders("a").branch, None);
+    let place = Folder::new();
+    std::fs::create_dir_all(place.0.join(".git")).unwrap();
+    std::fs::write(place.0.join(".git/HEAD"), "ref: refs/heads/one\n").unwrap();
+    t.add_folder("a", place.0.clone());
+    assert_eq!(t.runs.folders("a").branch.as_deref(), Some("one"));
+}

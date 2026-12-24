@@ -17,6 +17,23 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigésima iteración: corregirle a mitad, su lista de tareas y la rama
+
+| | Corregir a mitad | Lista de tareas |
+| --- | --- | --- |
+| Claude, ChatGPT | Sí, `_session/steering` | Sí, `plan` |
+| OpenCode | Sí, `_session/steering` | Sí: es su paso `todowrite`, que aquí se cuenta como la de los demás |
+| Gemini | No lo ofrece. Lo escrito espera y sale cuando termina, y la caja lo dice antes de escribir | No la manda |
+
+- **Quién puede ser corregido lo dice su saludo** (`_meta.steering.supported`), no su nombre. Se pide `promptRequired`: a uno que acaba de terminar no se le abre otro turno que aquí nadie seguiría.
+- **La corrección entra en el mismo turno** (`Runs::add`), con sus archivos, y se guarda con él (`Turn.added`): sale al volver a abrir el chat, en `conversation.md` y en lo que recibe quien revisa.
+- **Lo que no puede entrar espera** a la vista, encima de la caja, con «Recuperar»: Gemini, una orden como `/compact`, o uno que ya terminaba. Al acabar bien se envía solo, y lo que se esté escribiendo sigue en la caja. Si se para o falla, vuelve a la caja y no se envía nada.
+- **Si no contesta en 20 s** el texto se queda en la caja: puede que lo haya recibido, y decide la persona. Lo que espera no se guarda en el disco: al cerrar la app se pierde, como lo escrito sin enviar.
+- **La lista** se guarda con el turno. La de un ayudante suyo no se enseña. `todowrite` de OpenCode ya no pide permiso: sólo escribe su propia lista.
+- **La rama** (`branch.rs`) se lee de los archivos de git, sin ejecutar nada, también en una copia de trabajo. Sin rama, el principio del commit. No se sigue un `.git` que apunte a otro ordenador: sólo con mirar, Windows le diría quién es la persona. Se mira otra vez al terminar cada turno y al volver a la ventana. Sólo se ve: cambiarla es cosa del agente o de la terminal.
+
+**Con los agentes reales:** sólo se miró qué ofrecen, sin mensajes (23/12/2026): el saludo de Claude y de Gemini, y el código de ChatGPT y de OpenCode. **Sin probar:** una corrección de verdad, la lista de verdad y la app instalada.
+
 ## Decimonovena iteración: seguir un chat con otro agente
 
 Un chat empezado sigue con otro agente sin volver a explicar nada. «Seguir con ChatGPT» está en el menú de debajo de la caja y, cuando se acaba el plan, en el aviso, junto a las otras cuentas. Se ve como el mismo chat: lo anterior arriba, una línea que dice quién contesta desde ahí, y la caja lista. No se envía nada hasta que la persona pulsa.

@@ -4,8 +4,7 @@ import type { LocalEvent, Run } from "./types";
 export function singleStop(run: Run): Run {
   let stopping: Promise<void> | undefined;
   return {
-    events: run.events,
-    decide: (id, option) => run.decide(id, option),
+    ...run,
     cancel() {
       return stopping ??= run.cancel().catch((error) => {
         stopping = undefined;

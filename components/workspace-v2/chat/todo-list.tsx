@@ -61,10 +61,10 @@ export function TodoListView({
       </button>
       <p className="m-0 hidden fg-muted sm:block">{progress}</p>
       <ol className={`m-0 mt-1 list-none p-0 ${open ? "" : "hidden"} sm:block`}>
-        {todos.map((item) => {
+        {todos.map((item, i) => {
           const state = rowState(item, streaming);
           return (
-            <li key={item.content} data-state={state} className="flex items-start gap-[11px] py-1">
+            <li key={i} data-state={state} className="flex items-start gap-[11px] py-1">
               <span aria-hidden className="nc-check" data-state={state}>
                 {state === "done" && <Check size={11} strokeWidth={3} />}
               </span>

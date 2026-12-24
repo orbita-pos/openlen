@@ -114,7 +114,7 @@ it("sends /btw as text: the side question lives on the server", async () => {
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it("shows a tool once and keeps what was typed while the agent works", async () => {
+it("shows a tool once, and what is sent while the agent works waits for it", async () => {
   const { runtime, start } = held();
   await mount(runtime);
   await type("one");
@@ -122,13 +122,12 @@ it("shows a tool once and keeps what was typed while the agent works", async () 
   expect(host.querySelectorAll(".nc-work")).toHaveLength(1);
   await type("two");
   await enter();
-  // No local steering yet: the text stays, nothing is sent to the web, and the button is still the stop.
-  expect(box().value).toBe("two");
+  // This agent takes nothing in: it waits, nothing is sent to the web, and the button is still the stop.
+  expect(host.querySelector("[data-waiting]")!.textContent).toContain("two");
+  expect(box().value).toBe("");
   expect(start).toHaveBeenCalledTimes(1);
   expect(fetcher).not.toHaveBeenCalled();
   expect(host.querySelector(".nc-composer button")!.getAttribute("aria-label")).toBe("Stop");
-  await type("");
-  expect(box().placeholder).toBe("Write to Claude…");
 });
 
 it("stops from the composer and can send again", async () => {
