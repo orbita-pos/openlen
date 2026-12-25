@@ -525,8 +525,15 @@ export const agentChats = pgTable(
     /** A scheduled task's run (as Claude Code, every run is a session of its own): listed under its task in the clock,
      *  out of the chats list until a person writes in it. */
     scheduledTaskId: text("scheduledTaskId"),
+    /** CHILD CHATS (spec local 2026-12-24-chats-hijos): the chat whose Len opened this one; null = nobody's child. */
+    parentChatId: text("parentChatId"),
+    /** The mode its turns run in when the server starts them (null: Len). */
+    mode: text("mode"),
+    childState: text("childState").$type<import("@/lib/agent-chats/children/policy").ChildState>(),
+    /** Times its children's results woke it since a person last wrote in it. */
+    childWakes: integer("childWakes").notNull().default(0),
   },
-  (t) => [index("agentChats_owner_idx").on(t.projectId, t.assistantId, t.lastActiveAt)],
+  (t) => [index("agentChats_owner_idx").on(t.projectId, t.assistantId, t.lastActiveAt), index("agentChats_parent_idx").on(t.parentChatId)],
 );
 export type AgentChatRow = typeof agentChats.$inferSelect;
 
@@ -1739,6 +1746,10 @@ export const chatPeerMessages = pgTable(
     deliveringAt: timestamp("deliveringAt", { mode: "date", withTimezone: true }),
     deliveredAt: timestamp("deliveredAt", { mode: "date", withTimezone: true }),
     readByRow: text("readByRow"),
+    /** A chat's own message, the assignment a child is opened with, or what a child did (`children/policy.ts`). */
+    kind: text("kind").$type<import("@/lib/agent-chats/peer-messages/policy").PeerKind>().notNull().default("message"),
+    /** A report that may wake the chat it is for; the others wait for its next turn. */
+    wakes: boolean("wakes").notNull().default(false),
   },
   (t) => [
     index("chatPeerMessages_to_status_idx").on(t.toChatId, t.status, t.createdAt),
@@ -1748,6 +1759,31 @@ export const chatPeerMessages = pgTable(
   ],
 );
 export type ChatPeerMessageRow = typeof chatPeerMessages.$inferSelect;
+
+/** THE CARD WHERE LEN PROPOSES A CHAT (spec local 2026-12-24-chats-hijos, §5.1): under the answer that offered it, for
+ *  the person who read it. `npm run agent-chats:migrate`. */
+export const chatProposals = pgTable(
+  "chatProposals",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    projectId: text("projectId").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    /** The chat it was proposed in: the parent of the one it opens. */
+    chatId: text("chatId").notNull().references(() => agentChats.id, { onDelete: "cascade" }),
+    /** The chat row it is drawn under. */
+    chatRowId: text("chatRowId").notNull(),
+    personId: text("personId").notNull().references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    message: text("message").notNull(),
+    background: text("background").notNull(),
+    model: text("model"),
+    state: text("state").$type<"proposed" | "opened" | "dismissed" | "withdrawn">().notNull().default("proposed"),
+    openedChatId: text("openedChatId"),
+    createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("chatProposals_chat_idx").on(t.chatId, t.createdAt)],
+);
+export type ChatProposalRow = typeof chatProposals.$inferSelect;
 
 /** LEN'S ARTIFACTS (spec local 2026-11-22-artifacts-de-len, §2): a private page with a small database of its own that Len
  *  — or one of the person's agents — made in a PROJECT, from a folder under `/.artifacts/`, published as a VERSION

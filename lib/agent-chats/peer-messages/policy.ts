@@ -8,7 +8,10 @@
 export type PeerMessageStatus = "pending" | "delivering" | "delivered" | "held" | "expired";
 
 /** Why a peer message was kept without waking anyone. */
-export type PeerHeldReason = "cap" | "hop_limit" | "no_credits";
+export type PeerHeldReason = "cap" | "hop_limit" | "no_credits" | "report";
+
+/** A chat's own message; or, between a chat and one it opened, the assignment and what came of it (`../children/policy.ts`). */
+export type PeerKind = "message" | "brief" | "report";
 
 /** Delivery preference when the target chat is currently busy (`now` = mid-turn steer; `after_turn` = queue after). */
 export type PeerDeliveryPriority = "now" | "after_turn";

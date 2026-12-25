@@ -15,6 +15,7 @@ import {
   PEER_RESUME_HOURS,
   type PeerDeliveryPriority,
   type PeerHeldReason,
+  type PeerKind,
   type PeerMessageStatus,
 } from "./policy";
 
@@ -29,6 +30,8 @@ export interface PeerChatMessage {
   readonly senderUserId: string;
   readonly text: string;
   readonly summary: string | null;
+  readonly kind: PeerKind;
+  readonly wakes: boolean;
   readonly ownerWords: string | null;
   readonly priority: PeerDeliveryPriority;
   readonly hopChain: readonly string[];
@@ -69,6 +72,8 @@ function toMessage(r: typeof m.$inferSelect): PeerChatMessage {
     senderUserId: r.senderUserId,
     text: r.text,
     summary: r.summary,
+    kind: r.kind,
+    wakes: r.wakes,
     ownerWords: r.ownerWords,
     priority: r.priority,
     hopChain: Array.isArray(r.hopChain) ? r.hopChain : [],
@@ -92,6 +97,8 @@ export async function addPeerMessage(input: {
   readonly ownerWords: string | null;
   readonly priority: PeerDeliveryPriority;
   readonly hopChain: readonly string[];
+  readonly kind?: PeerKind;
+  readonly wakes?: boolean;
 }): Promise<PeerChatMessage> {
   const [row] = await db
     .insert(m)
@@ -106,6 +113,8 @@ export async function addPeerMessage(input: {
       ownerWords: input.ownerWords,
       priority: input.priority,
       hopChain: [...input.hopChain],
+      kind: input.kind ?? "message",
+      wakes: input.wakes ?? false,
     })
     .returning();
   return toMessage(row!);
@@ -139,6 +148,7 @@ export async function messagesBetweenSince(
     .where(
       and(
         pair,
+        eq(m.kind, "message"),
         ne(m.status, "expired"),
         or(notInArray(m.status, ["held", "pending"]), gte(m.createdAt, keptUntil)),
         since ? gt(m.createdAt, since) : undefined,
