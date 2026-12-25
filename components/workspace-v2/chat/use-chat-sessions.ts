@@ -160,6 +160,21 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
   const inFamily = openSession !== undefined && Boolean(openSession.parentId || sessions?.some((s) => s.parentId === openSession.id));
   const moved = inFamily ? `${openSession.id} ${openSession.lastActiveAt} ${openSession.working}` : null;
   const lastMoved = useRef<string | null>(null);
+  // The first list this panel sees. Mounted again halfway (crossing the phone's width does it), it starts from the history
+  // the page had, which may lack the turn the server is running or what the family wrote since: read this chat's own,
+  // once (seen in production, 2026-12-25: the running turn vanished from the screen until a reload).
+  const firstList = useRef(true);
+  const mayBeOld = openSession !== undefined && (openSession.working || inFamily);
+  useEffect(() => {
+    if (!sessions || !firstList.current) return;
+    firstList.current = false;
+    const { id, history } = openRef.current;
+    if (!id || history || !mayBeOld) return;
+    loadHistory(id).then(
+      (body) => setOpen((o) => (o.id === id ? { ...o, history: body.chatHistory ?? [] } : o)),
+      () => {},
+    );
+  }, [sessions, mayBeOld, loadHistory]);
   useEffect(() => {
     const before = lastMoved.current;
     lastMoved.current = moved;

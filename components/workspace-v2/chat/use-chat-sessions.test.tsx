@@ -223,4 +223,26 @@ describe("useChatSessions", () => {
       vi.useRealTimers();
     }
   });
+
+  // Seen in production (2026-12-25): crossing the phone's width remounts the panel, which starts from the history the
+  // page had; the turn the server was running wasn't in it, so it vanished from the screen until a reload.
+  it("mounted while the open chat works, or on a family's chat, it reads that chat once: the page's history may be older", async () => {
+    const reads = () => callsTo((u) => u.endsWith("/messages"));
+    list = [{ id: "a", title: "A", lastActiveAt: "2026-11-28T12:05:00Z", working: true }];
+    await montar("a");
+    expect(reads()).toBe(1);
+    expect(hook!.open).toMatchObject({ id: "a", history: [{ id: "a-t1" }], slot: 0 });
+    await act(async () => void (await hook!.reload()));
+    expect(reads()).toBe(1);
+
+    list = family("done");
+    await montar("a");
+    expect(reads()).toBe(2);
+  });
+
+  it("a chat at rest, with no family, is not read again on mount", async () => {
+    await montar("a");
+    expect(callsTo((u) => u.endsWith("/messages"))).toBe(0);
+    expect(hook!.open.history).toBeNull();
+  });
 });
