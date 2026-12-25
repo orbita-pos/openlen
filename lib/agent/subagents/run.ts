@@ -790,7 +790,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
     if (!childTools.length) return { ok: false, code: "unavailable", message: `agent type "${preset}" leaves the subagent no tools to work with` };
     if (ctx.spend.over()) return { ok: false, code: "turn_budget_reached", message: TURN_BUDGET_REACHED };
     const abort = new AbortController();
-    if (!reserve(ctx.projectId, id, abort)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
+    if (!reserve(ctx.projectId, id, abort, ctx.noticeKey)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
     // Read-only if it started so, if Len plans now, or if the waking session is read-only: a scope never widens.
     const scope = first.planMode || ctx.planMode || ctx.readOnly === true;
     // An isolated child wakes in a new copy of the draft as it is now: what it did before already came back (phase 4).
@@ -920,7 +920,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       if (ctx.spend.over()) return { ok: false, code: "turn_budget_reached", message: TURN_BUDGET_REACHED };
       const id = io.newId();
       const abort = new AbortController();
-      if (!reserve(ctx.projectId, id, abort)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
+      if (!reserve(ctx.projectId, id, abort, ctx.noticeKey)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
       let w: AgentWorktree | null | undefined;
       try {
         await io.store.createRun({ id, projectId: ctx.projectId, chatRowId: ctx.chatRowId, turnId: ctx.turnId, personId: ctx.personId, preset: o.preset, description: o.description, prompt: o.prompt, forked: false, planMode: ctx.planMode || ctx.readOnly === true, ...marked });
@@ -967,7 +967,7 @@ export function createSubagentLauncher(ctx: LaunchContext, io: RunnerIO): Subage
       if (ctx.spend.over()) return { ok: false, code: "turn_budget_reached", message: TURN_BUDGET_REACHED };
       const id = io.newId();
       const abort = new AbortController();
-      if (!reserve(ctx.projectId, id, abort)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
+      if (!reserve(ctx.projectId, id, abort, ctx.noticeKey)) return { ok: false, code: "too_many_subagents", message: TOO_MANY_SUBAGENTS };
       const type: ChildType = { kind: "builtin", preset: "general-purpose" };
       let w: AgentWorktree | null | undefined;
       try {

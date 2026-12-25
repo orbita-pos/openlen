@@ -63,7 +63,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const MAX_LIST_CHATS = 30;
 
-function toMessage(r: typeof m.$inferSelect): PeerChatMessage {
+export function toMessage(r: typeof m.$inferSelect): PeerChatMessage {
   return {
     id: r.id,
     fromProjectId: r.fromProjectId,
@@ -180,13 +180,22 @@ export async function hold(ids: readonly string[], reason: PeerHeldReason): Prom
     .where(and(inArray(m.id, [...ids]), inArray(m.status, ["pending", "delivering"])));
 }
 
-/** Atomically claims all unread, non-expired peer messages addressed to `toChatId`, oldest first. */
-export async function claimForChat(toChatId: string, rowId: string, at: Date): Promise<PeerChatMessage[]> {
+/** Atomically claims all unread, non-expired peer messages addressed to `toChatId`, oldest first. `rideAlong`: a turn the
+ *  person started, which leaves the children's reports already on their way to the turn that carries them (one that was
+ *  put into this very turn would be read twice). */
+export async function claimForChat(toChatId: string, rowId: string, at: Date, o: { readonly rideAlong?: boolean } = {}): Promise<PeerChatMessage[]> {
   const cutoff = new Date(at.getTime() - PEER_HELD_DAYS * DAY);
   const rows = await db
     .update(m)
     .set({ status: "delivered", deliveredAt: at, readByRow: rowId })
-    .where(and(eq(m.toChatId, toChatId), inArray(m.status, ["pending", "delivering", "held"]), gte(m.createdAt, cutoff)))
+    .where(
+      and(
+        eq(m.toChatId, toChatId),
+        inArray(m.status, ["pending", "delivering", "held"]),
+        gte(m.createdAt, cutoff),
+        o.rideAlong ? or(ne(m.status, "delivering"), ne(m.kind, "report")) : undefined,
+      ),
+    )
     .returning();
   return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(toMessage);
 }

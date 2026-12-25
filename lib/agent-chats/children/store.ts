@@ -2,11 +2,13 @@
 // assignment and their results are rows of the mailbox between chats (`chatPeerMessages`, `kind`).
 import "server-only";
 
-import { and, count, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, count, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import type { AgentChatRow } from "@/lib/db/schema";
 
+import { PEER_HELD_DAYS } from "../peer-messages/policy";
+import { toMessage, type PeerChatMessage } from "../peer-messages/store";
 import { CHILD_WAKES_MAX, type ChildState } from "./policy";
 
 const c = schema.agentChats;
@@ -38,13 +40,51 @@ export async function startsSince(parentId: string, since: Date | null): Promise
   return row?.n ?? 0;
 }
 
-/** The results that wait for `parentId` and may wake it, oldest first. */
-export async function unreadWakingReports(parentId: string): Promise<(typeof m.$inferSelect)[]> {
-  return db
-    .select()
-    .from(m)
-    .where(and(eq(m.toChatId, parentId), eq(m.kind, "report"), eq(m.wakes, true), eq(m.status, "held")))
-    .orderBy(m.createdAt);
+const unread = () => and(eq(m.kind, "report"), inArray(m.status, ["pending", "held"]), gte(m.createdAt, new Date(Date.now() - PEER_HELD_DAYS * 86_400_000)));
+
+/** The results that wait for `parentId`, oldest first; not the ones already on their way. */
+export async function unreadReports(parentId: string): Promise<PeerChatMessage[]> {
+  const rows = await db.select().from(m).where(and(eq(m.toChatId, parentId), unread())).orderBy(m.createdAt);
+  return rows.map(toMessage);
+}
+
+/** The chats that have results that may wake them. */
+export async function parentsWithReports(): Promise<string[]> {
+  const rows = await db.selectDistinct({ id: m.toChatId }).from(m).where(and(unread(), eq(m.wakes, true)));
+  return rows.map((r) => r.id);
+}
+
+/** Drops what this child had left for its parent and nobody read; whether any of it was to wake the parent. */
+export async function supersedeReports(childId: string, parentId: string): Promise<boolean> {
+  const rows = await db
+    .update(m)
+    .set({ status: "expired" })
+    .where(and(eq(m.fromChatId, childId), eq(m.toChatId, parentId), unread()))
+    .returning({ wakes: m.wakes });
+  return rows.some((r) => r.wakes);
+}
+
+export async function markReportsDelivering(ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db
+    .update(m)
+    .set({ status: "delivering", deliveringAt: new Date() })
+    .where(and(inArray(m.id, [...ids]), inArray(m.status, ["pending", "held"])));
+}
+
+/** How many of the chats `parentId` opened are working. */
+export async function childrenWorking(parentId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(c)
+    .where(and(eq(c.parentChatId, parentId), eq(c.childState, "working"), isNull(c.deletedAt)));
+  return row?.n ?? 0;
+}
+
+/** A message is on its way to this chat. */
+export async function hasIncoming(chatId: string): Promise<boolean> {
+  const [row] = await db.select({ id: m.id }).from(m).where(and(eq(m.toChatId, chatId), eq(m.status, "delivering"))).limit(1);
+  return row !== undefined;
 }
 
 /** Spends one of the wakes a chat has since its person last wrote (`touchChat` gives them back); false when none is left. */

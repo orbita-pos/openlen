@@ -5,7 +5,7 @@ import { frameClaimed } from "./frame";
 import type { ChatMeta, PeerChatMessage } from "./store";
 
 export interface PeerRideAlongDeps {
-  claimForChat(toChatId: string, rowId: string, at: Date): Promise<PeerChatMessage[]>;
+  claimForChat(toChatId: string, rowId: string, at: Date, o?: { readonly rideAlong?: boolean }): Promise<PeerChatMessage[]>;
   chatMetaOf(chatIds: readonly string[]): Promise<Map<string, ChatMeta>>;
 }
 
@@ -29,7 +29,7 @@ export async function claimPeerRideAlong(
   deps?: PeerRideAlongDeps,
 ): Promise<HeldPeerMessages | null> {
   const d = deps ?? (await liveDeps());
-  const rows = await d.claimForChat(chatId, rowId, at);
+  const rows = await d.claimForChat(chatId, rowId, at, { rideAlong: true });
   if (rows.length === 0) return null;
   const meta = await d.chatMetaOf([...new Set(rows.map((r) => r.fromChatId)), chatId]).catch(() => new Map<string, ChatMeta>());
   const toTitle = meta.get(chatId)?.title;

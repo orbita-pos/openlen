@@ -87,7 +87,8 @@
       "run_code": "Running tool script",
       "search_places": "Searching places on the map",
       "list_chats": "Checking other chats",
-      "message_chat": "Messaging another chat"
+      "message_chat": "Messaging another chat",
+      "start_chat": "Opening another chat"
     },
     "toolApp": {
       "Read": "Reading the code",

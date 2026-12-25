@@ -385,6 +385,9 @@ const agentChatsStore = vi.hoisted(() => {
   };
 });
 vi.mock("@/lib/agent-chats/store", () => agentChatsStore);
+// Child chats: how a child's turn ended, told to the chat that opened it.
+const childSettle = vi.hoisted(() => ({ childTurnEnded: vi.fn(async (_o: Record<string, unknown>) => {}) }));
+vi.mock("@/lib/agent-chats/children/settle", () => childSettle);
 // What waited for the chat from others: nothing unless a test says so (it would ask a database that isn't there).
 const peerRideAlong = vi.hoisted(() => ({
   claimPeerRideAlong: vi.fn(async (_chatId: string, _rowId: string, _at: Date): Promise<{ ids: string[]; framing: string; hopChain: string[] } | null> => null),
@@ -5404,6 +5407,39 @@ describe("POST /api/agent — Len's subagents", () => {
     expect(base().wokenByAgent).toBeUndefined();
     await pedir();
     expect(base().wokenByAgent).toBeUndefined();
+  });
+
+  it("start_chat is declared right after message_chat, by the account; turned off, the list is the one before it", async () => {
+    const names = () => ((mocks.createSubagentLauncher.mock.calls.at(-1) as unknown as [{ declarations: { name: string }[] }])[0].declarations).map((d) => d.name);
+    await pedir();
+    const on = names();
+    expect(on[on.indexOf("message_chat") + 1]).toBe("start_chat");
+    vi.stubEnv("OPENLEN_CHILD_CHATS", "0");
+    await pedir();
+    expect(names()).toEqual(on.filter((n) => n !== "start_chat"));
+    vi.stubEnv("OPENLEN_CHILD_CHATS", undefined);
+  });
+
+  it("🔴 how a child chat's turn ended reaches the chat that opened it, once, and only when nothing of it still works", async () => {
+    childSettle.childTurnEnded.mockClear();
+    const child = { id: "c-other", projectId: "p1", assistantId: null, parentChatId: "c-len", lastPersonAt: null };
+    await pedir();
+    expect(childSettle.childTurnEnded).not.toHaveBeenCalled();
+
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await pedir();
+    await vi.waitFor(() => expect(childSettle.childTurnEnded).toHaveBeenCalledOnce());
+    expect(childSettle.childTurnEnded.mock.calls[0]![0]).toMatchObject({ chatId: "c-other", personId: "u1", byPerson: true, how: "done" });
+
+    // A subagent of its own is still at it: that turn wasn't its end.
+    const { reserve, forgetAllSubagents } = await import("@/lib/agent/subagents/registry");
+    childSettle.childTurnEnded.mockClear();
+    reserve("p1", "r-child", new AbortController(), "p1:c-other");
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await pedir();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(childSettle.childTurnEnded).not.toHaveBeenCalled();
+    forgetAllSubagents();
   });
 
   // CHILD CHATS (spec local 2026-12-24-chats-hijos, §5.3): what another chat asks of a chat it opened never carries the

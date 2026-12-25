@@ -43,6 +43,8 @@ export interface PeerWakeDeps {
   readonly launchTurn: typeof launchChatPeerTurn;
   now(): Date;
   newRowId(): string;
+  /** A chat's assignment never got to run: it is told where it was opened from. */
+  assignmentFailed?(m: PeerChatMessage, reason: string, locale: string): Promise<void>;
 }
 
 async function liveDeps(): Promise<PeerWakeDeps> {
@@ -54,6 +56,12 @@ async function liveDeps(): Promise<PeerWakeDeps> {
     launchTurn: turns.launchChatPeerTurn,
     now: () => new Date(),
     newRowId: () => randomUUID(),
+    assignmentFailed: async (m, reason, locale) => {
+      const [{ getChat }, { childTurnEnded }] = await Promise.all([import("../store"), import("../children/settle")]);
+      // A turn that did start already told how it ended (the route, at its close).
+      if ((await getChat(m.toChatId))?.childState !== "working") return;
+      await childTurnEnded({ chatId: m.toChatId, personId: m.senderUserId, byPerson: false, how: "stopped", reason, text: "", files: [], locale });
+    },
   };
 }
 
@@ -108,10 +116,11 @@ function wakeChatTurn(
           extraBody: { ...(ctx.toAssistantId ? { assistantId: ctx.toAssistantId } : {}), ...(mode ? { mode } : {}) },
           reply: async () => {},
           onStart: async () => {},
-          fail: async (_fallo, cut) => {
+          fail: async (fallo, cut) => {
             if (cut) return;
             if (taken.length > 0) await d.store.releaseToHeld(taken, "no_credits");
             else await d.store.hold(onTheirWay, "no_credits");
+            if (m.kind === "brief") await d.assignmentFailed?.(m, fallo?.code ?? "failed", locale);
           },
           resolveAtStart: async () => {
             const rows = await d.store.claimForChat(m.toChatId, filaId, d.now());
@@ -197,6 +206,39 @@ export async function deliverPeerMessage(
   }
 
   wakeChatTurn(m, ctx, d, onTheirWay);
+  return "waking";
+}
+
+/** The results of the chats a chat opened, all of one chat and already marked on their way: into its turn if it is
+ *  working, or in a turn of their own — read once either way. */
+export async function deliverReports(rows: readonly PeerChatMessage[], o: { readonly locale: string | null }, deps?: PeerWakeDeps): Promise<PeerDeliveryOutcome> {
+  const d = deps ?? (await liveDeps());
+  const first = rows[0]!;
+  const meta = await d.store.chatMetaOf([...rows.map((r) => r.fromChatId), first.toChatId]).catch(() => new Map<string, ChatMeta>());
+  const titleOf = (id: string) => meta.get(id)?.title || id;
+  const wake = () => wakeChatTurn(first, { fromTitle: titleOf(first.fromChatId), fromProjectTitle: "", toAssistantId: null, locale: o.locale }, d, rows.map((r) => r.id));
+  let liveRowId: string | null = null;
+  const steered = d.injectMidTurn(first.toChatId, {
+    id: first.id,
+    fromChatId: first.fromChatId,
+    fromTitle: titleOf(first.fromChatId),
+    fromProjectId: first.fromProjectId,
+    text: rows.map((r) => visibleText(r.kind, r.text)).filter(Boolean).join("\n\n"),
+    kind: "report",
+    framing: frameClaimed(rows, { toChatId: first.toChatId, infoOf: (id) => meta.get(id) }),
+    hopChain: first.hopChain,
+    onRead: () => {
+      for (const r of rows) {
+        void d.store.markDeliveredMidTurn(r.id, liveRowId, d.now()).catch((err) => console.warn("[child-chats] a report read mid-turn wasn't marked", err));
+      }
+    },
+    onCloseUnread: wake,
+  });
+  if (steered.delivered) {
+    liveRowId = steered.rowId;
+    return "steered";
+  }
+  wake();
   return "waking";
 }
 

@@ -45,6 +45,8 @@ export interface PeerDeliveryItem {
   readonly fromProjectTitle?: string | null;
   readonly text: string;
   readonly summary?: string | null;
+  /** What the chats this one opened did (spec local 2026-12-24-chats-hijos), not a message of theirs. */
+  readonly kind?: "report";
   readonly framing: string;
   readonly hopChain: readonly string[];
   /** Called once the loop actually consumes this message into the model's context. */

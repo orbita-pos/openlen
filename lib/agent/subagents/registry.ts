@@ -25,14 +25,17 @@ interface State {
   /** Phase 2: what Len sent a running child (`send_message`), by run id; its loop takes it before its next call. */
   readonly inboxes: Map<string, string[]>;
   readonly finalizers: Map<string, (texts: readonly string[]) => Promise<void>>;
+  /** Run id → the chat it works for (its notices' key). */
+  readonly chats: Map<string, string>;
 }
 
 const KEY = Symbol.for("openlen.agent.subagents");
 type Global = typeof globalThis & { [KEY]?: State };
-const state: State = ((globalThis as Global)[KEY] ??= { live: new Map(), notices: new Map(), waiters: new Map(), noticeTurns: new Set(), inboxes: new Map(), finalizers: new Map() });
+const state: State = ((globalThis as Global)[KEY] ??= { live: new Map(), notices: new Map(), waiters: new Map(), noticeTurns: new Set(), inboxes: new Map(), finalizers: new Map(), chats: new Map() });
 // A process that loaded the phase 1 state (a dev reload) gets the inbox map it lacks.
 (state as { inboxes?: Map<string, string[]> }).inboxes ??= new Map();
 (state as { finalizers?: State["finalizers"] }).finalizers ??= new Map();
+(state as { chats?: State["chats"] }).chats ??= new Map();
 
 /** A later turn can deliver durably while an earlier launcher's copy is being finalized (different bundles too). */
 export function finalizingInput(id: string) { return state.finalizers.get(id); }
@@ -46,16 +49,18 @@ function wake(projectId: string): void {
 }
 
 /** A slot for a new run; false at the limit. */
-export function reserve(projectId: string, id: string, abort: AbortController): boolean {
+export function reserve(projectId: string, id: string, abort: AbortController, noticeKey: string = projectId): boolean {
   const runs = state.live.get(projectId) ?? new Map<string, AbortController>();
   if (runs.size >= MAX_ACTIVE_SUBAGENTS) return false;
   runs.set(id, abort);
+  state.chats.set(id, noticeKey);
   state.live.set(projectId, runs);
   return true;
 }
 
 export function release(projectId: string, id: string): void {
   state.finalizers.delete(id);
+  state.chats.delete(id);
   const runs = state.live.get(projectId);
   if (!runs?.delete(id)) return;
   if (runs.size === 0) state.live.delete(projectId);
@@ -64,6 +69,13 @@ export function release(projectId: string, id: string): void {
 
 export function liveCount(projectId: string): number {
   return state.live.get(projectId)?.size ?? 0;
+}
+
+/** How many runs work for one chat now: its turn may be over and its work not (spec local 2026-12-24-chats-hijos). */
+export function liveInChat(noticeKey: string): number {
+  let n = 0;
+  for (const key of state.chats.values()) if (key === noticeKey) n += 1;
+  return n;
 }
 
 /** Stops one run (its card's ■). True when it was running here. */
@@ -170,4 +182,5 @@ export function forgetAllSubagents(): void {
   state.notices.clear();
   state.waiters.clear();
   state.noticeTurns.clear();
+  state.chats.clear();
 }

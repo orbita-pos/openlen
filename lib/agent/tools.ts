@@ -164,6 +164,7 @@ import { ASK_LEN, runAskLen } from "@/lib/assistants/ask-len";
 import { CREATE_ASSISTANT, runCreateAssistant } from "@/lib/assistants/create-tool";
 import { publishTheme, runSetTheme, SET_THEME } from "@/lib/agent/theme-tools";
 import { MESSAGE_AGENT, MESSAGE_LEN, runSendMessage } from "@/lib/assistants/messages/tool";
+import { START_CHAT, runStartChat } from "@/lib/agent-chats/children/tool";
 import { LIST_CHATS, MESSAGE_CHAT, runListChats, runMessageChat } from "@/lib/agent-chats/peer-messages/tool";
 import { PEER_WOKEN_REFUSAL } from "@/lib/agent-chats/peer-messages/policy";
 import { ARTIFACT_DATA, PUBLISH_ARTIFACT, artifactEyesScope, runArtifactData, runPublishArtifact } from "@/lib/len-artifacts/tools";
@@ -1519,6 +1520,14 @@ export interface AgentSession {
     incomingHopChain?: readonly string[];
     readonly locale?: string | null;
   };
+  /** Child chats (`start_chat`, spec local 2026-12-24-chats-hijos): absent where Len can't open any. */
+  childChats?: {
+    /** The account has Len Spark. */
+    readonly spark: boolean;
+    /** Cards shown in this turn. */
+    proposed: number;
+    planning?(): boolean;
+  };
   /** LEN'S side of the messages (`message_agent`; spec local 2026-11-21-len-y-el-agente-conversan, §1): the agents of
    *  the person (the project's owner, whoever speaks) related to THIS project — the one that asked for the turn, one
    *  that serves it, one that started it — with the home each one's turn runs in. Absent for an agent, and when none
@@ -1563,6 +1572,8 @@ export interface ToolOutcome {
   /** A «Crear» card `propose_action` accepted: the chat draws it under this answer (spec local
    *  2026-11-04-herramientas-hechas-por-len, §4.10). */
   toolCard?: import("@/lib/tools/cards/types").ToolCardView;
+  /** The card of a chat Len proposed or opened (`start_chat`), drawn under the answer. */
+  chatProposal?: import("@/lib/agent-chats/children/types").ChatProposalView;
   /** A server Len added or changed in ~/.len/mcp.json waits for the person (spec local 2026-11-06-conectores-mcp, §5.3):
    *  the chat draws OpenLen's «Conectar» card under this answer. The response is the save's own. */
   mcpApproval?: import("@/lib/mcp-connectors/approval").McpApprovalCard;
@@ -3838,6 +3849,8 @@ async function ejecutarHerramienta(
         return await runListChats(session, args);
       case MESSAGE_CHAT:
         return await runMessageChat(session, args);
+      case START_CHAT:
+        return await runStartChat(session, args);
       // Len's artifacts (lib/len-artifacts/tools.ts): he publishes a folder of the project as a tab of the canvas, and reads
       // and writes the small database it keeps; his agents inherit both. What a turn can't do is refused when they run.
       case PUBLISH_ARTIFACT:

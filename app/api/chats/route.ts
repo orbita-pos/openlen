@@ -1,7 +1,7 @@
 // THE CHATS (spec local 2026-11-28-varios-chats-como-claude-code, «APIs»), like Claude Code's session list.
 //
 // GET ?project=<id> → Len's chats of that project; ?assistant=<id> → that agent's. `{ sessions: [{ id, title,
-//   lastActiveAt, createdAt, working }] }`, newest first, not deleted, at most 100. `title` = a person's own title, else
+//   lastActiveAt, createdAt, working, parentId, mode, state }] }`, newest first, not deleted, at most 100. `title` = a person's own title, else
 //   the generated one, else the first thing written (Claude Code's `firstPrompt`).
 // POST { projectId } | { assistantId } → 201 `{ id }`: a new chat (✎), the person's.
 // With the session or the phone's key. A chat that isn't the caller's answers 404.
@@ -44,6 +44,10 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
       lastActiveAt: c.lastActiveAt.toISOString(),
       createdAt: c.createdAt.toISOString(),
       working: hayTurnoVivoEnElChat(c.id),
+      // A child of another chat (spec local 2026-12-24-chats-hijos): who opened it, the mode it runs in and how it goes.
+      parentId: c.parentChatId ?? null,
+      mode: c.mode ?? null,
+      state: c.childState ?? null,
       // Its title is being made right now: the list asks again until it arrives (found with real turns: it kept «Chat
       // nuevo»). Never a state a chat stays in — one whose title failed waits for its next turn, not for the list.
       titlePending: !c.customTitle && !c.title && titleBeingMade(c.id),

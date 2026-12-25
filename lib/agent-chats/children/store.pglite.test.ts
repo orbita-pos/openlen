@@ -69,15 +69,38 @@ describe("child chats in the database", () => {
     expect(await peers.messagesBetweenSince("a", "b", null)).toBe(1);
   });
 
-  it("what waits is read by the parent's next turn, and only the ones that wake count as such", async () => {
+  it("what waits is read by the parent's next turn; what is on its way, only by the turn that carries it", async () => {
     const quiet = await message("report", "b", "a", false);
     await peers.hold([quiet.id], "report");
-    expect(await store.unreadWakingReports("a")).toEqual([]);
-    const loud = await message("report", "b", "a", true);
+    expect(await store.parentsWithReports()).toEqual([]);
+    const loud = await message("report", "c", "a", true);
     await peers.hold([loud.id], "report");
-    expect((await store.unreadWakingReports("a")).map((r) => r.id)).toEqual([loud.id]);
-    expect((await peers.claimForChat("a", "row", new Date())).map((r) => [r.id, r.kind]).sort()).toEqual([[quiet.id, "report"], [loud.id, "report"]].sort());
-    expect(await store.unreadWakingReports("a")).toEqual([]);
+    expect(await store.parentsWithReports()).toEqual(["a"]);
+    expect((await store.unreadReports("a")).map((r) => [r.id, r.wakes])).toEqual([[quiet.id, false], [loud.id, true]]);
+
+    await store.markReportsDelivering([loud.id]);
+    expect((await store.unreadReports("a")).map((r) => r.id)).toEqual([quiet.id]);
+    expect((await peers.claimForChat("a", "person", new Date(), { rideAlong: true })).map((r) => r.id)).toEqual([quiet.id]);
+    expect((await peers.claimForChat("a", "server", new Date())).map((r) => r.id)).toEqual([loud.id]);
+  });
+
+  it("a newer account of a chat replaces the one nobody read, and owes its wake", async () => {
+    const first = await message("report", "b", "a", true);
+    await peers.hold([first.id], "report");
+    expect(await store.supersedeReports("b", "a")).toBe(true);
+    expect(await store.unreadReports("a")).toEqual([]);
+    expect(await store.supersedeReports("b", "a")).toBe(false);
+  });
+
+  it("knows who still works, and what is on its way to a chat", async () => {
+    await store.setChildState("b", "working");
+    expect(await store.childrenWorking("a")).toBe(1);
+    await chats.softDeleteChat("b");
+    expect(await store.childrenWorking("a")).toBe(0);
+    const m = await message("brief", "a", "c");
+    expect(await store.hasIncoming("c")).toBe(false);
+    await peers.markDelivering(m.id, new Date());
+    expect(await store.hasIncoming("c")).toBe(true);
   });
 
   it("opening a chat clears what it had to say, never that it works", async () => {

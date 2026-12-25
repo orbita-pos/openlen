@@ -87,7 +87,8 @@
       "run_code": "Exécution d'un script d'outils",
       "search_places": "Recherche de lieux sur la carte",
       "list_chats": "Consultation des autres chats",
-      "message_chat": "Message à un autre chat"
+      "message_chat": "Message à un autre chat",
+      "start_chat": "Ouverture d'un autre chat"
     },
     "toolApp": {
       "Read": "Lecture du code",

@@ -8,6 +8,7 @@ import {
   MAX_ACTIVE_SUBAGENTS,
   forgetAllSubagents,
   liveCount,
+  liveInChat,
   noticeTurnPending,
   queueNotice,
   release,
@@ -53,6 +54,14 @@ describe("the live subagents of each project", () => {
     reserve("q", "r3", c);
     expect(stopProject("p")).toBe(2);
     expect([a.signal.aborted, b.signal.aborted, c.signal.aborted]).toEqual([true, true, false]);
+  });
+
+  it("knows how many work for one chat", () => {
+    reserve("p", "r1", new AbortController(), "chat-a");
+    reserve("p", "r2", new AbortController(), "chat-b");
+    expect([liveInChat("chat-a"), liveInChat("chat-b"), liveInChat("p")]).toEqual([1, 1, 0]);
+    release("p", "r1");
+    expect(liveInChat("chat-a")).toBe(0);
   });
 
   it("notices wait in order and are taken once", () => {

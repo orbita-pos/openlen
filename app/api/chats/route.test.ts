@@ -18,6 +18,7 @@ const m = vi.hoisted(() => {
     emptyPrompts: new Set<string>(),
     renamed: [] as [string, string | null][],
     deleted: [] as string[],
+    seen: [] as string[],
   };
 });
 vi.mock("@/lib/movil/quien", () => ({ usuarioDeLaPeticion: async () => m.person }));
@@ -59,6 +60,9 @@ vi.mock("@/lib/agent-chats/store", async (orig) => {
   };
 });
 
+vi.mock("@/lib/agent-chats/children/store", () => ({ clearSeenState: async (id: string) => void m.seen.push(id) }));
+vi.mock("@/lib/agent-chats/children/settle", () => ({ wakeParentIfReady: async () => "nothing" }));
+
 const { GET, POST } = await import("./route");
 const one = await import("./[id]/route");
 const messages = await import("./[id]/messages/route");
@@ -78,6 +82,7 @@ beforeEach(() => {
   m.emptyPrompts = new Set();
   m.renamed = [];
   m.deleted = [];
+  m.seen = [];
   m.CHATS.old = { id: "old", projectId: "p1", assistantId: null, title: "Horario", customTitle: null, createdAt: at(1), lastActiveAt: at(1) };
   m.CHATS.recent = { id: "recent", projectId: "p1", assistantId: null, title: "", customTitle: "Mío", createdAt: at(2), lastActiveAt: at(5) };
   m.CHATS.hers = { id: "hers", projectId: "home", assistantId: "a1", title: "", customTitle: null, createdAt: at(3), lastActiveAt: at(3) };
@@ -95,6 +100,18 @@ describe("/api/chats", () => {
     ]);
     const hers = (await (await GET(req("/api/chats?assistant=a1"))).json()) as { sessions: { id: string; title: string }[] };
     expect(hers.sessions).toEqual([expect.objectContaining({ id: "hers", title: "primero de hers" })]);
+  });
+
+  it("a child says who opened it, its mode and how it goes; opening it is seen without touching its name", async () => {
+    Object.assign(m.CHATS.old!, { parentChatId: "recent", mode: "mini", childState: "done" });
+    const { sessions } = (await (await GET(req("/api/chats?project=p1"))).json()) as { sessions: object[] };
+    expect(sessions).toEqual([
+      expect.objectContaining({ id: "recent", parentId: null, mode: null, state: null }),
+      expect.objectContaining({ id: "old", parentId: "recent", mode: "mini", state: "done" }),
+    ]);
+    expect((await one.PATCH(req("/api/chats/old", { method: "PATCH", body: JSON.stringify({ seen: true }) }), ctx("old"))).status).toBe(204);
+    expect(m.seen).toEqual(["old"]);
+    expect(m.renamed).toEqual([]);
   });
 
   it("a member gets 404 for someone else's agent chat", async () => {
