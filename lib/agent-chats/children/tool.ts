@@ -18,7 +18,7 @@ export function startChatDeclaration(o: { readonly spark: boolean }): Record<str
     description:
       "Opens another chat of this project with an assignment of its own, listed under this one. It works at the same time as you, your user can open it and talk to it, and its result comes back to you by itself: don't wait for it and don't ask it how it is going. " +
       "For a piece of work your user will want to follow or steer apart from this conversation. Work that fits in this turn, do it here; something short and closed goes to a subagent. " +
-      "It opens at once only if your user asked for another chat (requested_by_user: true). If it is your idea, pass false: your user gets a card and decides. " +
+      "It opens at once only if your user asked for another chat (requested_by_user: true). If it is your idea, or they want to decide first, pass false: that opens nothing, it puts a card under your answer that they press. The card is how you propose a chat: don't offer one only in words. " +
       "All chats of the project edit the same files: name in each assignment the files it may touch, and never give two chats the same file. " +
       "A chat you open can't publish, schedule tasks or use connected services until your user writes in it.",
     parameters: {

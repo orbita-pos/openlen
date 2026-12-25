@@ -13,18 +13,27 @@ export interface OpenDeps {
   startsSince(parentId: string, since: Date | null): Promise<number>;
   readonly createChat: typeof import("../store").createChat;
   readonly addMessage: typeof import("../peer-messages/store").addPeerMessage;
+  /** What the list calls a chat that has no title yet. */
+  firstWritten(projectId: string, chatId: string): Promise<string | null>;
   deliver(m: PeerChatMessage, ctx: { fromTitle: string; toTitle: string; locale: string | null }): Promise<unknown>;
   drop(chatId: string): Promise<void>;
 }
 
 async function liveDeps(): Promise<OpenDeps> {
-  const [chats, children, peers, wake] = await Promise.all([import("../store"), import("./store"), import("../peer-messages/store"), import("../peer-messages/wake")]);
+  const [chats, children, peers, wake, rows] = await Promise.all([
+    import("../store"),
+    import("./store"),
+    import("../peer-messages/store"),
+    import("../peer-messages/wake"),
+    import("@/lib/projects/chat"),
+  ]);
   return {
     getChat: chats.getChat,
     family: children.chatFamily,
     startsSince: children.startsSince,
     createChat: chats.createChat,
     addMessage: peers.addPeerMessage,
+    firstWritten: async (projectId, chatId) => (await rows.firstPromptsOf(projectId, [chatId])).get(chatId) ?? null,
     deliver: (m, ctx) => wake.deliverPeerMessage(m, { ...ctx, fromProjectTitle: "", toAssistantId: null }),
     drop: chats.softDeleteChat,
   };
@@ -73,7 +82,10 @@ export async function openChildChat(input: OpenInput, deps?: OpenDeps): Promise<
         hopChain: [parent.id],
         kind: "brief",
       });
-      await d.deliver(brief, { fromTitle: displayTitle(parent, null), toTitle: chat.title, locale: input.locale });
+      // A person often asks for this in the first thing they write: the chat's title comes later.
+      const untitled = !displayTitle(parent, null);
+      const first = untitled ? await d.firstWritten(input.projectId, parent.id).catch(() => null) : null;
+      await d.deliver(brief, { fromTitle: displayTitle(parent, first), toTitle: chat.title, locale: input.locale });
     } catch (err) {
       await d.drop(chat.id).catch(() => {});
       throw err;

@@ -22,6 +22,7 @@ function world(o: { working?: number; started?: number; parent?: object | null }
       return row;
     }),
     addMessage: vi.fn(async (m: Record<string, unknown>) => (sent.push(m), { ...m, id: "m" })),
+    firstWritten: vi.fn(async () => "Reparte la ortografía en dos chats" as string | null),
     deliver: vi.fn(async () => "waking"),
     drop: vi.fn(async () => {}),
   };
@@ -41,6 +42,16 @@ describe("opening a child chat", () => {
     expect(w.sent[0]).toMatchObject({ kind: "brief", ownerWords: null, fromChatId: "a", toChatId: "n0", senderUserId: "u1", priority: "after_turn" });
     expect(decodeBrief(w.sent[0]!.text as string)).toEqual({ message: "Escribe /envios", background: "Velas a mano" });
     expect(w.raw.deliver).toHaveBeenCalledOnce();
+  });
+
+  it("a parent with no title yet goes by the first thing written in it, as in the list", async () => {
+    const fresh = world({ parent: { ...PARENT, title: "" } });
+    await openChildChat(INPUT, fresh.deps);
+    expect(fresh.raw.deliver).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fromTitle: "Reparte la ortografía en dos chats" }));
+    const named = world();
+    await openChildChat(INPUT, named.deps);
+    expect(named.raw.deliver).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fromTitle: "Tienda" }));
+    expect(named.raw.firstWritten).not.toHaveBeenCalled();
   });
 
   it("five of a family at once, and ten since the person last wrote", async () => {
