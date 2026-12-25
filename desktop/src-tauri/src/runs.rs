@@ -5,6 +5,7 @@ use crate::{
     accounts::{Accounts, Home},
     acp::{Code, Conn, Fail, Launch, Ready},
     branch,
+    branches::{self, Desk, Left, Place as Chosen},
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
     history::{
@@ -128,6 +129,8 @@ pub struct Message {
     pub files: Vec<Attached>,
     /// Only with what the person already pays: charged apart, nothing is sent.
     pub plan_only: bool,
+    /// On which branch, or in a copy apart: only the first one says it.
+    pub place: Chosen,
 }
 
 struct Asked {
@@ -820,6 +823,8 @@ struct Shared {
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
     closing: AtomicBool,
+    /// The same one for every agent.
+    desk: Arc<Desk>,
 }
 
 /// Where a conversation works, as the window shows it.
@@ -833,6 +838,12 @@ pub struct Where {
     pub more: Vec<PathBuf>,
     /// It no longer moves: only more folders can be added.
     pub begun: bool,
+    /// The folder is a copy that the app made of this one.
+    pub copy: Option<PathBuf>,
+    /// Its first message can go to another branch, or to a copy.
+    pub choosable: bool,
+    /// Another conversation is at work right there.
+    pub shared: bool,
 }
 
 #[derive(Clone)]
@@ -850,7 +861,19 @@ impl Runs {
         history: History,
         accounts: Arc<Accounts>,
     ) -> Runs {
+        Runs::beside(Arc::default(), launch, grace, history, accounts)
+    }
+
+    /// `desk`: where the other agents' conversations are at work.
+    pub fn beside(
+        desk: Arc<Desk>,
+        launch: Launch,
+        grace: Duration,
+        history: History,
+        accounts: Arc<Accounts>,
+    ) -> Runs {
         Runs(Arc::new(Shared {
+            desk,
             launch,
             grace,
             history: Arc::new(history),
@@ -945,14 +968,58 @@ impl Runs {
     /// Where that conversation works.
     pub fn folders(&self, id: &str) -> Where {
         let folders = self.0.folders(id);
-        let own = folders.cwd.is_none();
+        let begun = self.0.history.has(id);
+        let cwd = folders.cwd.as_deref();
+        // One that goes on from another, or reviews it, works where that one does.
+        let free = !begun && folders.copy.is_none() && self.0.origin_of(id) == Origin::default();
         Where {
-            branch: folders.cwd.as_deref().and_then(branch::of),
+            branch: cwd.and_then(branch::of),
+            choosable: free && cwd.is_some_and(branches::can_choose),
+            shared: cwd.is_some_and(|f| self.0.desk.is_taken(f, id)),
+            copy: folders.copy.map(|c| c.of),
+            own: folders.cwd.is_none(),
             folder: folders.cwd.unwrap_or_else(|| self.0.launch.cwd.clone()),
-            own,
             more: folders.more,
-            begun: self.0.history.has(id),
+            begun,
         }
+    }
+
+    /// The branches its first message can go to.
+    pub fn branches(&self, id: &str) -> Vec<branches::Named> {
+        let folder = self.0.folders(id).cwd;
+        let begun = self.0.history.has(id);
+        folder
+            .filter(|_| !begun)
+            .map_or(vec![], |f| branches::list(&f))
+    }
+
+    /// What deleting the copy that conversation works in would come to, if it has one.
+    pub fn copy_of(&self, id: &str, used: impl Fn(&Path) -> bool) -> Option<Left> {
+        let copy = self.0.folders(id).copy?;
+        branches::left(&copy, used(&copy.folder))
+    }
+
+    /// Another conversation of this agent works in that folder, or will.
+    pub fn uses(&self, folder: &Path, but: &str) -> bool {
+        let chosen = self.0.chosen.lock().unwrap();
+        let mut chosen = chosen.iter();
+        chosen.any(|(id, f)| id != but && f.uses(folder)) || self.0.history.uses(folder, but)
+    }
+
+    /// Deletes the copy that conversation works in: its agent is closed first. Its branch stays.
+    pub fn remove_copy(&self, id: &str, used: impl Fn(&Path) -> bool) -> Result<(), Code> {
+        let Some(copy) = self.0.folders(id).copy else {
+            return Ok(());
+        };
+        if self.is_working(id) {
+            return Err("busy");
+        }
+        let thread = self.0.threads.lock().unwrap().get(id).cloned();
+        let live = thread.and_then(|t| t.live.lock().unwrap().take());
+        if let Some(live) = live {
+            live.conn.close(CLOSE);
+        }
+        branches::remove(&copy, used(&copy.folder))
     }
 
     /// The first one of a new conversation is where it works; any other, one more that it can use.
@@ -976,6 +1043,7 @@ impl Runs {
         let mut folders = self.0.folders(id);
         folders.more.retain(|f| *f != folder);
         folders.cwd = Some(folder);
+        folders.copy = None;
         let mut chosen = self.0.chosen.lock().unwrap();
         chosen.insert(id.to_owned(), folders);
     }
@@ -1000,6 +1068,7 @@ impl Runs {
         folders.more.retain(|f| f != folder);
         if !begun && folders.cwd.as_deref() == Some(folder) {
             folders.cwd = (!folders.more.is_empty()).then(|| folders.more.remove(0));
+            folders.copy = None;
         }
         let mut chosen = self.0.chosen.lock().unwrap();
         chosen.insert(id.to_owned(), folders);
@@ -1341,6 +1410,7 @@ impl Shared {
             (Some(chosen), Some(kept)) => Folders {
                 cwd: kept.cwd,
                 more: chosen.more,
+                copy: kept.copy,
             },
             (chosen, kept) => chosen.or(kept).unwrap_or_default(),
         }
@@ -1376,24 +1446,68 @@ impl Shared {
             message.pick.mode = Some("plan".into());
         }
         // Before each message: Claude Code takes a new account or new settings with the chat open.
-        let folders = self.folders(id);
-        let folder = folders.cwd.as_ref().unwrap_or(&self.launch.cwd);
-        if folders.cwd.is_some() && !folder.is_dir() {
+        let mut folders = self.folders(id);
+        let own = &self.launch.cwd;
+        if folders.cwd.as_ref().is_some_and(|f| !f.is_dir()) {
             return run.end("failed", Some("folderGone"), None);
         }
-        let ready = match self.check(folder, home) {
+        let check = |folder: &Path| {
+            let ready = self.check(folder, home)?;
+            let apart = message.plan_only && ready.way.is_some();
+            (!apart).then_some(ready).ok_or("paidApart")
+        };
+        let mut ready = match check(folders.cwd.as_ref().unwrap_or(own)) {
             Ok(ready) => ready,
             Err(code) => return run.end("failed", Some(code), None),
         };
-        if message.plan_only && ready.way.is_some() {
-            return run.end("failed", Some("paidApart"), None);
-        }
         if let Some(serves) = &self.launch.serves {
             match serves(message.pick.model.as_deref()) {
                 Ok(model) => message.pick.model = Some(model),
                 Err(code) => return run.end("failed", Some(code), None),
             }
         }
+        // Nobody goes to another branch while this one begins, and it doesn't while another is at work.
+        let turn = self.desk.wait(folders.cwd.as_ref().unwrap_or(own));
+        if run.is_over() {
+            return;
+        }
+        let place = &message.place;
+        // Sent again after it began, or after its copy was made: it is already where it was asked to be.
+        let first = *place != Chosen::default() && folders.copy.is_none() && !self.history.has(id);
+        if first {
+            // Without a folder there is no branch, and one that goes on from another works where that one does.
+            let cwd = folders.cwd.clone();
+            let cwd = cwd.filter(|_| run.origin == Origin::default());
+            let Some(cwd) = cwd else {
+                return run.end("failed", Some("notChosen"), None);
+            };
+            match branches::go(&self.desk, id, &cwd, place, &turn) {
+                Err((code, detail)) => return run.end("failed", Some(code), detail),
+                Ok(None) => {}
+                Ok(Some((copy, work))) => {
+                    folders.cwd = Some(work);
+                    folders.copy = Some(copy);
+                }
+            }
+            // That branch may bring other settings, and with them another account.
+            let again = check(folders.cwd.as_ref().unwrap_or(own));
+            if let (Some(copy), true) = (&folders.copy, run.is_over() || again.is_err()) {
+                branches::undo(copy);
+            }
+            ready = match again {
+                Ok(ready) => ready,
+                Err(code) => return run.end("failed", Some(code), None),
+            };
+            if run.is_over() {
+                return;
+            }
+            let mut chosen = self.chosen.lock().unwrap();
+            chosen.insert(id.clone(), folders.clone());
+        }
+        let places = folders.cwd.iter().chain(&folders.more);
+        let places: Vec<&Path> = places.map(PathBuf::as_path).collect();
+        let _seat = self.desk.sit(id, &places, &turn);
+        drop(turn);
         let same =
             |l: &Live| l.account == ready.account && l.way == ready.way && l.folders == folders;
         if live.as_ref().is_none_or(|l| l.conn.is_closed() || !same(l)) {

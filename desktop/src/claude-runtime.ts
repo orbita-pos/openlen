@@ -5,9 +5,11 @@ import { taskCard } from "@/components/workspace-v2/chat/task-card";
 import type { TodoItem } from "@/lib/agent/todo-list";
 import { LOCAL_FILE } from "@/lib/projects/chat-files";
 import type { Change } from "./changes";
+import type { Copies } from "./copies";
 import { idOf } from "./files";
 import type { Call } from "./folders";
 import type { Mode, Pick } from "./models";
+import type { Place } from "./places";
 import type { About, Draft } from "./openlen";
 import type { Context } from "./usage";
 
@@ -31,7 +33,9 @@ const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && 
 
 export type Waits = number | null | false;
 /** The agent's own words and, where there is something else to try, what. */
-const inFull = (words: Words, code: unknown, detail: string) => (code === "agent" && words.tryAnother ? `${detail}\n\n${words.tryAnother}` : detail);
+const inFull = (words: Words, code: unknown, detail: string) =>
+  // Git's: they don't say that nothing was sent.
+  code === "notSwitched" || code === "notCopied" ? `${sayer(words)(code)}\n\n${detail}` : code === "agent" && words.tryAnother ? `${detail}\n\n${words.tryAnother}` : detail;
 
 /** What the runtime tells the window besides the conversation, and how it names OpenLen's tools. */
 export interface Ears {
@@ -46,11 +50,15 @@ export interface Ears {
   readonly label?: (label: string) => string;
   /** What that conversation is answered with. */
   readonly pick?: (threadId: string) => Pick;
+  /** On which branch it begins, or in a copy. Null: as its folder is. */
+  readonly place?: (threadId: string, text: string) => Place | null;
+  /** The first that is heard of a turn that goes on. */
+  readonly onHeard?: (threadId: string) => void;
   readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick, place, onHeard }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -69,6 +77,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
       updates.onmessage = ({ key: of, seq, event }) => {
         if (of.runId !== key.runId || of.threadId !== key.threadId || seq < next) return;
         next = seq + 1;
+        if (seq === 0 && event.kind !== "end") onHeard?.(key.threadId);
         if (event.kind === "project") return onProject?.(key.threadId, event.draft);
         if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }]);
         if (event.kind === "mode") return onMode?.(key.threadId, event.mode);
@@ -84,7 +93,8 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         onEnd?.(code, key.threadId, reason);
         push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail ? inFull(words, code, detail) : say(code) });
       };
-      const started = call<void>("start_run", { key, text, ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
+      const at = place?.(key.threadId, text);
+      const started = call<void>("start_run", { key, text, ...(at ? { place: at } : {}), ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
         push({ kind: "end", reason: "failed", message: say(code) });
       });
       return {
@@ -160,7 +170,7 @@ export const restorer = (words: Words, cancelled: string, label: (label: string)
 };
 
 /** The conversations Rust keeps on this computer. `note` says whose one is, where that isn't plain. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined): LocalHistory {
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined, copies?: Copies): LocalHistory {
   const restore = restorer(words, cancelled, label);
   return {
     async list() {
@@ -185,6 +195,6 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
       return turns.map(restore);
     },
     rename: (id, title) => call("rename_thread", { id, title }),
-    remove: (id) => call("delete_thread", { id }).then(() => "ok" as const, (code) => (code === "busy" ? "busy" : "error")),
+    remove: (id) => call("delete_thread", { id, ...(copies?.goes(id) ? { copy: true } : {}) }).then(() => "ok" as const, (code) => { copies?.failed(id, code); return code === "busy" ? "busy" : "error"; }),
   };
 }

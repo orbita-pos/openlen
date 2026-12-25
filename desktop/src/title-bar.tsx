@@ -76,7 +76,7 @@ export function BarTools({ words, team, project, changes, terminal, onFolder }: 
 }
 
 /** The open conversation, on the bar: the list, a new one, and its name with what can be done to it. */
-export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRename, onDelete, extra, words }: LocalBarProps & { readonly words: Words }) {
+export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRename, onDelete, extra, asking, words }: LocalBarProps & { readonly words: Words; readonly asking?: () => ReactNode }) {
   const name = title || words.newChat;
   return (
     <>
@@ -91,7 +91,7 @@ export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRenam
         </button>
       )}
       {onRename && onDelete ? (
-        <ChatName title={title} name={name} onRename={onRename} onDelete={onDelete} />
+        <ChatName title={title} name={name} onRename={onRename} onDelete={onDelete} asking={asking} />
       ) : (
         <h1 className="m-0 min-w-0 truncate px-2 text-[14.5px] font-medium fg" data-tauri-drag-region="">{name}</h1>
       )}
@@ -100,7 +100,7 @@ export function ChatOnBar({ title, chatsShown, onToggleChats, onNewChat, onRenam
   );
 }
 
-function ChatName({ title, name, onRename, onDelete }: { readonly title: string; readonly name: string } & Required<Pick<LocalBarProps, "onRename" | "onDelete">>) {
+function ChatName({ title, name, onRename, onDelete, asking }: { readonly title: string; readonly name: string; /** What else is asked before deleting it. */ readonly asking?: (() => ReactNode) | undefined } & Required<Pick<LocalBarProps, "onRename" | "onDelete">>) {
   const t = useTranslations("panelsChat.chats");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
@@ -142,6 +142,7 @@ function ChatName({ title, name, onRename, onDelete }: { readonly title: string;
       ) : (
         <div role="alertdialog" aria-label={t("delete")} className="nc-pop absolute left-0 top-10 z-50 w-[280px] !p-3 text-[13.5px] fg">
           <p className="m-0">{t("deleteConfirm")}</p>
+          {asking?.()}
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" autoFocus className="nc-btn nc-btn-sm" onClick={close}>{t("cancel")}</button>
             <button type="button" className="nc-btn nc-btn-sm !text-[color:var(--nc-bad)]" onClick={() => void onDelete().then((r) => (r === "ok" ? close() : setDeleting(r)))}>{t("delete")}</button>

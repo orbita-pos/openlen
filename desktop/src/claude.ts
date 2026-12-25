@@ -7,11 +7,14 @@ import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
 import { createEarlier, paint, type Earlier, type Part } from "./earlier";
 import { createFiles, shownAs, type Shown } from "./files";
+import { createCopies, type Copies } from "./copies";
 import { createFolders, type Call, type Folders } from "./folders";
+import { PLACE_CODES } from "./places";
 import { createModels, type Models, type Offer } from "./models";
 import { createReviews, type Review, type Reviews } from "./reviews";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createSpent, GEMINIS, type Aside } from "./spent";
+import { createUnsent } from "./unsent";
 import { createTerminals, type Terminals } from "./terminals";
 import type { DesktopText } from "./text";
 import { createUsage, type Limits, type Usage } from "./usage";
@@ -70,6 +73,8 @@ export interface LocalAgent {
   readonly changes?: Changes;
   readonly files?: LocalFiles;
   readonly folders?: Folders;
+  /** The copies its chats work in, for when one is deleted. */
+  readonly copies?: Copies;
   readonly terminals?: Terminals;
 }
 
@@ -199,6 +204,8 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   const usage = createUsage((chat) => call<Limits>("read_limits", { chat }), claude, whose);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
+  const copies = createCopies(call);
+  const unsent = createUnsent(() => { for (const listener of again) listener(); });
   const terminals = createTerminals(own.terminal.failed, call);
   const reviews = createReviews(call);
   const earlier = createEarlier();
@@ -243,12 +250,14 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     usage.settle();
     say();
     return whoseOf();
-  });
+  }, copies);
   const forget = (id: string) => {
     models.forget(id);
     changes.forget(id);
     usage.forget(id);
     folders.forget(id);
+    copies.forget(id);
+    unsent.forget(id);
     reviews.forget(id);
     earlier.forget(id);
     terminals.forget(id);
@@ -318,6 +327,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     changes,
     files,
     folders,
+    copies,
     terminals,
     earlier,
     async goOn(of, from, look) {
@@ -327,6 +337,9 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     runtime: createClaudeRuntime(own.ends, {
       onEnd(code, threadId, reason) {
         wait(threadId, false);
+        folders.went(threadId, code !== null && PLACE_CODES.has(code));
+        // What was stopped was stopped by them.
+        if (reason === "ok" || reason === "cancelled") unsent.drop(threadId);
         folders.look();
         usage.stale();
         usualUsage.stale();
@@ -348,6 +361,16 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
         earlier.sent(threadId);
         return models.use(threadId);
       },
+      place(threadId, text) {
+        const place = folders.use(threadId);
+        if (place) unsent.add(threadId, text);
+        return place;
+      },
+      onHeard(threadId) {
+        // It is already where it was to work, and written down.
+        if (folders.isGoing(threadId) && threadId === folders.shown()) folders.look();
+        unsent.drop(threadId);
+      },
       onChange: changes.add,
       onMode: models.setMode,
       onContext: usage.set,
@@ -356,9 +379,14 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     }, call, kind),
     history: {
       ...kept,
+      list: async () => unsent.with(await kept.list()),
       earlier: async (id) => painted(await before(id)),
+      async rename(id, title) {
+        if (unsent.has(id)) unsent.rename(id, title);
+        else await kept.rename(id, title);
+      },
       async remove(id) {
-        const result = await kept.remove(id);
+        const result = unsent.has(id) ? "ok" : await kept.remove(id);
         if (result === "ok") forget(id);
         return result;
       },

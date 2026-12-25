@@ -25,6 +25,8 @@ fn main() {
         "read_folders",
         "read_limits",
         "pick_folder",
+        "list_branches",
+        "read_copy",
         "leave_folder",
         "carry_folders",
         "open_terminal",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-copy"
+description = "Enables the read_copy command without any pre-configured scope."
+commands.allow = ["read_copy"]
+
+[[permission]]
+identifier = "deny-read-copy"
+description = "Denies the read_copy command without any pre-configured scope."
+commands.deny = ["read_copy"]

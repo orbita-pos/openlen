@@ -2,6 +2,7 @@ pub mod accounts;
 pub mod acp;
 pub mod billing;
 pub mod branch;
+pub mod branches;
 pub mod claude;
 pub mod codex;
 pub mod commands;

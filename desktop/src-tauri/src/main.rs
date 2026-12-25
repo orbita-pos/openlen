@@ -3,6 +3,7 @@
 use len_desktop::{
     accounts::Accounts,
     billing::Billing,
+    branches::Desk,
     claude::{self, Parts},
     codex::{self, Codex},
     commands::{self, Agent, Agents, Drag, Drags},
@@ -48,19 +49,26 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let asks_codex = Arc::new(Codex::new(env::temp_dir()));
     let billing = Arc::new(Billing::new(data.join("billing.json")));
     let launch = claude::launch(for_claude, billing.clone());
+    let desk = Arc::new(Desk::default());
     let more = if dev { "accounts-dev" } else { "accounts" };
     let accounts = |file: &str, whose: &str| {
         let file = kept(file).with_extension("json");
         Arc::new(Accounts::new(file, data.join(more).join(whose)))
     };
     let history = History::new(kept("threads"));
-    let runs = Runs::with_accounts(launch, GRACE, history, accounts("accounts", "claude"));
+    let runs = Runs::beside(
+        desk.clone(),
+        launch,
+        GRACE,
+        history,
+        accounts("accounts", "claude"),
+    );
     let claude = Agent::new(runs, billing);
     let billing = Arc::new(Billing::new(data.join("billing-codex.json")));
     let launch = codex::launch(for_codex, asks_codex.clone(), billing.clone());
     let history = History::new(kept("threads-codex"));
     let theirs = accounts("accounts-codex", "codex");
-    let runs = Runs::with_accounts(launch, GRACE, history, theirs);
+    let runs = Runs::beside(desk.clone(), launch, GRACE, history, theirs);
     let codex = Agent::new(runs, billing);
     let name = if dev {
         "len-desktop-dev"
@@ -72,7 +80,7 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let launch = gemini::launch(own.clone(), asks_gemini.clone(), billing.clone());
     let history = History::new(kept("threads-gemini"));
     let theirs = accounts("accounts-gemini", "gemini");
-    let runs = Runs::with_accounts(launch, GRACE, history, theirs);
+    let runs = Runs::beside(desk.clone(), launch, GRACE, history, theirs);
     let gemini = Agent::new(runs, billing);
     let its = kept("opencode");
     let asks_opencode = Arc::new(OpenCode::new(its.clone()));
@@ -80,7 +88,7 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     let launch = opencode::launch(own, asks_opencode.clone());
     let history = History::new(kept("threads-opencode"));
     let theirs = Arc::new(Accounts::only(opencode::whose()));
-    let runs = Runs::with_accounts(launch, GRACE, history, theirs);
+    let runs = Runs::beside(desk.clone(), launch, GRACE, history, theirs);
     // Nobody pays for it: it is never written.
     let billing = Arc::new(Billing::new(data.join("billing-opencode.json")));
     let opencode = Agent::new(runs, billing);
@@ -146,6 +154,8 @@ fn main() {
             commands::read_folders,
             commands::read_limits,
             commands::pick_folder,
+            commands::list_branches,
+            commands::read_copy,
             commands::leave_folder,
             commands::carry_folders,
             commands::open_terminal,

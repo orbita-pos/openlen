@@ -60,6 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let place = Folders {
         cwd: Some(work.clone()),
         more: vec![],
+        ..Folders::default()
     };
     let history = from.history();
     history.save(

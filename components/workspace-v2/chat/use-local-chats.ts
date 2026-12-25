@@ -42,7 +42,10 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   const held = useRef<string | null>(null);
   /** With something in their box that hasn't been sent: leaving them doesn't lose it. */
   const filled = useRef(new Set<string>());
-  const kept = useCallback((id: string) => workingRef.current.has(id) || id === held.current || filled.current.has(id), []);
+  /** Nobody has answered them yet, and whether their message went out isn't known. */
+  const waiting = useRef(new Set<string>());
+  const listedRef = useRef(listed);
+  const kept = useCallback((id: string) => workingRef.current.has(id) || id === held.current || filled.current.has(id) || waiting.current.has(id) || listedRef.current.some((c) => c.id === id && c.unsent), []);
   const box = useCallback((id: string, on: boolean) => void (on ? filled.current.add(id) : filled.current.delete(id)), []);
   const slots = useRef(0);
   const historyRef = useRef(history);
@@ -53,7 +56,6 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
     change({ id, views: [...openRef.current.views.filter((v) => v.id !== id && kept(v.id)), view] });
   }, [change, kept]);
 
-  const listedRef = useRef(listed);
   /** Whether the list has been said once. */
   const known = useRef(false);
   const read = useRef(new Set<string>());
@@ -208,6 +210,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
           setWorking(new Set(workingRef.current));
         };
         used.current.add(key.threadId);
+        if (!listedRef.current.some((c) => c.id === key.threadId && !c.unsent)) waiting.current.add(key.threadId);
         mark(true);
         return {
           ...run,
@@ -216,6 +219,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
             try {
               for await (const event of run.events) {
                 if (event.kind === "end") mark(false);
+                else waiting.current.delete(key.threadId);
                 yield event;
                 // Written down by now: a new chat shows as soon as its agent answers.
                 if (first) void reload();
@@ -223,7 +227,8 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
               }
             } finally {
               if (workingRef.current.has(key.threadId)) mark(false);
-              void reload();
+              // From here on it is the list that says it.
+              void reload().then(() => { if (!workingRef.current.has(key.threadId)) waiting.current.delete(key.threadId); });
             }
           })(),
         };

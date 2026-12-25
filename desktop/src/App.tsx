@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { createBoard, type Agents, type LocalEngine } from "./board";
 import type { Held, LocalAgent } from "./claude";
+import { CopyQuestion } from "./copy-question";
 import { ENGINE_OF, EngineContext, FACES, NAMES, type Engine, type Engines } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
@@ -100,7 +101,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     const again = (e: LocalEngine) => { setAsked((n) => ({ ...n, [e]: (n[e] ?? 0) + 1 })); void board.look(e); };
     return {
       board,
-      owners: Object.fromEntries(locals.map((e) => { const Face = FACES[e]; const { deleteConfirm, busy } = chatsOf(e); return [e, { name: NAMES[e], face: <Face size={16} />, deleteConfirm, busy }]; })),
+      owners: Object.fromEntries(locals.map((e) => { const Face = FACES[e]; const { deleteConfirm, busy } = chatsOf(e); const copies = agents[e]?.copies; return [e, { name: NAMES[e], face: <Face size={16} />, deleteConfirm, busy, ...(copies ? { asking: (id: string) => <CopyQuestion key={id} chat={id} copies={copies} words={own.place} /> } : {}) }]; })),
       place: { top: 0, focus: false },
       open: (row) => wish(row.engine, { open: row.id }),
       stay,
@@ -123,7 +124,11 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
         return "ok";
       },
     };
-  }, [agents, board, locals, stay, text, wish]);
+  }, [agents, board, locals, own, stay, text, wish]);
+  const askingOpen = useCallback(() => {
+    const id = open.current[localRef.current];
+    return id === undefined ? null : chats.owners[localRef.current]?.asking?.(id);
+  }, [chats]);
   const removeOpen = useCallback(async () => {
     const row = board.rows().find((r) => r.engine === localRef.current && r.id === open.current[r.engine]);
     return row ? chats.remove(row) : ("error" as const);
@@ -177,6 +182,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
       if (asks.current === mine) wish(by, { begin });
     },
     giveBack: (to, chat, says) => wish(to, { open: chat, add: says }),
+    toBox: (chat, { text, files, images }) => wish(localRef.current, { open: chat, add: text, files, images }),
     toChats: () => { stay(); choose(localRef.current); },
     async give(to, chat, look) {
       const from = localRef.current;
@@ -250,14 +256,14 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
   const [frame, lenFrame, hidden] = useMemo(() => {
     const barIn = (el: HTMLElement | null) =>
       function Bar(chat: LocalBarProps) {
-        return el && createPortal(<ChatOnBar {...chat} words={own.window} />, el);
+        return el && createPortal(<ChatOnBar {...chat} words={own.window} asking={askingOpen} />, el);
       };
     const All = (props: ChatSessionsListProps) => <Sidebar {...props} all={chats} words={own.window} />;
     const Lens = (props: ChatSessionsListProps) => <LenSidebar {...props} words={own.window} />;
     const Bar = barIn(slot);
     const LocalBar = (chat: LocalBarProps) => <Bar {...chat} {...(chat.onDelete ? { onDelete: removeOpen } : {})} {...(chat.onNewChat ? { onNewChat: () => { stay(); chat.onNewChat!(); } } : {})} />;
     return [{ Bar: LocalBar, Sidebar: All }, { Bar, Sidebar: Lens }, { Bar: Nothing, Sidebar: Nothing }];
-  }, [slot, own, chats, removeOpen, stay]);
+  }, [slot, own, chats, askingOpen, removeOpen, stay]);
   const frameOf = (of: Engine) => (engine !== of ? hidden : of === "len" ? lenFrame : frame);
   const others = useMemo(() => [
     { engine: "chatgpt" as const, agent: chatgpt, text: aboutChatGPT(text) },

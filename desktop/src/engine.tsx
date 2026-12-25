@@ -8,6 +8,7 @@ import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-despleg
 import { AccountNow, AccountsContext, AccountsPanel, AccountsRow, type View } from "./accounts-menu";
 import type { Board, LocalEngine } from "./board";
 import type { Changes } from "./changes";
+import type { Held } from "./claude";
 import { ClaudeFace } from "./claude-face";
 import { ChatGPTFace, GeminiFace, OpenCodeFace } from "./other-faces";
 import { ReviewerRows, useReviewers } from "./review";
@@ -44,6 +45,8 @@ export interface Engines {
   engineOf(kind: Review["of"]): LocalEngine | undefined;
   /** Opens that chat with this after what its box holds. */
   giveBack(to: LocalEngine, chat: string, says: string): void;
+  /** What wasn't sent goes back to the box of the chat on screen. */
+  toBox(chat: string, what: Held): void;
   readonly reviewWords: DesktopText["own"]["review"];
   readonly words: { readonly choose: string; readonly begun: string; readonly all: string; readonly pages: string; readonly about: Readonly<Record<LocalEngine, string>> };
 }

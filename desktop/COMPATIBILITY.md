@@ -17,6 +17,21 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimoprimera iteración: elegir la rama y trabajar en una copia aparte
+
+Un chat nuevo elige debajo de la caja en qué rama empieza, o si trabaja en una copia aparte de la carpeta (un `git worktree`). Igual para los cuatro agentes: lo hace la app antes de despertar a ninguno.
+
+- **Nada cambia hasta el primer mensaje.** Si no se puede, no se envía nada, el texto y los archivos vuelven a la caja y se dice por qué. Empezado el chat, ya no se mueve.
+- **Cambiar de rama** es `git switch` sin forzar nada, con las negativas de Claude Code: otro chat trabajando en esa carpeta (de cualquier agente: `Desk`), cambios sin guardar que chocan, commits que no están en ninguna rama, la rama abierta en otra carpeta. Los cambios que no chocan se quedan donde estaban. Nunca `stash`, `--force` ni descartar.
+- **La copia** va en `<repositorio>/.len/worktrees/<nombre>`, con una rama nueva `len/<nombre>` desde el último commit, y se apunta en `.git/info/exclude`, no en el `.gitignore`. No lleva lo que no está en commits ni lo que git ignora, salvo lo que diga `.worktreeinclude`. Si `.len` es un enlace, no se hace.
+- **Borrar la copia** sólo con su chat y si la persona lo marca, diciendo antes lo que git no guarda. No se ofrece si tiene cambios sin guardar o si otro chat trabaja en ella. Su rama se queda.
+- 🔴 `git worktree remove` **borra sin avisar lo ignorado y sigue los enlaces** hasta vaciar la carpeta a la que llevan. Por eso la app aparta la carpeta, la borra ella (`remove_dir_all` no sigue enlaces) y git sólo la olvida.
+- **git se ejecuta sólo en `branches.rs`**, por su ruta entera (un repositorio puede traer su propio `git.exe`), sin ganchos, sin `fsmonitor` y sin pedir contraseñas. La página manda un nombre de rama, nunca una ruta.
+- **Un primer mensaje que aún no ha salido** no está guardado en ningún sitio: `unsent.ts` lo tiene en la lista mientras la ventana está abierta. Al cerrar la app se pierde, como lo escrito sin enviar.
+- **Fuera:** crear ramas con nombre propio, ramas que sólo están en el servidor, cambiar de rama a mitad de un chat, traer los cambios de una copia, botones de commit y PR, y limpiar copias solas.
+
+**Probado** (25/12/2026) con repositorios de verdad de usar y tirar y agentes de mentira. **Sin probar:** con un agente real y con la app instalada.
+
 ## Vigésima iteración: corregirle a mitad, su lista de tareas y la rama
 
 | | Corregir a mitad | Lista de tareas |
@@ -30,7 +45,7 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 - **Lo que no puede entrar espera** a la vista, encima de la caja, con «Recuperar»: Gemini, una orden como `/compact`, o uno que ya terminaba. Al acabar bien se envía solo, y lo que se esté escribiendo sigue en la caja. Si se para o falla, vuelve a la caja y no se envía nada.
 - **Si no contesta en 20 s** el texto se queda en la caja: puede que lo haya recibido, y decide la persona. Lo que espera no se guarda en el disco: al cerrar la app se pierde, como lo escrito sin enviar.
 - **La lista** se guarda con el turno. La de un ayudante suyo no se enseña. `todowrite` de OpenCode ya no pide permiso: sólo escribe su propia lista.
-- **La rama** (`branch.rs`) se lee de los archivos de git, sin ejecutar nada, también en una copia de trabajo. Sin rama, el principio del commit. No se sigue un `.git` que apunte a otro ordenador: sólo con mirar, Windows le diría quién es la persona. Se mira otra vez al terminar cada turno y al volver a la ventana. Sólo se ve: cambiarla es cosa del agente o de la terminal.
+- **La rama** (`branch.rs`) se lee de los archivos de git, sin ejecutar nada, también en una copia de trabajo. Sin rama, el principio del commit. No se sigue un `.git` que apunte a otro ordenador: sólo con mirar, Windows le diría quién es la persona. Se mira otra vez al terminar cada turno y al volver a la ventana. Desde la vigesimoprimera iteración se elige antes del primer mensaje; después, cambiarla es cosa del agente o de la terminal.
 
 **Con los agentes reales:** sólo se miró qué ofrecen, sin mensajes (23/12/2026): el saludo de Claude y de Gemini, y el código de ChatGPT y de OpenCode. **Sin probar:** una corrección de verdad, la lista de verdad y la app instalada.
 

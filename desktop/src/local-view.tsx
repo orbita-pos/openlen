@@ -127,6 +127,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
       Plus: (menu: LocalPlusProps) => <PlusMenu {...menu} models={models} folders={folders} words={own.plus} modes={own.modes} reviews={reviews} />,
       Below: (below: LocalBelowProps) => (
         <BelowBox
+          engine={ENGINE_OF[kind]}
           {...below}
           models={models}
           folders={folders}

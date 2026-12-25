@@ -1,0 +1,603 @@
+//! The branches of the person's repository: which there are, going to one, and a copy apart of the folder (a git
+//! worktree) for a conversation of its own. The only place that runs git. It never stashes, forces, nor deletes a branch
+//! that had anything in it, and nothing here asks the person for a password nor runs what a repository brings as hooks.
+
+use crate::{
+    acp::{hidden, say_all, Code},
+    branch,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{HashMap, HashSet},
+    env,
+    ffi::OsStr,
+    fs::{self, OpenOptions},
+    io::Write,
+    path::{Component, Path, PathBuf},
+    process::Output,
+    sync::{Condvar, Mutex},
+    time::Duration,
+};
+
+/// To look at something.
+const LOOK: Duration = Duration::from_secs(20);
+/// To write a whole folder: cut short, it would be left half done.
+const WRITE: Duration = Duration::from_secs(600);
+/// Where the copies are, in the repository.
+const COPIES: [&str; 2] = [".len", "worktrees"];
+const EXCLUDED: &str = "/.len/worktrees/";
+const MOST: &str = "--count=500";
+/// How many names are said in the question before deleting.
+const NAMES: usize = 6;
+
+/// What the person chose for a conversation that hasn't begun. The page says a name, never a path.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct Place {
+    /// Absent: the one the folder is on.
+    #[serde(default)]
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub copy: bool,
+}
+
+impl Place {
+    fn is_as_it_was(&self) -> bool {
+        self.branch.is_none() && !self.copy
+    }
+}
+
+/// A copy that the app made for a conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Copy {
+    /// The folder the person chose, which it is a copy of.
+    pub of: PathBuf,
+    pub repo: PathBuf,
+    pub folder: PathBuf,
+    pub branch: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Named {
+    pub name: String,
+    /// Another folder has it open: git doesn't open it twice.
+    pub elsewhere: bool,
+}
+
+/// What deleting a copy would come to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Left {
+    pub folder: PathBuf,
+    pub branch: String,
+    /// Why it stays: `changes`, `used` or `locked`. Absent: it can go.
+    pub stays: Option<&'static str>,
+    /// What git doesn't keep and would go with it: the first ones, and how many there are.
+    pub ignored: Vec<String>,
+    pub all: usize,
+}
+
+type Fail = (Code, Option<String>);
+
+/// The person's git, by its whole path: a repository can bring a `git.exe` of its own.
+fn program() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "git.exe" } else { "git" };
+    let path = env::var_os("PATH").unwrap_or_default();
+    let on_path = env::split_paths(&path).filter(|d| d.is_absolute());
+    let under = |var, rest| env::var_os(var).map(|d| PathBuf::from(d).join(rest));
+    let usual = [
+        under("ProgramFiles", "Git/cmd"),
+        under("LOCALAPPDATA", "Programs/Git/cmd"),
+    ];
+    on_path
+        .chain(usual.into_iter().flatten())
+        .map(|d| d.join(name))
+        .find(|p| p.is_file())
+}
+
+struct Git(PathBuf);
+
+impl Git {
+    fn find() -> Result<Git, Fail> {
+        program().map(Git).ok_or(("noGit", None))
+    }
+
+    fn ask<S: AsRef<OsStr>>(&self, at: &Path, args: &[S], limit: Duration) -> Option<Output> {
+        let mut git = hidden(&self.0);
+        for inherited in [
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+        ] {
+            git.env_remove(inherited);
+        }
+        let nowhere = if cfg!(windows) {
+            r"core.hooksPath=\\.\NUL"
+        } else {
+            "core.hooksPath=/dev/null"
+        };
+        git.env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .env("GCM_INTERACTIVE", "never")
+            .env("LC_ALL", "C");
+        git.args(["-c", nowhere, "-c", "core.fsmonitor=", "-c"])
+            .args(["core.longpaths=true", "-c", "submodule.recurse=false", "-C"])
+            .arg(at)
+            .args(args);
+        say_all(&mut git, limit).ok()
+    }
+
+    /// What it says, when it goes well.
+    fn look(&self, at: &Path, args: &[&str]) -> Option<String> {
+        let said = self.ask(at, args, LOOK)?;
+        let text = || String::from_utf8(said.stdout).ok();
+        said.status.success().then(text)?
+    }
+
+    fn line(&self, at: &Path, args: &[&str]) -> Option<String> {
+        let said = self.look(at, args)?;
+        Some(said.trim_end_matches(['\r', '\n']).to_owned())
+    }
+
+    /// None when it went well; if not, what it complained of.
+    fn write<S: AsRef<OsStr>>(&self, at: &Path, args: &[S]) -> Option<String> {
+        match self.ask(at, args, WRITE) {
+            Some(said) if said.status.success() => None,
+            Some(said) => Some(String::from_utf8_lossy(&said.stderr).trim().to_owned()),
+            None => Some(String::new()),
+        }
+    }
+
+    /// The commit something is at.
+    fn commit(&self, at: &Path, of: &str) -> Option<String> {
+        let of = format!("{of}^{{commit}}");
+        self.line(at, &["rev-parse", "--verify", "--quiet", &of])
+            .filter(|c| !c.is_empty())
+    }
+
+    /// It is on no branch, and on none, nor a tag, is what was done there.
+    fn is_stranded(&self, at: &Path) -> bool {
+        if self
+            .look(at, &["symbolic-ref", "--quiet", "HEAD"])
+            .is_some()
+        {
+            return false;
+        }
+        let refs = ["for-each-ref", "--contains", "HEAD", "--count=1"];
+        let kept = [&refs[..], &["refs/heads", "refs/remotes", "refs/tags"]].concat();
+        self.look(at, &kept).is_none_or(|r| r.trim().is_empty())
+    }
+
+    /// The names it gives apart with a zero, whatever they have in them.
+    fn names(&self, at: &Path, args: &[&str]) -> Option<Vec<String>> {
+        let said = self.ask(at, args, LOOK)?;
+        let names = said.stdout.split(|b| *b == 0).filter(|n| !n.is_empty());
+        let names = names.map(|n| String::from_utf8_lossy(n).into_owned());
+        said.status.success().then(|| names.collect())
+    }
+}
+
+/// The top of the repository a folder is in. Read from its files: no program is run.
+fn root(folder: &Path) -> Option<PathBuf> {
+    let top = folder.ancestors().find(|f| f.join(".git").exists())?;
+    fs::canonicalize(top).ok()
+}
+
+/// All the person has would be in it: going to another branch there is nothing to offer from a chat.
+fn is_home(top: &Path) -> bool {
+    let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+    let home = home.and_then(|h| fs::canonicalize(h).ok());
+    home.is_some_and(|h| h.starts_with(top))
+}
+
+/// Whether its branch can be chosen: a repository, with something in it and git to go from one to another.
+pub fn can_choose(folder: &Path) -> bool {
+    // Its own files come first: one that leads to another computer isn't followed.
+    if branch::of(folder).is_none() || root(folder).is_none_or(|r| is_home(&r)) {
+        return false;
+    }
+    Git::find().is_ok_and(|git| git.commit(folder, "HEAD").is_some())
+}
+
+/// The latest first.
+pub fn list(folder: &Path) -> Vec<Named> {
+    if !can_choose(folder) {
+        return vec![];
+    }
+    let now = branch::of(folder);
+    let format = "--format=%(refname)%00%(worktreepath)";
+    let refs = ["for-each-ref", format, "--sort=-committerdate", MOST];
+    let args = [&refs[..], &["refs/heads"]].concat();
+    let said = Git::find().ok().and_then(|git| git.look(folder, &args));
+    let named = said.iter().flat_map(|s| s.lines()).filter_map(|l| {
+        let (name, at) = l.split_once('\0')?;
+        let name = name.strip_prefix("refs/heads/")?.to_owned();
+        let elsewhere = !at.is_empty() && now.as_ref() != Some(&name);
+        Some(Named { name, elsewhere })
+    });
+    named.collect()
+}
+
+/// Where those who are at work are, of every agent: nobody changes the branch under another.
+#[derive(Default)]
+pub struct Desk {
+    at: Mutex<HashMap<String, Vec<PathBuf>>>,
+    /// The folders of git that somebody is about to begin in, or is changing.
+    held: Mutex<HashSet<PathBuf>>,
+    free: Condvar,
+}
+
+/// While it lasts, nobody else goes to a branch, makes a copy nor begins in that folder of git.
+pub struct Turn<'a>(&'a Desk, Option<PathBuf>);
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        if let Some(root) = &self.1 {
+            self.0.held.lock().unwrap().remove(root);
+            self.0.free.notify_all();
+        }
+    }
+}
+
+/// While it lasts, that conversation is at work there.
+pub struct Seat<'a>(&'a Desk, String);
+
+impl Drop for Seat<'_> {
+    fn drop(&mut self) {
+        self.0.at.lock().unwrap().remove(&self.1);
+    }
+}
+
+impl Desk {
+    pub fn wait(&self, folder: &Path) -> Turn<'_> {
+        let root = root(folder);
+        if let Some(root) = &root {
+            let held = self.held.lock().unwrap();
+            let mut held = self.free.wait_while(held, |h| h.contains(root)).unwrap();
+            held.insert(root.clone());
+        }
+        Turn(self, root)
+    }
+
+    /// `_turn`: nobody is changing anything meanwhile.
+    pub fn sit(&self, id: &str, folders: &[&Path], _turn: &Turn) -> Seat<'_> {
+        let at = folders.iter().filter_map(|f| root(f)).collect();
+        self.at.lock().unwrap().insert(id.to_owned(), at);
+        Seat(self, id.to_owned())
+    }
+
+    /// Another conversation is at work in that same folder of git.
+    pub fn is_taken(&self, folder: &Path, by_other_than: &str) -> bool {
+        let Some(root) = root(folder) else {
+            return false;
+        };
+        let at = self.at.lock().unwrap();
+        at.iter()
+            .any(|(id, at)| id != by_other_than && at.contains(&root))
+    }
+}
+
+/// Goes to that branch in the folder itself, or makes a copy of it. With a copy, comes back with it and the folder to
+/// work in. `_turn`: one at a time.
+pub fn go(
+    desk: &Desk,
+    id: &str,
+    folder: &Path,
+    place: &Place,
+    _turn: &Turn,
+) -> Result<Option<(Copy, PathBuf)>, Fail> {
+    if place.is_as_it_was() {
+        return Ok(None);
+    }
+    if !can_choose(folder) {
+        return Err(("notChosen", None));
+    }
+    let git = Git::find()?;
+    let known = list(folder);
+    let chosen = match &place.branch {
+        Some(name) => Some(
+            known
+                .iter()
+                .find(|b| b.name == *name)
+                .ok_or(("branchGone", None))?,
+        ),
+        None => None,
+    };
+    let from = chosen.map_or("HEAD".into(), |b| format!("refs/heads/{}", b.name));
+    let start = git.commit(folder, &from).ok_or(("branchGone", None))?;
+    // The same part of the repository, as it is there.
+    let within = git
+        .line(folder, &["rev-parse", "--show-prefix"])
+        .ok_or(("notChosen", None))?;
+    let within = within.trim_end_matches('/');
+    let there = format!("{start}:{within}");
+    if !within.is_empty()
+        && git.line(folder, &["cat-file", "-t", &there]).as_deref() != Some("tree")
+    {
+        return Err(("folderNotThere", None));
+    }
+    if place.copy {
+        return copy(&git, folder, within, &start).map(Some);
+    }
+    let Some(to) = chosen.filter(|b| branch::of(folder).as_ref() != Some(&b.name)) else {
+        return Ok(None);
+    };
+    if to.elsewhere {
+        return Err(("branchElsewhere", None));
+    }
+    if desk.is_taken(folder, id) {
+        return Err(("branchBusy", None));
+    }
+    if git.is_stranded(folder) {
+        return Err(("looseCommits", None));
+    }
+    let args = ["switch", "--quiet", "--no-guess", "--no-overwrite-ignore"];
+    match git.write(folder, &[&args[..], &[&*to.name]].concat()) {
+        None => Ok(None),
+        Some(why) if why.contains("would be overwritten") || why.contains("would lose") => {
+            Err(("changesInTheWay", None))
+        }
+        Some(why) => Err(("notSwitched", Some(why).filter(|w| !w.is_empty()))),
+    }
+}
+
+/// The repository's own folder, also from one of its worktrees: a copy inside one would go with it.
+fn main_of(git: &Git, folder: &Path) -> Option<(PathBuf, PathBuf)> {
+    let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+    let common = PathBuf::from(git.line(folder, &args)?);
+    if common.file_name() == Some(OsStr::new(".git")) {
+        return Some((plain(common.parent()?), common));
+    }
+    let top = git.line(folder, &["rev-parse", "--show-toplevel"])?;
+    Some((plain(Path::new(&top)), common))
+}
+
+/// Git writes `C:/one/two`: as the system does, for the person to read.
+fn plain(path: &Path) -> PathBuf {
+    path.components().collect()
+}
+
+/// Also a folder that Windows takes elsewhere.
+fn is_link(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+fn copy(git: &Git, folder: &Path, within: &str, start: &str) -> Result<(Copy, PathBuf), Fail> {
+    let failed = |why: &str| ("notCopied", Some(why.to_owned()).filter(|w| !w.is_empty()));
+    let (repo, common) = main_of(git, folder).ok_or_else(|| failed(""))?;
+    let first = repo.join(COPIES[0]);
+    let all = first.join(COPIES[1]);
+    // It would be written wherever the link leads.
+    if is_link(&first) || is_link(&all) {
+        return Err(("copiesElsewhere", None));
+    }
+    exclude(&common).map_err(|e| failed(&e.to_string()))?;
+    fs::create_dir_all(&all).map_err(|e| failed(&e.to_string()))?;
+    let name = (0..20)
+        .map(|_| name())
+        .find(|n| {
+            let taken = format!("refs/heads/len/{n}");
+            fs::symlink_metadata(all.join(n)).is_err() && git.commit(folder, &taken).is_none()
+        })
+        .ok_or_else(|| failed(""))?;
+    let (branch, to) = (format!("len/{name}"), all.join(&name));
+    let args = ["worktree", "add", "--quiet", "--no-track", "-b", &branch];
+    let mut args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    args.extend([to.as_os_str(), OsStr::new(start)]);
+    let made = Copy {
+        of: folder.to_owned(),
+        repo,
+        folder: to.clone(),
+        branch: branch.clone(),
+    };
+    if let Some(why) = git.write(folder, &args) {
+        undo(&made);
+        return Err(failed(&why));
+    }
+    let work = plain(&to.join(within));
+    if !work.is_dir() {
+        undo(&made);
+        return Err(("folderNotThere", None));
+    }
+    bring(git, folder, &to);
+    Ok((made, work))
+}
+
+/// The copies are nobody's change: said in the repository's own notes, not in a file that is shared.
+fn exclude(common: &Path) -> std::io::Result<()> {
+    let info = common.join("info");
+    let file = info.join("exclude");
+    if is_link(&info) || is_link(&file) {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    let said = match fs::read(&file) {
+        Ok(said) => said,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+        Err(e) => return Err(e),
+    };
+    let mut lines = said.split(|b| *b == b'\n');
+    if lines.any(|l| l.trim_ascii() == EXCLUDED.as_bytes()) {
+        return Ok(());
+    }
+    fs::create_dir_all(&info)?;
+    let mut file = OpenOptions::new().create(true).append(true).open(file)?;
+    let apart = if said.is_empty() || said.ends_with(b"\n") {
+        ""
+    } else {
+        "\n"
+    };
+    file.write_all(format!("{apart}{EXCLUDED}\n").as_bytes())
+}
+
+/// Two words and a number: said aloud, one isn't taken for another.
+fn name() -> String {
+    const HOW: [&str; 16] = [
+        "quiet", "brave", "bright", "calm", "clever", "early", "gentle", "golden", "green",
+        "happy", "kind", "lucky", "merry", "swift", "warm", "wise",
+    ];
+    const WHAT: [&str; 16] = [
+        "river", "otter", "maple", "stone", "cloud", "heron", "garden", "harbor", "island", "lark",
+        "meadow", "moon", "pine", "robin", "valley", "wave",
+    ];
+    let mut some = [0u8; 4];
+    getrandom::fill(&mut some).expect("the system's own");
+    let [how, what, a, b] = some;
+    let (how, what) = (HOW[how as usize % 16], WHAT[what as usize % 16]);
+    format!("{how}-{what}-{a:02x}{b:02x}")
+}
+
+/// What git ignores and the repository says a copy needs (`.worktreeinclude`), as Claude Code does. What can't be brought
+/// isn't: the copy serves without it.
+fn bring(git: &Git, folder: &Path, to: &Path) {
+    let Some(top) = git.line(folder, &["rev-parse", "--show-toplevel"]) else {
+        return;
+    };
+    let top = PathBuf::from(top);
+    let said = top.join(".worktreeinclude");
+    if !fs::symlink_metadata(&said).is_ok_and(|m| m.is_file()) {
+        return;
+    }
+    let ask = |which: &str| {
+        let args = ["ls-files", "--others", "--ignored", "-z", which];
+        git.names(&top, &args).unwrap_or_default()
+    };
+    let wanted = ask("--exclude-from=.worktreeinclude");
+    if wanted.is_empty() {
+        return;
+    }
+    let ignored: HashSet<String> = ask("--exclude-standard").into_iter().collect();
+    let copies = COPIES.join("/") + "/";
+    let wanted = wanted
+        .iter()
+        .filter(|n| ignored.contains(*n) && !n.starts_with(&copies));
+    for name in wanted {
+        let _ = bring_one(&top, to, Path::new(name));
+    }
+}
+
+fn bring_one(top: &Path, to: &Path, name: &Path) -> Option<()> {
+    if !name.components().all(|c| matches!(c, Component::Normal(_))) {
+        return None;
+    }
+    // Neither what is behind a link here nor into one there.
+    let mut at = PathBuf::new();
+    for part in name {
+        at.push(part);
+        if is_link(&top.join(&at)) || is_link(&to.join(&at)) {
+            return None;
+        }
+    }
+    let (from, into) = (top.join(name), to.join(name));
+    if !from.is_file() || into.exists() {
+        return None;
+    }
+    fs::create_dir_all(into.parent()?).ok()?;
+    fs::copy(from, into).ok().map(drop)
+}
+
+/// One that has just been made and nobody has worked in: as if it had never been.
+pub fn undo(copy: &Copy) {
+    if let Ok(git) = Git::find() {
+        let _ = take_away(&git, copy);
+        let own = format!("refs/heads/{}", copy.branch);
+        let _ = git.write(&copy.repo, &["update-ref", "-d", &own]);
+    }
+}
+
+/// It is one of ours, where we leave them, and not a link to somewhere else.
+fn is_ours(copy: &Copy) -> bool {
+    let first = copy.repo.join(COPIES[0]);
+    let all = first.join(COPIES[1]);
+    copy.folder.parent() == Some(&all)
+        && copy.folder.file_name().is_some()
+        && ![&first, &all, &copy.folder].iter().any(|p| is_link(p))
+}
+
+/// What deleting it would come to. None: it is no longer there. `used`: another conversation works in it.
+pub fn left(copy: &Copy, used: bool) -> Option<Left> {
+    if !copy.folder.is_dir() {
+        return None;
+    }
+    let mut left = Left {
+        folder: copy.folder.clone(),
+        branch: branch::of(&copy.folder).unwrap_or_else(|| copy.branch.clone()),
+        stays: Some("locked"),
+        ignored: vec![],
+        all: 0,
+    };
+    if used {
+        left.stays = Some("used");
+        return Some(left);
+    }
+    let Ok(git) = Git::find() else {
+        return Some(left);
+    };
+    // It answers for itself, and not for the repository it is inside of.
+    let top = git.line(&copy.folder, &["rev-parse", "--show-toplevel"]);
+    let same = |a: &Path, b: &Path| fs::canonicalize(a).ok() == fs::canonicalize(b).ok();
+    if !is_ours(copy) || !top.is_some_and(|t| same(Path::new(&t), &copy.folder)) {
+        return Some(left);
+    }
+    let lock = [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "locked",
+    ];
+    if git
+        .line(&copy.folder, &lock)
+        .is_none_or(|l| Path::new(&l).exists())
+    {
+        return Some(left);
+    }
+    let changes = ["status", "--porcelain", "--untracked-files=normal"];
+    let changes = git.look(&copy.folder, &changes);
+    if changes.is_none_or(|c| !c.trim().is_empty()) || git.is_stranded(&copy.folder) {
+        left.stays = Some("changes");
+        return Some(left);
+    }
+    let ignored = ["ls-files", "--others", "--ignored", "--exclude-standard"];
+    let ignored = [&ignored[..], &["--directory", "-z"]].concat();
+    let Some(mut ignored) = git.names(&copy.folder, &ignored) else {
+        return Some(left);
+    };
+    left.all = ignored.len();
+    ignored.truncate(NAMES);
+    left.ignored = ignored;
+    left.stays = None;
+    Some(left)
+}
+
+/// Deletes it, if nothing would be lost but what `left` says. Its branch stays.
+pub fn remove(copy: &Copy, used: bool) -> Result<(), Code> {
+    match left(copy, used) {
+        None => Ok(()),
+        Some(left) if left.stays.is_some() => Err("copyStays"),
+        Some(_) => {
+            let git = Git::find().map_err(|(code, _)| code)?;
+            take_away(&git, copy)
+        }
+    }
+}
+
+/// `git worktree remove` would follow the links there are inside and empty what they lead to: the folder goes here, and
+/// git only forgets it.
+fn take_away(git: &Git, copy: &Copy) -> Result<(), Code> {
+    if !is_ours(copy) {
+        return Err("copyStays");
+    }
+    if copy.folder.exists() {
+        let name = copy.folder.file_name().ok_or("copyStays")?;
+        let mut aside = name.to_owned();
+        aside.push(".gone");
+        let aside = copy.folder.with_file_name(aside);
+        // Whole or not at all: while something has it open, it can't even be moved.
+        fs::rename(&copy.folder, &aside).map_err(|_| "copyOpen" as Code)?;
+        let _ = fs::remove_dir_all(&aside);
+    }
+    let args = [OsStr::new("worktree"), OsStr::new("remove")];
+    let _ = git.write(
+        &copy.repo,
+        &[&args[..], &[copy.folder.as_os_str()]].concat(),
+    );
+    Ok(())
+}

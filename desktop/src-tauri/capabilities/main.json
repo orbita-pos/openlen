@@ -28,6 +28,8 @@
     "allow-read-folders",
     "allow-read-limits",
     "allow-pick-folder",
+    "allow-list-branches",
+    "allow-read-copy",
     "allow-leave-folder",
     "allow-carry-folders",
     "allow-open-terminal",

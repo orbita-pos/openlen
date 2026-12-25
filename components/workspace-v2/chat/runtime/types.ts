@@ -36,7 +36,7 @@ export interface Run {
 /** The conversations a local host keeps by itself. */
 export interface LocalHistory {
   /** The latest first. */
-  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string }[]>;
+  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string; /** Its first message hasn't gone out: only its view has it. */ readonly unsent?: true }[]>;
   read(id: string): Promise<StoredChatTurn[]>;
   /** What was said before that one, the oldest first. Asked for before `read`. */
   earlier?(id: string): Promise<readonly EarlierPart[]>;

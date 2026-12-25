@@ -24,7 +24,7 @@ export type Mode = "default" | "acceptEdits" | "plan" | "auto";
 
 interface Picks { readonly last: Pick; readonly chats: Readonly<Record<string, Pick>> }
 
-function kept<T>(key: string, good: (value: T) => boolean): T | null {
+export function kept<T>(key: string, good: (value: T) => boolean): T | null {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
     return value && good(value) ? value : null;
@@ -32,7 +32,7 @@ function kept<T>(key: string, good: (value: T) => boolean): T | null {
     return null;
   }
 }
-function keep(key: string, value: unknown) {
+export function keep(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* It holds while the window is open. */ }
 }
 

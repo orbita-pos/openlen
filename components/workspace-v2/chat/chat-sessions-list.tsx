@@ -65,6 +65,8 @@ export interface RowOwner {
   /** What is asked before deleting it, and what is said when it is at work: they name that agent. */
   readonly deleteConfirm: string;
   readonly busy: string;
+  /** What else is asked before deleting that one. */
+  readonly asking?: (id: string) => ReactNode;
 }
 
 /** The chats alone, for whoever puts its own buttons over them. */
@@ -224,6 +226,7 @@ function ChatRow({
       {confirming && (
         <div className="mb-2 px-2.5 py-1.5 text-[13.5px] fg" role="alertdialog">
           <p>{owner?.deleteConfirm ?? t("chats.deleteConfirm")}</p>
+          {owner?.asking?.(session.id)}
           <div className="mt-2 flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => setConfirming(false)} className="nc-btn nc-btn-sm max-md:!min-h-[34px]">
               {t("chats.cancel")}

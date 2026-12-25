@@ -5,6 +5,7 @@ use crate::{
     accounts::{Account, Home},
     acp::Code,
     billing::Billing,
+    branches::{Left, Named, Place},
     claude,
     codex::{self, Codex},
     files::{Files, Shown},
@@ -47,6 +48,7 @@ pub fn start_run(
     text: String,
     choice: Option<Pick>,
     files: Option<Vec<String>>,
+    place: Option<Place>,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
@@ -55,6 +57,7 @@ pub fn start_run(
         pick: choice.unwrap_or_default(),
         files: held.find(&files.unwrap_or_default())?,
         plan_only: false,
+        place: place.unwrap_or_default(),
     };
     runs.start(window.label(), key, message, move |update| {
         // A page that is gone: `leave_window` stops its turns.
@@ -326,9 +329,20 @@ pub fn delete_thread(
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
     id: String,
+    copy: Option<bool>,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
-    runs.delete(&runs.whose(&id)?, &id)?;
+    let account = runs.whose(&id)?;
+    if copy == Some(true) {
+        // Of a conversation that can be deleted, and before it: if the copy can't go, neither does it.
+        if runs.is_working(&id) {
+            return Err("busy");
+        }
+        runs.history().read(&account, &id).ok_or("stale")?;
+        terminals.close_of(&id);
+        runs.remove_copy(&id, |folder| agents.use_it(folder, &id))?;
+    }
+    runs.delete(&account, &id)?;
     held.forget(&id);
     terminals.close_of(&id);
     Ok(())
@@ -441,6 +455,10 @@ pub struct Agents {
 impl Agents {
     fn all(&self) -> [&Agent; 4] {
         [&self.claude, &self.codex, &self.gemini, &self.opencode]
+    }
+    /// A conversation other than that one works in that folder, whoever answers there.
+    fn use_it(&self, folder: &Path, but: &str) -> bool {
+        self.all().iter().any(|a| a.runs.uses(folder, but))
     }
     fn of(&self, who: Option<Who>) -> &Agent {
         match who {
@@ -567,6 +585,19 @@ pub fn watch_drags(drags: State<'_, Drags>, updates: Channel<Drag>) {
 pub fn read_folders(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Where {
     let runs = &agents.of(agent).runs;
     runs.folders(&id)
+}
+
+/// The branches that the first message of that conversation can go to, the latest first.
+#[tauri::command(async)]
+pub fn list_branches(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Vec<Named> {
+    agents.of(agent).runs.branches(&id)
+}
+
+/// The copy that conversation works in and what deleting it would come to. None: it has none.
+#[tauri::command(async)]
+pub fn read_copy(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Option<Left> {
+    let runs = &agents.of(agent).runs;
+    runs.copy_of(&id, |folder| agents.use_it(folder, &id))
 }
 
 /// The system's window to choose a folder for that conversation: one more or, `instead`, the one it works in. `title` is

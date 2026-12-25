@@ -24,6 +24,8 @@ export function FolderMenu({ chat, where, folders, words, onNewChat, onShow, onT
       {note && <span className="model-end">{note}</span>}
     </button>
   );
+  // A copy has a name nobody gave it: it is known by the folder it is of.
+  const name = nameOf(where.copy ?? where.folder);
   const change = () => {
     if (!where.begun) return void folders.change(chat);
     folders.pickNext();
@@ -31,9 +33,9 @@ export function FolderMenu({ chat, where, folders, words, onNewChat, onShow, onT
   };
   return (
     <div ref={refContenedor} className="relative min-w-0" onKeyDown={alPulsarTecla}>
-      <button ref={refDisparador} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`${words.where}: ${nameOf(where.folder)}`} title={where.folder} className="below-btn" onClick={() => setOpen((o) => !o)}>
+      <button ref={refDisparador} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`${words.where}: ${name}`} title={where.folder} className="below-btn" onClick={() => setOpen((o) => !o)}>
         <Folder size={14} className="shrink-0" />
-        <span className="truncate">{nameOf(where.folder)}</span>
+        <span className="truncate">{name}</span>
         <ChevronDown size={13} className="shrink-0" />
       </button>
       {open && (

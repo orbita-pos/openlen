@@ -1,7 +1,7 @@
 //! The conversations kept on this computer: one file each, in the app's private folder. What the person wrote, what the
 //! agent answered, the names of its steps and what they changed in files; never what those steps read, nor a permission.
 
-use crate::{accounts::Home, acp::Code, openlen::Project, review};
+use crate::{accounts::Home, acp::Code, branches::Copy, openlen::Project, review};
 use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
@@ -65,6 +65,17 @@ pub struct Folders {
     /// Absent: the app's own.
     pub cwd: Option<PathBuf>,
     pub more: Vec<PathBuf>,
+    /// The first one is in a copy that the app made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy: Option<Copy>,
+}
+
+impl Folders {
+    /// It works somewhere inside that one.
+    pub fn uses(&self, folder: &Path) -> bool {
+        let mut all = self.cwd.iter().chain(&self.more);
+        all.any(|f| f.starts_with(folder))
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -324,6 +335,13 @@ impl History {
         self.load(&path).map(|t| t.folders)
     }
 
+    /// Another conversation, whoever's it is, works somewhere inside that folder.
+    pub fn uses(&self, folder: &Path, but: &str) -> bool {
+        let _turn = self.turn.lock().unwrap();
+        let mut all = self.all();
+        all.any(|t| t.id != but && t.folders.uses(folder))
+    }
+
     /// Whose account it goes on in, once it has begun.
     pub fn home(&self, id: &str) -> Option<Home> {
         let _turn = self.turn.lock().unwrap();
@@ -372,11 +390,8 @@ impl History {
 
     fn entries(&self, which: impl Fn(&Thread) -> bool) -> Vec<Entry> {
         let _turn = self.turn.lock().unwrap();
-        let files = fs::read_dir(&self.dir).into_iter().flatten().flatten();
-        let mut list: Vec<Entry> = files
-            .map(|f| f.path())
-            .filter(|p| p.extension().is_some_and(|e| e == "json"))
-            .filter_map(|p| self.load(&p))
+        let mut list: Vec<Entry> = self
+            .all()
             .filter(which)
             .map(|t| Entry {
                 id: t.id,
@@ -387,6 +402,14 @@ impl History {
             .collect();
         list.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.id.cmp(&b.id)));
         list
+    }
+
+    fn all(&self) -> impl Iterator<Item = Thread> + '_ {
+        let files = fs::read_dir(&self.dir).into_iter().flatten().flatten();
+        files
+            .map(|f| f.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .filter_map(|p| self.load(&p))
     }
 
     pub fn read(&self, account: &str, id: &str) -> Option<Vec<Turn>> {
