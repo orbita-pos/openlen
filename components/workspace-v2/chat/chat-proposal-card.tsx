@@ -54,7 +54,7 @@ function ChatProposalCard({ card, onOpenChat }: { readonly card: ChatProposalVie
     <div className="nc-need mt-2" data-chat-proposal="proposed">
       <p className="nc-need-title">{card.title}</p>
       <p className={`nc-need-sub whitespace-pre-wrap ${whole ? "" : "line-clamp-3"}`}>{card.message}</p>
-      {card.message.length > 200 && (
+      {card.message.length > 110 && (
         <button type="button" onClick={() => setWhole((w) => !w)} className="nc-link mt-0.5 text-[13px] fg-muted">
           {whole ? t("chatProposal.less") : t("chatProposal.more")}
         </button>

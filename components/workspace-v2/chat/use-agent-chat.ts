@@ -2576,7 +2576,7 @@ export function useAgentChat({
     // The picker shows what the home chose, and the next message keeps it, as if it had been picked here. If the
     // server doesn't offer it, the read of /api/agent/esfuerzo puts it back on Len.
     if (adjuntos?.mode && adjuntos.mode !== "len") setMode(adjuntos.mode);
-  }, [pendingDraftAutoSend, pendingDraft, pendingAttachments, onPendingDraftConsumed, send]);
+  }, [pendingDraftAutoSend, pendingDraft, pendingAttachments, onPendingDraftConsumed, send, setMode]);
 
   const handleRetry = useCallback(
     (turn: DesignTurn) => {
