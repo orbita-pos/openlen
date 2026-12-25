@@ -65,7 +65,8 @@ export function LiveBar({
   // Entre paso y paso la barra dice «Escribiendo»; anunciado, eso volvía entre
   // cada herramienta («Buscando fotos», «Escribiendo», «Cambiando la página»,
   // «Escribiendo»…). Se queda dicho lo último que hizo de verdad.
-  const [spoken, setSpoken] = useState("");
+  // Only what was said while he worked: a turn that ended or an answered question never stays (2026-12-25, in production).
+  const [spoken, setSpoken] = useState({ text: "", atWork: false });
   const subagentsLine =
     subagentsRunning > 0 ? (
       <span className="flex basis-full items-center gap-1.5 text-[13px] fg-muted" data-subagents-working="">
@@ -74,7 +75,7 @@ export function LiveBar({
       </span>
     ) : null;
   if (status.kind === "idle") {
-    if (spoken !== "") setSpoken("");
+    if (spoken.text !== "") setSpoken({ text: "", atWork: false });
     return (
       <>
         <span className="sr-only" role="status" aria-live="polite" />
@@ -170,10 +171,11 @@ export function LiveBar({
   // is there (screen readers still hear it).
   const inTurn = status.kind === "working" && Boolean(status.activity);
 
-  const between = status.kind === "working" && !status.activity && spoken !== "";
+  const atWork = status.kind === "working" || status.kind === "thinking";
+  const between = status.kind === "working" && !status.activity && spoken.atWork;
   const spokenVerb = status.kind === "working" && !status.activity ? t("newChat.live.writing") : verb;
-  const announced = between ? spoken : [spokenVerb, ticking ? null : meta, why].filter(Boolean).join(". ");
-  if (announced !== spoken) setSpoken(announced);
+  const announced = between ? spoken.text : [spokenVerb, ticking ? null : meta, why].filter(Boolean).join(". ");
+  if (announced !== spoken.text || atWork !== spoken.atWork) setSpoken({ text: announced, atWork });
 
   return (
     <>
