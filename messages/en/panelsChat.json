@@ -1142,7 +1142,25 @@
     "failed": "That didn't work. Try again.",
     "working": "Working",
     "hide": "Hide chats",
-    "show": "Show chats"
+    "show": "Show chats",
+    "waiting": "Waiting for you",
+    "done": "Done",
+    "stopped": "Stopped",
+    "openedFrom": "Opened from «{chat}»"
+  },
+  "chatProposal": {
+    "open": "Open chat",
+    "notNow": "Not now",
+    "more": "See all",
+    "less": "See less",
+    "inSpark": "Runs in Len Spark.",
+    "opened": "Chat: {title}",
+    "dismissed": "Not opened: {title}",
+    "withdrawn": "No longer needed: {title}",
+    "expired": "Expired: {title}",
+    "tooManyWorking": "Five chats are already working. Open this one when one of them ends.",
+    "tooManyStarted": "This chat has already opened ten. Write to Len to open more.",
+    "failed": "It couldn't be opened. Try again."
   },
   "selection": {
     "quote": "Quote",

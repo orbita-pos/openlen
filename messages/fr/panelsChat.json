@@ -1142,7 +1142,25 @@
     "failed": "Ça n’a pas marché. Réessaie.",
     "working": "En cours",
     "hide": "Masquer les chats",
-    "show": "Afficher les chats"
+    "show": "Afficher les chats",
+    "waiting": "Vous attend",
+    "done": "Terminé",
+    "stopped": "Arrêté",
+    "openedFrom": "Ouvert depuis « {chat} »"
+  },
+  "chatProposal": {
+    "open": "Ouvrir le chat",
+    "notNow": "Pas maintenant",
+    "more": "Tout voir",
+    "less": "Voir moins",
+    "inSpark": "Fonctionne avec Len Spark.",
+    "opened": "Chat : {title}",
+    "dismissed": "Non ouvert : {title}",
+    "withdrawn": "Plus nécessaire : {title}",
+    "expired": "Expiré : {title}",
+    "tooManyWorking": "Cinq chats travaillent déjà. Ouvrez celui-ci quand l’un d’eux aura fini.",
+    "tooManyStarted": "Ce chat en a déjà ouvert dix. Écrivez à Len pour en ouvrir d’autres.",
+    "failed": "Impossible de l’ouvrir. Réessayez."
   },
   "selection": {
     "quote": "Citer",

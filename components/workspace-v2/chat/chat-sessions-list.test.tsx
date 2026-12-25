@@ -115,4 +115,21 @@ describe("ChatSessionsList", () => {
     expect(onDelete).toHaveBeenCalledWith("b");
     expect(host.textContent).toContain("chats.busy");
   });
+
+  it("a child goes under the chat that opened it and says how it went", () => {
+    const at = new Date().toISOString();
+    const { host, props } = lista({
+      sessions: [
+        { id: "c", title: "Fotos", lastActiveAt: at, working: false, parentId: "a", state: "waiting" },
+        { id: "d", title: "Envíos", lastActiveAt: at, working: false, parentId: "a", state: "working" },
+        { id: "b", title: "Otro", lastActiveAt: at, working: false },
+        { id: "a", title: "Tienda", lastActiveAt: at, working: false },
+      ],
+    });
+    expect(filas(host).map((f) => [f.dataset.chatSessionRow, f.dataset.chatChild !== undefined])).toEqual([["a", false], ["c", true], ["d", true], ["b", false]]);
+    expect(filas(host)[1]!.querySelector("[data-chat-state]")!.textContent).toBe("chats.waiting");
+    expect(filas(host)[2]!.querySelector("[data-chat-working]")!.getAttribute("aria-label")).toBe("chats.working");
+    act(() => filas(host)[1]!.querySelector<HTMLButtonElement>("[data-chat-open]")!.click());
+    expect(props.onOpen).toHaveBeenCalledWith("c");
+  });
 });

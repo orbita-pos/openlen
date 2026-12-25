@@ -1142,7 +1142,25 @@
     "failed": "没成功，请再试一次。",
     "working": "工作中",
     "hide": "隐藏聊天",
-    "show": "显示聊天"
+    "show": "显示聊天",
+    "waiting": "等你回复",
+    "done": "已完成",
+    "stopped": "已停止",
+    "openedFrom": "从「{chat}」打开"
+  },
+  "chatProposal": {
+    "open": "打开对话",
+    "notNow": "暂不",
+    "more": "查看全部",
+    "less": "收起",
+    "inSpark": "使用 Len Spark 运行。",
+    "opened": "对话：{title}",
+    "dismissed": "未打开：{title}",
+    "withdrawn": "不再需要：{title}",
+    "expired": "已过期：{title}",
+    "tooManyWorking": "已有五个对话在工作。等其中一个结束后再打开。",
+    "tooManyStarted": "此对话已打开十个。给 Len 发消息即可继续打开。",
+    "failed": "无法打开，请重试。"
   },
   "selection": {
     "quote": "引用",

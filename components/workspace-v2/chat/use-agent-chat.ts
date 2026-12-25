@@ -67,6 +67,7 @@ import { scanController, scanFxUnavailable } from "@/lib/workspace-v2/scan-contr
 import { terminalEnVivo } from "@/lib/workspace-v2/terminal-en-vivo";
 import { subagentRefFrom } from "@/lib/agent/subagents/card";
 import { subagentsLive } from "./subagents-live";
+import { chatProposalsLive } from "./use-chat-proposals";
 import { toolCardsLive } from "../tools/use-tool-cards";
 import { themesChangedBy } from "../theme/themes-changed";
 import { reloadWorkspaceThemes } from "../theme/use-workspace-theme";
@@ -339,6 +340,8 @@ export interface AgentChatOptions {
   /** THE CHAT (spec local 2026-11-28-varios-chats-como-claude-code): the `agentChats` id the panel has open; every turn
    *  and every write names it. Null: none yet — the first turn's `turno` event says which one the server used. */
   conversationId?: string | null;
+  /** The mode this chat runs in, when it isn't the person's to pick first: a chat opened from another one. */
+  chatMode?: AgentMode | null;
   /** True when the user explicitly clicked "New chat" and has not sent the first message yet:
    *  the first turn asks the server to create a fresh session rather than reusing the fallback chat. */
   newChatDraft?: boolean;
@@ -382,6 +385,7 @@ export function useAgentChat({
   conversationId = null,
   newChatDraft = false,
   onConversation,
+  chatMode = null,
 }: AgentChatOptions) {
   /** The chat every request names; adopted from the server when the panel had none. */
   const conversationRef = useRef<string | null>(conversationId);
@@ -478,7 +482,19 @@ export function useAgentChat({
   // turno como el esfuerzo y NO se guarda (ver `mode-picker.tsx`). El selector
   // sólo se pinta si el servidor ofrece algún modo: Dynamis, con la terminal
   // encendida; mini, donde el despliegue lo enciende (sin terminal ni plan).
-  const [mode, setMode] = useState<AgentMode>("len");
+  const [mode, setModeNow] = useState<AgentMode>(chatMode ?? "len");
+  const modePicked = useRef(false);
+  const setMode = useCallback((m: AgentMode | ((now: AgentMode) => AgentMode)) => {
+    modePicked.current = true;
+    setModeNow(m);
+  }, []);
+  /** The server said which modes there are: null until then. */
+  const [offered, setOffered] = useState<{ readonly mini: boolean; readonly dynamis: boolean } | null>(null);
+  // A child chat shows the mode it runs in, once the list says it; the person's own pick stays.
+  useEffect(() => {
+    if (!chatMode || modePicked.current || (offered && chatMode !== "len" && !offered[chatMode])) return;
+    setModeNow(chatMode);
+  }, [chatMode, offered]);
   // PIEZA 7 · EL MODO PLAN. `planKnown` es lo que dice el servidor (el último
   // turno cerrado y los eventos `plan` del turno en vuelo); `planWanted`, lo que
   // el dueño eligió y aún no ha viajado. Al servidor sólo viaja la elección
@@ -638,11 +654,12 @@ export function useAgentChat({
           setDynamisOffered(d.dynamis === true);
           const locked = d.dynamisLocked === true;
           setDynamisLocked(locked);
-          if (locked) setMode("len");
+          setOffered({ mini: d.mini === true, dynamis: d.dynamis === true && !locked });
+          if (locked) setModeNow("len");
           const mini = d.mini === true;
           setMiniOffered(mini);
           // A Len mini the server does not offer would only be sent to run as Len, billed at list.
-          if (!mini) setMode((m) => (m === "mini" ? "len" : m));
+          if (!mini) setModeNow((m) => (m === "mini" ? "len" : m));
         },
       )
       .catch(() => {});
@@ -2040,6 +2057,9 @@ export function useAgentChat({
                 // «CONECTAR» (spec local 2026-11-06-conectores-mcp, §5.3): sanitized field by field, it comes from the stream.
                 const card = mcpApprovalFrom((payload as { card?: unknown } | null)?.card);
                 if (card) updateTurn(turnId, { mcpApproval: card });
+              } else if (evName === "chat_proposal") {
+                // A chat Len proposed or opened (spec local 2026-12-24-chats-hijos): its card shows under this answer.
+                chatProposalsLive.event((payload as { proposal?: unknown } | null)?.proposal);
               } else if (evName === "tool_card") {
                 // «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): Len's `propose_action`; the
                 // card shows under this answer at once, sanitized by the store.

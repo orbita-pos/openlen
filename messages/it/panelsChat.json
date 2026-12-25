@@ -1142,7 +1142,25 @@
     "failed": "Non è andata. Riprova.",
     "working": "Al lavoro",
     "hide": "Nascondi chat",
-    "show": "Mostra chat"
+    "show": "Mostra chat",
+    "waiting": "Ti aspetta",
+    "done": "Pronto",
+    "stopped": "Si è fermata",
+    "openedFrom": "Aperta da «{chat}»"
+  },
+  "chatProposal": {
+    "open": "Apri chat",
+    "notNow": "Non ora",
+    "more": "Mostra tutto",
+    "less": "Mostra meno",
+    "inSpark": "Funziona con Len Spark.",
+    "opened": "Chat: {title}",
+    "dismissed": "Non aperta: {title}",
+    "withdrawn": "Non serve più: {title}",
+    "expired": "Scaduta: {title}",
+    "tooManyWorking": "Ci sono già cinque chat al lavoro. Apri questa quando una finisce.",
+    "tooManyStarted": "Questa chat ne ha già aperte dieci. Scrivi a Len per aprirne altre.",
+    "failed": "Impossibile aprirla. Riprova."
   },
   "selection": {
     "quote": "Cita",

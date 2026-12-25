@@ -23,6 +23,7 @@ import { InstallConfirmCard } from "../tools/install-confirm-card";
 import { AssistantCreateCard } from "../assistant/create-card";
 import { McpApprovalCardView } from "./mcp-approval-card";
 import { SkillProposalsCard } from "./skill-proposals-card";
+import { ChatProposalCards } from "./chat-proposal-card";
 import { ToolSuggestionCards } from "../tools/tool-suggestion-card";
 import { AgentReplyCard, type EtiquetasDeRespuesta } from "../agent-reply-card";
 import { mismaPagina } from "../panels/undo-turn";
@@ -456,8 +457,11 @@ export function LenTurn({
   goalRunsOn = false,
   onContinue,
   onVisualState,
+  onOpenChat,
   speaker,
 }: {
+  /** Opens another chat of the project. */
+  onOpenChat?: (chatId: string) => void;
   /** Who answers when it isn't Len: the person's own assistant, its name and its figure (spec local
    *  2026-11-06-asistente-propio). Absent = Len. */
   speaker?: { readonly name: string; readonly face: ReactNode };
@@ -636,6 +640,8 @@ export function LenTurn({
       {turn.mcpApproval && <McpApprovalCardView card={turn.mcpApproval} />}
       {/* «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): the card Len proposed in this answer. */}
       <ToolSuggestionCards projectId={projectId} rowId={turn.id} />
+      {/* A chat Len proposed or opened in this answer (spec local 2026-12-24-chats-hijos). */}
+      <ChatProposalCards rowId={turn.id} onOpenChat={onOpenChat} />
       {turn.respuesta && <AgentReplyCard respuesta={turn.respuesta} labels={labels} />}
       <TurnClose
         turn={turn}

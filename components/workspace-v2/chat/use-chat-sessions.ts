@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { StoredChatTurn } from "@/lib/projects/types";
 
+import { familyWorking } from "./chat-family";
+
 export interface ChatSessionView {
   readonly id: string;
   readonly title: string;
@@ -14,11 +16,19 @@ export interface ChatSessionView {
   readonly working: boolean;
   /** Its title is still being written (a person's turn just ended): the list asks again until it arrives. */
   readonly titlePending?: boolean;
+  /** The chat it was opened from (spec local 2026-12-24-chats-hijos), the mode it runs in (null: Len) and how it goes. */
+  readonly parentId?: string | null;
+  readonly mode?: string | null;
+  readonly state?: "working" | "waiting" | "done" | "stopped" | null;
 }
 
 /** While a title is pending, the list asks again this often, at most this many times in a row. */
 const TITLE_RETRY_MS = 3000;
 const TITLE_RETRIES = 6;
+/** While a family of chats works, the list looks again this often, and a few times more: the chat that waited for the
+ *  others wakes right after the last one ends. */
+const FAMILY_LOOK_MS = 5000;
+const FAMILY_EXTRA_LOOKS = 3;
 
 export type ChatsOwner = { readonly projectId: string } | { readonly assistantId: string };
 
@@ -113,6 +123,53 @@ export function useChatSessions(owner: ChatsOwner, initialChatId: string | null)
     },
     [loadHistory],
   );
+
+  const looksLeft = useRef(0);
+  useEffect(() => {
+    if (!sessions) return;
+    if (familyWorking(sessions)) looksLeft.current = FAMILY_EXTRA_LOOKS;
+    else if (looksLeft.current > 0) looksLeft.current -= 1;
+    else return;
+    // An interval, so a look that fails doesn't end the looking.
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") void reload();
+    }, FAMILY_LOOK_MS);
+    // Hidden, it asks nothing; back in front, at once.
+    const back = () => {
+      if (document.visibilityState !== "hidden") void reload();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [sessions, reload]);
+
+  // The open chat, if it is of a family: what its list row had to say is seen, and what the server did in it is read.
+  const openSession = sessions?.find((s) => s.id === open.id);
+  const settled = openSession?.state && openSession.state !== "working" ? openSession.id : null;
+  useEffect(() => {
+    if (!settled || document.visibilityState === "hidden") return;
+    setSessions((all) => all?.map((s) => (s.id === settled ? { ...s, state: null } : s)) ?? all);
+    void fetch(`/api/chats/${encodeURIComponent(settled)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ seen: true }),
+    }).catch(() => null);
+  }, [settled]);
+  const inFamily = openSession !== undefined && Boolean(openSession.parentId || sessions?.some((s) => s.parentId === openSession.id));
+  const moved = inFamily ? `${openSession.id} ${openSession.lastActiveAt} ${openSession.working}` : null;
+  const lastMoved = useRef<string | null>(null);
+  useEffect(() => {
+    const before = lastMoved.current;
+    lastMoved.current = moved;
+    const id = openRef.current.id;
+    if (!before || !moved || before === moved || !id || !before.startsWith(`${id} `)) return;
+    loadHistory(id).then(
+      (body) => setOpen((o) => (o.id === id ? { ...o, history: body.chatHistory ?? [] } : o)),
+      () => {},
+    );
+  }, [moved, loadHistory]);
 
   // Lazy "New chat": opens a clean local draft without creating an empty DB row.
   // Clicking "New chat" repeatedly while already on an empty draft is a no-op;

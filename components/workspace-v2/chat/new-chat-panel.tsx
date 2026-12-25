@@ -20,7 +20,7 @@ import {
 } from "react";
 import type { MenuSkill } from "./skill-menu";
 import { useTranslations } from "next-intl";
-import { PanelLeftOpen } from "lucide-react";
+import { CornerLeftUp, PanelLeftOpen } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import { CaraDeLen } from "@/components/llamada/cara-de-len";
@@ -69,6 +69,7 @@ import { LenWatchBanner } from "../len-watch/len-watch-banner";
 import { EventCards } from "./event-cards";
 import { AssistantRequestCards } from "./assistant-request-cards";
 import { AbDecisionCards } from "./ab-decision-cards";
+import { useChatProposals } from "./use-chat-proposals";
 import { useToolCards } from "../tools/use-tool-cards";
 import type { AssistantView } from "@/lib/assistants/view";
 import { activityOf } from "../assistant/activity";
@@ -314,6 +315,10 @@ function AgentChatView({
         : undefined,
     [onLatestTurnChange],
   );
+  // A chat another one opened (spec local 2026-12-24-chats-hijos): the mode it runs in, and the way back.
+  const thisChat = chats.sessions?.find((s) => s.id === chats.open.id);
+  const openedFrom = thisChat?.parentId ? chats.sessions?.find((s) => s.id === thisChat.parentId) : undefined;
+  const childMode = thisChat?.parentId && (thisChat.mode === "mini" || thisChat.mode === "dynamis") ? thisChat.mode : null;
   const chat = useAgentChat({
     page: flatProjectPage,
     projectId,
@@ -332,6 +337,7 @@ function AgentChatView({
     conversationId: chats.open.id,
     newChatDraft: chats.open.draft === true && chats.open.id === null,
     onConversation: chats.adopt,
+    chatMode: childMode,
   });
   const quoteSeq = useRef(0);
   const [quotes, setQuotes] = useState<readonly SideQuoteItem[]>([]);
@@ -418,6 +424,7 @@ function AgentChatView({
   // «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): the cards under Len's answers stay current
   // while the chat is open — the creation runs in the background.
   useToolCards(projectId, chat.busy);
+  useChatProposals(assistant ? null : chats.open.id, chat.busy, () => void chats.reload());
   useEffect(() => {
     const box = chat.taRef.current;
     if (!box) return;
@@ -721,6 +728,17 @@ function AgentChatView({
           showChatsLabel={t("chats.show")}
         />
       )}
+      {openedFrom && !plegado && (
+        <button
+          type="button"
+          data-chat-opened-from=""
+          onClick={() => void chats.openChat(openedFrom.id)}
+          className="nc-link flex min-w-0 shrink-0 items-center gap-1.5 px-4 py-1.5 text-left text-[12.5px] fg-muted hover:fg"
+        >
+          <CornerLeftUp size={12} className="shrink-0" />
+          <span className="min-w-0 truncate">{t("chats.openedFrom", { chat: openedFrom.title || t("chats.untitled") })}</span>
+        </button>
+      )}
       {equipo.compartido && !plegado && !assistant && (
         <div className="flex shrink-0 justify-end px-4 py-1">
           <GenteDelChat
@@ -790,6 +808,7 @@ function AgentChatView({
               />
               <LenTurn
                 turn={turn}
+                onOpenChat={openPeerChat}
                 next={siguienteDeLen(i)}
                 isLast={siguienteDeLen(i) === undefined}
                 currentPage={flatProjectPage}
