@@ -111,7 +111,7 @@ export interface LaunchContext {
   readonly spark?: { readonly declarations: readonly Record<string, unknown>[] };
   /** Len's deps, without what only the turn has (questions, plan mode, goal, scheduled tasks). */
   readonly deps: AgentDeps;
-  readonly sessionBase: Pick<AgentSession, "skills" | "attachments" | "uiLocale" | "zonaHoraria" | "ownerEmail" | "tool" | "game" | "ownerPaid" | "wokenByAgent" | "space" | "artifactWatch">;
+  readonly sessionBase: Pick<AgentSession, "skills" | "attachments" | "uiLocale" | "zonaHoraria" | "ownerEmail" | "tool" | "game" | "ownerPaid" | "wokenByAgent" | "wokenByPeer" | "space" | "artifactWatch">;
   readonly spend: TurnSpend;
   /** While the launching turn's stream is open. */
   readonly emit?: (ev: SubagentEvent) => void;

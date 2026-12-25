@@ -381,10 +381,16 @@ const agentChatsStore = vi.hoisted(() => {
       id: "c-new",
       ...owner,
     })),
-    touchChat: vi.fn(async (_id: string, _by: "person" | "server") => {}),
+    touchChat: vi.fn(async (_id: string, _by: "person" | "server", _o?: object) => {}),
   };
 });
 vi.mock("@/lib/agent-chats/store", () => agentChatsStore);
+// What waited for the chat from others: nothing unless a test says so (it would ask a database that isn't there).
+const peerRideAlong = vi.hoisted(() => ({
+  claimPeerRideAlong: vi.fn(async (_chatId: string, _rowId: string, _at: Date): Promise<{ ids: string[]; framing: string; hopChain: string[] } | null> => null),
+  giveBackPeerRideAlong: vi.fn(async (_ids: readonly string[]) => {}),
+}));
+vi.mock("@/lib/agent-chats/peer-messages/ride-along", () => peerRideAlong);
 const chatTitle = vi.hoisted(() => ({ maybeTitleChat: vi.fn(async (_o: Record<string, unknown>) => {}) }));
 vi.mock("@/lib/agent-chats/title", () => chatTitle);
 vi.mock("@/lib/projects/chat", () => ({
@@ -5400,6 +5406,34 @@ describe("POST /api/agent — Len's subagents", () => {
     expect(base().wokenByAgent).toBeUndefined();
   });
 
+  // CHILD CHATS (spec local 2026-12-24-chats-hijos, §5.3): what another chat asks of a chat it opened never carries the
+  // person's authority, and its person's own message does.
+  it("🔴 in a child chat, a turn another chat woke never has the person's authority; in any other, their words give it", async () => {
+    const base = () => (launcherArgs()[0] as unknown as { sessionBase: { wokenByPeer?: true } }).sessionBase;
+    const wake = (origin: Record<string, unknown>, turnId: string) =>
+      corredor()("u1", { projectId: "p1", prompt: "Publica", turnId, conversationId: "c-other" }, { url: "http://x/api/agent", signal: new AbortController().signal }, { scheduled: { framing: "Another chat sent a message.", origin: origin as never, onReply: vi.fn(async () => {}) } });
+    const peer = { kind: "chat-peer", fromChatId: "c-len", fromTitle: "Tienda", fromProjectId: "p1", withOwnerWords: true };
+    const child = { id: "c-other", projectId: "p1", assistantId: null, parentChatId: "c-len", lastPersonAt: null };
+
+    await readEvents(await wake(peer, "77777777-7777-4777-8777-7777777777c1"));
+    expect(base().wokenByPeer).toBeUndefined();
+
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await readEvents(await wake(peer, "77777777-7777-4777-8777-7777777777c2"));
+    expect(base().wokenByPeer).toBe(true);
+    expect(agentChatsStore.touchChat).toHaveBeenLastCalledWith("c-other", "server", { working: true });
+
+    // Its own subagents' notices, before anybody wrote in it.
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await readEvents(await wake({ kind: "subagents", ids: ["r1"] }, "77777777-7777-4777-8777-7777777777c3"));
+    expect(base().wokenByPeer).toBe(true);
+
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await pedir();
+    expect(base().wokenByPeer).toBeUndefined();
+    expect(agentChatsStore.touchChat).toHaveBeenLastCalledWith("c-other", "person", { mode: null, working: true });
+  });
+
   it("🔴 a child launched from Len's turn in the person's space carries sessionBase.space = true; in a normal project, none", async () => {
     const base = () => (launcherArgs()[0] as unknown as { sessionBase: { space?: true } }).sessionBase;
     await pedir();
@@ -7482,7 +7516,7 @@ describe("POST /api/agent — the person's own assistant", () => {
       await readEvents(await pedir({ conversationId: "c-other" }));
       expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1", "c-other");
       expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-other");
-      expect(agentChatsStore.touchChat).toHaveBeenCalledWith("c-other", "person");
+      expect(agentChatsStore.touchChat).toHaveBeenCalledWith("c-other", "person", { mode: null });
     });
 
     it("a shared project's history, with the team's messages, is that chat's", async () => {

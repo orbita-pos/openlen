@@ -14,9 +14,11 @@ import { inyectarMensajeDeChat, type PeerDeliveryItem } from "@/lib/agent/direcc
 import type { launchChatPeerTurn } from "@/lib/agent/turnos-desde-el-servidor";
 import type { ChatPeerOrigin } from "@/lib/projects/types";
 
-import { framingForPeerChat, framingForPeerGroups, type PeerMessageFraming } from "./policy";
+import { visibleText } from "../children/policy";
+import { frameClaimed } from "./frame";
+import { framingForPeerChat } from "./policy";
 import type * as mailbox from "./store";
-import type { PeerChatMessage } from "./store";
+import type { ChatMeta, PeerChatMessage } from "./store";
 
 export type PeerDeliveryOutcome = "steered" | "waking";
 
@@ -75,10 +77,12 @@ function wakeChatTurn(
   const filaId = d.newRowId();
   const taken: string[] = [];
   const locale = ctx.locale?.trim() || "en";
-  void d
-    .zoneOf(m.senderUserId)
-    .catch(() => "UTC")
-    .then((timeZone) => {
+  void Promise.all([
+    d.zoneOf(m.senderUserId).catch(() => "UTC"),
+    // It runs in the mode its person left it in (or it was opened in): the turn that reads it is that chat's.
+    d.store.chatMetaOf([m.toChatId]).then((meta) => meta.get(m.toChatId)?.mode ?? null, () => null),
+  ])
+    .then(([timeZone, mode]) => {
       const crossProject = m.fromProjectId !== m.toProjectId;
       const initialOrigin: ChatPeerOrigin = {
         kind: "chat-peer",
@@ -87,20 +91,21 @@ function wakeChatTurn(
         fromProjectId: m.fromProjectId,
         ...(crossProject ? { fromProjectTitle: ctx.fromProjectTitle } : {}),
         ...(m.ownerWords ? { withOwnerWords: true as const } : {}),
+        ...(m.kind !== "message" ? { kindOfMessage: m.kind } : {}),
         hopChain: m.hopChain,
       };
       d.launchTurn(
         {
           userId: m.senderUserId,
           projectId: m.toProjectId,
-          texto: m.text,
+          texto: visibleText(m.kind, m.text),
           framing: "",
           origin: initialOrigin,
           timeZone,
           locale,
           filaId,
           chat: { kind: "exact", owner: { projectId: m.toProjectId, assistantId: ctx.toAssistantId }, conversationId: m.toChatId },
-          ...(ctx.toAssistantId ? { extraBody: { assistantId: ctx.toAssistantId } } : {}),
+          extraBody: { ...(ctx.toAssistantId ? { assistantId: ctx.toAssistantId } : {}), ...(mode ? { mode } : {}) },
           reply: async () => {},
           onStart: async () => {},
           fail: async (_fallo, cut) => {
@@ -112,34 +117,19 @@ function wakeChatTurn(
             const rows = await d.store.claimForChat(m.toChatId, filaId, d.now());
             if (rows.length === 0) return null;
             taken.push(...rows.map((r) => r.id));
-            const bySender = groupBy(rows, (r) => r.fromChatId);
-            const meta = await d.store.chatMetaOf([...bySender.keys(), m.toChatId]).catch(() => new Map());
+            const meta = await d.store.chatMetaOf([...new Set(rows.map((r) => r.fromChatId)), m.toChatId]).catch(() => new Map<string, ChatMeta>());
             const toTitle = ctx.toTitle || meta.get(m.toChatId)?.title;
-            const groups: PeerMessageFraming[] = [...bySender].map(([fromChatId, theirs]) => {
-              const info = meta.get(fromChatId);
-              const fromTitle = fromChatId === m.fromChatId ? ctx.fromTitle : info?.title || fromChatId;
-              const fromProjId = theirs[0]?.fromProjectId ?? info?.projectId ?? m.fromProjectId;
-              const fromProjTitle = fromChatId === m.fromChatId ? ctx.fromProjectTitle : info?.projectTitle || fromProjId;
-              const isCross = fromProjId !== m.toProjectId;
-              return {
-                fromChatId,
-                fromTitle,
-                ...(isCross ? { fromProjectTitle: fromProjTitle } : {}),
-                toChatId: m.toChatId,
-                ...(toTitle ? { toTitle } : {}),
-                hopChain: theirs[theirs.length - 1]?.hopChain ?? [fromChatId],
-                messages: theirs.map((r) => ({ text: r.text, ownerWords: r.ownerWords })),
-              };
-            });
+            const infoOf = (id: string) => (id === m.fromChatId ? { title: ctx.fromTitle, projectTitle: ctx.fromProjectTitle } : meta.get(id));
             const woken = rows.find((r) => r.id === m.id) ?? rows[0]!;
             const wokenMeta = meta.get(woken.fromChatId);
             const wokenTitle = woken.fromChatId === m.fromChatId ? ctx.fromTitle : wokenMeta?.title || woken.fromChatId;
             const wokenProjTitle =
               woken.fromChatId === m.fromChatId ? ctx.fromProjectTitle : wokenMeta?.projectTitle || woken.fromProjectId;
-            const withOwnerWords = rows.some((r) => Boolean(r.ownerWords));
+            // A turn that carries on what other chats did is nobody's order to publish, whatever else waited with it.
+            const withOwnerWords = rows.some((r) => Boolean(r.ownerWords)) && !rows.some((r) => r.kind === "report");
             const longestHop = rows.reduce<readonly string[]>((best, r) => (r.hopChain.length > best.length ? r.hopChain : best), []);
             return {
-              framing: framingForPeerGroups(groups),
+              framing: frameClaimed(rows, { toChatId: m.toChatId, ...(toTitle ? { toTitle } : {}), infoOf }),
               origin: {
                 kind: "chat-peer",
                 fromChatId: woken.fromChatId,
@@ -147,6 +137,7 @@ function wakeChatTurn(
                 fromProjectId: woken.fromProjectId,
                 ...(woken.fromProjectId !== m.toProjectId ? { fromProjectTitle: wokenProjTitle } : {}),
                 ...(withOwnerWords ? { withOwnerWords: true as const } : {}),
+                ...(woken.kind !== "message" ? { kindOfMessage: woken.kind } : {}),
                 hopChain: longestHop,
               },
             };

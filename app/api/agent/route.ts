@@ -607,7 +607,6 @@ async function correrTurno(
   const wokenByLen = lenMessage !== null;
   /** Paso 2b: a message from another chat session woke this turn. */
   const chatPeerOrigin = opts.scheduled && isChatPeerOrigin(opts.scheduled.origin) ? opts.scheduled.origin : null;
-  const wokenByPeer = chatPeerOrigin !== null && chatPeerOrigin.withOwnerWords !== true;
   const agentsTask = !opts.scheduled || opts.scheduled.origin.kind === "scheduled" || wokenByLen || chatPeerOrigin !== null;
   if (typeof body?.assistantId === "string" && body.assistantId && !opts.round && !opts.hilo && !opts.email && agentsTask) {
     if (!assistantsEnabled()) return errorJson(404, "assistants are off", "assistants_off");
@@ -691,6 +690,14 @@ async function correrTurno(
       (lanzadoPorElServidor && chatPedido ? await resolveChat(duenoDelChat, undefined, quien).catch(() => null) : null);
   if (!chatDelTurno) return errorJson(404, "chat not found", "chat_not_found");
   const charlaDelTurno = chatDelTurno.id;
+  /** CHILD CHATS (spec local 2026-12-24-chats-hijos, §5.3): another chat opened this one. */
+  const isChildChat = Boolean(chatDelTurno.parentChatId);
+  /** Nobody's own words started this turn: another chat did — in a child, even if its message carried them — or, in a
+   *  child no person has written in yet, its own subagents. */
+  const wokenByPeer =
+    chatPeerOrigin !== null
+      ? isChildChat || chatPeerOrigin.withOwnerWords !== true
+      : isChildChat && !chatDelTurno.lastPersonAt && opts.scheduled?.origin.kind === "subagents";
   /** Where this chat's subagents' notices wait: never another chat's (spec local 2026-11-28-varios-chats-como-claude-code). */
   const noticeKey = `${projectId}:${charlaDelTurno}`;
   /** A person typed this turn (not the server: a task, a thread, an email, a round): the chat becomes theirs. */
@@ -1644,7 +1651,7 @@ async function correrTurno(
       : [];
   const textoEnviado = programadaDelTurno?.sentText ?? withInvokedSkills(
     programadaDelTurno
-      ? programadaDelTurno.framing
+      ? `${programadaDelTurno.framing}${chatPeerOrigin ? otherChatWorkingLine(otroChatTrabajando) : ""}`
       : `${hiloDelTurno ? `${hiloDelTurno.contexto}\n\n` : ""}${correoDelTurno ? `${correoDelTurno.context}\n\n` : ""}${compartido ? neutralizarMarcas(prompt) : prompt}${visualStatesReminder(estadosVisuales)}${artifactChangesLine(cambiosDeHerramientas)}${otherChatWorkingLine(otroChatTrabajando)}`,
     skillsInvocadas,
   );
@@ -2560,7 +2567,10 @@ async function correrTurno(
                 : {}),
           }, charlaDelTurno);
           filaAbierta = true;
-          void touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server").catch(() => {});
+          await touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server", {
+            ...(loEscribioUnaPersona ? { mode: mode === "len" ? null : mode } : {}),
+            ...(isChildChat ? { working: true } : {}),
+          }).catch(() => {});
           // EL CHAT DEL EQUIPO: «@Len y @Eli …» es un turno que además avisa a
           // Eli y le deja la mención sin ver. Fail-soft: el turno sigue. Desde
           // un hilo del código no: el hilo ya avisó a los suyos (`avisarMenciones`).
@@ -2771,6 +2781,7 @@ async function correrTurno(
                   // A child of Len's turn an agent's message woke, with none of the owner's words, has no owner in it
                   // either: it keeps the connectors' resource tools, and they are refused for it (final review I2, 2b).
                   ...(agentSession.wokenByAgent ? { wokenByAgent: true as const } : {}),
+                  ...(agentSession.wokenByPeer ? { wokenByPeer: true as const } : {}),
                   // A child of Len's turn in the person's space stays bound by the space rule (no Len artifacts there).
                   ...(agentSession.space ? { space: true as const } : {}),
                   // A non-worktree child publishing a new artifact mid-turn registers it on the parent turn's watcher.
@@ -2868,7 +2879,7 @@ async function correrTurno(
         }
         // Paso 2b: held cross-session peer messages waiting for this chat ride along on the next person turn.
         if (!programadaDelTurno && !opts.round && !compactCommand && !creacionDelTurno) {
-          peerRideAlong = await claimPeerRideAlong(charlaDelTurno, projectId, filaId, new Date()).catch((err: unknown) => {
+          peerRideAlong = await claimPeerRideAlong(charlaDelTurno, filaId, new Date()).catch((err: unknown) => {
             console.warn("[chat-peer] what waited for this chat couldn't be claimed", err);
             return null;
           });

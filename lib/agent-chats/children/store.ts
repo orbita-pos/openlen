@@ -29,11 +29,6 @@ export async function clearSeenState(id: string): Promise<void> {
   await db.update(c).set({ childState: null }).where(and(eq(c.id, id), inArray(c.childState, ["waiting", "done", "stopped"])));
 }
 
-/** The mode its next server turn runs in (null: Len). */
-export async function setChatMode(id: string, mode: string | null): Promise<void> {
-  await db.update(c).set({ mode }).where(eq(c.id, id));
-}
-
 /** How many chats `parentId` opened since `since`, deleted ones included: deleting is no way to open more. */
 export async function startsSince(parentId: string, since: Date | null): Promise<number> {
   const [row] = await db

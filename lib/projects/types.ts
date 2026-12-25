@@ -432,6 +432,9 @@ export interface ChatPeerOrigin {
   fromProjectTitle?: string;
   /** True when at least one claimed message carried the user's own words from the sender chat. */
   withOwnerWords?: true;
+  /** Not another chat's own message: the assignment a chat was opened with, or what the chats this one opened did
+   *  (spec local 2026-12-24-chats-hijos). */
+  kindOfMessage?: "brief" | "report";
   /** The hop chain carried by the waking message(s), propagated if this turn replies or forwards. */
   hopChain?: readonly string[];
 }
@@ -468,6 +471,7 @@ export interface StoredPeerMessage {
   readonly fromProjectId?: string;
   readonly fromProjectTitle?: string;
   readonly summary?: string;
+  readonly kind?: "brief" | "report";
   readonly text: string;
 }
 

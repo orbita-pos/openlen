@@ -97,11 +97,18 @@ export async function resolveChat(owner: ChatOwner, conversationId: string | und
   return row;
 }
 
-export async function touchChat(id: string, by: "person" | "server"): Promise<void> {
+/** A turn started in it. `mode`: the one the person chose for it (null: Len), which the turns the server starts there
+ *  keep; `working`: it is another chat's child (spec local 2026-12-24-chats-hijos). */
+export async function touchChat(id: string, by: "person" | "server", o: { mode?: string | null; working?: boolean } = {}): Promise<void> {
   const now = new Date();
   await db
     .update(agentChats)
-    .set(by === "person" ? { lastActiveAt: now, lastPersonAt: now, childWakes: 0 } : { lastActiveAt: now })
+    .set({
+      lastActiveAt: now,
+      ...(by === "person" ? { lastPersonAt: now, childWakes: 0 } : {}),
+      ...(o.mode !== undefined ? { mode: o.mode } : {}),
+      ...(o.working ? { childState: "working" as const } : {}),
+    })
     .where(eq(agentChats.id, id));
 }
 

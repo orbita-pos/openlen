@@ -15,6 +15,8 @@ function makeMsg(overrides: Partial<PeerChatMessage> = {}): PeerChatMessage {
     senderUserId: "user-1",
     text: "Update the footer links",
     summary: "Update footer links",
+    kind: "message",
+    wakes: false,
     ownerWords: "Tell chat B to update the footer links",
     priority: "now",
     hopChain: ["chat-a"],
@@ -110,6 +112,33 @@ describe("peer-messages wake & mid-turn delivery", () => {
       hopChain: ["chat-a"],
     });
     expect(resolved?.framing).toContain("<cross-session-message");
+  });
+
+  it("an assignment wakes the chat in its own mode, framed as one; a chat with none runs as Len", async () => {
+    const brief = makeMsg({ kind: "brief", ownerWords: null, priority: "after_turn", fromProjectId: "proj-1", toProjectId: "proj-1", text: JSON.stringify({ message: "Escribe /envios", background: "Velas" }) });
+    const base = makeDeps().store;
+    const deps = makeDeps({
+      store: {
+        ...base,
+        claimForChat: vi.fn(async () => [brief]),
+        chatMetaOf: vi.fn(async () => new Map([["chat-b", { title: "Envíos", projectId: "proj-1", projectTitle: "Alpha", assistantId: null, mode: "mini" }]])),
+      },
+    });
+    await deliverPeerMessage(brief, { fromTitle: "Tienda", fromProjectTitle: "", toAssistantId: null }, deps);
+    await new Promise((r) => setTimeout(r, 10));
+    const arg = vi.mocked(deps.launchTurn).mock.calls[0]![0];
+    expect(arg.extraBody).toEqual({ mode: "mini" });
+    expect(arg.texto).toBe("Escribe /envios");
+    const resolved = await arg.resolveAtStart?.();
+    expect(resolved?.framing).toContain("<assignment>");
+    expect(resolved?.framing).toContain("Velas");
+    expect(resolved?.origin).toMatchObject({ kindOfMessage: "brief", fromTitle: "Tienda" });
+    expect(resolved?.origin).not.toHaveProperty("withOwnerWords");
+
+    const plain = makeDeps();
+    await deliverPeerMessage(makeMsg({ priority: "after_turn" }), { fromTitle: "Header chat", fromProjectTitle: "Alpha", toAssistantId: null }, plain);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(vi.mocked(plain.launchTurn).mock.calls[0]![0].extraBody).toEqual({});
   });
 
   it("resumes in-flight delivering messages once per target chat on boot", async () => {

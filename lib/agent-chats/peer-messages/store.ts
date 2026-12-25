@@ -9,6 +9,7 @@ import { db, schema } from "@/lib/db";
 import type { StoredPeerMessage } from "@/lib/projects/types";
 import { chatForRequest } from "@/lib/agent-chats/access";
 import { displayTitle, getChat } from "@/lib/agent-chats/store";
+import { visibleText } from "@/lib/agent-chats/children/policy";
 import { liveConversations } from "@/lib/agent/direcciones";
 import {
   PEER_HELD_DAYS,
@@ -218,10 +219,17 @@ export async function toResume(now: Date = new Date()): Promise<PeerChatMessage[
   return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(toMessage);
 }
 
+export interface ChatMeta {
+  readonly title: string;
+  readonly projectId: string;
+  readonly projectTitle: string;
+  readonly assistantId: string | null;
+  /** The mode the turns the server starts there run in; none: Len. */
+  readonly mode?: string | null;
+}
+
 /** Looks up display titles and project titles for a set of chat IDs (best-effort fallback to ID). */
-export async function chatMetaOf(
-  chatIds: readonly string[],
-): Promise<Map<string, { readonly title: string; readonly projectId: string; readonly projectTitle: string; readonly assistantId: string | null }>> {
+export async function chatMetaOf(chatIds: readonly string[]): Promise<Map<string, ChatMeta>> {
   const unique = [...new Set(chatIds.filter(Boolean))];
   if (unique.length === 0) return new Map();
   const rows = await db
@@ -231,18 +239,20 @@ export async function chatMetaOf(
       customTitle: chats.customTitle,
       projectId: chats.projectId,
       assistantId: chats.assistantId,
+      mode: chats.mode,
       projectTitle: projects.title,
     })
     .from(chats)
     .innerJoin(projects, eq(chats.projectId, projects.id))
     .where(inArray(chats.id, unique));
-  const out = new Map<string, { readonly title: string; readonly projectId: string; readonly projectTitle: string; readonly assistantId: string | null }>();
+  const out = new Map<string, ChatMeta>();
   for (const r of rows) {
     out.set(r.id, {
       title: displayTitle(r, null) || r.id,
       projectId: r.projectId,
       projectTitle: r.projectTitle?.trim() || r.projectId,
       assistantId: r.assistantId,
+      mode: r.mode,
     });
   }
   return out;
@@ -450,7 +460,8 @@ export async function deliveredPeerMessagesByRow(
       fromProjectId: r.fromProjectId,
       ...(crossProject ? { fromProjectTitle: info?.projectTitle || r.fromProjectId } : {}),
       ...(r.summary ? { summary: r.summary } : {}),
-      text: r.text,
+      ...(r.kind !== "message" ? { kind: r.kind } : {}),
+      text: visibleText(r.kind, r.text),
     };
     const list = out.get(r.readByRow);
     if (list) list.push(item);

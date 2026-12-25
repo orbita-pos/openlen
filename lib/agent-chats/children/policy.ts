@@ -1,7 +1,7 @@
 // CHILD CHATS (spec local 2026-12-24-chats-hijos): Len opens other chats with an assignment, and what each one did comes
 // back to the chat that opened it. The behaviour is Claude Code desktop's side sessions, read in its app; the words here
 // are ours. Pure: no database, no route — the client imports its types.
-import { escapePeerTags, sanitizePeerName } from "../peer-messages/policy";
+import { escapePeerTags, sanitizePeerName, type PeerKind } from "../peer-messages/policy";
 
 /** What a child is doing, for the list: `working` is written down so a restart knows which were left half done; the
  *  other three go when its chat is opened. */
@@ -68,6 +68,21 @@ export function frameBrief(o: { readonly parentTitle: string; readonly backgroun
       `When you finish, close with a short account of what you did, which files you changed and what is left: it goes back to «${from}» by itself, so don't send it with message_chat. ` +
       `Your user hasn't written in this chat yet. Publishing, scheduling and anything else that needs their own words waits until they do: leave it ready and say so. If you can't go on without an answer, ask your user here.`,
   ].join("\n\n");
+}
+
+/** An assignment travels in the message's `text`. */
+export function encodeBrief(b: { readonly message: string; readonly background: string }): string {
+  return JSON.stringify({ message: b.message, background: b.background });
+}
+
+export function decodeBrief(text: string): { message: string; background: string } {
+  try {
+    const v = JSON.parse(text) as { message?: unknown; background?: unknown };
+    if (typeof v.message === "string") return { message: v.message, background: typeof v.background === "string" ? v.background : "" };
+  } catch {
+    // Not one of ours: its text as it is.
+  }
+  return { message: text, background: "" };
 }
 
 export interface ReportItem {
@@ -142,4 +157,9 @@ export function decodeReport(text: string): ReportBody & { readonly chars: numbe
     // Not one of ours: its text as it is.
   }
   return { how: "done", text, chars: text.length, files: [] };
+}
+
+/** What a person sees of a message between chats. */
+export function visibleText(kind: PeerKind, text: string): string {
+  return kind === "brief" ? decodeBrief(text).message : kind === "report" ? decodeReport(text).text : text;
 }
