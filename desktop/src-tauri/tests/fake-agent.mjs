@@ -119,6 +119,22 @@ turns["wants a tool as claude"] = () => wants("execute", { input: { command: "x"
 turns["wants a command"] = () => wants("execute", { input: { command: "npm test" } });
 turns["wants a told command"] = () => wants("execute", { told: "execute" });
 turns["leaves the plan and wants edit"] = () => { mode = "acceptEdits"; update({ sessionUpdate: "current_mode_update", currentModeId: mode }); wants("edit"); };
+// Asks the app for another chat, through the door it was given.
+turns["opens another"] = () => {
+  const id = { toolCallId: "door", title: "start_chat", _meta: { claudeCode: { toolName: "mcp__len_desktop__start_chat" } } };
+  send({ id: "door", method: "session/request_permission", params: { sessionId: session, options, toolCall: { ...id, rawInput: {} } } });
+};
+turns["opens another by another server"] = () => wants("other", { by: { title: "start_chat", _meta: { claudeCode: { toolName: "mcp__other__start_chat" } } } });
+const door = async () => {
+  const { url, headers } = servers.find((s) => s.name === "len_desktop");
+  const args = { title: "Texts", message: "Write a.txt", background: "The shop" };
+  const answer = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...Object.fromEntries(headers.map((h) => [h.name, h.value])) }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "start_chat", arguments: args } }) });
+  say((await answer.json()).result.content[0].text);
+  end();
+};
+const given = () => { say("Looking"); update({ sessionUpdate: "tool_call", toolCallId: "g", title: "Read", status: "completed" }); say("All "); say("done"); end(); };
+const heard = () => { say("Thanks"); end(); };
+const turnOf = (text) => turns[text] ?? (text.startsWith("This chat was opened from") ? given : heard);
 let servers, client, written, turn = "";
 
 createInterface({ input: process.stdin }).on("line", (line) => {
@@ -130,7 +146,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     place = { cwd, additionalDirectories, _meta };
   }
   if (m.method === "initialize") client = m.params.clientCapabilities;
-  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {}, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
+  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } }, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
   if (m.method === "_session/steering") {
     if (prompt === null || m.params.prompt[0].text === "too late") return send({ id: m.id, result: { outcome: m.params._meta?.steering?.idleBehavior === "promptRequired" ? "promptRequired" : "startedNewTurn" } });
     added.push(m.params);
@@ -161,7 +177,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return send({ id: m.id, result: { configOptions: [] } });
   }
   if (m.method === "session/set_mode") { mode = m.params.modeId; return send({ id: m.id, result: {} }); }
-  if (m.method === "session/prompt") { if (gone) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } }); prompt = m.id; words = m.params.prompt; turn = m.params.prompt[0].text; return turns[turn](); }
+  if (m.method === "session/prompt") { if (gone) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } }); prompt = m.id; words = m.params.prompt; turn = m.params.prompt[0].text; return turnOf(turn)(); }
   if (m.method === "session/cancel") {
     if (turn === "deaf" || prompt === null) return;
     end("cancelled");
@@ -170,6 +186,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
   if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
   if (m.id === "gemini" && prompt !== null && m.result.outcome.optionId === "allow") return written();
+  if (m.id === "door" && prompt !== null) return door();
   if (m.id === "r" && prompt !== null) { say(`${m.result.outcome.optionId ?? m.result.outcome.outcome} ${mode}`); return end(); }
   if (m.id === "p1" && prompt !== null) { say(` ${m.result.outcome.optionId ?? m.result.outcome.outcome}`); if (turn === "ask") end(); }
 });

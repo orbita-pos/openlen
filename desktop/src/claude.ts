@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
-import { createClaudeHistory, createClaudeRuntime, restorer, type Listed, type Waits } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
 import { createEarlier, paint, type Earlier, type Part } from "./earlier";
@@ -46,6 +46,8 @@ export interface LocalAgent {
   shown?(): string | null;
   /** The chats it keeps, without starting it nor asking whether it can work. */
   kept?(): Promise<readonly ChatSessionView[]>;
+  /** The person has seen what came of that chat. */
+  seen?(chat: string): Promise<void>;
   /** A chat that hasn't begun is this one's now, with the folders it had with that other. */
   take?(chat: string, from: LocalRuntime["kind"]): Promise<unknown>;
   /** Which of its chats go on from another and haven't been sent. */
@@ -377,6 +379,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
         if (place) unsent.add(threadId, text);
         return place;
       },
+      onGiven: models.given,
       onHeard(threadId) {
         // It is already where it was to work, and written down.
         if (folders.isGoing(threadId) && threadId === folders.shown()) folders.look();
@@ -438,7 +441,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
       const list = await call<readonly Listed[]>("list_kept_threads");
       await accounts.ready;
       const noteOf = whoseOf();
-      return list.map((t) => { const note = noteOf(t); return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), working: false, ...(note === undefined ? {} : { note }) }; });
+      return list.map((t) => { const note = noteOf(t); return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), working: false, ...familyOf(t), ...(note === undefined ? {} : { note }) }; });
     },
     reviews,
     async review(of, from, title, draft) {
@@ -447,6 +450,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
       reviews.prepared(id, { of, id: from, title });
       return { id, draft, files: [{ url, name, size }], apart: true };
     },
+    seen: (id) => call("see_child", { id }),
     take: (id, from) => call("carry_folders", { id, from }),
     onTrouble: trouble.listen,
     onApart: apart.listen,

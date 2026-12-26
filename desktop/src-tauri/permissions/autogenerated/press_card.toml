@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-press-card"
+description = "Enables the press_card command without any pre-configured scope."
+commands.allow = ["press_card"]
+
+[[permission]]
+identifier = "deny-press-card"
+description = "Denies the press_card command without any pre-configured scope."
+commands.deny = ["press_card"]

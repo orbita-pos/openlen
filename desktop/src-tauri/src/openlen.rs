@@ -13,7 +13,7 @@ use std::{
 };
 use tauri::Url;
 
-const SERVER: &str = "openlen";
+pub const SERVER: &str = "openlen";
 const ADDRESS: &str = "https://mcp.openlen.com/mcp";
 
 /// As ACP's session setup takes it. No key travels: Claude Code signs in by itself and keeps the result.

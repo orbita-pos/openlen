@@ -9,10 +9,11 @@ use crate::{
     claude,
     codex::{self, Codex},
     commands_of::Given,
+    family::{Card, ChatRef, Family, News},
     files::{Files, Shown},
     gemini::Gemini,
     handover::{self, Part},
-    history::{Earlier, Review, Turn},
+    history::{ChildState, Earlier, Review, Turn},
     len::{writes_to_len, Ask, Len, Piece},
     limits::Limits,
     links,
@@ -52,6 +53,7 @@ pub fn start_run(
     files: Option<Vec<String>>,
     mentions: Option<Vec<String>>,
     place: Option<Place>,
+    delivery: Option<String>,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
@@ -60,10 +62,11 @@ pub fn start_run(
         pick: choice.unwrap_or_default(),
         files: held.find(&files.unwrap_or_default())?,
         mentions: mentions.unwrap_or_default(),
-        plan_only: false,
         place: place.unwrap_or_default(),
+        ..Message::default()
     };
-    runs.start(window.label(), key, message, move |update| {
+    let sent = delivery.as_deref();
+    runs.say(window.label(), key, message, sent, move |update| {
         // A page that is gone: `leave_window` stops its turns.
         let _ = updates.send(update);
     })
@@ -71,6 +74,7 @@ pub fn start_run(
 
 /// False when it has to wait for the agent to finish.
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // As in `start_run`.
 pub fn add_to_run(
     window: WebviewWindow,
     agents: State<'_, Agents>,
@@ -84,7 +88,45 @@ pub fn add_to_run(
     let files = held.find(&files.unwrap_or_default())?;
     let runs = &agents.of(agent).runs;
     let mentions = mentions.unwrap_or_default();
-    runs.add(window.label(), &key, &text, &files, &mentions)
+    let added = runs.add(window.label(), &key, &text, &files, &mentions)?;
+    if added {
+        let of = agent.unwrap_or(Who::Claude);
+        agents.family.person_wrote(&ChatRef {
+            of,
+            id: key.thread_id,
+        });
+    }
+    Ok(added)
+}
+
+/// Hears of the cards there are and of the chats that have to go on, now and from here on.
+#[tauri::command(async)]
+pub fn watch_family(agents: State<'_, Agents>, news: Channel<News>) {
+    agents.family.watch(move |one| {
+        let _ = news.send(one);
+    });
+}
+
+/// The person answers a card: that is what opens a chat.
+#[tauri::command(async)]
+pub fn press_card(
+    agents: State<'_, Agents>,
+    id: String,
+    open: bool,
+    agent: Option<Who>,
+    copy: Option<bool>,
+) -> Result<Card, Code> {
+    let copy = copy.unwrap_or_default();
+    agents.family.press(&id, open, agent, copy)
+}
+
+/// The person has seen what came of that chat.
+#[tauri::command(async)]
+pub fn see_child(agents: State<'_, Agents>, agent: Option<Who>, id: String) {
+    let runs = &agents.of(agent).runs;
+    if !runs.is_working(&id) {
+        let _ = runs.history().set_child(&id, None);
+    }
 }
 
 #[tauri::command(async)]
@@ -140,7 +182,7 @@ pub fn read_limits(
     let chosen = || runs.accounts().chosen();
     let home = chat.map_or_else(chosen, |id| runs.home_of(&id));
     runs.last_account(&home)?;
-    limits_of(&agents, agent, &home, &folder)
+    agents.limits(agent, &home, &folder)
 }
 
 /// How much of the plan of one of their accounts is used.
@@ -153,25 +195,25 @@ pub fn read_account_limits(
 ) -> Result<Limits, Code> {
     // The person just looks: that one of them is signed out changes nothing of the one in use.
     agents.of(agent).runs.last_account(&account)?;
-    limits_of(&agents, agent, &account, &folder)
+    agents.limits(agent, &account, &folder)
 }
 
-fn limits_of(
-    agents: &Agents,
-    agent: Option<Who>,
-    home: &Home,
-    folder: &Folder,
+/// How much of the plan of the account in that folder of the agent's is used, as it says.
+pub fn limits_of(
+    (codex, gemini): (&Codex, &Gemini),
+    who: Who,
+    own: Option<&Path>,
+    folder: &Path,
 ) -> Result<Limits, Code> {
-    let own = agents.of(agent).runs.accounts().folder(home)?;
-    match agent {
-        Some(Who::Codex) => return agents.asks_codex.limits(own.as_deref()),
-        Some(Who::Gemini) => return agents.asks_gemini.limits(own.as_deref()),
+    match who {
+        Who::Codex => return codex.limits(own),
+        Who::Gemini => return gemini.limits(own),
         // It doesn't say, of the free ones.
-        Some(Who::OpenCode) => return Ok(Limits::default()),
-        None | Some(Who::Claude) => {}
+        Who::OpenCode => return Ok(Limits::default()),
+        Who::Claude => {}
     }
-    let mut claude = claude::command(own.as_deref())?;
-    claude.current_dir(&folder.0);
+    let mut claude = claude::command(own)?;
+    claude.current_dir(folder);
     models::limits(claude)
 }
 
@@ -244,6 +286,8 @@ pub fn remove_account(
     for id in runs.forget_home(&home) {
         held.forget(&id);
         terminals.close_of(&id);
+        let of = agent.unwrap_or(Who::Claude);
+        agents.family.gone(&ChatRef { of, id });
     }
     Ok(())
 }
@@ -256,6 +300,9 @@ pub struct Listed {
     title: String,
     active: u64,
     working: bool,
+    /// The one that opened it, if it is still there.
+    parent: Option<ChatRef>,
+    state: Option<ChildState>,
 }
 
 /// The conversations of the account in use, or why there is none to use.
@@ -292,6 +339,8 @@ fn listed(runs: &Runs, team: &Team) -> Vec<Listed> {
             home: t.home,
             title: t.title,
             active: t.active,
+            parent: t.parent.and_then(|p| ChatRef::of(&p)),
+            state: t.state,
         })
         .collect()
 }
@@ -351,6 +400,8 @@ pub fn delete_thread(
     runs.delete(&account, &id)?;
     held.forget(&id);
     terminals.close_of(&id);
+    let of = agent.unwrap_or(Who::Claude);
+    agents.family.gone(&ChatRef { of, id });
     Ok(())
 }
 
@@ -404,7 +455,7 @@ pub fn cancel_sign_in(agents: State<'_, Agents>, agent: Option<Who>) {
 }
 
 /// Which of the person's agents: absent, Claude Code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Who {
     Claude,
@@ -416,7 +467,7 @@ pub enum Who {
 
 impl Who {
     /// As the window calls it.
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Who::Claude => "claude",
             Who::Codex => "codex",
@@ -457,6 +508,7 @@ pub struct Agents {
     pub asks_codex: Arc<Codex>,
     pub asks_gemini: Arc<Gemini>,
     pub asks_opencode: Arc<OpenCode>,
+    pub family: Arc<Family>,
 }
 impl Agents {
     fn all(&self) -> [&Agent; 4] {
@@ -473,6 +525,12 @@ impl Agents {
             Some(Who::OpenCode) => &self.opencode,
             None | Some(Who::Claude) => &self.claude,
         }
+    }
+    fn limits(&self, who: Option<Who>, home: &Home, folder: &Folder) -> Result<Limits, Code> {
+        let own = self.of(who).runs.accounts().folder(home)?;
+        let asks = (&*self.asks_codex, &*self.asks_gemini);
+        let who = who.unwrap_or(Who::Claude);
+        limits_of(asks, who, own.as_deref(), &folder.0)
     }
     /// The sign-in with their plan, in an account's own folder.
     fn login(&self, agent: Option<Who>, own: &Path) -> Result<Command, Code> {
@@ -1139,7 +1197,7 @@ pub fn check_model(agents: State<'_, Agents>, model: String) -> Result<(), Code>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{history::History, opencode};
+    use crate::{history::History, homes::Homes, opencode};
     use std::time::Duration;
 
     #[test]
@@ -1160,6 +1218,10 @@ mod tests {
             asks_codex: Arc::new(Codex::new(dir.clone())),
             asks_gemini: Arc::new(Gemini::new(dir.clone(), "len-desktop-test")),
             asks_opencode: asks_opencode.clone(),
+            family: Arc::new(Family::new(
+                dir.join("family.json"),
+                Homes::new(vec![], Box::new(|_, _| Err("stale"))),
+            )),
         };
         let who: Option<Who> = serde_json::from_str("\"opencode\"").unwrap();
         assert_eq!(who, Some(Who::OpenCode));
@@ -1169,7 +1231,13 @@ mod tests {
         assert_eq!(agents.whose(who, &dir), Err("stale"));
         assert_eq!(agents.sign_out(who, &dir), Err("stale"));
         assert_eq!(agents.all().len(), 4);
-        let limits = limits_of(&agents, who, &None, &Folder(dir.clone())).unwrap();
+        let limits = limits_of(
+            (&agents.asks_codex, &agents.asks_gemini),
+            Who::OpenCode,
+            None,
+            &dir,
+        )
+        .unwrap();
         assert!(limits.limits.is_empty());
     }
 }

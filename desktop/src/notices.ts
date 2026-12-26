@@ -92,7 +92,7 @@ export function createNotices(flash: () => void, call: Call = invoke) {
       const waits = (chat: string, what: string) => show(its(chat), what.trim() ? words.asks.replace("{what}", () => what) : words.asksSome, true);
       return {
         began(chat, text) {
-          said.set(nameOf(its(chat)), text.trim().split("\n")[0]!.slice(0, 80));
+          if (text) said.set(nameOf(its(chat)), text.trim().split("\n")[0]!.slice(0, 80));
           asks.delete(nameOf(its(chat)));
           drop(its(chat));
         },

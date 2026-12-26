@@ -187,7 +187,7 @@ function ChatRow({
           {working && <span data-chat-working="" role="img" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
           <span className="min-w-0 truncate fg">{title}</span>
           {says && <span data-chat-state={says} className="ml-auto shrink-0 text-[12.5px] fg-muted">{t(`chats.${says}`)}</span>}
-          {session.note && <span data-chat-note="" className="ml-auto max-w-[45%] shrink-0 truncate text-[12px] fg-faint">{session.note}</span>}
+          {session.note && !says && <span data-chat-note="" className="ml-auto max-w-[45%] shrink-0 truncate text-[12px] fg-faint">{session.note}</span>}
         </button>
         <div ref={menu.refContenedor} onKeyDown={menu.alPulsarTecla} className="relative">
           <button

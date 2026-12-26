@@ -15,7 +15,7 @@ use std::{
 };
 
 /// What the person chose for a conversation. What is absent, their Claude Code decides.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pick {
     pub model: Option<String>,
     pub effort: Option<String>,

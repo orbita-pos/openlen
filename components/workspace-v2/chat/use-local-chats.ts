@@ -5,11 +5,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { StoredChatTurn } from "@/lib/projects/types";
-import type { ChatHost, EarlierPart, LocalStart } from "./chat-host";
+import type { ChatHost, EarlierPart, LocalSend, LocalStart } from "./chat-host";
 import type { LocalHistory, LocalRuntime } from "./runtime/types";
 import type { ChatSessions } from "./use-chat-sessions";
 
-type Asks = Pick<Extract<ChatHost, { kind: "local" }>, "begin" | "onBegun" | "go" | "onWent" | "onSessions">;
+type Asks = Pick<Extract<ChatHost, { kind: "local" }>, "begin" | "onBegun" | "go" | "onWent" | "onSessions" | "sends">;
 
 interface View {
   readonly id: string;
@@ -19,13 +19,15 @@ interface View {
   /** What its box is to be filled in with. */
   readonly start?: LocalStart;
   readonly earlier?: readonly EarlierPart[] | undefined;
+  /** What the host has for it: its turn starts with that. */
+  readonly delivery?: string;
 }
 interface Open {
   readonly id: string | null;
   readonly views: readonly View[];
 }
 
-export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { begin = null, onBegun, go, onWent, onSessions }: Asks = {}) {
+export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { begin = null, onBegun, go, onWent, onSessions, sends }: Asks = {}) {
   const [listed, setListed] = useState<Awaited<ReturnType<LocalHistory["list"]>>>([]);
   const [open, setOpen] = useState<Open>({ id: null, views: [] });
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
@@ -44,8 +46,12 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   const filled = useRef(new Set<string>());
   /** Nobody has answered them yet, and whether their message went out isn't known. */
   const waiting = useRef(new Set<string>());
+  /** The host has something for them that hasn't started. */
+  const due = useRef(new Map<string, string>());
+  /** Until its view is there. */
+  const arriving = useRef(new Map<string, Promise<void>>());
   const listedRef = useRef(listed);
-  const kept = useCallback((id: string) => workingRef.current.has(id) || id === held.current || filled.current.has(id) || waiting.current.has(id) || listedRef.current.some((c) => c.id === id && c.unsent), []);
+  const kept = useCallback((id: string) => due.current.has(id) || workingRef.current.has(id) || id === held.current || filled.current.has(id) || waiting.current.has(id) || listedRef.current.some((c) => c.id === id && c.unsent), []);
   const box = useCallback((id: string, on: boolean) => void (on ? filled.current.add(id) : filled.current.delete(id)), []);
   const slots = useRef(0);
   const historyRef = useRef(history);
@@ -65,6 +71,8 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
     async (id: string) => {
       const mine = ++clicks.current;
       if (id === openRef.current.id) return;
+      await arriving.current.get(id);
+      if (mine !== clicks.current) return;
       if (kept(id) && openRef.current.views.some((v) => v.id === id)) {
         if (id === held.current) held.current = null;
         change({ ...openRef.current, id });
@@ -78,6 +86,8 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
         if (mine !== clicks.current || (known.current && !listedRef.current.some((c) => c.id === id))) return;
         read.current.add(id);
         used.current.add(id);
+        // Meanwhile the host started something in it: that view is following it.
+        if (kept(id) && openRef.current.views.some((v) => v.id === id)) return change({ ...openRef.current, id });
         show(id, turns, undefined, earlier);
       } catch {
         /* stays on the chat it had */
@@ -110,6 +120,31 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   const started = useCallback((id: string) => {
     change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === id ? { id, turns: v.turns, slot: v.slot, earlier: v.earlier } : v)) });
   }, [change]);
+
+  const deliver = useCallback(async ({ id, chat }: LocalSend) => {
+    due.current.set(chat, id);
+    const there = () => openRef.current.views.some((v) => v.id === chat);
+    let view: View | null = null;
+    if (!there()) {
+      const earlier = await historyRef.current.earlier?.(chat).catch(() => undefined);
+      // A new one isn't written down yet.
+      const turns = await historyRef.current.read(chat).catch(() => []);
+      view = { id: chat, turns, slot: ++slots.current, earlier };
+    }
+    // Something newer came for it.
+    if (due.current.get(chat) !== id) return;
+    const views = view && !there() ? [...openRef.current.views, view] : openRef.current.views;
+    change({ ...openRef.current, views: views.map((v) => (v.id === chat ? { ...v, delivery: id } : v)) });
+  }, [change]);
+  const delivered = useRef(new Set<string>());
+  useEffect(() => {
+    for (const send of sends ?? []) {
+      if (delivered.current.has(send.id)) continue;
+      delivered.current.add(send.id);
+      const arrives = deliver(send).finally(() => { if (arriving.current.get(send.chat) === arrives) arriving.current.delete(send.chat); });
+      arriving.current.set(send.chat, arrives);
+    }
+  }, [sends, deliver]);
 
   const told = useRef({ onWent, onSessions });
   told.current = { onWent, onSessions };
@@ -210,6 +245,8 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
           setWorking(new Set(workingRef.current));
         };
         used.current.add(key.threadId);
+        // Whatever this turn is, it takes what the host had for it.
+        due.current.delete(key.threadId);
         if (!listedRef.current.some((c) => c.id === key.threadId && !c.unsent)) waiting.current.add(key.threadId);
         mark(true);
         return {

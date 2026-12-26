@@ -2,6 +2,9 @@ fn main() {
     // Named here, each command needs a permission: only the windows of `capabilities/` can call it.
     let commands = tauri_build::AppManifest::new().commands(&[
         "start_run",
+        "watch_family",
+        "press_card",
+        "see_child",
         "add_to_run",
         "cancel_run",
         "decide_permission",

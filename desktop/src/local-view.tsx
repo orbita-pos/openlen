@@ -1,10 +1,11 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalSend, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
+import type { Row } from "./board";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
@@ -15,6 +16,8 @@ import { EarlierNote, useEarlier } from "./earlier";
 import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
 import { useReview } from "./reviews";
+import type { Family } from "./family";
+import { Proposals } from "./proposals";
 import { PlusMenu } from "./plus-menu";
 import { Prepare } from "./prepare";
 import { Scene } from "./scene";
@@ -31,6 +34,9 @@ import { resetOf } from "./usage-menu";
 import type { Waits } from "./claude-runtime";
 
 const noPage = () => {};
+const still = () => () => {};
+const NONE: readonly Row[] = [];
+const none = () => NONE;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One line over the chat, and what can be done about it. */
@@ -50,7 +56,7 @@ function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], loca
 }
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
-export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent, onSessions, again = 0 }: {
+export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, onWent, onSessions, again = 0 }: {
   readonly agent: LocalAgent;
   /** Its own: it speaks of this agent. */
   readonly text: DesktopText;
@@ -61,6 +67,9 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
   readonly tools: HTMLElement | null;
   /** Which chat it is to have on screen. */
   readonly go?: LocalGo | undefined;
+  /** What starts by itself in its chats. */
+  readonly sends?: readonly LocalSend[] | undefined;
+  readonly family?: Family | undefined;
   readonly onWent?: (n: number) => void;
   readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
   /** Another number: one of its chats was changed from outside, and they are asked for again. */
@@ -150,6 +159,12 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
   const [chat, setChat] = useState<string | null>(null);
   const heard = useMemo(() => (sessions: readonly ChatSessionView[] | null, id: string | null) => { setChat(id); onSessions?.(sessions, id); }, [onSessions]);
   const reviewing = useReview(agent.reviews, chat) !== null;
+  const board = engines?.board;
+  const rows = useSyncExternalStore(board?.listen ?? still, board?.rows ?? none);
+  const its = rows.find((r) => r.engine === ENGINE_OF[kind] && r.id === chat)?.parentId;
+  const opener = its ? rows.find((r) => r.id === its) : undefined;
+  const openedFrom = useMemo(() => (opener && engines ? { title: opener.title, open: () => engines.openChat(opener.engine, opener.id) } : null), [opener, engines]);
+  const Cards = useMemo(() => family && (({ rowId }: { rowId: string }) => <Proposals rowId={rowId} kind={kind} family={family} own={own} />), [family, kind, own]);
   const host = useMemo<ChatHost>(
     () => ({
       kind: "local",
@@ -157,6 +172,10 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
       ...(agent.menus ? { menus: agent.menus } : {}),
       ...frame,
       ...box,
+      ...(sends ? { sends } : {}),
+      ...(Cards ? { Proposals: Cards } : {}),
+      openedFrom,
+      onOpenChat: (id) => { const row = board?.rows().find((r) => r.id === id); if (row) engines?.openChat(row.engine, row.id); },
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
       ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
       ...(trouble === "notInstalled" && agent.setup
@@ -180,7 +199,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat],
+    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);

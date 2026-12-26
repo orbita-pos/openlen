@@ -54,7 +54,7 @@ import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
 import { createWebRuntime, stopWebTurn } from "./runtime/web";
 import { consumeTurn, singleStop } from "./runtime/turn";
 import { taskCard } from "./task-card";
-import type { LocalRuntime, PermissionAsked, Run } from "./runtime/types";
+import type { LocalPeer, LocalRuntime, PermissionAsked, Run } from "./runtime/types";
 import type { AgentErrorCode, AgentStreamEvent } from "@/lib/agent/loop";
 import { accionesAlRecargar, historialParaElAgente, type HistoryEntry } from "@/lib/chat/historial-del-agente";
 import { todosFrom, type TodoItem } from "@/lib/agent/todo-list";
@@ -122,6 +122,7 @@ export interface LivePeerMessage {
   readonly fromProjectId?: string;
   readonly fromProjectTitle?: string;
   readonly summary?: string;
+  readonly kind?: "brief" | "report";
   readonly text: string;
 }
 
@@ -357,6 +358,8 @@ export interface AgentChatOptions {
   pendingImages?: readonly AttachedImage[] | undefined;
   /** El turno de un «Aplicar» del modo Diseño acabó: `true` si terminó entero (ni error ni cortado). */
   onDesignSettled?: (ok: boolean) => void;
+  /** What a local host has for this chat: each starts one turn, as soon as none is under way. */
+  delivery?: string | undefined;
   /** THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio): every turn runs as it, in its conversation.
    *  It never falls back to ai-design (which edits the page), and the server alone writes its rows. */
   assistantId?: string;
@@ -390,6 +393,7 @@ export interface PendingAttachments extends PideNacer {
 
 /** What a message for a local agent points at. */
 const pointedAt = (text: string, picked: readonly MentionRef[]) => wholeMentions(text, picked).slice(0, MAX_MENTIONS);
+const peersOf = (peers: readonly LocalPeer[]): LivePeerMessage[] => peers.map((p) => ({ fromChatId: p.id, fromTitle: p.title, ...(p.kind === "message" ? {} : { kind: p.kind }), text: p.text }));
 /** One argument, or none when it points at nothing. */
 const pathsOf = (mentions: readonly MentionRef[]): [] | [string[]] => (mentions.length > 0 ? [mentions.flatMap((m) => (m.type === "file" ? [m.ruta] : []))] : []);
 
@@ -413,6 +417,7 @@ export function useAgentChat({
   pendingAttachments = null,
   pendingFiles,
   pendingImages,
+  delivery,
   onDesignSettled,
   assistantId,
   teamBody,
@@ -1457,8 +1462,11 @@ export function useAgentChat({
         readonly opening?: boolean;
         /** The mode of THIS turn, over the picker's: the home's first message, sent before the picker re-renders. */
         readonly mode?: AgentMode;
+        /** What a local host has for this chat, in place of a message: what is in the box stays there. */
+        readonly delivery?: string;
       },
     ) => {
+      const delivery = opciones?.delivery;
       const escrito = rawPrompt.trim();
       // What the visuals of this conversation shared, as they are now (spec local 2026-11-22-visuales-de-verdad).
       const estadosVisuales = visualStatesForBody();
@@ -1478,7 +1486,7 @@ export function useAgentChat({
       const textoDelTurno = roundTextFor(ordenDelEncargo, prompt, goalKnownRef.current);
       // Con un turno aún trabajando en el servidor, otro turno sobre la misma
       // página serían dos agentes editándola a la vez: se corrige o se para.
-      if ((!prompt && ordenDelEncargo !== "resume") || sending || reenganche || localRun.current) return;
+      if ((!prompt && ordenDelEncargo !== "resume" && !delivery) || sending || reenganche || localRun.current) return;
       if (ordenDelEncargo) {
         setGoalChip(false);
         setGoalStoppedForCredits(false);
@@ -1493,8 +1501,8 @@ export function useAgentChat({
           ? imageOverride
             ? [imageOverride]
             : []
-          : attachedImages.slice(0, MAX_PHOTOS_PER_MESSAGE);
-      const files: readonly AttachedFile[] = (opciones?.files ?? attachedFiles).slice(0, MAX_FILES_PER_MESSAGE);
+          : delivery ? [] : attachedImages.slice(0, MAX_PHOTOS_PER_MESSAGE);
+      const files: readonly AttachedFile[] = (opciones?.files ?? (delivery ? [] : attachedFiles)).slice(0, MAX_FILES_PER_MESSAGE);
       // Snapshot the page scope at send time — preEditHtml is THIS page's
       // document, and the drip / apply / revert / undo legs must all write
       // back to the same slot even if the user switches pages mid-stream.
@@ -1524,6 +1532,7 @@ export function useAgentChat({
         // del compositor unas líneas más abajo.
         scope: scopedSelection ?? undefined,
         ...(turnMentions.length > 0 ? { mentions: turnMentions } : {}),
+        ...(delivery ? { peerMessages: [] } : {}),
         assistantReasoning: "",
         status: "streaming",
         preEditHtml,
@@ -1533,6 +1542,7 @@ export function useAgentChat({
       };
 
       setTurns((prev) => [...prev, newTurn]);
+      if (!delivery) {
       setDraft("");
       mentionsRef.current = [];
       setMentions([]);
@@ -1541,6 +1551,7 @@ export function useAgentChat({
       // want the same image again.
       setAttachedImage(null);
       setAttachedFiles([]);
+      }
       // EL ELEMENTO MARCADO SE VA CON SU TURNO, igual que la imagen.
       //
       // Se quedaba pegado: marcabas `div.video-placeholder`, mandabas tu
@@ -1590,7 +1601,7 @@ export function useAgentChat({
         const showTools = () => updateTurn(turnId, { actions: [...tools.values(), ...(tasks.length > 0 ? [taskCard(tasks)] : [])] });
         let asked: readonly PermissionAsked[] = [];
         try {
-          const current = singleStop(runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url), ...pathsOf(turnMentions)));
+          const current = singleStop(delivery ? runtime.start(key, "", [], [], delivery) : runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url), ...pathsOf(turnMentions)));
           run = current;
           localRun.current = current;
           const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {
@@ -1599,6 +1610,7 @@ export function useAgentChat({
               tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "" });
               showTools();
             } else if (event.kind === "delta") appendReasoning(turnId, event.text);
+            else if (event.kind === "from") updateTurn(turnId, { peerMessages: peersOf(event.peers) });
             else if (event.kind === "tasks") {
               tasks = event.tasks;
               showTools();
@@ -1609,6 +1621,7 @@ export function useAgentChat({
             }
           });
           if (!end || localRun.current !== current) return;
+          if (end.nothing) return setTurns((prev) => prev.filter((x) => x.id !== turnId));
           updateTurn(turnId, end.reason === "ok"
             ? { status: "applied", appliedAt: Date.now(), noDocChange: true }
             : { status: "error", errorText: end.reason === "cancelled" ? t("errors.cancelled") : end.message || t("errors.generic") });
@@ -2644,6 +2657,12 @@ export function useAgentChat({
     designTurnRef.current = null;
     onDesignSettled?.(turno.status === "applied" && !turno.cortado);
   }, [turns, onDesignSettled]);
+  const startedDelivery = useRef<string | null>(null);
+  useEffect(() => {
+    if (!delivery || sending || startedDelivery.current === delivery) return;
+    startedDelivery.current = delivery;
+    void send("", undefined, { delivery });
+  }, [delivery, sending, send]);
   useEffect(() => {
     if (!pendingDraft) autoSentDraftRef.current = null;
     if (!pendingDraftAutoSend || !pendingDraft) return;

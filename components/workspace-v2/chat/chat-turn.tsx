@@ -134,6 +134,8 @@ export function UserMessage({
   // recién mandado desde aquí no lo lleva, y es de quien mira.
   const quien = turn.autorId ?? yo;
   const byLen = lenWrote(turn.origen);
+  /** Nobody wrote it: it began with what other chats said. */
+  const fromChats = turn.peerMessages !== undefined && !turn.origen && escrito === "" && fotos.length === 0 && !turn.attachedFiles?.length;
   const avatar = quien ? (gente.find((p) => p.userId === quien)?.avatar ?? null) : null;
   if (ronda && ronda.round > 1) {
     return (
@@ -164,7 +166,7 @@ export function UserMessage({
   }
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <div className="nc-up flex w-full items-end justify-end gap-2">
+      {!fromChats && <div className="nc-up flex w-full items-end justify-end gap-2">
         <div data-user-bubble="" className="max-w-[86%] whitespace-pre-wrap break-words rounded-[20px] border border-transparent bg-[var(--nc-bubble)] px-4 py-2.5 text-[15px] leading-[1.5] fg">
           {fotos.length > 0 && (
             <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] fg-muted">
@@ -351,7 +353,7 @@ export function UserMessage({
             <AvatarContent avatar={avatar} initial={turn.autor ? inicialDe(turn.autor) : initial} />
           </span>
         )}
-      </div>
+      </div>}
       {corrections.map((c, i) => (
         <CorrectionBubble key={i} text={c} />
       ))}
@@ -359,6 +361,7 @@ export function UserMessage({
         <PeerMessageBubble
           key={`${pm.fromChatId}-${i}`}
           message={pm}
+          whole={fromChats && pm.kind === "brief"}
           label={
             pm.fromProjectTitle
               ? t("turn.fromChatProject", { chat: pm.fromTitle, project: pm.fromProjectTitle })
@@ -384,12 +387,15 @@ function PeerMessageBubble({
   message,
   label,
   onOpenChat,
+  whole = false,
 }: {
+  /** Open from the start: it is what this chat is for. */
+  whole?: boolean;
   message: { readonly fromChatId: string; readonly fromTitle: string; readonly fromProjectTitle?: string; readonly summary?: string; readonly text: string };
   label: string;
   onOpenChat?: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(whole);
   const preview = message.summary?.trim() || firstLinePreview(message.text);
   const hasMore = message.text.trim() !== preview;
   return (
@@ -670,7 +676,7 @@ export function LenTurn({
       {/* «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): the card Len proposed in this answer. */}
       {ToolCards && <ToolCards projectId={projectId} rowId={turn.id} />}
       {/* A chat proposed or opened in this answer (spec local 2026-12-24-chats-hijos). */}
-      <ChatProposalCards rowId={turn.id} onOpenChat={onOpenChat} />
+      {host?.kind === "local" ? host.Proposals && <host.Proposals rowId={turn.id} /> : <ChatProposalCards rowId={turn.id} onOpenChat={onOpenChat} />}
       {turn.respuesta && <AgentReplyCard respuesta={turn.respuesta} labels={labels} />}
       <TurnClose
         turn={turn}

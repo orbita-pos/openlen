@@ -122,6 +122,8 @@ export interface NewChatPanelProps {
   /** Files a local host puts in the box with `pendingDraft`. */
   pendingFiles?: readonly AttachedFile[] | undefined;
   pendingImages?: readonly AttachedImage[] | undefined;
+  /** Ver `AgentChatOptions.delivery`. */
+  delivery?: string | undefined;
   /** Hears whether there is something in the box that hasn't been sent. */
   onBox?: ((filled: boolean) => void) | undefined;
   /** El proyecto es una app: la caja vacía habla de la app. */
@@ -263,7 +265,7 @@ function LocalChats({
       {views.map((v) => (
         <div key={v.slot} hidden={v.id !== chats.open.id} className="h-full">
           <ChatHostProvider value={v.id === chats.open.id ? inner : unseen}>
-          <AgentChatView {...props} earlier={v.earlier} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, ...(v.start.adds ? { pendingDraftAdds: true, pendingDraftInstead: v.start.instead } : {}), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
+          <AgentChatView {...props} earlier={v.earlier} delivery={v.delivery} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, ...(v.start.adds ? { pendingDraftAdds: true, pendingDraftInstead: v.start.instead } : {}), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
           </ChatHostProvider>
         </div>
       ))}
@@ -323,6 +325,7 @@ function AgentChatView({
   pendingAttachments = null,
   pendingFiles,
   pendingImages,
+  delivery,
   onBox,
   esApp = false,
   esJuego = false,
@@ -408,7 +411,8 @@ function AgentChatView({
   );
   // A chat another one opened (spec local 2026-12-24-chats-hijos): the mode it runs in, and the way back.
   const thisChat = chats.sessions?.find((s) => s.id === chats.open.id);
-  const openedFrom = thisChat?.parentId ? chats.sessions?.find((s) => s.id === thisChat.parentId) : undefined;
+  const parent = thisChat?.parentId ? chats.sessions?.find((s) => s.id === thisChat.parentId) : undefined;
+  const openedFrom = local ? local.openedFrom : parent && { title: parent.title, open: () => void chats.openChat(parent.id) };
   const childMode = thisChat?.parentId && (thisChat.mode === "mini" || thisChat.mode === "dynamis") ? thisChat.mode : null;
   const chat = useAgentChat({
     runtime: local?.runtime,
@@ -430,6 +434,7 @@ function AgentChatView({
     pendingAttachments,
     pendingFiles,
     pendingImages,
+    delivery,
     ...(assistant ? { assistantId: assistant.id } : {}),
     conversationId: chats.open.id,
     newChatDraft: chats.open.draft === true && chats.open.id === null,
@@ -463,13 +468,14 @@ function AgentChatView({
   const openPeerChat = useCallback(
     (targetChatId: string, fromProjectId?: string) => {
       if (!targetChatId) return;
+      if (local) return local.onOpenChat?.(targetChatId);
       if (!fromProjectId || fromProjectId === projectId) {
         void chats.openChat(targetChatId);
         return;
       }
       window.location.assign(`/new?project=${encodeURIComponent(fromProjectId)}&chatId=${encodeURIComponent(targetChatId)}`);
     },
-    [chats, projectId],
+    [chats, projectId, local],
   );
   // Paso 2b: when arriving via a cross-project peer link (`/new?project=<id>&chatId=<chat>`), open that exact chat
   // and clear `chatId` from the address bar so a later reload stays on whichever chat the user switched to.
@@ -858,7 +864,7 @@ function AgentChatView({
         <button
           type="button"
           data-chat-opened-from=""
-          onClick={() => void chats.openChat(openedFrom.id)}
+          onClick={openedFrom.open}
           className="nc-link flex min-w-0 shrink-0 items-center gap-1.5 px-4 py-1.5 text-left text-[12.5px] fg-muted hover:fg"
         >
           <CornerLeftUp size={12} className="shrink-0" />
@@ -946,7 +952,8 @@ function AgentChatView({
                 vote={feedback.votes[turn.id]}
                 labels={replyLabels}
                 {...(soloLectura || assistant || local ? {} : { onUndo: chat.handleUndo })}
-                onRetry={chat.handleRetry}
+                // What other chats said isn't sent again: a new message goes on from it.
+                {...(local && !turn.userText && turn.peerMessages ? {} : { onRetry: chat.handleRetry })}
                 onPublished={chat.handlePublished}
                 onInstalled={chat.handleInstalled}
                 onConfirmSettled={settle}

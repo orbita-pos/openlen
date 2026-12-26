@@ -60,6 +60,12 @@ export interface LocalPlusProps {
   readonly onClose: () => void;
 }
 
+/** Something the host has for a chat: its turn starts by itself, wherever the person is. */
+export interface LocalSend {
+  readonly id: string;
+  readonly chat: string;
+}
+
 export interface LocalBox { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[] }
 
 /** What goes under that box. */
@@ -143,6 +149,14 @@ export type ChatHost = HostFrame & (
       readonly onWent?: (n: number) => void;
       /** Hears the list, null until it is known, and which is open. */
       readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
+      /** Each is started once. */
+      readonly sends?: readonly LocalSend[];
+      /** The chat that opened the one on screen. */
+      readonly openedFrom?: { readonly title: string; open(): void } | null;
+      /** Opens a chat that is named in this one, whoever answers it. */
+      readonly onOpenChat?: (id: string) => void;
+      /** Under an answer: the chats its agent proposed in it. */
+      readonly Proposals?: ComponentType<{ rowId: string }>;
       /** Over the conversation: what the person has to do before the agent can work. */
       readonly notice?: ReactNode;
       /** What can be attached; without it, nothing. */

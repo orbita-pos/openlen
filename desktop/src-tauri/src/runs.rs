@@ -6,12 +6,15 @@ use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
     branch,
     branches::{self, Desk, Left, Place as Chosen},
+    commands::Who,
     commands_of::{self, Given},
     dialect::{wants_openlen, Dialect},
+    doorway::{self, Door, Doorway},
+    family::{self, ChatRef, Family, Over},
     files::{self, Attached},
     history::{
         is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Origin,
-        Review, Sent, Step, Task, Turn,
+        Parent, Peer, Review, Sent, Step, Task, Turn,
     },
     mentions,
     models::{self, Pick},
@@ -90,6 +93,11 @@ pub enum Event {
     },
     /// What a step that ended well changed in files. Said again, it takes the place of the one before.
     Change(Change),
+    /// What other chats of its family said to it: the turn begins with that, and with `pick`.
+    From {
+        peers: Vec<Peer>,
+        pick: Pick,
+    },
     /// Its list of things to do, whole each time.
     Tasks {
         tasks: Vec<Task>,
@@ -137,6 +145,22 @@ pub struct Message {
     pub plan_only: bool,
     /// On which branch, or in a copy apart: only the first one says it.
     pub place: Chosen,
+    /// What other chats of its family said to it, and as its agent reads it: before the text.
+    pub peers: Vec<Peer>,
+    pub before: Option<String>,
+}
+
+/// The chats it opens and the one that opened it, and how its agent asks for that.
+struct Kin {
+    of: Who,
+    family: Arc<Family>,
+    doorway: Doorway,
+}
+impl Kin {
+    fn chat(&self, id: &str) -> ChatRef {
+        let id = id.to_owned();
+        ChatRef { of: self.of, id }
+    }
 }
 
 struct Asked {
@@ -166,6 +190,10 @@ struct State {
     changing: HashMap<String, (Vec<Edit>, bool)>,
     /// The steps that use a tool of a server's, however they are told later.
     foreign: HashSet<String>,
+    /// The steps that ask for something of the family's.
+    ours: HashSet<String>,
+    /// The last thing it said, without what came before its steps.
+    closing: String,
     spoke: bool,
     gap: bool,
     message: Option<String>,
@@ -194,6 +222,9 @@ struct Run {
     openlen: Arc<Mutex<Tracker>>,
     /// If it is a review, it only reads.
     origin: Origin,
+    kin: Arc<OnceLock<Kin>>,
+    /// What it is answered with, as it is now.
+    pick: Arc<Mutex<Pick>>,
 }
 
 impl Run {
@@ -252,6 +283,7 @@ impl Run {
             }
             Event::Permission { .. }
             | Event::Project { .. }
+            | Event::From { .. }
             | Event::Mode { .. }
             | Event::Retry { .. }
             | Event::Settled { .. } => false,
@@ -321,6 +353,15 @@ impl Run {
         state.asked.clear();
         self.show(&mut state, Tracker::finish);
         state.over = true;
+        let told = self.told(&state, reason, code);
+        // The family asks how the chats are: nothing of this one can be held meanwhile. It is over, so nothing follows.
+        drop(state);
+        let kin = self.kin.get().map(|k| (k, k.chat(&self.key.thread_id)));
+        if let Some((kin, chat)) = &kin {
+            // Before the window hears of it: it may send the next message at once.
+            kin.family.over(chat, &told);
+        }
+        let mut state = self.state.lock().unwrap();
         self.emit(
             &mut state,
             Event::End {
@@ -329,6 +370,36 @@ impl Run {
                 detail,
             },
         );
+        drop(state);
+        if let Some((kin, chat)) = &kin {
+            kin.family.settle(chat);
+        }
+    }
+
+    /// What its family is told of the turn.
+    fn told(&self, state: &State, reason: &'static str, code: Option<Code>) -> Over {
+        let folders = self.place.get().map(|p| &p.folders);
+        let own = folders.and_then(|f| f.cwd.as_deref());
+        let mut files: Vec<String> = vec![];
+        for edit in state.kept.changes.iter().flat_map(|c| &c.edits) {
+            let path = Path::new(&edit.path);
+            let path = own.and_then(|o| path.strip_prefix(o).ok()).unwrap_or(path);
+            let path = path.to_string_lossy().replace('\\', "/");
+            if !files.contains(&path) {
+                files.push(path);
+            }
+        }
+        Over {
+            reason,
+            code,
+            said: state.closing.clone(),
+            files,
+            branch: folders
+                .and_then(|f| f.copy.as_ref())
+                .map(|c| c.branch.clone()),
+            by_person: !(state.kept.text.is_empty() && state.kept.files.is_empty()),
+            read: state.prompted,
+        }
     }
 
     /// Tells the window how the project is, when what just happened changed it.
@@ -372,6 +443,9 @@ impl Run {
         }
         if is_foreign(update) {
             state.foreign.insert(id.to_owned());
+        }
+        if is_ours(update) {
+            state.ours.insert(id.to_owned());
         }
         let (edits, done) = state.changing.entry(id.to_owned()).or_default();
         let before = (edits.clone(), *done);
@@ -422,6 +496,10 @@ impl Run {
                     state.message = message;
                 }
                 let gap = state.gap && state.spoke;
+                if gap {
+                    state.closing.clear();
+                }
+                state.closing += text;
                 state.gap = false;
                 state.spoke = true;
                 let text = if gap {
@@ -522,6 +600,13 @@ impl Run {
         }
         conn.send(outcome(request, Some(yes)));
         true
+    }
+
+    /// It asks for something of its family's. That only puts a card up, or writes to a chat the person already opened.
+    fn is_ours(&self, params: &Value) -> bool {
+        let call = &params["toolCall"];
+        let step = call["toolCallId"].as_str().unwrap_or_default();
+        is_ours(call) || self.state.lock().unwrap().ours.contains(step)
     }
 
     /// Says no for the person to what a review may not do, which is all but reading and running commands: those are
@@ -669,6 +754,14 @@ fn is_foreign(step: &Value) -> bool {
         || input["serverName"].is_string()
 }
 
+/// Whether it uses one of the family's tools.
+fn is_ours(step: &Value) -> bool {
+    let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
+    let tool = tool.and_then(|t| t.strip_prefix("mcp__")?.strip_prefix(doorway::SERVER));
+    let tool = tool.and_then(|t| t.strip_prefix("__"));
+    tool.is_some_and(|t| [family::START, family::MESSAGE].contains(&t))
+}
+
 fn edits_of(update: &Value) -> Vec<Edit> {
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
     let places = list(&update["locations"]);
@@ -771,6 +864,8 @@ struct Thread {
     openlen: Arc<Mutex<Tracker>>,
     /// In which account its last turn went.
     home: Mutex<Home>,
+    /// What it was last answered with.
+    pick: Arc<Mutex<Pick>>,
 }
 struct Live {
     conn: Arc<Conn>,
@@ -786,6 +881,8 @@ struct Live {
     choice: Pick,
     /// How much it asks, as the agent last said.
     mode: Mode,
+    /// To its family: it closes with it.
+    _door: Option<Door>,
 }
 type Mode = Arc<Mutex<String>>;
 
@@ -844,6 +941,7 @@ struct Shared {
     closing: AtomicBool,
     /// The same one for every agent.
     desk: Arc<Desk>,
+    kin: Arc<OnceLock<Kin>>,
 }
 
 /// Where a conversation works, as the window shows it.
@@ -907,7 +1005,107 @@ impl Runs {
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
+            kin: Arc::default(),
         }))
+    }
+
+    /// From here on its conversations can open others.
+    pub fn join(&self, of: Who, family: Arc<Family>, doorway: Doorway) {
+        let _ = self.0.kin.set(Kin {
+            of,
+            family,
+            doorway,
+        });
+    }
+
+    /// What the person says or, with `sent`, what its family does: the window only says which.
+    pub fn say(
+        &self,
+        window: &str,
+        key: Key,
+        mut message: Message,
+        sent: Option<&str>,
+        sink: impl Fn(Update) + Send + Sync + 'static,
+    ) -> Result<(), Code> {
+        let Some(kin) = self.0.kin.get() else {
+            return self.start(window, key, message, sink);
+        };
+        let chat = kin.chat(&key.thread_id);
+        let family = &kin.family;
+        if sent.is_some() {
+            message = Message {
+                pick: message.pick,
+                ..Message::default()
+            };
+        } else {
+            family.person_wrote(&chat);
+        }
+        // With something before it, the agent wouldn't obey it: it would read it.
+        let taken = family.take(&chat, sent, is_command(&message.text))?;
+        message.before.clone_from(&taken.before);
+        message.peers.clone_from(&taken.peers);
+        if let Some(pick) = &taken.pick {
+            message.pick.clone_from(pick);
+            message.place.copy = taken.copy;
+        }
+        let started = self.start(window, key, message, sink);
+        started.inspect_err(|_| family.back(&chat, taken))
+    }
+
+    /// What its family needs to know of a conversation, whether or not it has begun.
+    pub fn about(&self, id: &str) -> Option<family::About> {
+        let known = self.0.history.known(id);
+        let begun = known.is_some();
+        let thread = self.0.threads.lock().unwrap().get(id).cloned();
+        let origin = self.0.origin_of(id);
+        if !begun && thread.is_none() && origin == Origin::default() {
+            return None;
+        }
+        let run = thread.as_ref().and_then(|t| {
+            let current = t.current.lock().unwrap();
+            current.as_ref().map(|r| r.key.run_id.clone())
+        });
+        let folder = self.0.folders(id).cwd;
+        let title = origin.parent.as_ref().map(|p| p.child.clone());
+        let parent = origin.parent.as_ref().and_then(ChatRef::of);
+        Some(family::About {
+            title: known
+                .as_ref()
+                .map(|k| k.title.clone())
+                .or(title)
+                .unwrap_or_default(),
+            begun,
+            parent,
+            review: origin.review.is_some(),
+            spoken: known.is_some_and(|k| k.spoken),
+            run,
+            pick: thread
+                .map(|t| t.pick.lock().unwrap().clone())
+                .unwrap_or_default(),
+            git: folder.is_some_and(|f| branches::can_choose(&f)),
+        })
+    }
+
+    /// `child`, which hasn't begun, will do what another one gave it, where that one works.
+    pub fn begin_child(
+        &self,
+        child: &str,
+        from: &Runs,
+        id: &str,
+        parent: Parent,
+    ) -> Result<(), Code> {
+        if !is_name(child) || self.0.history.has(child) || !from.0.history.has(id) {
+            return Err("stale");
+        }
+        // The copy the other one works in is its own: this one works there too, but doesn't take it with it.
+        let folders = Folders {
+            copy: None,
+            ..from.0.folders(id)
+        };
+        self.0.chosen.lock().unwrap().insert(child.into(), folders);
+        let mut origins = self.0.origins.lock().unwrap();
+        origins.entry(child.into()).or_default().parent = Some(parent);
+        Ok(())
     }
 
     pub fn start(
@@ -943,6 +1141,7 @@ impl Runs {
                 kept: Turn {
                     id: key.run_id.clone(),
                     text: message.text.clone(),
+                    from: message.peers.clone(),
                     files: message.files.iter().map(sent).collect(),
                     started: now(),
                     ..Turn::default()
@@ -954,6 +1153,8 @@ impl Runs {
             place: OnceLock::new(),
             openlen: thread.openlen.clone(),
             origin,
+            kin: self.0.kin.clone(),
+            pick: thread.pick.clone(),
             key,
         });
         {
@@ -966,6 +1167,12 @@ impl Runs {
         // Now, not once its turn comes: the person may choose another meanwhile.
         let home = self.home_of(&run.key.thread_id);
         thread.home.lock().unwrap().clone_from(&home);
+        thread.pick.lock().unwrap().clone_from(&message.pick);
+        if !message.peers.is_empty() {
+            let mut state = run.state.lock().unwrap();
+            let (peers, pick) = (message.peers.clone(), message.pick.clone());
+            run.emit(&mut state, Event::From { peers, pick });
+        }
         self.0.link.heard(&message.text);
         let shared = self.0.clone();
         std::thread::spawn(move || shared.turn(&thread, &run, &home, message));
@@ -1033,7 +1240,7 @@ impl Runs {
             ..Folders::default()
         };
         let live = shared
-            .open(&ready, &home, &folders, None, For::Asking)
+            .open(&ready, &home, &folders, None, For::Asking, None)
             .map_err(|(code, _)| code)?;
         // They come by themselves, a little after the session.
         let until = Instant::now() + TOLD;
@@ -1169,6 +1376,7 @@ impl Runs {
         let origin = Origin {
             review: from.review_of(source),
             earlier: Some(earlier),
+            parent: None,
         };
         let folders = from.0.folders(source);
         self.0.chosen.lock().unwrap().insert(new.into(), folders);
@@ -1545,7 +1753,8 @@ impl Shared {
         if first {
             // Without a folder there is no branch, and one that goes on from another works where that one does.
             let cwd = folders.cwd.clone();
-            let cwd = cwd.filter(|_| run.origin == Origin::default());
+            let origin = &run.origin;
+            let cwd = cwd.filter(|_| origin.review.is_none() && origin.earlier.is_none());
             let Some(cwd) = cwd else {
                 return run.end("failed", Some("notChosen"), None);
             };
@@ -1594,7 +1803,7 @@ impl Shared {
                 Some(_) => For::Review,
                 None => For::Chat,
             };
-            match self.open(&ready, home, &folders, resume, why) {
+            match self.open(&ready, home, &folders, resume, why, Some(id)) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -1607,7 +1816,9 @@ impl Shared {
         }
         let agent = live.as_mut().expect("opened");
         run.keep(&agent.account, home, &folders, Some(agent.session.clone()));
-        let mut prompt = vec![json!({"type": "text", "text": message.text})];
+        let words = message.before.iter().chain([&message.text]);
+        let words = words.filter(|w| !w.is_empty() || message.before.is_none());
+        let mut prompt: Vec<_> = words.map(|w| json!({"type": "text", "text": w})).collect();
         let (cwd, more) = (folders.cwd.as_deref(), &folders.more);
         prompt.extend(mentions::blocks(&message.mentions, cwd, more));
         for file in &message.files {
@@ -1678,6 +1889,7 @@ impl Shared {
         folders: &Folders,
         resume: Option<String>,
         why: For,
+        id: Option<&str>,
     ) -> Result<Live, (Code, Option<String>)> {
         let launch = &self.launch;
         let turn: Slot = Arc::default();
@@ -1732,6 +1944,7 @@ impl Shared {
                         let mut state = run.state.lock().unwrap();
                         if now.is_some() && !state.over {
                             let mode = models::mode(now.as_deref());
+                            run.pick.lock().unwrap().mode = Some(mode.into());
                             run.emit(&mut state, Event::Mode { mode });
                         }
                     }
@@ -1757,10 +1970,12 @@ impl Shared {
                     if run.as_ref().is_some_and(|r| r.refuses(conn, id, params)) {
                         return;
                     }
-                    let allowed = lets.as_ref().is_some_and(|lets| {
-                        let asks = asks.lock().unwrap();
-                        lets(&asks, &params["toolCall"], &places, whose.as_deref())
-                    });
+                    let ours = run.as_ref().is_some_and(|r| r.is_ours(params));
+                    let allowed = ours
+                        || lets.as_ref().is_some_and(|lets| {
+                            let asks = asks.lock().unwrap();
+                            lets(&asks, &params["toolCall"], &places, whose.as_deref())
+                        });
                     let shown = run.is_some_and(|run| {
                         allowed && run.lets(conn, id, params) || run.ask(id, params)
                     });
@@ -1802,9 +2017,17 @@ impl Shared {
         if hello["protocolVersion"] != 1 {
             return Err(("startFailed", None));
         }
+        let reaches = &hello["agentCapabilities"]["mcpCapabilities"];
+        // A task of Len's team isn't one of the person's chats: nobody would see its cards.
+        let door = self.kin.get().zip(id).and_then(|(kin, id)| {
+            let chat = kin.chat(id);
+            let its = why == For::Chat && reaches["http"] == true && kin.family.is_working(&chat);
+            its.then(|| kin.doorway.door(&chat).ok()).flatten()
+        });
         let servers: Vec<_> = (dialect.has_openlen() && why == For::Chat)
             .then(openlen::server)
             .into_iter()
+            .chain(door.as_ref().map(Door::server))
             .collect();
         // Given here, OpenLen is there in any folder and nobody's own configuration is touched.
         let mut place = json!({
@@ -1856,6 +2079,7 @@ impl Shared {
             folders: folders.clone(),
             choice: Pick::default(),
             mode,
+            _door: door,
         })
     }
 

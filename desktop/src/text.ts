@@ -129,7 +129,38 @@ const OWN = {
       install: "Install Claude Code",
       retry: "Check again",
     },
+    /** A chat that opens others: `family.rs`. */
+    family: {
+      who: "Who does it",
+      all: "Open all {n}",
+      copy: "It gets its own copy of the folder. The copy starts from the last commit, so it doesn't have what isn't committed, and its changes stay in its own branch until somebody brings them over.",
+      after: "When it finishes, this chat goes on by itself with the result.",
+      spends: {
+        claude: "It uses your Claude plan.",
+        chatgpt: "It uses your ChatGPT plan.",
+        gemini: "It uses your Gemini plan.",
+        opencode: "It runs in OpenCode, with the model you have chosen there.",
+      },
+      reads: {
+        claude: "Anthropic will read this assignment.",
+        chatgpt: "OpenAI will read this assignment.",
+        gemini: "Google will read this assignment.",
+        opencode: "Whoever serves that model will read this assignment.",
+      },
+      why: {
+        tooManyWorking: "Five chats are already working. Open this one when one of them finishes.",
+        tooManyOpened: "This chat has already opened ten. Write in it to open more.",
+        planLimit: "That plan is almost used up. Choose another.",
+        stale: "This card is no longer valid.",
+        signedOut: "Sign in to that agent first, then open it again.",
+        notInstalled: "That agent isn't on this computer. Choose another.",
+        paidApart: "That account may charge apart from the plan. Open a chat with it first and accept it there.",
+        mayTrain: "That model may learn from what you write. Accept it first in a chat of its own.",
+        unknown: "It couldn't begin. Try again, or choose another.",
+      },
+    },
     openlen: {
+      own: { start_chat: "Propose a chat", message_chat: "Write to another chat" },
       suggestion: "My OpenLen projects",
       suggestionText: "Show me my OpenLen projects.",
       signIn: "Connect OpenLen so Claude can see and edit your projects.",
@@ -511,7 +542,37 @@ const OWN = {
       install: "Instalar Claude Code",
       retry: "Comprobar de nuevo",
     },
+    family: {
+      who: "Quién lo hace",
+      all: "Abrir los {n}",
+      copy: "Trabaja en su propia copia de la carpeta. La copia sale del último commit, así que no lleva lo que está sin guardar en git, y sus cambios se quedan en su rama hasta que alguien los traiga.",
+      after: "Al terminar, este chat seguirá solo con el resultado.",
+      spends: {
+        claude: "Gasta tu plan de Claude.",
+        chatgpt: "Gasta tu plan de ChatGPT.",
+        gemini: "Gasta tu plan de Gemini.",
+        opencode: "Trabaja en OpenCode, con el modelo que tengas elegido allí.",
+      },
+      reads: {
+        claude: "Anthropic leerá este encargo.",
+        chatgpt: "OpenAI leerá este encargo.",
+        gemini: "Google leerá este encargo.",
+        opencode: "Quien sirve ese modelo leerá este encargo.",
+      },
+      why: {
+        tooManyWorking: "Ya hay cinco chats trabajando. Abre este cuando termine uno.",
+        tooManyOpened: "Este chat ya abrió diez. Escribe en él para abrir más.",
+        planLimit: "A ese plan casi no le queda nada. Elige otro.",
+        stale: "Esta tarjeta ya no vale.",
+        signedOut: "Inicia sesión antes en ese agente y vuelve a abrirlo.",
+        notInstalled: "Ese agente no está en este ordenador. Elige otro.",
+        paidApart: "Esa cuenta puede cobrar aparte del plan. Abre antes un chat con ella y acéptalo allí.",
+        mayTrain: "Ese modelo puede aprender de lo que escribes. Acéptalo antes en un chat suyo.",
+        unknown: "No se pudo empezar. Inténtalo de nuevo o elige otro.",
+      },
+    },
     openlen: {
+      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat" },
       suggestion: "Mis proyectos de OpenLen",
       suggestionText: "Enséñame mis proyectos de OpenLen.",
       signIn: "Conecta OpenLen para que Claude pueda ver y editar tus proyectos.",
@@ -926,7 +987,8 @@ function about(text: DesktopText, name: string, program: string, own: { readonly
   const panel = text.messages.panelsChat as { chats: Record<string, string> };
   return {
     ...text,
-    own: said(text.own, own[text.locale]),
+    // The cards name each agent by itself.
+    own: { ...said(text.own, own[text.locale]), family: text.own.family },
     messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(OWN[text.locale].chats) } } },
   };
 }

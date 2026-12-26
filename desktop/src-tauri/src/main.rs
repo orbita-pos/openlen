@@ -1,16 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use len_desktop::{
-    accounts::Accounts,
+    accounts::{Accounts, Home},
     billing::Billing,
     branches::Desk,
     bring,
     claude::{self, Parts},
     codex::{self, Codex},
-    commands::{self, Agent, Agents, Drag, Drags, Pressed},
+    commands::{self, Agent, Agents, Drag, Drags, Pressed, Who},
+    doorway::Doorway,
+    family::Family,
     files::Files,
     gemini::{self, Gemini},
     history::History,
+    homes::Homes,
     len::{self, Credential, Len},
     links,
     notices::Notices,
@@ -46,6 +49,7 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
         parts("codex-acp", "codex.mjs")?,
     );
     let own = for_claude.cwd.clone();
+    let folder = own.clone();
     app.manage(commands::Folder(own.clone()));
     app.manage(Arc::new(Team::new(kept("team").with_extension("json"))));
     let asks_codex = Arc::new(Codex::new(env::temp_dir()));
@@ -100,7 +104,30 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
         all.iter().any(|a| a.runs.history().has(t))
     });
     app.manage(files);
+    let each = [
+        (Who::Claude, &claude),
+        (Who::Codex, &codex),
+        (Who::Gemini, &gemini),
+        (Who::OpenCode, &opencode),
+    ];
+    let each = each.map(|(who, agent)| (who, agent.runs.clone()));
+    let (asks, all) = ((asks_codex.clone(), asks_gemini.clone()), each.clone());
+    let used = move |who: Who, home: &Home| {
+        let its = all.iter().find(|(w, _)| *w == who);
+        let own = its.map_or(Ok(None), |(_, runs)| runs.accounts().folder(home))?;
+        commands::limits_of((&asks.0, &asks.1), who, own.as_deref(), &folder)
+    };
+    let homes = Homes::new(each.to_vec(), Box::new(used));
+    let family = Arc::new(Family::new(kept("family").with_extension("json"), homes));
+    let answers = family.clone();
+    let doorway = Doorway::new(Arc::new(move |chat, tool, given| {
+        answers.call(chat, tool, given)
+    }));
+    for (who, runs) in each {
+        runs.join(who, family.clone(), doorway.clone());
+    }
     Ok(Agents {
+        family,
         claude,
         codex,
         gemini,
@@ -131,6 +158,9 @@ fn main() {
         .manage(Pressed::default())
         .invoke_handler(tauri::generate_handler![
             commands::start_run,
+            commands::watch_family,
+            commands::press_card,
+            commands::see_child,
             commands::add_to_run,
             commands::cancel_run,
             commands::decide_permission,

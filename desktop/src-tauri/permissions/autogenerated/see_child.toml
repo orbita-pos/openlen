@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-see-child"
+description = "Enables the see_child command without any pre-configured scope."
+commands.allow = ["see_child"]
+
+[[permission]]
+identifier = "deny-see-child"
+description = "Denies the see_child command without any pre-configured scope."
+commands.deny = ["see_child"]

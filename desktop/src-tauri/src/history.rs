@@ -95,7 +95,11 @@ pub struct Context {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Turn {
     pub id: String,
+    /// What the person wrote. Empty when only other chats did.
     pub text: String,
+    /// What other chats of its family said to it, before that.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub from: Vec<Peer>,
     /// What the person added while it worked. Its files are with the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub added: Vec<String>,
@@ -117,10 +121,18 @@ pub struct Turn {
 }
 
 impl Turn {
-    /// All that the person said in it.
+    /// All that was said in it to the agent, by the person or by another chat.
     pub fn asked(&self) -> String {
-        let added = self.added.iter().map(|a| format!("\n\n{a}"));
-        self.text.clone() + &added.collect::<String>()
+        let peers = self.from.iter();
+        let peers = peers.map(|p| format!("(From the chat «{}»)\n{}", p.title, p.text));
+        let said = [&self.text].into_iter().chain(&self.added);
+        let said = said.filter(|t| !t.is_empty()).cloned();
+        peers.chain(said).collect::<Vec<_>>().join("\n\n")
+    }
+
+    /// The person wrote something in it.
+    pub fn by_person(&self) -> bool {
+        !(self.text.is_empty() && self.files.is_empty() && self.added.is_empty())
     }
 }
 
@@ -149,17 +161,61 @@ pub struct Earlier {
     pub secret: Vec<String>,
 }
 
+/// The conversation that opened this one with an assignment. It may be gone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Parent {
+    /// Whose it is, by the name the window calls that agent.
+    pub of: String,
+    pub id: String,
+    /// What it was called.
+    pub title: String,
+    /// What this one is called.
+    pub child: String,
+}
+
+/// How what a conversation was given to do goes. Absent: the person has seen it, or nobody opened it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChildState {
+    Working,
+    Done,
+    Stopped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PeerKind {
+    /// What it was opened for.
+    Brief,
+    /// What came of it.
+    Report,
+    Message,
+}
+
+/// What another chat of the same family said, as the person reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Peer {
+    pub of: String,
+    pub id: String,
+    pub title: String,
+    pub kind: PeerKind,
+    pub text: String,
+}
+
 /// Where a conversation comes from, if it wasn't from nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Origin {
     pub review: Option<Review>,
     pub earlier: Option<Earlier>,
+    pub parent: Option<Parent>,
 }
 impl Origin {
     /// What it is called while the person says nothing else.
     fn title(&self) -> Option<&str> {
         let review = self.review.as_ref().map(|r| r.title.as_str());
-        review.or_else(|| self.earlier.as_ref().map(|e| e.title.as_str()))
+        let earlier = self.earlier.as_ref().map(|e| e.title.as_str());
+        let given = self.parent.as_ref().map(|p| p.child.as_str());
+        given.or(review).or(earlier)
     }
 }
 
@@ -185,6 +241,10 @@ struct Thread {
     review: Option<Review>,
     #[serde(default)]
     earlier: Option<Earlier>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    parent: Option<Parent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    child: Option<ChildState>,
     turns: Vec<Turn>,
 }
 
@@ -193,6 +253,7 @@ impl Thread {
         Origin {
             review: self.review.clone(),
             earlier: self.earlier.clone(),
+            parent: self.parent.clone(),
         }
     }
 }
@@ -203,6 +264,18 @@ pub struct Entry {
     pub home: Home,
     pub title: String,
     pub active: u64,
+    pub parent: Option<Parent>,
+    pub state: Option<ChildState>,
+}
+
+/// What the others of its family need to know of a conversation.
+#[derive(Debug, Clone)]
+pub struct Known {
+    pub title: String,
+    pub origin: Origin,
+    pub folders: Folders,
+    /// The person has written in it.
+    pub spoken: bool,
 }
 
 /// Milliseconds since 1970, as the page counts them.
@@ -312,6 +385,8 @@ impl History {
                 folders: Folders::default(),
                 review: origin.review.clone(),
                 earlier: origin.earlier.clone(),
+                parent: origin.parent.clone(),
+                child: None,
                 turns: Vec::new(),
             },
         };
@@ -356,6 +431,42 @@ impl History {
         self.load(&path).map(|t| t.origin())
     }
 
+    pub fn known(&self, id: &str) -> Option<Known> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id))?;
+        self.load(&path).map(|t| Known {
+            origin: t.origin(),
+            spoken: t.turns.iter().any(Turn::by_person),
+            title: t.title,
+            folders: t.folders,
+        })
+    }
+
+    /// How what it was given goes. Only of one that another opened.
+    pub fn set_child(&self, id: &str, state: Option<ChildState>) -> io::Result<()> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id));
+        let thread = path.and_then(|p| self.load(&p));
+        let Some(mut thread) = thread.filter(|t| t.parent.is_some() && t.child != state) else {
+            return Ok(());
+        };
+        thread.child = state;
+        self.store(&thread)
+    }
+
+    /// Those that the app left working when it closed: they stopped there.
+    pub fn cut_short(&self) -> Vec<String> {
+        let left: Vec<_> = {
+            let _turn = self.turn.lock().unwrap();
+            let left = self.all().filter(|t| t.child == Some(ChildState::Working));
+            left.map(|t| t.id).collect()
+        };
+        for id in &left {
+            let _ = self.set_child(id, Some(ChildState::Stopped));
+        }
+        left
+    }
+
     /// For another one to go on from that conversation, which is `of` that agent, as it is now.
     pub fn leave_off(&self, of: &str, id: &str) -> Option<Earlier> {
         let _turn = self.turn.lock().unwrap();
@@ -398,6 +509,8 @@ impl History {
                 home: t.home,
                 title: t.title,
                 active: t.active,
+                parent: t.parent,
+                state: t.child,
             })
             .collect();
         list.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.id.cmp(&b.id)));

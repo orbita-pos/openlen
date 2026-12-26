@@ -29,7 +29,10 @@ const nameOf = (words: OpenLenWords, tool: string) => (Object.hasOwn(words.steps
 /** One of OpenLen's steps in the reader's words; anybody else's, as it came. */
 export function sayStep(words: OpenLenWords, label: string): string {
   const tool = /^openlen: (\w+)$/.exec(label)?.[1];
-  return (tool && nameOf(words, tool)) || label;
+  if (tool) return nameOf(words, tool) || label;
+  // The app's own: each agent writes its name in its way.
+  const own = label.includes("len_desktop") && /start_chat|message_chat/.exec(label)?.[0];
+  return own ? words.own[own as keyof typeof words.own] : label;
 }
 
 export function sayAbout(words: OpenLenWords, { tool, title, path, before, after, other }: About) {

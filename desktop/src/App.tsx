@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import type { LocalBarProps, LocalGo, LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import type { LocalBarProps, LocalGo, LocalSend, LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
 import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
@@ -9,6 +9,7 @@ import { createBoard, type Agents, type LocalEngine } from "./board";
 import type { Held, LocalAgent } from "./claude";
 import { CopyQuestion } from "./copy-question";
 import { ENGINE_OF, EngineContext, FACES, NAMES, type Engine, type Engines } from "./engine";
+import type { Family } from "./family";
 import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
@@ -36,7 +37,7 @@ const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len, team, notices }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len, team, notices, family }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family }) {
   const { own, locale, messages, lenMessages } = text;
   const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}) }), [agent, chatgpt, gemini, opencode]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
@@ -85,8 +86,26 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     wanted.current = { n: tell(engine, to), then };
     setVisited((v) => (v.includes(engine) ? v : [...v, engine]));
   }, [tell]);
+  /** What each has to start by itself. Its view is there for it, out of sight, and nothing comes to the front. */
+  const [sends, setSends] = useState<Partial<Record<LocalEngine, readonly LocalSend[]>>>({});
+  useEffect(() => family?.sends((id, chat) => {
+    const of = ENGINE_OF[chat.of];
+    setSends((s) => ({ ...s, [of]: [...(s[of] ?? []), { id, chat: chat.id }] }));
+    setVisited((v) => (v.includes(of) ? v : [...v, of]));
+  }), [family]);
   const stay = useCallback(() => { asks.current += 1; wanted.current = null; }, []);
   const [asked, setAsked] = useState<Partial<Record<LocalEngine, number>>>({});
+  /** What came of a chat is said in the list until it is looked at. */
+  const told = useRef(new Set<string>());
+  const look = useCallback(() => {
+    const of = localRef.current;
+    const row = front.current === of && board.rows().find((r) => r.engine === of && r.id === open.current[of]);
+    if (!row || row.working || !row.state || row.state === "working") return;
+    const key = `${row.id} ${row.lastActiveAt} ${row.state}`;
+    if (told.current.has(key)) return;
+    told.current.add(key);
+    void agents[of]?.seen?.(row.id).then(() => setAsked((n) => ({ ...n, [of]: (n[of] ?? 0) + 1 })), () => {});
+  }, [agents, board]);
   const views = useMemo(() => Object.fromEntries(EVERY.map((of) => [of, {
     onWent(n: number) {
       if (wanted.current?.n !== n) return;
@@ -99,9 +118,11 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
       if (sessions) board.heard(of, sessions);
       if (id !== null) open.current[of] = id;
       if (of === localRef.current) remember();
+      look();
       notices?.look();
     },
-  }])) as Record<LocalEngine, { onWent(n: number): void; onSessions(sessions: readonly ChatSessionView[] | null, id: string | null): void }>, [board, choose, notices, remember]);
+  }])) as Record<LocalEngine, { onWent(n: number): void; onSessions(sessions: readonly ChatSessionView[] | null, id: string | null): void }>, [board, choose, look, notices, remember]);
+  useEffect(look, [engine, look]);
   useEffect(() => notices?.watch({
     sees: ({ kind, chat }) => document.hasFocus() && (kind === null ? front.current === "len" : front.current === ENGINE_OF[kind] && open.current[ENGINE_OF[kind]] === chat),
     titleOf: ({ kind, chat }) => (kind === null ? undefined : board.rows().find((r) => r.engine === ENGINE_OF[kind] && r.id === chat)?.title),
@@ -199,6 +220,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
       // Meanwhile they went somewhere else.
       if (asks.current === mine) wish(by, { begin });
     },
+    openChat: (to, id) => wish(to, { open: id }),
     giveBack: (to, chat, says) => wish(to, { open: chat, add: says }),
     toBox: (chat, { text, files, images }) => wish(localRef.current, { open: chat, add: text, files, images }),
     toChats: () => { stay(); choose(localRef.current); },
@@ -295,8 +317,8 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
           <TitleBar slot={setSlot} tools={setTools} words={own.window} locale={locale} native={native} />
           {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
-            <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} again={asked.claude ?? 0} {...views.claude} />
-            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
+            <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} again={asked.claude ?? 0} {...views.claude} />
+            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>

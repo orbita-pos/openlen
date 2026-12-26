@@ -5,6 +5,9 @@
   "windows": ["main"],
   "permissions": [
     "allow-start-run",
+    "allow-watch-family",
+    "allow-press-card",
+    "allow-see-child",
     "allow-add-to-run",
     "allow-cancel-run",
     "allow-decide-permission",

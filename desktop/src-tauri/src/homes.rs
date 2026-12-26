@@ -1,0 +1,105 @@
+//! The family's way to the chats of every agent and to what is left of each plan.
+
+use crate::{
+    accounts::Home,
+    acp::Code,
+    commands::Who,
+    family::{About, ChatRef, House},
+    history::{ChildState, Parent},
+    limits::Limits,
+    runs::Runs,
+};
+use std::{
+    collections::HashMap,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+/// Of the plan, out of a hundred: from here on what is left is the person's.
+const USED: f64 = 90.0;
+/// How long what an agent said of itself serves.
+const FRESH: Duration = Duration::from_secs(120);
+
+/// How much of that account's plan is used, asked to its agent.
+pub type Used = Box<dyn Fn(Who, &Home) -> Result<Limits, Code> + Send + Sync>;
+
+type Last = HashMap<(Who, Home), (Instant, Result<(), Code>)>;
+
+pub struct Homes {
+    runs: Vec<(Who, Runs)>,
+    used: Used,
+    last: Mutex<Last>,
+}
+
+impl Homes {
+    pub fn new(runs: Vec<(Who, Runs)>, used: Used) -> Homes {
+        Homes {
+            runs,
+            used,
+            last: Mutex::default(),
+        }
+    }
+
+    fn of(&self, who: Who) -> Option<&Runs> {
+        let its = self.runs.iter().find(|(w, _)| *w == who);
+        its.map(|(_, runs)| runs)
+    }
+
+    fn ask(&self, who: Who, runs: &Runs, home: &Home) -> Result<(), Code> {
+        runs.last_account(home)?;
+        // One that doesn't say how much is used isn't left out for it.
+        let limits = (self.used)(who, home).unwrap_or_default().limits;
+        let spent = limits.iter().any(|l| l.of.is_none() && l.used >= USED);
+        (!spent).then_some(()).ok_or("planLimit")
+    }
+}
+
+impl House for Homes {
+    fn about(&self, chat: &ChatRef) -> Option<About> {
+        self.of(chat.of)?.about(&chat.id)
+    }
+
+    fn serves(&self, who: Who) -> Result<(), Code> {
+        let runs = self.of(who).ok_or("notInstalled")?;
+        // A chat that opens begins in the one the person has chosen, never in another.
+        let home = runs.accounts().chosen();
+        let place = (who, home.clone());
+        let last = self.last.lock().unwrap().get(&place).copied();
+        // What was wrong may already be right: only a yes serves again.
+        if last.is_some_and(|(at, said)| said.is_ok() && at.elapsed() < FRESH) {
+            return Ok(());
+        }
+        let said = self.ask(who, runs, &home);
+        let mut last = self.last.lock().unwrap();
+        last.insert(place, (Instant::now(), said));
+        said
+    }
+
+    fn begin(&self, child: &ChatRef, from: &ChatRef, parent: Parent) -> Result<(), Code> {
+        let (runs, theirs) = (self.of(child.of), self.of(from.of));
+        let (runs, theirs) = runs.zip(theirs).ok_or("stale")?;
+        runs.begin_child(&child.id, theirs, &from.id, parent)
+    }
+
+    fn leave(&self, child: &ChatRef) {
+        if let Some(runs) = self.of(child.of) {
+            runs.leave(&child.id);
+        }
+    }
+
+    fn mark(&self, chat: &ChatRef, state: ChildState) {
+        if let Some(runs) = self.of(chat.of) {
+            let _ = runs.history().set_child(&chat.id, Some(state));
+        }
+    }
+
+    fn cut_short(&self) -> Vec<(ChatRef, About)> {
+        let one = |(of, runs): &(Who, Runs)| {
+            let (of, runs) = (*of, runs.clone());
+            let left = runs.history().cut_short().into_iter();
+            left.filter_map(move |id| Some((runs.about(&id)?, ChatRef { of, id })))
+                .map(|(about, chat)| (chat, about))
+        };
+        self.runs.iter().flat_map(one).collect()
+    }
+}

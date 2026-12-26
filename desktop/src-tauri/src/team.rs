@@ -79,7 +79,7 @@ pub struct Order<'a> {
     pub text: String,
 }
 
-fn uuid() -> String {
+pub fn uuid() -> String {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).expect("the system's own randomness");
     b[6] = b[6] & 0x0f | 0x40;

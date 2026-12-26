@@ -17,6 +17,24 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimocuarta iteración: un chat abre otros chats
+
+26 de diciembre de 2026, sobre `2975970ae` más la fusión de `feat/child-chats` (los chats hijos de la web). Diseño y plan locales, `2026-12-26-chats-hijos-len-desktop`. El modelo es Claude Code desktop: un chat propone otros, con su encargo; aparecen debajo del suyo y, al acabar todos, él sigue solo con lo que trajeron.
+
+| Pieza | Cómo |
+| --- | --- |
+| Las dos herramientas | `start_chat` y `message_chat`, en un servidor MCP de la propia app (`doorway.rs`), sólo en 127.0.0.1, con una clave distinta por conversación, abierto sólo mientras hay alguna. Se da en `session/new`, como el de OpenLen: no se toca la configuración de nadie |
+| Las reglas | `family.rs`, en Rust: siempre hay tarjeta, sólo en un turno que escribió la persona, 5 chats trabajando y 10 abiertos por mensaje suyo; un hijo no abre otros por su cuenta y el que revisa tampoco |
+| La vuelta | La escribe la app al acabar el turno del hijo, no el modelo. El padre despierta una sola vez, cuando no trabaja ninguno |
+| Permisos | Los de cada chat, como siempre: abrir uno no le da permiso para nada |
+| La ventana | `family.ts`, `proposals.tsx`; el panel compartido arranca un turno sin mensaje (`LocalSend`), en un chat que puede no estar en pantalla |
+
+**Lo que se ve antes de pulsar.** El encargo entero, quién lo hace (se puede cambiar), qué plan gasta, qué empresa lo leerá si es otra, y que este chat seguirá solo. «Copia aparte» va sin marcar y dice que sale del último commit y que sus cambios se quedan en su rama.
+
+**Preguntado a los programas instalados, abriendo una conversación y sin enviar ningún mensaje.** Claude (adaptador 0.119.0), ChatGPT (codex-acp 2.16.1) y Gemini (agy) aceptan el servidor con su clave y piden la lista de herramientas. OpenCode no está preparado en este ordenador: sin comprobar.
+
+**Falta.** Ningún mensaje real: que cada modelo use la herramienta cuando debe, y un encargo entero con hijos de dos empresas. Tampoco se ha probado en la aplicación instalada.
+
 ## Vigesimotercera iteración: los menús `/` y `@`
 
 La misma caja de la web, con lo del agente que contesta. `/` al principio enseña sus comandos y habilidades; `@`, los archivos y carpetas donde trabaja el chat. Elegir sólo escribe: nada se envía hasta que la persona pulsa.

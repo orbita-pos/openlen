@@ -1,5 +1,6 @@
 //! What each adapter calls the same things. The rest of the app speaks as Claude Code's does.
 
+use crate::doorway::SERVER;
 use serde_json::{json, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,13 +129,15 @@ impl Dialect {
             return of_opencode(update);
         }
         let input = &update["rawInput"];
-        if self == Dialect::Claude || input["server"] != "openlen" {
+        let server = input["server"].as_str().unwrap_or_default();
+        if self == Dialect::Claude || ![crate::openlen::SERVER, SERVER].contains(&server) {
             return;
         }
+        let server = server.to_owned();
         let Some(tool) = input["tool"].as_str() else {
             return;
         };
-        let name = format!("mcp__openlen__{tool}");
+        let name = format!("mcp__{server}__{tool}");
         let output = update["rawOutput"].take();
         let told = output["result"]["content"].as_array();
         let mut content: Vec<_> = told.into_iter().flatten().cloned().collect();

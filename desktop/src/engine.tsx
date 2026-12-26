@@ -43,6 +43,7 @@ export interface Engines {
   /** Prepares a review of what the chat on screen changed, by that other one. Rejects with a code. */
   review(by: LocalEngine): Promise<void>;
   engineOf(kind: Review["of"]): LocalEngine | undefined;
+  openChat(engine: LocalEngine, id: string): void;
   /** Opens that chat with this after what its box holds. */
   giveBack(to: LocalEngine, chat: string, says: string): void;
   /** What wasn't sent goes back to the box of the chat on screen. */

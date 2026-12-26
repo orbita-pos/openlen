@@ -83,6 +83,11 @@ export function createModels(ask: () => Promise<Offer>, whose = "") {
       const pick = { ...pickOf(chat), mode };
       save(chat === null ? { ...picks, last: pick } : { ...picks, chats: { ...picks.chats, [chat]: pick } });
     },
+    /** What that conversation was begun with, when it wasn't here. */
+    given(chat: string, { model, effort, mode }: { readonly [K in keyof Pick]?: Pick[K] | null }) {
+      const pick = { ...(model == null ? {} : { model }), ...(effort == null ? {} : { effort }), ...(mode == null ? {} : { mode }) };
+      save({ ...picks, chats: { ...picks.chats, [chat]: pick } });
+    },
     /** What a message goes with: from then on, what is chosen elsewhere doesn't change this conversation. */
     use(chat: string): Pick {
       const pick = pickOf(chat);

@@ -1,6 +1,7 @@
 import type { StoredChatTurn } from "@/lib/projects/types";
 import type { TodoItem } from "@/lib/agent/todo-list";
 import type { EarlierPart } from "../chat-host";
+import type { ChatSessionView } from "../use-chat-sessions";
 
 export type Key = { threadId: string; runId: string; projectId: string };
 
@@ -18,12 +19,24 @@ export type Activity =
   /** That permission no longer waits for anybody. */
   | { kind: "settled"; id: string };
 
+/** What another chat said, that came with a message. */
+export interface LocalPeer {
+  /** Its agent. */
+  readonly of: LocalRuntime["kind"];
+  readonly id: string;
+  readonly title: string;
+  readonly kind: "brief" | "report" | "message";
+  readonly text: string;
+}
+
 export type LocalEvent =
+  /** The turn begins with what those chats said. */
+  | { kind: "from"; peers: readonly LocalPeer[] }
   | { kind: "delta"; text: string }
   | Activity
   /** The agent's list of things to do, whole each time. */
   | { kind: "tasks"; tasks: readonly TodoItem[] }
-  | { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; message?: string };
+  | { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; message?: string; /** It never began, and there is nothing to say of it. */ nothing?: true };
 
 export interface Run {
   events: AsyncIterable<LocalEvent>;
@@ -36,7 +49,7 @@ export interface Run {
 /** The conversations a local host keeps by itself. */
 export interface LocalHistory {
   /** The latest first. */
-  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string; /** Its first message hasn't gone out: only its view has it. */ readonly unsent?: true }[]>;
+  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string; /** Its first message hasn't gone out: only its view has it. */ readonly unsent?: true; /** The chat that opened it, and what it has to say until it is opened. */ readonly parentId?: string; readonly state?: ChatSessionView["state"] }[]>;
   read(id: string): Promise<StoredChatTurn[]>;
   /** What was said before that one, the oldest first. Asked for before `read`. */
   earlier?(id: string): Promise<readonly EarlierPart[]>;
@@ -81,5 +94,5 @@ export interface LocalMenus {
 export interface LocalRuntime {
   kind: "claude" | "codex" | "gemini" | "opencode";
   /** `files` are the addresses of the `LocalFile`s that go with it; `mentions`, what its text says with an `@`. */
-  start(key: Key, text: string, files?: readonly string[], mentions?: readonly string[]): Run;
+  start(key: Key, text: string, files?: readonly string[], mentions?: readonly string[], /** Instead of a message of the person's: what the host has for that chat. */ delivery?: string): Run;
 }
