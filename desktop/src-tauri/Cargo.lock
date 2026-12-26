@@ -1778,8 +1778,10 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "ureq",
+ "webview2-com",
  "windows",
  "windows-sys 0.61.2",
+ "wry",
 ]
 
 [[package]]

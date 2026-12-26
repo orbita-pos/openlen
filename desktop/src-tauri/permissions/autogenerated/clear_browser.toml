@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-browser"
+description = "Enables the clear_browser command without any pre-configured scope."
+commands.allow = ["clear_browser"]
+
+[[permission]]
+identifier = "deny-clear-browser"
+description = "Denies the clear_browser command without any pre-configured scope."
+commands.deny = ["clear_browser"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-outside"
+description = "Enables the open_outside command without any pre-configured scope."
+commands.allow = ["open_outside"]
+
+[[permission]]
+identifier = "deny-open-outside"
+description = "Denies the open_outside command without any pre-configured scope."
+commands.deny = ["open_outside"]

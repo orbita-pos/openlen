@@ -17,6 +17,22 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimoquinta iteración: el navegador integrado
+
+26 de diciembre de 2026, sobre `a9fbafcac`. Diseño y plan locales, `2026-12-26-navegador-len-desktop`. El agente abre y prueba lo que programa en una página dentro de la ventana, y la persona la ve y la usa.
+
+| Pieza | Cómo |
+| --- | --- |
+| La página | WebView2, creado con `wry` (la misma versión que usa Tauri) y no a través de Tauri: así no recibe `__TAURI_INTERNALS__`. Datos en su propia carpeta. Se maneja por el protocolo de depuración, sin abrir ningún puerto (`webview.rs`) |
+| Las reglas | `browser.rs` y `sites.rs`, en Rust: este ordenador y los ficheros de la carpeta, sin preguntar; una web, una vez por sitio y chat; la red de casa, cada vez. Se mira dónde está la página en el momento de actuar |
+| Las herramientas | Ocho, con los nombres del navegador de Claude Code, por la misma puerta local de `start_chat` (`doorway.rs`) |
+| La pregunta | Un permiso más del turno (`Event::Permission.site`); si el turno acaba, la pregunta también |
+| La ventana | `browser.ts`, `browser-panel.tsx`. La página se pinta por encima de todo lo nuestro: cuando un menú tiene que pasar por delante, se cambia por una foto suya |
+
+**No tocar sin leer.** `hide()` en WebView2 deja las capturas sin contestar para siempre: la página se saca de la vista, nunca se esconde. Fuera de este ordenador no hay `javascript_tool`, ni se escribe en campos de contraseña o tarjeta.
+
+**Sin comprobar.** Que ChatGPT, Gemini y OpenCode acepten una imagen como respuesta de una herramienta, y que cada agente deje vivo su servidor entre turnos. Piden un mensaje real con cada uno.
+
 ## Vigesimocuarta iteración: un chat abre otros chats
 
 26 de diciembre de 2026, sobre `2975970ae` más la fusión de `feat/child-chats` (los chats hijos de la web). Diseño y plan locales, `2026-12-26-chats-hijos-len-desktop`. El modelo es Claude Code desktop: un chat propone otros, con su encargo; aparecen debajo del suyo y, al acabar todos, él sigue solo con lo que trajeron.

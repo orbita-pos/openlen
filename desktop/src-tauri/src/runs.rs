@@ -6,6 +6,7 @@ use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
     branch,
     branches::{self, Desk, Left, Place as Chosen},
+    browser::{self, SiteAsk},
     commands::Who,
     commands_of::{self, Given},
     dialect::{wants_openlen, Dialect},
@@ -29,7 +30,8 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc, Mutex, OnceLock, Weak,
+        mpsc::{self, channel, Receiver, Sender},
+        Arc, Mutex, OnceLock, Weak,
     },
     time::{Duration, Instant},
 };
@@ -86,6 +88,8 @@ pub enum Event {
         options: Vec<Choice>,
         /// When it is for one of OpenLen's tools.
         openlen: Option<About>,
+        /// When it is for the browser to be at a site.
+        site: Option<SiteAsk>,
     },
     /// How the draft of the OpenLen project is now.
     Project {
@@ -163,8 +167,15 @@ impl Kin {
     }
 }
 
+/// Who waits for the person's answer.
+enum Waits {
+    /// The agent, with that request.
+    Agent(Value),
+    /// The browser. It hears nothing if the turn ends first.
+    Browser(Sender<bool>),
+}
 struct Asked {
-    request: Value,
+    waits: Waits,
     /// Each option, and whether it lets the agent go on.
     options: Vec<(String, bool)>,
     call: Option<String>,
@@ -602,7 +613,8 @@ impl Run {
         true
     }
 
-    /// It asks for something of its family's. That only puts a card up, or writes to a chat the person already opened.
+    /// It asks for something of this app's: a card, a word to a chat the person already opened, or the browser, which asks by
+    /// itself for what it needs.
     fn is_ours(&self, params: &Value) -> bool {
         let call = &params["toolCall"];
         let step = call["toolCallId"].as_str().unwrap_or_default();
@@ -698,7 +710,7 @@ impl Run {
         state.asked.insert(
             id.clone(),
             Asked {
-                request: request.clone(),
+                waits: Waits::Agent(request.clone()),
                 options: options.iter().map(|o| o.id.clone()).zip(allows).collect(),
                 call: call["toolCallId"].as_str().map(str::to_owned),
             },
@@ -711,9 +723,43 @@ impl Run {
                 detail,
                 options,
                 openlen,
+                site: None,
             },
         );
         true
+    }
+
+    /// Asks the person whether the browser may be there. None when nobody can answer it any more.
+    fn ask_site(&self, site: SiteAsk) -> Option<Receiver<bool>> {
+        let mut state = self.state.lock().unwrap();
+        if state.over || state.stopping {
+            return None;
+        }
+        let (tells, hears) = channel();
+        state.asks += 1;
+        let id = format!("p{}", state.asks);
+        let asked = Asked {
+            waits: Waits::Browser(tells),
+            options: vec![("yes".into(), true), ("no".into(), false)],
+            call: None,
+        };
+        state.asked.insert(id.clone(), asked);
+        let option = |id: &str, label: &str| Choice {
+            id: id.into(),
+            label: label.into(),
+        };
+        self.emit(
+            &mut state,
+            Event::Permission {
+                id,
+                title: site.host.clone(),
+                detail: None,
+                options: vec![option("yes", "Yes"), option("no", "No")],
+                openlen: None,
+                site: Some(site),
+            },
+        );
+        Some(hears)
     }
 
     fn withdraw(&self, request: &Value) {
@@ -721,7 +767,7 @@ impl Run {
         let found = state
             .asked
             .iter()
-            .find(|(_, a)| a.request == *request)
+            .find(|(_, a)| matches!(&a.waits, Waits::Agent(r) if r == request))
             .map(|(id, _)| id.clone());
         if let Some(id) = found {
             state.asked.remove(&id);
@@ -754,12 +800,14 @@ fn is_foreign(step: &Value) -> bool {
         || input["serverName"].is_string()
 }
 
-/// Whether it uses one of the family's tools.
+/// Whether it uses one of this app's tools.
 fn is_ours(step: &Value) -> bool {
     let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
     let tool = tool.and_then(|t| t.strip_prefix("mcp__")?.strip_prefix(doorway::SERVER));
     let tool = tool.and_then(|t| t.strip_prefix("__"));
-    tool.is_some_and(|t| [family::START, family::MESSAGE].contains(&t))
+    tool.is_some_and(|t| {
+        [family::START, family::MESSAGE].contains(&t) || browser::NAMES.contains(&t)
+    })
 }
 
 fn edits_of(update: &Value) -> Vec<Edit> {
@@ -1612,7 +1660,6 @@ impl Runs {
 
     pub fn decide(&self, window: &str, key: &Key, id: &str, option: &str) -> Result<(), Code> {
         let run = self.find(window, key).ok_or("stale")?;
-        let (conn, _) = run.agent.get().ok_or("stale")?;
         let asked = {
             let mut state = run.state.lock().unwrap();
             let offered = state
@@ -1634,8 +1681,37 @@ impl Runs {
             }
             asked
         };
-        conn.send(outcome(&asked.request, Some(option)));
+        match asked.waits {
+            Waits::Agent(request) => {
+                let (conn, _) = run.agent.get().ok_or("stale")?;
+                conn.send(outcome(&request, Some(option)));
+            }
+            Waits::Browser(tells) => {
+                let _ = tells.send(option == "yes");
+            }
+        }
         Ok(())
+    }
+
+    /// The turn that conversation is in, if it is in one, and whether it only looks.
+    pub fn now(&self, id: &str) -> Option<browser::Now> {
+        let thread = self.0.threads.lock().unwrap().get(id).cloned()?;
+        let run = thread.current.lock().unwrap().clone()?;
+        let state = run.state.lock().unwrap();
+        if state.over || state.stopping {
+            return None;
+        }
+        drop(state);
+        let mode = run.pick.lock().unwrap().mode.clone();
+        Some(browser::Now {
+            run: run.key.run_id.clone(),
+            plan: mode.as_deref() == Some("plan"),
+        })
+    }
+    pub fn ask_site(&self, id: &str, site: SiteAsk) -> Option<Receiver<bool>> {
+        let thread = self.0.threads.lock().unwrap().get(id).cloned()?;
+        let run = thread.current.lock().unwrap().clone()?;
+        run.ask_site(site)
     }
 
     /// Ends every agent process and starts no more.
@@ -2112,7 +2188,9 @@ impl Shared {
             conn.send(json!({"method": "session/cancel", "params": {"sessionId": session}}));
         }
         for a in asked.values() {
-            conn.send(outcome(&a.request, None));
+            if let Waits::Agent(request) = &a.waits {
+                conn.send(outcome(request, None));
+            }
         }
     }
 }

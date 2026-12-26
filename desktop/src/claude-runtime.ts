@@ -19,13 +19,15 @@ type Asked = Extract<LocalEvent, { kind: "permission" }>;
 type NativeEvent =
   | Exclude<LocalEvent, { kind: "end" } | { kind: "permission" } | { kind: "from" }>
   | { kind: "from"; peers: readonly LocalPeer[]; pick: Given }
-  | (Asked & { readonly openlen?: About | null })
+  | (Asked & { readonly openlen?: About | null; readonly site?: SiteAsk | null })
   | { kind: "project"; draft: Draft }
   | ({ kind: "change" } & Change)
   | { kind: "mode"; mode: Mode }
   | { kind: "retry"; waiting: boolean; at: number | null }
   | ({ kind: "context" } & Context)
   | End;
+/** `browser.rs`'s SiteAsk: where the browser wants to be. `home`: in the person's own network. */
+export interface SiteAsk { readonly host: string; readonly home: boolean }
 /** `models.rs`'s Pick, as Rust says it. */
 export interface Given { readonly model: string | null; readonly effort: string | null; readonly mode: Mode | null }
 /** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
@@ -62,11 +64,14 @@ export interface Ears {
   readonly onHeard?: (threadId: string) => void;
   /** For whoever isn't looking. */
   readonly notices?: TurnNotices | undefined;
+  /** How to stop the turn that begins in that chat. */
+  readonly onStart?: (threadId: string, stop: () => Promise<void>) => void;
+  readonly site?: (site: SiteAsk) => { readonly title: string; readonly detail: string; readonly options: Readonly<Record<string, string>> };
   readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -98,8 +103,11 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         }
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
-          const { openlen, ...asked } = event;
-          const shown = openlen && about ? { ...asked, ...about(openlen) } : asked;
+          const { openlen, site, ...asked } = event;
+          const its = site && siteOf?.(site);
+          const shown = its
+            ? { ...asked, title: its.title, detail: its.detail, options: asked.options.map((o) => ({ ...o, label: its.options[o.id] ?? o.label })) }
+            : openlen && about ? { ...asked, ...about(openlen) } : asked;
           notices?.asked(key.threadId, shown.id, shown.title ?? "");
           return push(shown);
         }
@@ -118,6 +126,12 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (!over) notices?.ended(key.threadId, "failed", say(code));
         push({ kind: "end", reason: "failed", message: say(code) });
       });
+      const cancel = async () => {
+        // Rust can't stop what it hasn't heard of yet.
+        await started;
+        await call("cancel_run", { key });
+      };
+      onStart?.(key.threadId, cancel);
       return {
         events: (async function* () {
           for (;;) {
@@ -130,11 +144,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
             if (event.kind === "end") return;
           }
         })(),
-        async cancel() {
-          // Rust can't stop what it hasn't heard of yet.
-          await started;
-          await call("cancel_run", { key });
-        },
+        cancel,
         async add(more, attached, said = []) {
           await started;
           return over ? false : call<boolean>("add_to_run", { key, text: more, files: attached.map(idOf), ...(said.length > 0 ? { mentions: said } : {}) });

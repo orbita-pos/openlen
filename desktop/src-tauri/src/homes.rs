@@ -3,6 +3,7 @@
 use crate::{
     accounts::Home,
     acp::Code,
+    browser::{Chats, Now, SiteAsk},
     commands::Who,
     family::{About, ChatRef, House},
     history::{ChildState, Parent},
@@ -11,7 +12,8 @@ use crate::{
 };
 use std::{
     collections::HashMap,
-    sync::Mutex,
+    path::PathBuf,
+    sync::{mpsc::Receiver, Mutex},
     time::{Duration, Instant},
 };
 
@@ -41,8 +43,7 @@ impl Homes {
     }
 
     fn of(&self, who: Who) -> Option<&Runs> {
-        let its = self.runs.iter().find(|(w, _)| *w == who);
-        its.map(|(_, runs)| runs)
+        runs_of(&self.runs, who)
     }
 
     fn ask(&self, who: Who, runs: &Runs, home: &Home) -> Result<(), Code> {
@@ -52,6 +53,25 @@ impl Homes {
         let spent = limits.iter().any(|l| l.of.is_none() && l.used >= USED);
         (!spent).then_some(()).ok_or("planLimit")
     }
+}
+
+/// The browser's way to them.
+impl Chats for Vec<(Who, Runs)> {
+    fn now(&self, chat: &ChatRef) -> Option<Now> {
+        runs_of(self, chat.of)?.now(&chat.id)
+    }
+    fn folders(&self, chat: &ChatRef) -> Vec<PathBuf> {
+        let Some(at) = runs_of(self, chat.of).map(|r| r.folders(&chat.id)) else {
+            return vec![];
+        };
+        [at.folder].into_iter().chain(at.more).collect()
+    }
+    fn ask(&self, chat: &ChatRef, ask: SiteAsk) -> Option<Receiver<bool>> {
+        runs_of(self, chat.of)?.ask_site(&chat.id, ask)
+    }
+}
+fn runs_of(all: &[(Who, Runs)], who: Who) -> Option<&Runs> {
+    all.iter().find(|(w, _)| *w == who).map(|(_, runs)| runs)
 }
 
 impl House for Homes {

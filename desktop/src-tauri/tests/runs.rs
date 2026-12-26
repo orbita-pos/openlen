@@ -1,6 +1,7 @@
 use len_desktop::{
     accounts::{Accounts, Home},
     acp::{Check, Launch, Ready},
+    browser::SiteAsk,
     dialect::Dialect,
     files::Files,
     history::{Change, Edit, Folders, History, Origin, Review},
@@ -1819,4 +1820,32 @@ fn the_branch_goes_with_the_folder() {
     std::fs::write(place.0.join(".git/HEAD"), "ref: refs/heads/one\n").unwrap();
     t.add_folder("a", place.0.clone());
     assert_eq!(t.runs.folders("a").branch.as_deref(), Some("one"));
+}
+
+#[test]
+fn the_browser_asks_in_the_turn_and_never_after_it() {
+    let runs = runs(&[]);
+    let site = || SiteAsk {
+        host: "example.com".into(),
+        home: false,
+    };
+    assert!(runs.ask_site("a", site()).is_none() && runs.now("a").is_none());
+    let mut t = Turn::start(&runs, "a", "1", "ask");
+    t.permission();
+    assert_eq!(runs.now("a").unwrap().run, "1");
+    let hears = runs.ask_site("a", site()).unwrap();
+    let id = t.permission();
+    let Event::Permission { site: asked, .. } = &t.2.last().unwrap().event else {
+        unreachable!()
+    };
+    assert_eq!(asked.as_ref(), Some(&site()));
+    assert!(runs.decide("main", &t.0, &id, "other").is_err());
+    runs.decide("main", &t.0, &id, "yes").unwrap();
+    assert_eq!(hears.recv(), Ok(true));
+    let hears = runs.ask_site("a", site()).unwrap();
+    t.permission();
+    runs.cancel("main", &t.0);
+    t.end();
+    assert!(hears.recv().is_err());
+    assert!(runs.ask_site("a", site()).is_none());
 }

@@ -37,7 +37,7 @@ fn doorway() -> (Doorway, Heard) {
         let one = (chat.clone(), tool.to_owned(), given.clone());
         hears.lock().unwrap().push(one);
         if tool == "start_chat" {
-            Ok("a card".into())
+            Ok(vec![json!({"type": "text", "text": "a card"})])
         } else {
             Err("no".into())
         }
@@ -101,7 +101,8 @@ fn speaks_as_a_server_of_tools() {
         .iter()
         .map(|t| &t["name"])
         .collect();
-    assert_eq!(names, ["start_chat", "message_chat"]);
+    assert_eq!(names[..2], ["start_chat", "message_chat"]);
+    assert_eq!(names[2..], len_desktop::browser::NAMES);
     let needs = &tools[0]["inputSchema"]["required"];
     assert_eq!(*needs, json!(["title", "message", "background"]));
     assert_eq!(ask(&at, "ping", json!({}))["result"], json!({}));
@@ -234,7 +235,10 @@ impl App {
         let homes = Homes::new(all.clone(), Box::new(used));
         let family = Arc::new(Family::new(dir.join("family.json"), homes));
         let answers = family.clone();
-        let doorway = Doorway::new(Arc::new(move |c, t, g| answers.call(c, t, g)));
+        let doorway = Doorway::new(Arc::new(move |c, t, g| {
+            let said = answers.call(c, t, g)?;
+            Ok(vec![json!({"type": "text", "text": said})])
+        }));
         for (who, runs) in all {
             runs.join(who, family.clone(), doorway.clone());
         }

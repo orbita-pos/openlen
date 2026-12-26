@@ -81,6 +81,8 @@ export interface LocalAgent {
   /** The copies its chats work in, for when one is deleted. */
   readonly copies?: Copies;
   readonly terminals?: Terminals;
+  /** Ends the turn that chat is in. */
+  stop?(chat: string): Promise<void>;
 }
 
 export type Held = Pick<LocalStart, "files" | "images"> & {
@@ -219,6 +221,8 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   const terminals = createTerminals(own.terminal.failed, call);
   const reviews = createReviews(call);
   const earlier = createEarlier();
+  /** How to stop each turn there is. */
+  const stops = new Map<string, () => Promise<void>>();
   /** Written to since the app opened. */
   const begun = new Set<string>();
   /** Why the chosen one can't work, when what is kept was listed all the same. */
@@ -342,12 +346,16 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     copies,
     terminals,
     earlier,
+    stop: async (id) => stops.get(id)?.(),
     async goOn(of, from, look) {
       const id = crypto.randomUUID();
       return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id }), look);
     },
     runtime: createClaudeRuntime(own.ends, {
+      onStart: (threadId, stop) => void stops.set(threadId, stop),
+      site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse } }),
       onEnd(code, threadId, reason) {
+        stops.delete(threadId);
         wait(threadId, false);
         folders.went(threadId, code !== null && PLACE_CODES.has(code));
         // What was stopped was stopped by them.

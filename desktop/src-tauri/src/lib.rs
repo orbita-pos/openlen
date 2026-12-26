@@ -3,6 +3,7 @@ pub mod acp;
 pub mod billing;
 pub mod branch;
 pub mod branches;
+pub mod browser;
 pub mod claude;
 pub mod codex;
 pub mod commands;
@@ -27,8 +28,11 @@ pub mod openlen;
 pub mod review;
 pub mod runs;
 pub mod sign_in;
+pub mod sites;
 pub mod team;
 pub mod terminal;
+#[cfg(windows)]
+pub mod webview;
 
 use serde_json::Value;
 

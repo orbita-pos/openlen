@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, SquareTerminal, X } from "lucide-react";
+import { AppWindow, ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, SquareTerminal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
@@ -37,11 +37,12 @@ export function TitleBar({ slot, tools, words, locale, native }: {
 }
 
 /** What can be opened beside the conversation. */
-export function BarTools({ words, team, project, changes, terminal, onFolder }: {
+export function BarTools({ words, team, project, browser, changes, terminal, onFolder }: {
   readonly words: Words;
   /** Len's team, where it has one. */
   readonly team?: ReactNode;
   readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
+  readonly browser?: { readonly shown: boolean; readonly name: string; readonly fresh: boolean; readonly onToggle: () => void } | null;
   readonly terminal?: { readonly shown: boolean; readonly name: string; readonly onToggle: () => void } | null;
   readonly changes?: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
   /** Absent when nobody works in a folder of this computer. */
@@ -53,6 +54,12 @@ export function BarTools({ words, team, project, changes, terminal, onFolder }: 
       {project && (
         <button type="button" className="bar-btn" aria-pressed={project.shown} aria-label={words.project} title={words.project} onClick={project.onToggle}>
           <Globe size={17} />
+        </button>
+      )}
+      {browser && (
+        <button type="button" className="bar-btn relative" aria-pressed={browser.shown} aria-label={browser.name} title={browser.name} onClick={browser.onToggle}>
+          <AppWindow size={17} />
+          {browser.fresh && <span className="browser-dot absolute right-1 top-1" aria-hidden />}
         </button>
       )}
       {changes && (

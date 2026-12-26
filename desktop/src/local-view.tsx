@@ -16,6 +16,8 @@ import { EarlierNote, useEarlier } from "./earlier";
 import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
 import { useReview } from "./reviews";
+import { useBrowser, type Browsers } from "./browser";
+import { BrowserPanel } from "./browser-panel";
 import type { Family } from "./family";
 import { Proposals } from "./proposals";
 import { PlusMenu } from "./plus-menu";
@@ -34,6 +36,8 @@ import { resetOf } from "./usage-menu";
 import type { Waits } from "./claude-runtime";
 
 const noPage = () => {};
+const isWide = () => window.innerWidth >= 900;
+const onWide = (listener: () => void) => { window.addEventListener("resize", listener); return () => window.removeEventListener("resize", listener); };
 const still = () => () => {};
 const NONE: readonly Row[] = [];
 const none = () => NONE;
@@ -56,7 +60,7 @@ function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], loca
 }
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
-export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, onWent, onSessions, again = 0 }: {
+export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, browsers, onWent, onSessions, again = 0 }: {
   readonly agent: LocalAgent;
   /** Its own: it speaks of this agent. */
   readonly text: DesktopText;
@@ -70,6 +74,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   /** What starts by itself in its chats. */
   readonly sends?: readonly LocalSend[] | undefined;
   readonly family?: Family | undefined;
+  readonly browsers?: Browsers | undefined;
   readonly onWent?: (n: number) => void;
   readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
   /** Another number: one of its chats was changed from outside, and they are asked for again. */
@@ -119,11 +124,20 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   }, [folders, shown]);
   // One at a time beside the chat.
   const [side, setSide] = useState<"project" | "changes" | null>("project");
+  /** The chat on screen, for what is said over it. */
+  const [chat, setChat] = useState<string | null>(null);
+  const tab = useBrowser(browsers, kind, chat);
+  const surfs = !terminal && tab.shown;
+  const surf = (on: boolean) => { if (chat !== null) browsers?.show(kind, chat, on); };
   const turn = (to: "project" | "changes") => {
-    // The terminal is over whichever it was.
+    // The terminal and the browser are over whichever it was.
     if (terminal) terminals?.toggle();
-    setSide((s) => (s === to && !terminal ? null : to));
+    if (tab.shown) surf(false);
+    setSide((s) => (s === to && !terminal && !tab.shown ? null : to));
   };
+  const beside = terminal !== null || side === "changes" || (side === "project" && draft !== null);
+  const wide = useSyncExternalStore(onWide, isWide);
+  useEffect(() => (browsers && shown && chat !== null ? browsers.front(kind, chat, wide && !beside) : undefined), [browsers, shown, chat, kind, wide, beside]);
   const box = useMemo(() => {
     const { models, folders, usage, openFolder, terminals, reviews } = agent;
     const After = (after: LocalAfterProps) => <GiveBack {...after} reviews={reviews} by={ENGINE_OF[kind]} words={own.review} />;
@@ -155,8 +169,6 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   // A new object each time: the chats are asked for again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const history = useMemo(() => agent.history && { ...agent.history }, [agent, asked, again]);
-  /** The chat on screen, for what is said over it. */
-  const [chat, setChat] = useState<string | null>(null);
   const heard = useMemo(() => (sessions: readonly ChatSessionView[] | null, id: string | null) => { setChat(id); onSessions?.(sessions, id); }, [onSessions]);
   const reviewing = useReview(agent.reviews, chat) !== null;
   const board = engines?.board;
@@ -211,8 +223,9 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       {shown && tools && createPortal(
         <BarTools
           words={own.window}
-          project={draft && { shown: !terminal && side === "project", onToggle: () => turn("project") }}
-          changes={agent.changes ? { count: files.length, shown: !terminal && side === "changes", onToggle: () => turn("changes") } : null}
+          project={draft && { shown: !terminal && !surfs && side === "project", onToggle: () => turn("project") }}
+          changes={agent.changes ? { count: files.length, shown: !terminal && !surfs && side === "changes", onToggle: () => turn("changes") } : null}
+          browser={browsers && chat !== null ? { shown: surfs, name: tab.fresh ? own.browser.fresh : own.browser.title, fresh: tab.fresh, onToggle: () => { if (terminal) terminals?.toggle(); surf(!surfs); } } : null}
           terminal={terminals ? { shown: terminal !== null, name: own.terminal.title, onToggle: terminals.toggle } : null}
           {...(openFolder ? { onFolder: () => void openFolder(agent.folders?.shown() ?? null) } : {})}
         />,
@@ -221,8 +234,9 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       <AccountsContext.Provider value={accounts}>
       <ChatHostProvider value={whole}>
         <div data-view="" hidden={!shown} className={!shown ? "hidden" : "flex min-h-0 flex-1 flex-col min-[900px]:flex-row"}>
-          {!terminal && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
-          {!terminal && side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
+          {!terminal && !surfs && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
+          {!terminal && !surfs && side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
+          {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onClose={() => surf(false)} />}
           <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="local">
             {theme && <Scene key={theme.id} theme={theme} />}
             <ChatPanelView

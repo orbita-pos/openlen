@@ -5,6 +5,7 @@ use len_desktop::{
     billing::Billing,
     branches::Desk,
     bring,
+    browser::{self, Browser},
     claude::{self, Parts},
     codex::{self, Codex},
     commands::{self, Agent, Agents, Drag, Drags, Pressed, Who},
@@ -22,7 +23,9 @@ use len_desktop::{
     runs::Runs,
     team::Team,
     terminal::{shell, Terminals},
+    webview::WebViews,
 };
+use serde_json::json;
 use std::{env, error::Error, sync::Arc, time::Duration};
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
@@ -119,9 +122,19 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     };
     let homes = Homes::new(each.to_vec(), Box::new(used));
     let family = Arc::new(Family::new(kept("family").with_extension("json"), homes));
+    let engine = WebViews::new(app.clone(), kept("browser"));
+    let hears = engine.hears();
+    let chats = Arc::new(each.to_vec());
+    let browser = Arc::new(Browser::new(Box::new(engine), chats, browser::lookup()));
+    let _ = hears.set(Arc::downgrade(&browser));
+    app.manage(browser.clone());
     let answers = family.clone();
     let doorway = Doorway::new(Arc::new(move |chat, tool, given| {
-        answers.call(chat, tool, given)
+        if browser::NAMES.contains(&tool) {
+            return browser.call(chat, tool, given);
+        }
+        let said = answers.call(chat, tool, given)?;
+        Ok(vec![json!({"type": "text", "text": said})])
     }));
     for (who, runs) in each {
         runs.join(who, family.clone(), doorway.clone());
@@ -160,6 +173,12 @@ fn main() {
             commands::start_run,
             commands::watch_family,
             commands::press_card,
+            commands::watch_browser,
+            commands::place_browser,
+            commands::drive_browser,
+            commands::picture_browser,
+            commands::clear_browser,
+            commands::open_outside,
             commands::see_child,
             commands::add_to_run,
             commands::cancel_run,
@@ -268,6 +287,7 @@ fn main() {
                     if page.event() == PageLoadEvent::Started {
                         window.state::<Notices>().clear();
                         window.state::<Terminals>().close_all();
+                        window.state::<Arc<Browser>>().leave();
                         window.state::<Len>().stop_all();
                         window.state::<Setup>().cancel();
                         window.state::<Agents>().leave(window.label());
@@ -302,6 +322,7 @@ fn main() {
             if let RunEvent::Exit = event {
                 app.state::<Notices>().clear();
                 app.state::<Terminals>().close_all();
+                WebViews::shut();
                 app.state::<Setup>().cancel();
                 app.state::<Agents>().shutdown();
             }

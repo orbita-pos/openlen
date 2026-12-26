@@ -1,7 +1,10 @@
 //! How the agents reach the family: a small MCP server of this app's, for this computer only, open while some
 //! conversation is. Each one gets a key of its own, and the key says who calls: the agent can't say it is another.
 
-use crate::family::{tools, ChatRef};
+use crate::{
+    browser,
+    family::{self, ChatRef},
+};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -26,8 +29,8 @@ const AT_ONCE: usize = 32;
 /// The versions of the protocol in which this is said the same way, the latest first.
 const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
-/// Answers what a chat asks for: its words are for the agent, whether it went well or not.
-pub type Answers = Arc<dyn Fn(&ChatRef, &str, &Value) -> Result<String, String> + Send + Sync>;
+/// Answers what a chat asks for, in MCP's own pieces: they are for the agent, whether it went well or not.
+pub type Answers = Arc<dyn Fn(&ChatRef, &str, &Value) -> browser::Told + Send + Sync>;
 
 struct Open {
     port: u16,
@@ -303,14 +306,18 @@ impl Shared {
                 }))
             }
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({"tools": tools()})),
+            "tools/list" => {
+                let mut all = family::tools().as_array().cloned().unwrap_or_default();
+                all.extend(browser::tools());
+                Ok(json!({"tools": all}))
+            }
             "tools/call" => {
                 let params = &said["params"];
                 let tool = params["name"].as_str().unwrap_or_default();
                 let done = (self.answers)(&chat, tool, &params["arguments"]);
                 let failed = done.is_err();
-                let text = done.unwrap_or_else(|why| why);
-                Ok(json!({"content": [{"type": "text", "text": text}], "isError": failed}))
+                let content = done.unwrap_or_else(|why| vec![json!({"type": "text", "text": why})]);
+                Ok(json!({"content": content, "isError": failed}))
             }
             _ => Err(json!({"code": -32601, "message": "Method not found"})),
         };

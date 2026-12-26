@@ -74,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let doorway = Doorway::new(Arc::new(move |chat, tool, given| {
         let said = answers.call(chat, tool, given);
         println!("TOOL {chat:?} {tool} {given}\n  -> {said:?}");
-        said
+        said.map(|text| vec![serde_json::json!({"type": "text", "text": text})])
     }));
     for (who, runs) in all {
         runs.join(who, family.clone(), doorway.clone());

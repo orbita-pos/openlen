@@ -6,6 +6,7 @@ use crate::{
     acp::Code,
     billing::Billing,
     branches::{Left, Named, Place},
+    browser::{self, Browser, Drive, Spot},
     claude,
     codex::{self, Codex},
     commands_of::Given,
@@ -118,6 +119,63 @@ pub fn press_card(
 ) -> Result<Card, Code> {
     let copy = copy.unwrap_or_default();
     agents.family.press(&id, open, agent, copy)
+}
+
+/// Hears of the chats' pages, now and from here on.
+#[tauri::command(async)]
+pub fn watch_browser(browser: State<'_, Arc<Browser>>, news: Channel<browser::News>) {
+    browser.watch(move |one| {
+        let _ = news.send(one);
+    });
+}
+
+fn page_of(agent: Option<Who>, chat: String) -> ChatRef {
+    ChatRef {
+        of: agent.unwrap_or(Who::Claude),
+        id: chat,
+    }
+}
+
+/// Where that chat's page is seen. Without a place, none is.
+#[tauri::command(async)]
+pub fn place_browser(
+    browser: State<'_, Arc<Browser>>,
+    agent: Option<Who>,
+    chat: String,
+    spot: Option<Spot>,
+) {
+    browser.place(spot.map(|spot| (page_of(agent, chat), spot)));
+}
+
+#[tauri::command(async)]
+pub fn drive_browser(
+    browser: State<'_, Arc<Browser>>,
+    agent: Option<Who>,
+    chat: String,
+    drive: Drive,
+) -> Result<(), Code> {
+    browser.drive(&page_of(agent, chat), drive)
+}
+
+/// How it looks now, for what has to pass over it: the page itself is painted over everything of the window's.
+#[tauri::command(async)]
+pub fn picture_browser(
+    browser: State<'_, Arc<Browser>>,
+    agent: Option<Who>,
+    chat: String,
+) -> Option<String> {
+    browser.picture(&page_of(agent, chat))
+}
+
+#[tauri::command(async)]
+pub fn clear_browser(browser: State<'_, Arc<Browser>>) -> Result<(), Code> {
+    browser.clear()
+}
+
+/// That page, in the person's own browser.
+#[tauri::command(async)]
+pub fn open_outside(url: tauri::Url) {
+    links::open(&url);
 }
 
 /// The person has seen what came of that chat.
@@ -383,6 +441,7 @@ pub fn delete_thread(
     agent: Option<Who>,
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
+    browser: State<'_, Arc<Browser>>,
     id: String,
     copy: Option<bool>,
 ) -> Result<(), Code> {
@@ -401,7 +460,9 @@ pub fn delete_thread(
     held.forget(&id);
     terminals.close_of(&id);
     let of = agent.unwrap_or(Who::Claude);
-    agents.family.gone(&ChatRef { of, id });
+    let chat = ChatRef { of, id };
+    browser.gone(&chat);
+    agents.family.gone(&chat);
     Ok(())
 }
 
