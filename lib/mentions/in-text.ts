@@ -42,6 +42,17 @@ export function liveMentions(text: string, mentions: readonly MentionRef[]): Men
   return placed.sort((a, b) => a.at - b.at).map((p) => p.m);
 }
 
+/** Of those picked at any time, the ones a message says as whole words: `@src/` isn't in `@src/a.ts`. */
+export function wholeMentions(text: string, picked: readonly MentionRef[]): MentionRef[] {
+  const said = (label: string) => {
+    for (let at = text.indexOf(label); at !== -1; at = text.indexOf(label, at + 1)) {
+      if ((at === 0 || /\s/.test(text[at - 1]!)) && /^([.,;:!?)\]"']*)(\s|$)/.test(text.slice(at + label.length))) return true;
+    }
+    return false;
+  };
+  return liveMentions(text, picked.filter((m) => said(m.label)));
+}
+
 /** Two mentions of the same thing. */
 export function sameMention(a: MentionRef, b: MentionRef): boolean {
   return identityOf(a) === identityOf(b);

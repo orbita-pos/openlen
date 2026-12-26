@@ -6,12 +6,14 @@ use crate::{
     acp::{Code, Conn, Fail, Launch, Ready},
     branch,
     branches::{self, Desk, Left, Place as Chosen},
+    commands_of::{self, Given},
     dialect::{wants_openlen, Dialect},
     files::{self, Attached},
     history::{
         is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Origin,
         Review, Sent, Step, Task, Turn,
     },
+    mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
     review,
@@ -32,6 +34,8 @@ use std::{
 const START: Duration = Duration::from_secs(60);
 /// For the agent to take in what is added while it works.
 const ADD: Duration = Duration::from_secs(20);
+/// How long an agent has to say its commands once its session is open.
+const TOLD: Duration = Duration::from_secs(8);
 /// For the agent to write its history down once nobody needs it.
 const CLOSE: Duration = Duration::from_millis(1500);
 /// While it writes, how often what it has said is put on disk.
@@ -127,6 +131,8 @@ pub struct Message {
     pub text: String,
     pub pick: Pick,
     pub files: Vec<Attached>,
+    /// What its text points at with an `@`, as `mentions::list` names it.
+    pub mentions: Vec<String>,
     /// Only with what the person already pays: charged apart, nothing is sent.
     pub plan_only: bool,
     /// On which branch, or in a copy apart: only the first one says it.
@@ -803,6 +809,17 @@ impl Thread {
 /// Whose turn it is in one connection. Empty between turns: what arrives then belongs to nobody.
 type Slot = Arc<Mutex<Option<Arc<Run>>>>;
 
+type GivenIn = HashMap<(Home, PathBuf), Vec<Given>>;
+
+/// What an agent is opened for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum For {
+    Chat,
+    Review,
+    /// To say what it has. No message will be sent to it.
+    Asking,
+}
+
 struct Shared {
     launch: Launch,
     grace: Duration,
@@ -820,6 +837,8 @@ struct Shared {
     origins: Mutex<HashMap<String, Origin>>,
     /// What was passed on to a conversation, until its agent gets a message: it goes with the next one.
     passed: Mutex<HashMap<String, Vec<Attached>>>,
+    /// The commands each account's agent last said it has in each folder.
+    given_in: Arc<Mutex<GivenIn>>,
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
     closing: AtomicBool,
@@ -884,6 +903,7 @@ impl Runs {
             given: Mutex::default(),
             origins: Mutex::default(),
             passed: Mutex::default(),
+            given_in: Arc::default(),
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
@@ -902,6 +922,9 @@ impl Runs {
         }
         if !is_name(&key.thread_id) {
             return Err("stale");
+        }
+        if commands_of::is_account(&message.text) {
+            return Err("accountCommand");
         }
         let thread = self
             .0
@@ -982,6 +1005,48 @@ impl Runs {
             more: folders.more,
             begun,
         }
+    }
+
+    /// What a message of that conversation can point at.
+    pub fn mentionable(&self, id: &str) -> Vec<String> {
+        let at = self.0.folders(id);
+        mentions::list(at.cwd.as_deref(), &at.more)
+    }
+
+    /// The commands its agent gives there. Not known yet, one is opened only to be asked: no message is sent.
+    pub fn commands(&self, id: &str) -> Result<Vec<Given>, Code> {
+        let shared = &self.0;
+        let home = self.home_of(id);
+        let folder = shared.folders(id).cwd;
+        let folder = folder.unwrap_or_else(|| shared.launch.cwd.clone());
+        let place = (home.clone(), folder.clone());
+        let known = || shared.given_in.lock().unwrap().get(&place).cloned();
+        if let Some(known) = known() {
+            return Ok(known);
+        }
+        if !folder.is_dir() {
+            return Err("folderGone");
+        }
+        let ready = shared.check(&folder, &home)?;
+        let folders = Folders {
+            cwd: Some(folder),
+            ..Folders::default()
+        };
+        let live = shared
+            .open(&ready, &home, &folders, None, For::Asking)
+            .map_err(|(code, _)| code)?;
+        // They come by themselves, a little after the session.
+        let until = Instant::now() + TOLD;
+        while known().is_none() && !live.conn.is_closed() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        if live.dialect == Dialect::OpenCode {
+            // It would keep one more, empty.
+            let gone = json!({"sessionId": live.session});
+            let _ = live.conn.call("session/delete", gone, CLOSE);
+        }
+        live.conn.close(CLOSE);
+        known().ok_or("noCommands")
     }
 
     /// The branches its first message can go to.
@@ -1291,6 +1356,7 @@ impl Runs {
         key: &Key,
         text: &str,
         files: &[Attached],
+        mentions: &[String],
     ) -> Result<bool, Code> {
         let run = self.find(window, key).ok_or("stale")?;
         // Put in the middle of a turn, the agent wouldn't obey it: it would read it.
@@ -1317,6 +1383,8 @@ impl Runs {
         for file in files {
             prompt.push(files::block(file).map_err(|_| "fileGone" as Code)?);
         }
+        let at = self.0.folders(&key.thread_id);
+        prompt.extend(mentions::blocks(mentions, at.cwd.as_deref(), &at.more));
         // Without this, one that has just finished would begin another turn that nobody here follows.
         let idle = json!({"steering": {"idleBehavior": "promptRequired"}});
         let asked = json!({"sessionId": session, "prompt": prompt, "_meta": idle});
@@ -1522,7 +1590,11 @@ impl Shared {
                 run.openlen.lock().unwrap().restore(project);
             }
             run.keep(&ready.account, home, &folders, resume.clone());
-            match self.open(&ready, home, &folders, resume, run.origin.review.is_some()) {
+            let why = match run.origin.review {
+                Some(_) => For::Review,
+                None => For::Chat,
+            };
+            match self.open(&ready, home, &folders, resume, why) {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -1536,6 +1608,8 @@ impl Shared {
         let agent = live.as_mut().expect("opened");
         run.keep(&agent.account, home, &folders, Some(agent.session.clone()));
         let mut prompt = vec![json!({"type": "text", "text": message.text})];
+        let (cwd, more) = (folders.cwd.as_deref(), &folders.more);
+        prompt.extend(mentions::blocks(&message.mentions, cwd, more));
         for file in &message.files {
             match files::block(file) {
                 Ok(block) => prompt.push(block),
@@ -1603,7 +1677,7 @@ impl Shared {
         home: &Home,
         folders: &Folders,
         resume: Option<String>,
-        reviews: bool,
+        why: For,
     ) -> Result<Live, (Code, Option<String>)> {
         let launch = &self.launch;
         let turn: Slot = Arc::default();
@@ -1614,6 +1688,7 @@ impl Shared {
         let (asks, dialect) = (mode.clone(), launch.dialect);
         let program = ready.program.as_ref().unwrap_or(&launch.program);
         let own = folders.cwd.as_ref().unwrap_or(&launch.cwd);
+        let (given_in, here) = (self.given_in.clone(), (home.clone(), own.clone()));
         let places: Vec<_> = [own].into_iter().chain(&folders.more).cloned().collect();
         let lets = launch.lets.clone();
         let whose = self.accounts.folder(&home).map_err(|code| (code, None))?;
@@ -1631,6 +1706,13 @@ impl Shared {
             }
             let params = &message["params"];
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
+            if let Some(given) = commands_of::read(&params["update"]) {
+                // They come before the session is known here, or between turns. A helper's own aren't the person's.
+                if mine || ours.get().is_none() {
+                    given_in.lock().unwrap().insert(here.clone(), given);
+                }
+                return;
+            }
             match (message["method"].as_str(), message.get("id")) {
                 // It may come before the session is known here.
                 (Some("session/update"), None) if wants_openlen(&params["update"]) => {
@@ -1720,7 +1802,7 @@ impl Shared {
         if hello["protocolVersion"] != 1 {
             return Err(("startFailed", None));
         }
-        let servers: Vec<_> = (dialect.has_openlen() && !reviews)
+        let servers: Vec<_> = (dialect.has_openlen() && why == For::Chat)
             .then(openlen::server)
             .into_iter()
             .collect();
@@ -1729,7 +1811,12 @@ impl Shared {
             "cwd": folders.cwd.as_ref().unwrap_or(&launch.cwd).to_string_lossy(),
             "mcpServers": servers,
         });
-        if let Some(only) = dialect.reads_only().filter(|_| reviews) {
+        let only = match why {
+            For::Chat => None,
+            For::Review => dialect.reads_only(),
+            For::Asking => dialect.only_asks(),
+        };
+        if let Some(only) = only {
             place["_meta"] = only;
         }
         // One that is gone would keep the conversation from opening.
@@ -1751,8 +1838,10 @@ impl Shared {
         // Whatever mode the person's settings start in, here the agent asks for what their own rules don't already allow,
         // unless they choose otherwise in this window.
         let asking = models::mode(None);
-        for (method, params) in dialect.set_mode(&id, asking) {
-            call(method, params, "startFailed")?;
+        if why != For::Asking {
+            for (method, params) in dialect.set_mode(&id, asking) {
+                call(method, params, "startFailed")?;
+            }
         }
         asking.clone_into(&mut mode.lock().unwrap());
         let _ = session.set(id.clone());

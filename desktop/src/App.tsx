@@ -12,6 +12,7 @@ import { ENGINE_OF, EngineContext, FACES, NAMES, type Engine, type Engines } fro
 import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
+import type { Notices } from "./notices";
 import { LenSidebar, Sidebar, type AllChats } from "./sidebar";
 import type { TeamLink } from "./team";
 import { TeamButton, type TeamProject } from "./team-panel";
@@ -35,7 +36,7 @@ const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len, team }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len, team, notices }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices }) {
   const { own, locale, messages, lenMessages } = text;
   const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}) }), [agent, chatgpt, gemini, opencode]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
@@ -52,19 +53,24 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
   /** Which chat each has open. */
   const open = useRef<Partial<Record<LocalEngine, string>>>({});
   const localRef = useRef(local);
+  /** Who is in front, Len too. */
+  const front = useRef(engine);
   const remember = useCallback(() => {
     const id = open.current[localRef.current];
     if (id) localStorage.setItem(LAST, JSON.stringify({ engine: localRef.current, id }));
   }, []);
   const choose = useCallback((to: Engine) => {
     localStorage.setItem(ENGINE, to);
+    front.current = to;
     setEngine(to);
     setVisited((v) => (v.includes(to) ? v : [...v, to]));
-    if (to === "len") return;
-    localRef.current = to;
-    setLocal(to);
-    remember();
-  }, [remember]);
+    if (to !== "len") {
+      localRef.current = to;
+      setLocal(to);
+      remember();
+    }
+    notices?.look();
+  }, [notices, remember]);
 
   // One wish at a time: its view comes to the front once the chat is there, and the last click is the one that counts.
   const asks = useRef(0);
@@ -93,8 +99,19 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
       if (sessions) board.heard(of, sessions);
       if (id !== null) open.current[of] = id;
       if (of === localRef.current) remember();
+      notices?.look();
     },
-  }])) as Record<LocalEngine, { onWent(n: number): void; onSessions(sessions: readonly ChatSessionView[] | null, id: string | null): void }>, [board, choose, remember]);
+  }])) as Record<LocalEngine, { onWent(n: number): void; onSessions(sessions: readonly ChatSessionView[] | null, id: string | null): void }>, [board, choose, notices, remember]);
+  useEffect(() => notices?.watch({
+    sees: ({ kind, chat }) => document.hasFocus() && (kind === null ? front.current === "len" : front.current === ENGINE_OF[kind] && open.current[ENGINE_OF[kind]] === chat),
+    titleOf: ({ kind, chat }) => (kind === null ? undefined : board.rows().find((r) => r.engine === ENGINE_OF[kind] && r.id === chat)?.title),
+    open({ kind, chat }) {
+      if (kind === null) { stay(); return choose("len"); }
+      // It may have been deleted meanwhile: the window is in front, and that is all.
+      const row = board.rows().find((r) => r.engine === ENGINE_OF[kind] && r.id === chat);
+      if (row) wish(row.engine, { open: chat });
+    },
+  }), [board, choose, notices, stay, wish]);
 
   const chats = useMemo<AllChats>(() => {
     const chatsOf = (e: LocalEngine) => ((e === "claude" ? text : e === "chatgpt" ? aboutChatGPT(text) : e === "gemini" ? aboutGemini(text) : aboutOpenCode(text)).messages.panelsChat as { chats: { deleteConfirm: string; busy: string } }).chats;
@@ -114,6 +131,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
         const result = (await agents[row.engine]?.history?.remove(row.id).catch(() => "error" as const)) ?? "error";
         if (result !== "ok") return result;
         board.drop(row.engine, row.id);
+        notices?.gone({ kind: agents[row.engine]!.runtime.kind, chat: row.id });
         // At once, and to the next of all of them: its view would wait for its own list.
         const next = board.rows()[0];
         if (row.engine === localRef.current && open.current[row.engine] === row.id) {
@@ -124,7 +142,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
         return "ok";
       },
     };
-  }, [agents, board, locals, own, stay, text, wish]);
+  }, [agents, board, locals, notices, own, stay, text, wish]);
   const askingOpen = useCallback(() => {
     const id = open.current[localRef.current];
     return id === undefined ? null : chats.owners[localRef.current]?.asking?.(id);

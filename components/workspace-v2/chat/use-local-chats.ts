@@ -202,8 +202,8 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   const tracked = useMemo<LocalRuntime>(
     () => ({
       ...runtime,
-      start(key, text, files) {
-        const run = runtime.start(key, text, files);
+      start(key, text, ...rest) {
+        const run = runtime.start(key, text, ...rest);
         const mark = (on: boolean) => {
           if (on) workingRef.current.add(key.threadId);
           else workingRef.current.delete(key.threadId);

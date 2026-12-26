@@ -4,14 +4,16 @@ use len_desktop::{
     accounts::Accounts,
     billing::Billing,
     branches::Desk,
+    bring,
     claude::{self, Parts},
     codex::{self, Codex},
-    commands::{self, Agent, Agents, Drag, Drags},
+    commands::{self, Agent, Agents, Drag, Drags, Pressed},
     files::Files,
     gemini::{self, Gemini},
     history::History,
     len::{self, Credential, Len},
     links,
+    notices::Notices,
     opencode::{self, OpenCode},
     opencode_setup::{Package, Setup},
     runs::Runs,
@@ -119,16 +121,14 @@ fn main() {
                 let app = app.clone();
                 std::thread::spawn(move || app.state::<Len>().back(&url));
             }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            bring(app);
         }));
     }
     let (shell, args) = shell();
     builder
         .manage(Terminals::new(shell, args))
         .manage(Drags::default())
+        .manage(Pressed::default())
         .invoke_handler(tauri::generate_handler![
             commands::start_run,
             commands::add_to_run,
@@ -151,10 +151,15 @@ fn main() {
             commands::pick_files,
             commands::paste_file,
             commands::watch_drags,
+            commands::watch_notices,
+            commands::show_notice,
+            commands::drop_notice,
             commands::read_folders,
             commands::read_limits,
             commands::pick_folder,
             commands::list_branches,
+            commands::list_commands,
+            commands::list_mentionable,
             commands::read_copy,
             commands::leave_folder,
             commands::carry_folders,
@@ -196,6 +201,12 @@ fn main() {
         ])
         .setup(|app| {
             app.manage(agents(app.handle())?);
+            let on_press = app.handle().clone();
+            let notices = Notices::new(&app.config().identifier, move |id| {
+                bring(&on_press);
+                on_press.state::<Pressed>().tell(id);
+            });
+            app.manage(notices);
             let vault = Credential::new(&format!("OpenLen/{}", app.config().identifier));
             app.manage(Len::new(len::home(), Box::new(vault)));
             let dev = app.config().build.dev_url.clone();
@@ -225,6 +236,7 @@ fn main() {
                 .on_page_load(|window, page| {
                     // Nobody is left to hear its turns nor to answer what they ask.
                     if page.event() == PageLoadEvent::Started {
+                        window.state::<Notices>().clear();
                         window.state::<Terminals>().close_all();
                         window.state::<Len>().stop_all();
                         window.state::<Setup>().cancel();
@@ -258,6 +270,7 @@ fn main() {
         .expect("Len Desktop could not start")
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                app.state::<Notices>().clear();
                 app.state::<Terminals>().close_all();
                 app.state::<Setup>().cancel();
                 app.state::<Agents>().shutdown();

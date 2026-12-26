@@ -188,6 +188,6 @@ pub fn block(file: &Attached) -> io::Result<Value> {
 }
 
 /// As it is written, spaces included: the agent opens it by what it reads here.
-fn uri(path: &Path) -> String {
+pub(crate) fn uri(path: &Path) -> String {
     format!("file:///{}", path.to_string_lossy().replace('\\', "/"))
 }

@@ -154,6 +154,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, onWent,
     () => ({
       kind: "local",
       runtime,
+      ...(agent.menus ? { menus: agent.menus } : {}),
       ...frame,
       ...box,
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },

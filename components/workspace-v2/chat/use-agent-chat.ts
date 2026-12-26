@@ -49,7 +49,7 @@ import type { StoredChatTurn, TurnOrigin } from "@/lib/projects/types";
 import { parseCompactCommand } from "@/lib/agent/compaction/manual";
 import { MAX_PHOTOS_PER_MESSAGE } from "@/lib/projects/chat-photos";
 import { MAX_FILES_PER_MESSAGE, type AttachedFile } from "@/lib/projects/chat-files";
-import { liveMentions, sameMention } from "@/lib/mentions/in-text";
+import { liveMentions, sameMention, wholeMentions } from "@/lib/mentions/in-text";
 import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
 import { createWebRuntime, stopWebTurn } from "./runtime/web";
 import { consumeTurn, singleStop } from "./runtime/turn";
@@ -385,6 +385,11 @@ export interface PendingAttachments extends PideNacer {
   // (`lib/projects/nacer-como-app.ts`), con el idioma de la interfaz de `lang`.
 }
 
+/** What a message for a local agent points at. */
+const pointedAt = (text: string, picked: readonly MentionRef[]) => wholeMentions(text, picked).slice(0, MAX_MENTIONS);
+/** One argument, or none when it points at nothing. */
+const pathsOf = (mentions: readonly MentionRef[]): [] | [string[]] => (mentions.length > 0 ? [mentions.flatMap((m) => (m.type === "file" ? [m.ruta] : []))] : []);
+
 export function useAgentChat({
   runtime,
   page = null,
@@ -473,7 +478,14 @@ export function useAgentChat({
   const [draft, setDraft] = useState("");
   // THE CHAT'S «@» (spec local 2026-10-27): what the message points at. A mention
   // lives while its label is in the draft; it goes with the turn that carries it.
-  const [mentions, setMentions] = useState<MentionRef[]>([]);
+  const [mentions, setMentionsNow] = useState<MentionRef[]>([]);
+  // For a local agent, all that was ever picked: a message that waited, came back to the box or is sent again still says it.
+  const picked = useRef<MentionRef[]>([]);
+  const setMentions = useCallback((next: MentionRef[] | ((now: MentionRef[]) => MentionRef[])) => {
+    if (runtime && typeof next !== "function") picked.current.push(...next.filter((m) => !picked.current.some((p) => sameMention(p, m))));
+    setMentionsNow(next);
+  }, [runtime]);
+  const inBox = useMemo(() => (runtime ? pointedAt(draft, picked.current) : mentions), [runtime, draft, mentions]);
   const mentionsRef = useRef(mentions);
   mentionsRef.current = mentions;
   const addMention = useCallback((ref: MentionRef): boolean => {
@@ -485,7 +497,7 @@ export function useAgentChat({
     }
     setDraft((d) => `${d && !/\s$/.test(d) ? `${d} ` : d}${ref.label} `);
     return true;
-  }, []);
+  }, [setMentions]);
   // CUÁNTO PIENSA LEN. Vive en el PADRE porque lo necesitan dos sitios: el
   // mando que lo pinta y el `send` que lo fija en el turno. `auto` hasta que la
   // carga diga otra cosa — es el mismo estado que `null` en la base.
@@ -1481,7 +1493,7 @@ export function useAgentChat({
       if (opciones?.design) designTurnRef.current = turnId;
       // THE «@» MENTIONS whose label is still in the message, in the order they
       // appear in it (spec local 2026-10-27, §6.7).
-      const turnMentions = liveMentions(prompt, mentionsRef.current).slice(0, MAX_MENTIONS);
+      const turnMentions = runtime ? pointedAt(prompt, picked.current) : liveMentions(prompt, mentionsRef.current).slice(0, MAX_MENTIONS);
 
       const newTurn: DesignTurn = {
         id: turnId,
@@ -1561,7 +1573,7 @@ export function useAgentChat({
         const showTools = () => updateTurn(turnId, { actions: [...tools.values(), ...(tasks.length > 0 ? [taskCard(tasks)] : [])] });
         let asked: readonly PermissionAsked[] = [];
         try {
-          const current = singleStop(runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url)));
+          const current = singleStop(runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url), ...pathsOf(turnMentions)));
           run = current;
           localRun.current = current;
           const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {
@@ -2570,6 +2582,7 @@ export function useAgentChat({
       runAiDesignTurn,
       scopedSelection,
       seguirEnElServidor,
+      setMentions,
       sending,
       t,
       tAgent,
@@ -2865,7 +2878,7 @@ export function useAgentChat({
       const turn = turnsRef.current[turnsRef.current.length - 1];
       const [images, files] = [attachedImages, attachedFiles];
       try {
-        const taken = (await run.add?.(text, [...images, ...files].map((f) => f.url))) ?? false;
+        const taken = (await run.add?.(text, [...images, ...files].map((f) => f.url), ...pathsOf(pointedAt(text, picked.current)))) ?? false;
         if (!taken) {
           setWaiting((w) => ({ text: w ? `${w.text}\n\n${text}` : text, images: [...(w?.images ?? []), ...images], files: [...(w?.files ?? []), ...files] }));
         } else if (turn) {
@@ -3110,7 +3123,7 @@ export function useAgentChat({
     draft,
     setDraft,
     /** The «@» mentions of the draft (spec local 2026-10-27). */
-    mentions,
+    mentions: inBox,
     setMentions,
     addMention,
     /** Un turno propio en vuelo. */

@@ -12,7 +12,7 @@
 
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { useSkillSlash, type MenuSkill } from "./skill-menu";
+import { useSkillSlash, type AgentCommands, type MenuSkill } from "./skill-menu";
 import { ArrowUp, Box, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, ListChecks, Loader, MessageSquare, Plus, Quote, Square, X } from "lucide-react";
 
 import { MandoEsfuerzo } from "../panels/mando-esfuerzo";
@@ -91,6 +91,7 @@ export function ChatComposer({
   secretGuard,
   compacta = false,
   skills,
+  agentCommands,
   mentionIndex = null,
   mentions = NO_MENTIONS,
   onMentionsChange,
@@ -193,6 +194,8 @@ export function ChatComposer({
   compacta?: boolean;
   /** SKILLS (spec local 2026-10-26-len-skills): what the `/` menu offers. Without it, no menu. */
   skills?: readonly MenuSkill[];
+  /** `skills` are the commands of a local agent. */
+  agentCommands?: AgentCommands | undefined;
   /** THE CHAT'S «@» (spec local 2026-10-27): what can be pointed at, and the mentions
    *  in the box. Without an index and a handler, the team chat's own «@» runs as before. */
   mentionIndex?: MentionIndex | null;
@@ -242,7 +245,7 @@ export function ChatComposer({
     onMentionsChange: onMentionsChange ?? IGNORE_MENTIONS,
     ...(onToggleSectionSelect ? { onPickOnCanvas: () => onToggleSectionSelect(true) } : {}),
   });
-  const barra = useSkillSlash(value, onChange, textareaRef, skills ?? SIN_SKILLS);
+  const barra = useSkillSlash(value, onChange, textareaRef, skills ?? SIN_SKILLS, agentCommands);
   const alMoverElCursor = (e: { currentTarget: HTMLTextAreaElement }) => {
     arroba.onSeleccion(e);
     mention.onCursor(e);

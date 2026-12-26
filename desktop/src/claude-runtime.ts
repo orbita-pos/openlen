@@ -9,6 +9,7 @@ import type { Copies } from "./copies";
 import { idOf } from "./files";
 import type { Call } from "./folders";
 import type { Mode, Pick } from "./models";
+import type { TurnNotices } from "./notices";
 import type { Place } from "./places";
 import type { About, Draft } from "./openlen";
 import type { Context } from "./usage";
@@ -54,15 +55,17 @@ export interface Ears {
   readonly place?: (threadId: string, text: string) => Place | null;
   /** The first that is heard of a turn that goes on. */
   readonly onHeard?: (threadId: string) => void;
+  /** For whoever isn't looking. */
+  readonly notices?: TurnNotices | undefined;
   readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick, place, onHeard }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick, place, onHeard, notices }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
-    start(key, text, files = []) {
+    start(key, text, files = [], mentions = []) {
       const queue: LocalEvent[] = [];
       let wake = () => {};
       let next = 0;
@@ -73,6 +76,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         queue.push(event);
         wake();
       };
+      notices?.began(key.threadId, text);
       const updates = new Channel<Update>();
       updates.onmessage = ({ key: of, seq, event }) => {
         if (of.runId !== key.runId || of.threadId !== key.threadId || seq < next) return;
@@ -86,15 +90,21 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
           const { openlen, ...asked } = event;
-          return push(openlen && about ? { ...asked, ...about(openlen) } : asked);
+          const shown = openlen && about ? { ...asked, ...about(openlen) } : asked;
+          notices?.asked(key.threadId, shown.id, shown.title ?? "");
+          return push(shown);
         }
+        if (event.kind === "settled") notices?.settled(key.threadId, event.id);
         if (event.kind !== "end") return push(event);
         const { reason, code, detail } = event;
         onEnd?.(code, key.threadId, reason);
-        push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message: detail ? inFull(words, code, detail) : say(code) });
+        const message = detail ? inFull(words, code, detail) : say(code);
+        if (!over) notices?.ended(key.threadId, reason, message);
+        push(reason === "ok" || reason === "cancelled" ? { kind: "end", reason } : { kind: "end", reason, message });
       };
       const at = place?.(key.threadId, text);
-      const started = call<void>("start_run", { key, text, ...(at ? { place: at } : {}), ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), updates }).catch((code: unknown) => {
+      const started = call<void>("start_run", { key, text, ...(at ? { place: at } : {}), ...(pick ? { choice: pick(key.threadId) } : {}), ...(files.length > 0 ? { files: files.map(idOf) } : {}), ...(mentions.length > 0 ? { mentions } : {}), updates }).catch((code: unknown) => {
+        if (!over) notices?.ended(key.threadId, "failed", say(code));
         push({ kind: "end", reason: "failed", message: say(code) });
       });
       return {
@@ -114,9 +124,9 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           await started;
           await call("cancel_run", { key });
         },
-        async add(more, attached) {
+        async add(more, attached, said = []) {
           await started;
-          return over ? false : call<boolean>("add_to_run", { key, text: more, files: attached.map(idOf) });
+          return over ? false : call<boolean>("add_to_run", { key, text: more, files: attached.map(idOf), ...(said.length > 0 ? { mentions: said } : {}) });
         },
         decide: (id, option) => call("decide_permission", { key, id, option }),
       };

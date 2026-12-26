@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-mentionable"
+description = "Enables the list_mentionable command without any pre-configured scope."
+commands.allow = ["list_mentionable"]
+
+[[permission]]
+identifier = "deny-list-mentionable"
+description = "Denies the list_mentionable command without any pre-configured scope."
+commands.deny = ["list_mentionable"]

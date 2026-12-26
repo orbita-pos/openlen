@@ -29,7 +29,7 @@ export interface Run {
   events: AsyncIterable<LocalEvent>;
   cancel(): Promise<void>;
   /** Something more, while it works. False when it can't be taken in now: it is for another message. */
-  add?(text: string, files: readonly string[]): Promise<boolean>;
+  add?(text: string, files: readonly string[], mentions?: readonly string[]): Promise<boolean>;
   decide(id: string, optionId: string): Promise<void>;
 }
 
@@ -63,9 +63,23 @@ export interface LocalFiles {
   onDrag(listener: (drag: "over" | "out" | readonly LocalFile[]) => void): () => void;
 }
 
+/** What the agent of a chat gives for the box's `/` and `@`. Both are asked for when the person types them. */
+export interface LocalMenus {
+  listen(listener: () => void): () => void;
+  /** Undefined until they are known. The same list until it changes. */
+  commands(chat: string): readonly { readonly name: string; readonly description: string; readonly insert?: string }[] | undefined;
+  /** It is on its way for the first time. */
+  searching(chat: string): boolean;
+  askCommands(chat: string): void;
+  /** The files and folders it can be told to look at, from the chat's folder. A folder ends in `/`. */
+  files(chat: string): readonly string[];
+  askFiles(chat: string): void;
+  readonly words: { readonly commands: string; readonly searching: string };
+}
+
 /** Optional desktop port. The web host never imports the native implementation. */
 export interface LocalRuntime {
   kind: "claude" | "codex" | "gemini" | "opencode";
-  /** `files` are the addresses of the `LocalFile`s that go with it. */
-  start(key: Key, text: string, files?: readonly string[]): Run;
+  /** `files` are the addresses of the `LocalFile`s that go with it; `mentions`, what its text says with an `@`. */
+  start(key: Key, text: string, files?: readonly string[], mentions?: readonly string[]): Run;
 }

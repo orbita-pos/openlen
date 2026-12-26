@@ -235,6 +235,9 @@ it("a permission wants the person, and their answer goes to that agent", async (
   expect(w.attention).toHaveBeenCalledTimes(1);
   await w.team.decide("r1", "p1", "once");
   expect(w.invoked("decide_permission")).toEqual([{ agent: "gemini", key: { threadId: "r1", runId: "r1", projectId: "team" }, id: "p1", option: "once" }]);
+  w.say({ kind: "settled", id: "p1", allowed: true });
+  // Nothing waits any more.
+  expect(w.attention).toHaveBeenLastCalledWith(null);
 });
 
 it("one that needs a yes waits for it, and starts after it", async () => {

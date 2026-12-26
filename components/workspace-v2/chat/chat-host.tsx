@@ -8,7 +8,7 @@ import { createContext, useContext, type ComponentType, type ReactNode } from "r
 import type { ReplaceAssetModal } from "../replace-asset-modal";
 import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { StoredChatTurn } from "@/lib/projects/types";
-import type { LocalFiles, LocalHistory, LocalRuntime } from "./runtime/types";
+import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "./runtime/types";
 import type { AgentChat, AttachedImage } from "./use-agent-chat";
 import type { ChatSessionsListProps } from "./chat-sessions-list";
 import type { ChatSessionView } from "./use-chat-sessions";
@@ -133,6 +133,8 @@ export type ChatHost = HostFrame & (
       readonly runtime: LocalRuntime;
       /** Without it there is one conversation, in memory. */
       readonly history?: LocalHistory;
+      /** Without them the box has no `/` nor `@`. */
+      readonly menus?: LocalMenus;
       /** One to open, once; `onBegun` hears that it is. */
       readonly begin?: LocalStart | null;
       readonly onBegun?: () => void;

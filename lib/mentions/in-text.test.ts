@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { liveMentions } from "./in-text";
+import { liveMentions, wholeMentions } from "./in-text";
 import type { MentionRef } from "./types";
 
 const page = (label: string, path: string): MentionRef => ({ type: "element", label, text: "", target: { type: "page", page: null, path, tag: "p" } });
@@ -25,5 +25,15 @@ describe("liveMentions", () => {
   it("keeps two different elements that happen to share a label", () => {
     const twin = page("@Texto · Pan", "p:nth-of-type(7)");
     expect(liveMentions(`${SHORT.label} y ${twin.label}`, [SHORT, twin])).toEqual([SHORT, twin]);
+  });
+});
+
+describe("wholeMentions", () => {
+  const file = (ruta: string): MentionRef => ({ type: "file", label: `@${ruta}`, ruta });
+  it("are the ones said as a whole word", () => {
+    const [src, a] = [file("src/"), file("src/a.ts")];
+    expect(wholeMentions("mira @src/a.ts.", [src, a])).toEqual([a]);
+    expect(wholeMentions("(mira) @src/, y @src/a.ts", [src, a])).toEqual([src, a]);
+    expect(wholeMentions("@src/a.tsx x@src/ @src/a.ts.bak", [src, a])).toEqual([]);
   });
 });

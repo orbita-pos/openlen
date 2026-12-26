@@ -7,7 +7,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ChevronRight, Crosshair, FileText } from "lucide-react";
+import { ChevronRight, Crosshair, FileText, Folder } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { arrobaEnCurso, opcionesDeMencion, type PersonaMencionable } from "@/lib/workspace-v2/menciones";
@@ -25,6 +25,8 @@ const QUERY_MAX = 40;
 export interface MentionIndex {
   entries: readonly MentionEntry[];
   files: readonly string[];
+  /** The files of a whole disk's folder: with nothing typed, only what is at the top. A folder ends in `/`. */
+  shallow?: true;
 }
 
 type Row =
@@ -126,7 +128,10 @@ export function useMentionMenu(args: {
         }
       };
       walk(null, 0);
-      for (const ruta of index.files) out.push({ kind: "file", ruta });
+      const files = index.shallow ? index.files.filter((f) => /^[^/]+\/?$/.test(f)) : index.files;
+      const shown = index.shallow ? files.slice(0, SHOWN) : files;
+      more = files.length - shown.length;
+      for (const ruta of shown) out.push({ kind: "file", ruta });
     } else {
       // With spaces, every word has to be there whole: otherwise ordinary prose
       // after an unpicked «@» keeps matching something and Enter would pick it.
@@ -281,7 +286,7 @@ export function useMentionMenu(args: {
           if (row.kind === "file") {
             return (
               <div key={`f:${row.ruta}`} {...common}>
-                <FileText size={15} className="shrink-0 fg-muted" />
+                {row.ruta.endsWith("/") ? <Folder size={15} className="shrink-0 fg-muted" /> : <FileText size={15} className="shrink-0 fg-muted" />}
                 <span className="mention-row-mono truncate !text-[12px]">{row.ruta}</span>
               </div>
             );

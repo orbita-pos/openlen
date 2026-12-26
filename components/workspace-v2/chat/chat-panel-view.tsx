@@ -54,6 +54,7 @@ import { GoalCardView } from "./goal-card";
 import { isRunning, liveStatus } from "./live-status";
 import type { AttachedFile } from "@/lib/projects/chat-files";
 import { useAgentChat, type AttachedImage, type PendingAttachments } from "./use-agent-chat";
+import { useLocalMenus } from "./use-local-menus";
 import { useMentionIndex } from "./use-mention-index";
 import type { IncomingMention } from "@/lib/mentions/types";
 import { useScheduledTasks } from "./use-scheduled-tasks";
@@ -515,7 +516,8 @@ function AgentChatView({
   // revalidated when a turn ends (Len may have changed the files) and when the
   // box gets focus; and the clicks on the canvas that become mentions.
   const mentionIdx = useMentionIndex(soloLectura ? null : serverProjectId);
-  const mentionIndex = mentionIdx.ready ? { entries: mentionIdx.entries, files: mentionIdx.files } : null;
+  const localMenus = useLocalMenus(local?.menus, chats.open.id, chat.draft);
+  const mentionIndex = localMenus ? localMenus.index : mentionIdx.ready ? { entries: mentionIdx.entries, files: mentionIdx.files } : null;
   const refreshMentions = mentionIdx.refresh;
   const wasBusy = useRef(chat.busy);
   useEffect(() => {
@@ -1009,7 +1011,8 @@ function AgentChatView({
           </p>
         ) : (
           <ChatComposer
-            skills={skillsWithCommands}
+            skills={localMenus?.commands ?? skillsWithCommands}
+            agentCommands={localMenus?.agent}
             quotes={quotes}
             onRemoveQuote={removeQuote}
             value={chat.draft}

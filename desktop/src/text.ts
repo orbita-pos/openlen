@@ -13,6 +13,7 @@ const OWN = {
     subtitle: "It follows your Claude Code permissions and asks you about the rest.",
     /** Why a turn ended badly: one line per code of `src-tauri/src/runs.rs`, `claude.rs` and `billing.rs`. */
     ends: {
+      accountCommand: "The account is changed in the app's own menu, not with a command. Nothing was sent.",
       notInstalled: "Claude Code wasn't found on this computer. Install it, then send your message again.",
       signedOut: "Claude Code isn't signed in. Sign in above, then send your message again.",
       unknownAccount: "Couldn't check which account Claude Code uses, so nothing was sent. Updating Claude Code may fix it.",
@@ -220,6 +221,19 @@ const OWN = {
       days: "{n}-day limit",
       resets: "Resets {when}",
     },
+    /** Windows' notices, for whoever isn't looking. */
+    notices: {
+      asks: "Claude wants permission: {what}",
+      asksSome: "Claude wants your permission",
+      done: "Claude finished",
+      failed: "Claude stopped: {why}",
+      len: "Len needs your permission",
+    },
+    /** The box's `/`. */
+    commands: {
+      label: "Claude's commands",
+      searching: "Looking for commands…",
+    },
     later: {
       waits: "Waiting. It will be sent when Claude finishes:",
       take: "Take back",
@@ -383,6 +397,7 @@ const OWN = {
     title: "¿Qué hacemos hoy?",
     subtitle: "Sigue tus permisos de Claude Code y te pregunta lo demás.",
     ends: {
+      accountCommand: "La cuenta se cambia en el menú de la app, no con un comando. No se envió nada.",
       notInstalled: "No se encontró Claude Code en este ordenador. Instálalo y vuelve a enviar tu mensaje.",
       signedOut: "Claude Code no tiene la sesión iniciada. Iníciala arriba y vuelve a enviar tu mensaje.",
       unknownAccount: "No se pudo comprobar qué cuenta usa Claude Code, así que no se envió nada. Quizá haya que actualizar Claude Code.",
@@ -587,6 +602,17 @@ const OWN = {
       weekly: "Límite semanal",
       days: "Límite de {n} días",
       resets: "Se restablece: {when}",
+    },
+    notices: {
+      asks: "Claude quiere permiso: {what}",
+      asksSome: "Claude quiere tu permiso",
+      done: "Claude terminó",
+      failed: "Claude se paró: {why}",
+      len: "Len necesita tu permiso",
+    },
+    commands: {
+      label: "Comandos de Claude",
+      searching: "Buscando comandos…",
     },
     later: {
       waits: "En espera. Se enviará cuando Claude termine:",

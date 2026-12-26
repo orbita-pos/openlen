@@ -58,6 +58,7 @@ turns.signin = () => { send({ id: 77, method: "elicitation/create", params: { mo
 const chosen = [];
 let place, words;
 turns.place = () => { say(JSON.stringify(place)); end(); };
+turns.commands = () => { update({ sessionUpdate: "available_commands_update", availableCommands: [{ name: "new", description: "Just made" }] }); end(); };
 turns.usage = () => { for (const [used, size] of [[0, 1000], [250, 1000], [250, 1000], [300, 1000]]) update({ sessionUpdate: "usage_update", used, size }); end(); };
 turns.prompt = () => { say(JSON.stringify(words)); end(); };
 turns.chosen = () => { say(JSON.stringify(chosen)); end(); };
@@ -139,6 +140,16 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (m.method === "session/new") {
+    // Its own commands: said once the session is open or, `early`, before that. `late` never says them.
+    const told = process.env.FAKE_COMMANDS;
+    const about = JSON.stringify({ servers: servers.length, _meta: place._meta });
+    const give = (sessionId) => update({ sessionUpdate: "available_commands_update", availableCommands: [
+      { name: "place", description: about }, { name: "compact", description: "Makes\nit  \u202eshort" }, { name: "super:do_It", description: "" },
+      { name: "$skill", description: "One" }, { name: "$rename", description: "A skill" }, ...["login", "Logout", "model", "clear", "rename", "a b", "a/b", ""].map((name) => ({ name, description: "x" })), { description: "no name" },
+    ] }, sessionId);
+    if (told === "early") give();
+    if (told === "after") setTimeout(give, 80);
+    if (told === "helper") setTimeout(() => give("another"), 80);
     if (process.env.FAKE_SIGNED_OUT) return send({ id: m.id, error: { code: -32000, message: "Authentication required" } });
     return setTimeout(() => send({ id: m.id, result: { sessionId: session } }), Number(process.env.FAKE_SLOW ?? 0));
   }

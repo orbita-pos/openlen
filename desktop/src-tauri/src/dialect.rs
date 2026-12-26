@@ -96,6 +96,16 @@ impl Dialect {
             .then(|| json!({"claudeCode": {"options": {"disallowedTools": tools}}}))
     }
 
+    /// What a session that is only opened to be asked is opened with: nothing of the person's runs, and nothing is kept.
+    pub fn only_asks(self) -> Option<Value> {
+        let options = json!({
+            "persistSession": false,
+            "strictMcpConfig": true,
+            "settings": {"disableAllHooks": true},
+        });
+        (self == Dialect::Claude).then(|| json!({"claudeCode": {"options": options}}))
+    }
+
     /// Whether it is given OpenLen. The others have no way to sign in to it from another window.
     pub fn has_openlen(self) -> bool {
         matches!(self, Dialect::Claude | Dialect::Codex)

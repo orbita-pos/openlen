@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 
 vi.mock("next-intl", () => ({ useTranslations: () => (clave: string) => clave }));
 
-import { menuDescription, skillOptions, slashInProgress, useSkillSlash } from "./skill-menu";
+import { commandInProgress, commandOptions, menuDescription, skillOptions, slashInProgress, useSkillSlash } from "./skill-menu";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,6 +30,18 @@ describe("skillOptions", () => {
   it("filters by the typed prefix", () => {
     expect(skillOptions("off", SKILLS).map((s) => s.name)).toEqual(["office", "office-docx"]);
     expect(skillOptions("", SKILLS).length).toBe(3);
+  });
+});
+
+describe("an agent's own commands", () => {
+  it("are only at the start, with any name", () => {
+    expect(commandInProgress("/super:do_It", 12)).toEqual({ from: 0, query: "super:do_It" });
+    expect(commandInProgress("/", 1)).toEqual({ from: 0, query: "" });
+    for (const text of ["use /do", "/src/a.ts", "/do it", " /do"]) expect(commandInProgress(text, text.length)).toBeNull();
+  });
+  it("those that begin with it go first", () => {
+    const all = [{ name: "super:brain", description: "" }, { name: "Brainy", description: "" }, { name: "x", description: "" }];
+    expect(commandOptions("brain", all).map((s) => s.name)).toEqual(["Brainy", "super:brain"]);
   });
 });
 

@@ -176,6 +176,34 @@ impl Git {
     }
 }
 
+/// The files of a folder of a repository, as git knows them: the ones it keeps and the new ones it doesn't ignore, from
+/// that folder. None: it is of no repository, or git can't say.
+pub(crate) fn files_in(folder: &Path) -> Option<Vec<String>> {
+    root(folder)?;
+    let git = Git::find().ok()?;
+    let top = fs::canonicalize(folder).ok()?;
+    let inside = |at: &Path| fs::canonicalize(at).is_ok_and(|r| r.starts_with(&top));
+    let gone = git.names(folder, &["ls-files", "-z", "--deleted"])?;
+    let gone: HashSet<_> = gone.into_iter().collect();
+    let kept = git.names(folder, &["ls-files", "-z", "--stage"])?;
+    let kept = kept.iter().filter_map(|row| {
+        let (about, name) = row.split_once('\t')?;
+        // A link, by its mode there.
+        let good = !about.starts_with("120000") || inside(&folder.join(name));
+        (good && !gone.contains(name)).then(|| name.to_owned())
+    });
+    let new = ["ls-files", "-z", "--others", "--exclude-standard"];
+    let new = git.names(folder, &new)?;
+    let mut above = HashMap::new();
+    let new = new.into_iter().filter(|name| {
+        let path = folder.join(name);
+        let parent = path.parent().unwrap_or(folder).to_owned();
+        let link = fs::symlink_metadata(&path).is_ok_and(|m| m.is_symlink());
+        *above.entry(parent).or_insert_with_key(|p| inside(p)) && (!link || inside(&path))
+    });
+    Some(kept.chain(new).collect())
+}
+
 /// The top of the repository a folder is in. Read from its files: no program is run.
 fn root(folder: &Path) -> Option<PathBuf> {
     let top = folder.ancestors().find(|f| f.join(".git").exists())?;

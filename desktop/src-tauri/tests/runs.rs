@@ -1727,7 +1727,7 @@ fn a_review_goes_on_with_another_agent_as_one() {
 }
 
 fn add(t: &Runs, turn: &Turn, text: &str) -> Result<bool, &'static str> {
-    t.add("main", &turn.0, text, &[])
+    t.add("main", &turn.0, text, &[], &[])
 }
 
 #[test]
@@ -1741,7 +1741,7 @@ fn what_is_added_while_it_works_goes_into_the_same_turn() {
     let files = Files::new(place.0.join("pasted"));
     let shown = files.admit(vec![place.0.join("n.txt")]);
     let held = files.find(&[shown[0].id.clone()]).unwrap();
-    assert_eq!(t.add("main", &turn.0, "blue", &held), Ok(true));
+    assert_eq!(t.add("main", &turn.0, "blue", &held, &[]), Ok(true));
     assert_eq!(add(&t, &turn, "finish"), Ok(true));
     assert_eq!(turn.end(), ended("ok", None));
     assert!(turn.text().starts_with("half +blue+"), "{}", turn.text());
@@ -1774,7 +1774,7 @@ fn what_cant_go_in_waits() {
     assert_eq!(add(&t, &turn, "/compact now"), Ok(false));
     assert_eq!(add(&t, &turn, "/src/a.ts is wrong"), Ok(true));
     // Nobody else's window adds to it.
-    assert_eq!(t.add("other", &turn.0, "x", &[]), Err("stale"));
+    assert_eq!(t.add("other", &turn.0, "x", &[], &[]), Err("stale"));
     t.cancel("main", &turn.0);
     turn.end();
     assert_eq!(add(&t, &turn, "blue"), Ok(false));

@@ -8,6 +8,7 @@ use crate::{
     branches::{Left, Named, Place},
     claude,
     codex::{self, Codex},
+    commands_of::Given,
     files::{Files, Shown},
     gemini::Gemini,
     handover::{self, Part},
@@ -16,6 +17,7 @@ use crate::{
     limits::Limits,
     links,
     models::{self, Offer, Pick},
+    notices::Notices,
     opencode::OpenCode,
     opencode_setup::Setup,
     openlen::Project,
@@ -48,6 +50,7 @@ pub fn start_run(
     text: String,
     choice: Option<Pick>,
     files: Option<Vec<String>>,
+    mentions: Option<Vec<String>>,
     place: Option<Place>,
     updates: Channel<Update>,
 ) -> Result<(), Code> {
@@ -56,6 +59,7 @@ pub fn start_run(
         text,
         pick: choice.unwrap_or_default(),
         files: held.find(&files.unwrap_or_default())?,
+        mentions: mentions.unwrap_or_default(),
         plan_only: false,
         place: place.unwrap_or_default(),
     };
@@ -75,10 +79,12 @@ pub fn add_to_run(
     key: Key,
     text: String,
     files: Option<Vec<String>>,
+    mentions: Option<Vec<String>>,
 ) -> Result<bool, Code> {
     let files = held.find(&files.unwrap_or_default())?;
     let runs = &agents.of(agent).runs;
-    runs.add(window.label(), &key, &text, &files)
+    let mentions = mentions.unwrap_or_default();
+    runs.add(window.label(), &key, &text, &files, &mentions)
 }
 
 #[tauri::command(async)]
@@ -581,6 +587,39 @@ pub fn watch_drags(drags: State<'_, Drags>, updates: Channel<Drag>) {
     *drags.0.lock().unwrap() = Some(updates);
 }
 
+/// Who hears that a notice was pressed.
+#[derive(Default)]
+pub struct Pressed(Mutex<Option<Channel<String>>>);
+impl Pressed {
+    pub fn tell(&self, id: &str) {
+        if let Some(page) = &*self.0.lock().unwrap() {
+            let _ = page.send(id.to_owned());
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn watch_notices(pressed: State<'_, Pressed>, updates: Channel<String>) {
+    *pressed.0.lock().unwrap() = Some(updates);
+}
+
+/// False when Windows doesn't show them: the person turned them off, or the app isn't installed.
+#[tauri::command(async)]
+pub fn show_notice(
+    notices: State<'_, Notices>,
+    id: String,
+    title: String,
+    body: String,
+    quiet: bool,
+) -> bool {
+    notices.show(&id, &title, &body, quiet)
+}
+
+#[tauri::command(async)]
+pub fn drop_notice(notices: State<'_, Notices>, id: String) {
+    notices.drop(&id);
+}
+
 #[tauri::command(async)]
 pub fn read_folders(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Where {
     let runs = &agents.of(agent).runs;
@@ -591,6 +630,22 @@ pub fn read_folders(agents: State<'_, Agents>, agent: Option<Who>, id: String) -
 #[tauri::command(async)]
 pub fn list_branches(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Vec<Named> {
     agents.of(agent).runs.branches(&id)
+}
+
+/// What a message of that conversation can point at with an `@`.
+#[tauri::command(async)]
+pub fn list_mentionable(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Vec<String> {
+    agents.of(agent).runs.mentionable(&id)
+}
+
+/// The commands its agent gives there. The first time it takes as long as the agent does to open.
+#[tauri::command(async)]
+pub fn list_commands(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+) -> Result<Vec<Given>, Code> {
+    agents.of(agent).runs.commands(&id)
 }
 
 /// The copy that conversation works in and what deleting it would come to. None: it has none.

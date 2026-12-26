@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-watch-notices"
+description = "Enables the watch_notices command without any pre-configured scope."
+commands.allow = ["watch_notices"]
+
+[[permission]]
+identifier = "deny-watch-notices"
+description = "Denies the watch_notices command without any pre-configured scope."
+commands.deny = ["watch_notices"]

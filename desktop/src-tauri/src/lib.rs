@@ -6,6 +6,7 @@ pub mod branches;
 pub mod claude;
 pub mod codex;
 pub mod commands;
+pub mod commands_of;
 pub mod dialect;
 pub mod files;
 pub mod gemini;
@@ -14,7 +15,9 @@ pub mod history;
 pub mod len;
 pub mod limits;
 pub mod links;
+pub mod mentions;
 pub mod models;
+pub mod notices;
 pub mod opencode;
 pub mod opencode_setup;
 pub mod openlen;
@@ -56,4 +59,13 @@ pub fn own_page(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
         && url.port().is_none()
         || url.scheme() == "tauri" && url.host_str() == Some("localhost");
     bundled || (cfg!(debug_assertions) && dev.is_some_and(|d| d.origin() == url.origin()))
+}
+
+/// The window, to the front.
+pub fn bring(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
 }

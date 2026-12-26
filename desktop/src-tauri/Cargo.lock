@@ -1778,6 +1778,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "ureq",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

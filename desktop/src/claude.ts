@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
-import type { LocalFiles, LocalHistory, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
@@ -10,7 +10,9 @@ import { createFiles, shownAs, type Shown } from "./files";
 import { createCopies, type Copies } from "./copies";
 import { createFolders, type Call, type Folders } from "./folders";
 import { PLACE_CODES } from "./places";
+import { createMenus } from "./menus";
 import { createModels, type Models, type Offer } from "./models";
+import type { Notices } from "./notices";
 import { createReviews, type Review, type Reviews } from "./reviews";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createSpent, GEMINIS, type Aside } from "./spent";
@@ -24,6 +26,7 @@ export interface LocalAgent {
   readonly openFolder?: (chat: string | null) => Promise<void>;
   readonly runtime: LocalRuntime;
   readonly history?: LocalHistory;
+  readonly menus?: LocalMenus;
   /** Hears the code that keeps the agent from working, or null once it can. Returns how to stop listening. */
   onTrouble?(listener: (code: string | null) => void): () => void;
   /** With the person's plan or, `api`, with Anthropic's Console. Rejects with a code. */
@@ -127,7 +130,7 @@ function told<T>(first: T) {
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox", "notApart"]);
 
 /** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, or OpenCode, which needs no account. `files`: what is dropped is heard once for both. */
-export function createClaude({ own, messages, ends }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude"): LocalAgent {
+export function createClaude({ own, messages, ends }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices): LocalAgent {
   const claude = kind === "claude";
   const free = kind === "opencode";
   // Without a name, Rust understands Claude.
@@ -190,6 +193,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   const spent = createSpent(accounts, models, () => say(), kind === "gemini" ? GEMINIS : undefined);
   // Another model may have plan left.
   models.listen(() => { say(); if (free) look(); });
+  const menus = createMenus(call, own.commands);
   /** The chats whose model is busy, and until when. */
   const waits = new Map<string, Waits>();
   const waiting = told<Waits>(false);
@@ -204,6 +208,10 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   const usage = createUsage((chat) => call<Limits>("read_limits", { chat }), claude, whose);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
+  folders.listen(() => {
+    const where = open === null ? undefined : folders.of(open);
+    if (open !== null && where) menus.at(open, JSON.stringify([where.folder, where.more, where.own]));
+  });
   const copies = createCopies(call);
   const unsent = createUnsent(() => { for (const listener of again) listener(); });
   const terminals = createTerminals(own.terminal.failed, call);
@@ -261,6 +269,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     reviews.forget(id);
     earlier.forget(id);
     terminals.forget(id);
+    menus.forget(id);
   };
   /** What was said before that chat; what was changed then counts too. */
   const before = async (id: string) => {
@@ -327,6 +336,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     changes,
     files,
     folders,
+    menus,
     copies,
     terminals,
     earlier,
@@ -341,6 +351,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
         // What was stopped was stopped by them.
         if (reason === "ok" || reason === "cancelled") unsent.drop(threadId);
         folders.look();
+        menus.stale(threadId);
         usage.stale();
         usualUsage.stale();
         if (code !== null && SOLVABLE.has(code)) troubles.set(whose(threadId), code);
@@ -376,6 +387,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
       onContext: usage.set,
       onRetry: wait,
       about: (about) => sayAbout(own.openlen, about),
+      notices: notices?.of(kind, own.notices),
     }, call, kind),
     history: {
       ...kept,

@@ -17,6 +17,33 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimotercera iteración: los menús `/` y `@`
+
+La misma caja de la web, con lo del agente que contesta. `/` al principio enseña sus comandos y habilidades; `@`, los archivos y carpetas donde trabaja el chat. Elegir sólo escribe: nada se envía hasta que la persona pulsa.
+
+- **La lista la dice el agente** (`available_commands_update`), con la descripción de su autor. Aquí no hay ninguna escrita a mano: si no da nada, no hay menú y lo escrito sale igual.
+- **Antes del primer mensaje** se abre el agente sólo para preguntarle, sin enviar nada, y se recuerda por cuenta y carpeta mientras la app está abierta. Mientras, «Buscando comandos…».
+- **`/login` y `/logout` no se ofrecen ni se envían:** la cuenta se cambia en la app, que si no seguiría creyendo que es la de antes. `model`, `clear` y `rename` no se ofrecen: la app tiene los suyos.
+- **Las habilidades de ChatGPT** se ven como `/nombre` y se escriben `$nombre`, que es como él las llama.
+- **`@`** da lo que git conoce y lo nuevo que no ignora; sin git, la carpeta hasta ocho niveles. Nunca archivos de entorno, claves ni certificados, ni lo que haya detrás de un enlace. En una copia aparte, los de la copia.
+- **Va el texto tal cual y un `resource_link`** con la dirección, sin el contenido: lo lee el agente, con sus permisos. Rust sólo deja salir lo que él mismo ofreció. Lo que se borra del texto no va.
+- **Fuera:** señalar otros chats, líneas o recursos de MCP; crear habilidades; las de OpenCode.
+
+**Con los agentes reales, sin enviar ningún mensaje** (26/12/2026, `cargo run --example commands_probe`): Claude da 89 en 2 s, ChatGPT 89 en 13 s y Gemini 31 en 11 s. Claude y ChatGPT no guardan esa conversación; Gemini deja una vacía en la carpeta de la app, que no sale en la lista de chats. El `/plan` de ChatGPT avisa de su cambio de modo y la caja lo sigue (leído en su código). Si a la persona le falta aceptar que se paga aparte, no hay menú hasta que lo acepte.
+
+**Sin probar:** OpenCode de verdad (no está descargado en este equipo), enviar un comando o un `@` a un agente real, y la app instalada.
+
+## Vigesimosegunda iteración: avisos de Windows
+
+Un aviso cuando un agente pide permiso (con sonido), termina (sin él) o se para por un fallo (con él), como la app de Claude Code. Vale para los cuatro agentes y para lo que el equipo de Len espera de la persona; cuando termina Len, todavía no.
+
+- **Calla** si ese chat está en pantalla y la ventana es la activa; si lo paró la persona; y si algo que esperaba sale justo después (se espera un segundo antes de decir que terminó). Con otro chat delante, sí avisa.
+- **Uno por chat**: el siguiente ocupa su sitio, y se retira al contestar, al abrir el chat, al borrarlo y al cerrar la app. Pulsarlo trae la ventana y abre ese chat, como un clic en la lista. El permiso se da en la app: en el aviso puede no caber entero.
+- **Cuándo y con qué palabras lo decide la página** (`notices.ts`); `notices.rs` los enseña. Lo que dice un agente entra en el documento como texto, nunca como XML, en una línea de hasta 160 letras y sin caracteres que lo hagan leerse al revés.
+- **Windows sólo los enseña de una app que conoce**: el instalador escribe `com.openlen.desktop` en su acceso directo. Donde no los enseña (sin instalar, o apagados en su Configuración, que es donde se apagan), lo que espera a la persona hace parpadear la barra de tareas.
+- **La primera vez**, Windows contesta con un error al preguntarle si los enseña (la app nunca ha avisado): se enseña igual y se pregunta después. Con «No molestar» van al centro de notificaciones, sin saltar ni sonar.
+- **Probado en Windows de verdad** (`cargo run --example notices_probe`): sale, se sustituye y se retira. **Sin probar:** que pulsarlo traiga la ventana minimizada (`… -- press`), y en la app instalada.
+
 ## Vigesimoprimera iteración: elegir la rama y trabajar en una copia aparte
 
 Un chat nuevo elige debajo de la caja en qué rama empieza, o si trabaja en una copia aparte de la carpeta (un `git worktree`). Igual para los cuatro agentes: lo hace la app antes de despertar a ninguno.

@@ -114,8 +114,8 @@ const fit = (text: string) => (text.length <= TEXT ? text : `${text.slice(0, TEX
 interface IO {
   readonly ask: typeof askLen;
   now(): number;
-  /** The person is wanted. */
-  attention(): void;
+  /** What waits for the person's yes, or null once nothing does. */
+  attention(what: string | null): void;
   onState(told: (state: SignedIn) => void): void;
 }
 
@@ -135,7 +135,13 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
   let polling = false;
 
   const tell = () => { for (const l of listeners) l(); };
-  const show = (next: readonly TeamRun[]) => { runs = next; tell(); };
+  const waits = (all: readonly TeamRun[]) => all.some((r) => r.state === "needsOk" || r.asked.length > 0);
+  const show = (next: readonly TeamRun[]) => {
+    const over = waits(runs) && !waits(next);
+    runs = next;
+    tell();
+    if (over) attention(null);
+  };
   const change = (id: string, some: (run: TeamRun) => Partial<TeamRun>) => show(runs.map((r) => (r.id === id ? { ...r, ...some(r) } : r)));
   const drop = (id: string) => show(runs.filter((r) => r.id !== id));
   /** What waited for a yes nobody can give any more. */
@@ -188,7 +194,7 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
       const others = runs.filter((r) => r.state !== "needsOk");
       const fresh = waiting.filter((o) => !runs.some((r) => r.id === o.id));
       if (fresh.length > 0 || others.length + waiting.length !== runs.length) show([...others, ...waiting.map((o) => runOf(o, "needsOk"))]);
-      if (fresh.length > 0) attention();
+      if (fresh.length > 0) attention(fresh.at(-1)!.description);
       const all = new Map([...unsure, ...offered.map((o) => [o.id, o] as const)]);
       for (const o of all.values()) if (!o.needsOk && o.preset === "gemini" && !working.has(o.id)) await take(o);
     } catch { /* No network: asked again. */ } finally {
@@ -248,7 +254,7 @@ export function createTeam({ ask, now, attention, onState }: IO): TeamLink {
     if (event.kind === "permission") {
       const { kind: _, ...asked } = event;
       change(work.id, (r) => ({ asked: [...r.asked, asked] }));
-      attention();
+      attention(runs.find((r) => r.id === work.id)?.description ?? "Len");
     }
     if (event.kind === "settled") {
       const asked = runs.find((r) => r.id === work.id)?.asked.find((a) => a.id === event.id);
