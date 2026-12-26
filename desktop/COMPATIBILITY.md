@@ -33,7 +33,9 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Preguntado a los programas instalados, abriendo una conversación y sin enviar ningún mensaje.** Claude (adaptador 0.119.0), ChatGPT (codex-acp 2.16.1) y Gemini (agy) aceptan el servidor con su clave y piden la lista de herramientas. OpenCode no está preparado en este ordenador: sin comprobar.
 
-**Falta.** Ningún mensaje real: que cada modelo use la herramienta cuando debe, y un encargo entero con hijos de dos empresas. Tampoco se ha probado en la aplicación instalada.
+**Con los agentes reales** (26/12/2026, `examples/family_probe.rs`, carpeta de usar y tirar, cuatro turnos, 51 s): a Claude se le pidieron dos archivos hechos por otros chats, uno de Claude y otro de Gemini. Propuso las dos tarjetas con el agente pedido en cada una; pulsadas, los dos trabajaron a la vez, cada uno hizo sólo su archivo y sin pedir permisos (modo «acepta ediciones», heredado), y el primero siguió solo una vez, cuando acabó el último, leyó los dos y contestó. Las tarjetas las pulsó la sonda, no una persona.
+
+**Falta.** ChatGPT y OpenCode proponiendo o haciendo un encargo, que un modelo proponga chats sin que se le pida, y todo esto en la aplicación instalada.
 
 ## Vigesimotercera iteración: los menús `/` y `@`
 
