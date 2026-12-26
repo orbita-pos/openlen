@@ -158,4 +158,91 @@ describe("useChatSessions", () => {
     await act(async () => hook!.adopt("a"));
     expect(hook!.open).toMatchObject({ id: "a", slot });
   });
+
+  // The family of chats (spec local 2026-12-24-chats-hijos).
+  const family = (state: string | null, at = "2026-11-28T12:01:00Z") =>
+    [
+      { id: "a", title: "A", lastActiveAt: "2026-11-28T12:05:00Z", working: false },
+      { id: "b", title: "B", lastActiveAt: at, working: state === "working", parentId: "a", state },
+    ] as unknown as typeof list;
+  const callsTo = (what: (url: string, init?: RequestInit) => boolean) =>
+    (fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls.filter(([u, i]) => what(u, i)).length;
+  const looks = () => callsTo((u) => u.startsWith("/api/chats?"));
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it("while a child works the list looks every 5 s, not hidden, and stops a little after it ends", async () => {
+    vi.useFakeTimers();
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      list = family("working");
+      await montar("a");
+      expect(looks()).toBe(1);
+      await pass(5000);
+      expect(looks()).toBe(2);
+      visible.mockReturnValue("hidden");
+      await pass(30_000);
+      expect(looks()).toBe(2);
+      visible.mockReturnValue("visible");
+      await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+      expect(looks()).toBe(3);
+      list = family("done");
+      for (let i = 0; i < 12; i++) await pass(5000);
+      const settled = looks();
+      expect(hook!.sessions?.[1]?.state).toBe("done");
+      expect(settled).toBeLessThanOrEqual(8);
+      await pass(60_000);
+      expect(looks()).toBe(settled);
+    } finally {
+      visible.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("opening a child marks what it had to say as seen; one working is left alone", async () => {
+    const seen = () => callsTo((u, i) => u === "/api/chats/b" && i?.method === "PATCH" && i.body === JSON.stringify({ seen: true }));
+    list = family("waiting");
+    await montar("a");
+    expect(seen()).toBe(0);
+    await act(async () => void (await hook!.openChat("b")));
+    expect(seen()).toBe(1);
+    expect(hook!.sessions?.[1]?.state).toBeNull();
+  });
+
+  it("what the server writes in the open chat of a family is read when the list says it moved", async () => {
+    vi.useFakeTimers();
+    try {
+      list = family("working");
+      await montar("b");
+      const reads = () => callsTo((u) => u === "/api/chats/b/messages");
+      const before = reads();
+      list = family("done", "2026-11-28T12:09:00Z");
+      await pass(5000);
+      expect(reads()).toBe(before + 1);
+      expect(hook!.open.history).toEqual([{ id: "b-t1" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Seen in production (2026-12-25): crossing the phone's width remounts the panel, which starts from the history the
+  // page had; the turn the server was running wasn't in it, so it vanished from the screen until a reload.
+  it("mounted while the open chat works, or on a family's chat, it reads that chat once: the page's history may be older", async () => {
+    const reads = () => callsTo((u) => u.endsWith("/messages"));
+    list = [{ id: "a", title: "A", lastActiveAt: "2026-11-28T12:05:00Z", working: true }];
+    await montar("a");
+    expect(reads()).toBe(1);
+    expect(hook!.open).toMatchObject({ id: "a", history: [{ id: "a-t1" }], slot: 0 });
+    await act(async () => void (await hook!.reload()));
+    expect(reads()).toBe(1);
+
+    list = family("done");
+    await montar("a");
+    expect(reads()).toBe(2);
+  });
+
+  it("a chat at rest, with no family, is not read again on mount", async () => {
+    await montar("a");
+    expect(callsTo((u) => u.endsWith("/messages"))).toBe(0);
+    expect(hook!.open.history).toBeNull();
+  });
 });

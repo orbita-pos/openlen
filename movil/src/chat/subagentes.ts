@@ -1,5 +1,5 @@
 // Los hijos de un turno, sólo sus referencias y sus números: sin pasos ni mensaje final.
-import { SUBAGENT_CARD_TOOLS, subagentRefFrom, type SubagentRef } from "@/lib/agent/subagents/card";
+import { SUBAGENT_CARD_TOOLS, subagentRefFrom, type SubagentModel, type SubagentRef } from "@/lib/agent/subagents/card";
 import type { SubagentStatus, WorktreeOutcome } from "@/lib/agent/subagents/notice";
 import type { StoredChatTurn } from "@/lib/projects/types";
 
@@ -16,6 +16,8 @@ export function subagentRefsOf(acciones: StoredChatTurn["actions"]): SubagentRef
 export interface RunDelMovil {
   id: string;
   preset: string;
+  /** Corre en Len Spark. */
+  model?: SubagentModel;
   description: string;
   status: SubagentStatus;
   toolUses: number;

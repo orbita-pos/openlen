@@ -87,7 +87,8 @@
       "run_code": "Ejecutando script de herramientas",
       "search_places": "Buscando lugares en el mapa",
       "list_chats": "Viendo otros chats",
-      "message_chat": "Escribiendo a otro chat"
+      "message_chat": "Escribiendo a otro chat",
+      "start_chat": "Abriendo otro chat"
     },
     "toolApp": {
       "Read": "Leyendo el código",

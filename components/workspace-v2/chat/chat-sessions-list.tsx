@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
 
 import { useMandoDesplegable } from "../use-mando-desplegable";
+import { inFamilies } from "./chat-family";
 import type { ChatSessionView } from "./use-chat-sessions";
 
 /** The column's width, added to the chat panel's own (never taken from it). */
@@ -77,14 +78,16 @@ export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relati
 }) {
   const locale = useLocale();
   if (!sessions || sessions.length === 0) return null;
-  const days = byDay ? sessions.map((s) => dayOf(Date.parse(s.lastActiveAt), Date.now(), locale)) : [];
+  const rows = inFamilies(sessions);
+  const days = byDay ? rows.map((r) => dayOf(Date.parse(r.at), Date.now(), locale)) : [];
   return (
         <ul className="nice-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
-          {sessions.map((s, i) => (
+          {rows.map(({ session: s, child }, i) => (
             <Fragment key={s.id}>
-            {byDay && days[i] !== days[i - 1] && <li data-chat-day="" className="px-2.5 pb-1 pt-3 text-[13px] fg-faint">{days[i]}</li>}
+            {byDay && !child && days[i] !== days[i - 1] && <li data-chat-day="" className="px-2.5 pb-1 pt-3 text-[13px] fg-faint">{days[i]}</li>}
             <ChatRow
               session={s}
+              child={child}
               current={s.id === current}
               onOpen={onOpen}
               onRename={onRename}
@@ -112,6 +115,7 @@ export function dayOf(ms: number, now: number, locale: string): string {
 
 function ChatRow({
   session,
+  child,
   current,
   onOpen,
   onRename,
@@ -120,6 +124,8 @@ function ChatRow({
   owner,
 }: {
   readonly session: ChatSessionView;
+  /** Under the chat that opened it (spec local 2026-12-24-chats-hijos). */
+  readonly child: boolean;
   readonly current: boolean;
   readonly onOpen: (id: string) => void;
   readonly onRename: (id: string, title: string) => Promise<void>;
@@ -135,6 +141,10 @@ function ChatRow({
   const [notice, setNotice] = useState<"busy" | "error" | null>(null);
   const menu = useMandoDesplegable({ abierto: menuOpen, cerrar: () => setMenuOpen(false) });
   const title = session.title || t("chats.untitled");
+  const state = session.state ?? null;
+  const working = session.working || state === "working";
+  /** What a child has to say, until it is opened. */
+  const says = session.working || state === "working" ? null : state;
 
   if (editing) {
     return (
@@ -162,7 +172,7 @@ function ChatRow({
   }
 
   return (
-    <li data-chat-session-row={session.id} className="group relative">
+    <li data-chat-session-row={session.id} data-chat-child={child ? "" : undefined} className={`group relative ${child ? "pl-4" : ""}`}>
       <div className={`flex items-center gap-1 rounded-[11px] ${current ? "bg-[color:var(--nc-soft)]" : "hover:bg-[color:var(--nc-soft)]"}`}>
         <button
           type="button"
@@ -174,8 +184,9 @@ function ChatRow({
           className="flex min-w-0 flex-1 items-center gap-2 rounded-[11px] px-2.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)]"
         >
           {owner && <span role="img" aria-label={owner.name} className="grid shrink-0">{owner.face}</span>}
-          {session.working && <span data-chat-working="" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
-          <span className="truncate fg">{title}</span>
+          {working && <span data-chat-working="" role="img" aria-label={t("chats.working")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
+          <span className="min-w-0 truncate fg">{title}</span>
+          {says && <span data-chat-state={says} className="ml-auto shrink-0 text-[12.5px] fg-muted">{t(`chats.${says}`)}</span>}
           {session.note && <span data-chat-note="" className="ml-auto max-w-[45%] shrink-0 truncate text-[12px] fg-faint">{session.note}</span>}
         </button>
         <div ref={menu.refContenedor} onKeyDown={menu.alPulsarTecla} className="relative">

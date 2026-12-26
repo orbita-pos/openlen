@@ -87,7 +87,8 @@
       "run_code": "Führt Tool-Skript aus",
       "search_places": "Suche Orte auf der Karte",
       "list_chats": "Andere Chats prüfen",
-      "message_chat": "Nachricht an anderen Chat"
+      "message_chat": "Nachricht an anderen Chat",
+      "start_chat": "Weiterer Chat wird geöffnet"
     },
     "toolApp": {
       "Read": "Code wird gelesen",

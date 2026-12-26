@@ -174,8 +174,46 @@ describe("Len 2.0 — el sitio como ficheros, contra el proyecto", () => {
     const session = makeSession();
     await runAgentTool(session, deps, "Read", { file_path: "/index.html" });
     const out = await runAgentTool(session, deps, "Edit", { file_path: "/index.html", old_string: "$250", new_string: "$300" });
-    assert.equal(texto(out), "Edited /index.html.");
+    assert.match(texto(out), /^Edited \/index\.html\. \(note: /);
+    assert.doesNotMatch(texto(out), /exactly what was saved/);
     assert.ok(store.data.html!.includes('property="og:title"'));
+  });
+
+  // Real turns of 24/12: a child chat edited a page, saw the tags OpenLen had just added, and told the owner that
+  // «another chat» had changed the file. Claude Code says it in the edit's own result when a formatter touched the file.
+  it("🔴 what OpenLen itself added on save is said in the result, once, with who did it", async () => {
+    const { deps } = makeDeps({ html: HOME });
+    const session = makeSession();
+    await runAgentTool(session, deps, "Read", { file_path: "/index.html" });
+    const first = texto(await runAgentTool(session, deps, "Edit", { file_path: "/index.html", old_string: "$250", new_string: "$300" }));
+    assert.match(first, /OpenLen itself added/);
+    assert.match(first, /og:title/);
+    assert.match(first, /not the user or another chat/);
+    assert.doesNotMatch(first, /description, og:title/, "the page already had its description");
+    const second = texto(await runAgentTool(session, deps, "Edit", { file_path: "/index.html", old_string: "$300", new_string: "$350" }));
+    assert.equal(second, "Edited /index.html. (what you sent is exactly what was saved: no need to Read it again)");
+    const written = texto(await runAgentTool(session, deps, "Write", { file_path: "/nueva/index.html", content: "<!doctype html><html><head><title>Nueva</title></head><body><h1>Nueva</h1></body></html>" }));
+    assert.match(written, /OpenLen itself added.*og:title/);
+  });
+
+  it("🔴 the same after a terminal command", async () => {
+    const { deps } = makeDeps({ html: HOME });
+    const session = makeSession();
+    const antes = await cargarFicherosDeLaTerminal(session, deps);
+    const g = await guardarLoDeLaTerminal(session, deps, [{ tipo: "escrito", ruta: "/index.html", contenido: antes["/index.html"]!.replace("$250", "$300"), crea: false }], antes);
+    assert.match(g.notas.join("\n"), /^index\.html: saved\. \(note: .*OpenLen itself added.*og:title/);
+  });
+
+  it("a command over several pages explains it once, and the owner's own terminal isn't told", async () => {
+    const page = (t: string) => `<!doctype html><html><head><title>${t}</title></head><body><h1>${t}</h1></body></html>`;
+    const changes = ["/uno/index.html", "/dos/index.html"].map((ruta) => ({ tipo: "escrito" as const, ruta, contenido: page(ruta), crea: true }));
+    const { deps } = makeDeps({ html: HOME });
+    const g = await guardarLoDeLaTerminal(makeSession(), deps, changes, {});
+    assert.equal(g.notas.filter((n) => n.includes("OpenLen itself added")).length, 1);
+    assert.match(g.notas[1]!, /^dos\/index\.html: saved \(new page\)\. \(OpenLen added: description, og:title/);
+    const own = makeDeps({ html: HOME });
+    const mine = await guardarLoDeLaTerminal({ ...makeSession(), autor: "usuario" }, own.deps, changes, {});
+    assert.deepEqual(mine.notas, ["uno/index.html: saved (new page).", "dos/index.html: saved (new page)."]);
   });
 
   it("🔴 Read → Edit quita la gorra y las zapatillas siguen ahí, guardado por el camino de siempre", async () => {
@@ -1690,7 +1728,7 @@ describe("guardarLoDeLaTerminal — lo que escribe la terminal, por el camino de
     );
     assert.equal(r.enLaTerminal["/assets/foto.png"], null);
     assert.match(r.notas[0]!, /^assets\/foto\.png: not saved — .*reserved.*It was removed\.$/);
-    assert.equal(r.notas[1], "clases/index.html: saved (new page).");
+    assert.match(r.notas[1]!, /^clases\/index\.html: saved \(new page\)\./);
     assert.match(store.data.pages?.clases?.html ?? "", /<h1>Clases<\/h1>/);
   });
 });

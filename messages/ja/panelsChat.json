@@ -1142,7 +1142,25 @@
     "failed": "うまくいきませんでした。もう一度お試しください。",
     "working": "作業中",
     "hide": "チャットを隠す",
-    "show": "チャットを表示"
+    "show": "チャットを表示",
+    "waiting": "返答待ち",
+    "done": "完了",
+    "stopped": "停止",
+    "openedFrom": "「{chat}」から開いたチャット"
+  },
+  "chatProposal": {
+    "open": "チャットを開く",
+    "notNow": "今はしない",
+    "more": "すべて表示",
+    "less": "閉じる",
+    "inSpark": "Len Spark で動きます。",
+    "opened": "チャット: {title}",
+    "dismissed": "開いていません: {title}",
+    "withdrawn": "不要になりました: {title}",
+    "expired": "期限切れ: {title}",
+    "tooManyWorking": "すでに5つのチャットが作業中です。どれかが終わったら開いてください。",
+    "tooManyStarted": "このチャットからはすでに10件開いています。さらに開くには Len に書いてください。",
+    "failed": "開けませんでした。もう一度お試しください。"
   },
   "selection": {
     "quote": "引用",

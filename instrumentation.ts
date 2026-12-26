@@ -64,6 +64,10 @@ export async function register() {
       // Paso 2b: cross-session chat messages left in flight across a restart.
       void import("@/lib/agent-chats/peer-messages/wake")
         .then((m) => m.resumeChatPeerMessages())
+        // And then the chats Len opened whose turn the restart cut (spec local 2026-12-24-chats-hijos): what was still
+        // on its way to one has been woken above; the others stop, and the chat that opened them hears.
+        .then(() => import("@/lib/agent-chats/children/settle"))
+        .then((m) => m.settleChildrenLeftWorking())
         .catch((err) => console.error("[chat-peer] no se pudieron retomar los mensajes entre chats", err));
       // Len's scheduled tasks (spec local 2026-10-29-tareas-programadas): what a restart left, then a
       // pass every 30 s. OPENLEN_SCHEDULE=0 leaves it off.

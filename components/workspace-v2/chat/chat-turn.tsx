@@ -13,10 +13,12 @@ import { PlacesMapCards } from "./places-map-card";
 import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlarmClock, ArrowUpRight, AtSign, Bell, Bot, Box, ChevronDown, ChevronUp, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
-import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin } from "@/lib/projects/types";
+import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin, type TurnOrigin } from "@/lib/projects/types";
 import { isLocalFile, isModelFile, isVideoFile } from "@/lib/projects/chat-files";
 
 import { AvatarContent } from "../avatar-content";
+import { TextoDeLen } from "../texto-de-len";
+import { LenFace } from "./len-face";
 import { LenReply } from "./len-reply";
 import { AgentConfirmCard } from "../agent-confirm-card";
 import { InstallConfirmCard } from "../tools/install-confirm-card";
@@ -24,6 +26,7 @@ import { AssistantCreateCard } from "../assistant/create-card";
 import { McpApprovalCardView } from "./mcp-approval-card";
 import { SkillProposalsCard } from "./skill-proposals-card";
 import { useChatHost } from "./chat-host";
+import { ChatProposalCards } from "./chat-proposal-card";
 import { PermissionCard } from "./runtime/permission-card";
 import { AgentReplyCard, type EtiquetasDeRespuesta } from "../agent-reply-card";
 import { mismaPagina } from "../panels/undo-turn";
@@ -82,6 +85,13 @@ export function inicialDe(nombre: string | null | undefined): string {
   return (limpio.charAt(0) || "?").toUpperCase();
 }
 
+/** A turn whose message Len or the server wrote, not the person: another chat's, Len's to an agent, the subagents'
+ *  results, Len Watch's. It wears Len's face (seen in production, 2026-12-25: a child chat's result wore the person's
+ *  photo). A task's prompt and what an assistant passes on are the person's own words. */
+function lenWrote(o: TurnOrigin | undefined): boolean {
+  return o !== undefined && (isChatPeerOrigin(o) || isLenMessageOrigin(o) || isSubagentOrigin(o) || isLenWatchOrigin(o));
+}
+
 const SIN_GENTE: readonly PersonaMencionable[] = [];
 const SIN_COLOR = () => "";
 
@@ -123,6 +133,7 @@ export function UserMessage({
   // Del servidor, `autorId` es quien lo pidió (el dueño, si NULL: lib/projects/chat.ts);
   // recién mandado desde aquí no lo lleva, y es de quien mira.
   const quien = turn.autorId ?? yo;
+  const byLen = lenWrote(turn.origen);
   const avatar = quien ? (gente.find((p) => p.userId === quien)?.avatar ?? null) : null;
   if (ronda && ronda.round > 1) {
     return (
@@ -303,7 +314,12 @@ export function UserMessage({
               {q}
             </blockquote>
           ))}
-          {(mainText.length > 0 || leadingQuotes.length === 0) && (
+          {turn.origen && isChatPeerOrigin(turn.origen) ? (
+            // Another chat's words are Len's: painted as his answers are.
+            <div className="whitespace-normal">
+              <TextoDeLen texto={mainText} rutas={SIN_MENCIONES} />
+            </div>
+          ) : (mainText.length > 0 || leadingQuotes.length === 0) && (
             <span
               onMouseOver={(e) => {
                 const el = (e.target as HTMLElement).closest('[data-mencion="elemento"]');
@@ -321,7 +337,11 @@ export function UserMessage({
           )}
         </div>
         {/* In a shared project, whose message it is; alone with Len it goes without saying. */}
-        {(turn.autor || gente.length > 1) && (
+        {byLen ? (
+          <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center" data-len-wrote="">
+            <LenFace size={24} />
+          </span>
+        ) : (turn.autor || gente.length > 1) && (
           <span
             aria-hidden
             title={turn.autor}
@@ -405,9 +425,9 @@ function PeerMessageBubble({
           </button>
         )}
       </div>
-      <span className="whitespace-pre-wrap break-words leading-snug">
-        {expanded ? message.text : preview}
-      </span>
+      <div className="break-words leading-snug">
+        <TextoDeLen texto={expanded ? message.text : preview} rutas={SIN_MENCIONES} />
+      </div>
     </div>
   );
 }
@@ -459,8 +479,11 @@ export function LenTurn({
   onContinue,
   onVisualState,
   onDecide,
+  onOpenChat,
   speaker,
 }: {
+  /** Opens another chat of the project. */
+  onOpenChat?: (chatId: string) => void;
   /** Who answers when it isn't Len: the person's own assistant, its name and its figure (spec local
    *  2026-11-06-asistente-propio). Absent = Len. `plain`: only the name changes, the answer is laid out as Len's. */
   speaker?: { readonly name: string; readonly face: ReactNode; readonly plain?: boolean };
@@ -646,6 +669,8 @@ export function LenTurn({
       {turn.mcpApproval && <McpApprovalCardView card={turn.mcpApproval} />}
       {/* «CREAR» (spec local 2026-11-04-herramientas-hechas-por-len, §4.10): the card Len proposed in this answer. */}
       {ToolCards && <ToolCards projectId={projectId} rowId={turn.id} />}
+      {/* A chat proposed or opened in this answer (spec local 2026-12-24-chats-hijos). */}
+      <ChatProposalCards rowId={turn.id} onOpenChat={onOpenChat} />
       {turn.respuesta && <AgentReplyCard respuesta={turn.respuesta} labels={labels} />}
       <TurnClose
         turn={turn}

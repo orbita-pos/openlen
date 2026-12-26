@@ -9,6 +9,8 @@ import { and, desc, eq, isNotNull, isNull, or, sql, type AnyColumn, type SQL } f
 import { db } from "@/lib/db";
 import { agentChats, type AgentChatRow } from "@/lib/db/schema";
 
+import type { ChildState } from "./children/policy";
+
 /** Whose chats: Len's of a project (`assistantId` null) or an agent's, in its home. */
 export type ChatOwner = { projectId: string; assistantId: string | null };
 
@@ -26,7 +28,7 @@ const cap = (text: string) => text.trim().slice(0, CHAT_TITLE_MAX).trim();
 
 export async function createChat(
   owner: ChatOwner,
-  opts: { createdBy: string | null; title?: string; byPerson: boolean; scheduledTaskId?: string },
+  opts: { createdBy: string | null; title?: string; byPerson: boolean; scheduledTaskId?: string; parentChatId?: string; mode?: string | null; childState?: ChildState },
 ): Promise<AgentChatRow> {
   const now = new Date();
   const [row] = await db
@@ -41,6 +43,9 @@ export async function createChat(
       lastActiveAt: now,
       lastPersonAt: opts.byPerson ? now : null,
       ...(opts.scheduledTaskId ? { scheduledTaskId: opts.scheduledTaskId } : {}),
+      ...(opts.parentChatId ? { parentChatId: opts.parentChatId } : {}),
+      ...(opts.mode ? { mode: opts.mode } : {}),
+      ...(opts.childState ? { childState: opts.childState } : {}),
     })
     .returning();
   return row!;
@@ -92,11 +97,18 @@ export async function resolveChat(owner: ChatOwner, conversationId: string | und
   return row;
 }
 
-export async function touchChat(id: string, by: "person" | "server"): Promise<void> {
+/** A turn started in it. `mode`: the one the person chose for it (null: Len), which the turns the server starts there
+ *  keep; `working`: it is another chat's child (spec local 2026-12-24-chats-hijos). */
+export async function touchChat(id: string, by: "person" | "server", o: { mode?: string | null; working?: boolean } = {}): Promise<void> {
   const now = new Date();
   await db
     .update(agentChats)
-    .set(by === "person" ? { lastActiveAt: now, lastPersonAt: now } : { lastActiveAt: now })
+    .set({
+      lastActiveAt: now,
+      ...(by === "person" ? { lastPersonAt: now, childWakes: 0 } : {}),
+      ...(o.mode !== undefined ? { mode: o.mode } : {}),
+      ...(o.working ? { childState: "working" as const } : {}),
+    })
     .where(eq(agentChats.id, id));
 }
 
@@ -128,9 +140,16 @@ export async function claimTitleAttempt(id: string, max = 3): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Gone from every list; its rows go with the retention. */
+/** Gone from every list; its rows go with the retention. The chats it opened stay and move one step up. One statement:
+ *  the move and the deletion happen together. */
 export async function softDeleteChat(id: string): Promise<void> {
-  await db.update(agentChats).set({ deletedAt: new Date() }).where(eq(agentChats.id, id));
+  await db
+    .update(agentChats)
+    .set({
+      deletedAt: sql`case when ${agentChats.id} = ${id} then now() else ${agentChats.deletedAt} end`,
+      parentChatId: sql`case when ${agentChats.id} = ${id} then ${agentChats.parentChatId} else (select p."parentChatId" from "agentChats" p where p."id" = ${id}) end`,
+    })
+    .where(or(eq(agentChats.id, id), eq(agentChats.parentChatId, id)));
 }
 
 /** What the list shows: a person's title, else the generated one, else the first thing written (as Claude Code's

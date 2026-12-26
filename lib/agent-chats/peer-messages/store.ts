@@ -9,12 +9,14 @@ import { db, schema } from "@/lib/db";
 import type { StoredPeerMessage } from "@/lib/projects/types";
 import { chatForRequest } from "@/lib/agent-chats/access";
 import { displayTitle, getChat } from "@/lib/agent-chats/store";
+import { visibleText } from "@/lib/agent-chats/children/policy";
 import { liveConversations } from "@/lib/agent/direcciones";
 import {
   PEER_HELD_DAYS,
   PEER_RESUME_HOURS,
   type PeerDeliveryPriority,
   type PeerHeldReason,
+  type PeerKind,
   type PeerMessageStatus,
 } from "./policy";
 
@@ -29,6 +31,8 @@ export interface PeerChatMessage {
   readonly senderUserId: string;
   readonly text: string;
   readonly summary: string | null;
+  readonly kind: PeerKind;
+  readonly wakes: boolean;
   readonly ownerWords: string | null;
   readonly priority: PeerDeliveryPriority;
   readonly hopChain: readonly string[];
@@ -59,7 +63,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const MAX_LIST_CHATS = 30;
 
-function toMessage(r: typeof m.$inferSelect): PeerChatMessage {
+export function toMessage(r: typeof m.$inferSelect): PeerChatMessage {
   return {
     id: r.id,
     fromProjectId: r.fromProjectId,
@@ -69,6 +73,8 @@ function toMessage(r: typeof m.$inferSelect): PeerChatMessage {
     senderUserId: r.senderUserId,
     text: r.text,
     summary: r.summary,
+    kind: r.kind,
+    wakes: r.wakes,
     ownerWords: r.ownerWords,
     priority: r.priority,
     hopChain: Array.isArray(r.hopChain) ? r.hopChain : [],
@@ -92,6 +98,8 @@ export async function addPeerMessage(input: {
   readonly ownerWords: string | null;
   readonly priority: PeerDeliveryPriority;
   readonly hopChain: readonly string[];
+  readonly kind?: PeerKind;
+  readonly wakes?: boolean;
 }): Promise<PeerChatMessage> {
   const [row] = await db
     .insert(m)
@@ -106,6 +114,8 @@ export async function addPeerMessage(input: {
       ownerWords: input.ownerWords,
       priority: input.priority,
       hopChain: [...input.hopChain],
+      kind: input.kind ?? "message",
+      wakes: input.wakes ?? false,
     })
     .returning();
   return toMessage(row!);
@@ -139,6 +149,7 @@ export async function messagesBetweenSince(
     .where(
       and(
         pair,
+        eq(m.kind, "message"),
         ne(m.status, "expired"),
         or(notInArray(m.status, ["held", "pending"]), gte(m.createdAt, keptUntil)),
         since ? gt(m.createdAt, since) : undefined,
@@ -169,13 +180,22 @@ export async function hold(ids: readonly string[], reason: PeerHeldReason): Prom
     .where(and(inArray(m.id, [...ids]), inArray(m.status, ["pending", "delivering"])));
 }
 
-/** Atomically claims all unread, non-expired peer messages addressed to `toChatId`, oldest first. */
-export async function claimForChat(toChatId: string, rowId: string, at: Date): Promise<PeerChatMessage[]> {
+/** Atomically claims all unread, non-expired peer messages addressed to `toChatId`, oldest first. `rideAlong`: a turn the
+ *  person started, which leaves the children's reports already on their way to the turn that carries them (one that was
+ *  put into this very turn would be read twice). */
+export async function claimForChat(toChatId: string, rowId: string, at: Date, o: { readonly rideAlong?: boolean } = {}): Promise<PeerChatMessage[]> {
   const cutoff = new Date(at.getTime() - PEER_HELD_DAYS * DAY);
   const rows = await db
     .update(m)
     .set({ status: "delivered", deliveredAt: at, readByRow: rowId })
-    .where(and(eq(m.toChatId, toChatId), inArray(m.status, ["pending", "delivering", "held"]), gte(m.createdAt, cutoff)))
+    .where(
+      and(
+        eq(m.toChatId, toChatId),
+        inArray(m.status, ["pending", "delivering", "held"]),
+        gte(m.createdAt, cutoff),
+        o.rideAlong ? or(ne(m.status, "delivering"), ne(m.kind, "report")) : undefined,
+      ),
+    )
     .returning();
   return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(toMessage);
 }
@@ -208,10 +228,17 @@ export async function toResume(now: Date = new Date()): Promise<PeerChatMessage[
   return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(toMessage);
 }
 
+export interface ChatMeta {
+  readonly title: string;
+  readonly projectId: string;
+  readonly projectTitle: string;
+  readonly assistantId: string | null;
+  /** The mode the turns the server starts there run in; none: Len. */
+  readonly mode?: string | null;
+}
+
 /** Looks up display titles and project titles for a set of chat IDs (best-effort fallback to ID). */
-export async function chatMetaOf(
-  chatIds: readonly string[],
-): Promise<Map<string, { readonly title: string; readonly projectId: string; readonly projectTitle: string; readonly assistantId: string | null }>> {
+export async function chatMetaOf(chatIds: readonly string[]): Promise<Map<string, ChatMeta>> {
   const unique = [...new Set(chatIds.filter(Boolean))];
   if (unique.length === 0) return new Map();
   const rows = await db
@@ -221,18 +248,20 @@ export async function chatMetaOf(
       customTitle: chats.customTitle,
       projectId: chats.projectId,
       assistantId: chats.assistantId,
+      mode: chats.mode,
       projectTitle: projects.title,
     })
     .from(chats)
     .innerJoin(projects, eq(chats.projectId, projects.id))
     .where(inArray(chats.id, unique));
-  const out = new Map<string, { readonly title: string; readonly projectId: string; readonly projectTitle: string; readonly assistantId: string | null }>();
+  const out = new Map<string, ChatMeta>();
   for (const r of rows) {
     out.set(r.id, {
       title: displayTitle(r, null) || r.id,
       projectId: r.projectId,
       projectTitle: r.projectTitle?.trim() || r.projectId,
       assistantId: r.assistantId,
+      mode: r.mode,
     });
   }
   return out;
@@ -440,7 +469,8 @@ export async function deliveredPeerMessagesByRow(
       fromProjectId: r.fromProjectId,
       ...(crossProject ? { fromProjectTitle: info?.projectTitle || r.fromProjectId } : {}),
       ...(r.summary ? { summary: r.summary } : {}),
-      text: r.text,
+      ...(r.kind !== "message" ? { kind: r.kind } : {}),
+      text: visibleText(r.kind, r.text),
     };
     const list = out.get(r.readByRow);
     if (list) list.push(item);

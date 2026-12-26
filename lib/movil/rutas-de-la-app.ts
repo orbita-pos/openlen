@@ -19,6 +19,8 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/chats/route.ts", metodos: ["GET", "POST"] },
   { fichero: "app/api/chats/[id]/route.ts", metodos: ["PATCH", "DELETE"] },
   { fichero: "app/api/chats/[id]/messages/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/chat-proposals/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/chat-proposals/[id]/route.ts", metodos: ["POST"] },
   { fichero: "app/api/assistants/[id]/visits/route.ts", metodos: ["GET"] },
   // Phase 4E: «Conversaciones» on the phone marks what it shows as read.
   { fichero: "app/api/assistants/[id]/visits/read/route.ts", metodos: ["POST"] },

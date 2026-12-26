@@ -150,6 +150,7 @@ import {
   type ScheduledTasksDeps,
 } from "@/lib/agent/schedule-tools";
 import { INTERRUPT_AGENT_TOOL, LIST_AGENTS_TOOL, SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL, SUBAGENT_TOOL } from "@/lib/agent/subagents/enabled";
+import type { SubagentRef } from "@/lib/agent/subagents/card";
 import { toolInterruptAgent, toolListAgents, toolSendMessage, toolSubagent, toolSubagentFork, type SubagentsDeps } from "@/lib/agent/subagents/tool";
 import { TODO_WRITE, type TodoItem } from "@/lib/agent/todo-list";
 import { toolTodoWrite } from "@/lib/agent/todo-write";
@@ -163,6 +164,7 @@ import { ASK_LEN, runAskLen } from "@/lib/assistants/ask-len";
 import { CREATE_ASSISTANT, runCreateAssistant } from "@/lib/assistants/create-tool";
 import { publishTheme, runSetTheme, SET_THEME } from "@/lib/agent/theme-tools";
 import { MESSAGE_AGENT, MESSAGE_LEN, runSendMessage } from "@/lib/assistants/messages/tool";
+import { START_CHAT, runStartChat } from "@/lib/agent-chats/children/tool";
 import { LIST_CHATS, MESSAGE_CHAT, runListChats, runMessageChat } from "@/lib/agent-chats/peer-messages/tool";
 import { PEER_WOKEN_REFUSAL } from "@/lib/agent-chats/peer-messages/policy";
 import { ARTIFACT_DATA, PUBLISH_ARTIFACT, artifactEyesScope, runArtifactData, runPublishArtifact } from "@/lib/len-artifacts/tools";
@@ -1518,6 +1520,14 @@ export interface AgentSession {
     incomingHopChain?: readonly string[];
     readonly locale?: string | null;
   };
+  /** Child chats (`start_chat`, spec local 2026-12-24-chats-hijos): absent where Len can't open any. */
+  childChats?: {
+    /** The account has Len Spark. */
+    readonly spark: boolean;
+    /** Cards shown in this turn. */
+    proposed: number;
+    planning?(): boolean;
+  };
   /** LEN'S side of the messages (`message_agent`; spec local 2026-11-21-len-y-el-agente-conversan, §1): the agents of
    *  the person (the project's owner, whoever speaks) related to THIS project — the one that asked for the turn, one
    *  that serves it, one that started it — with the home each one's turn runs in. Absent for an agent, and when none
@@ -1562,6 +1572,8 @@ export interface ToolOutcome {
   /** A «Crear» card `propose_action` accepted: the chat draws it under this answer (spec local
    *  2026-11-04-herramientas-hechas-por-len, §4.10). */
   toolCard?: import("@/lib/tools/cards/types").ToolCardView;
+  /** The card of a chat Len proposed or opened (`start_chat`), drawn under the answer. */
+  chatProposal?: import("@/lib/agent-chats/children/types").ChatProposalView;
   /** A server Len added or changed in ~/.len/mcp.json waits for the person (spec local 2026-11-06-conectores-mcp, §5.3):
    *  the chat draws OpenLen's «Conectar» card under this answer. The response is the save's own. */
   mcpApproval?: import("@/lib/mcp-connectors/approval").McpApprovalCard;
@@ -1596,7 +1608,7 @@ export interface ToolOutcome {
   /** The pages `web_search` or `web_fetch` looked at, for the chat only: the model reads them in `response`. */
   sources?: readonly WebSource[];
   /** The run a `subagent` call started (spec local 2026-11-01-subagentes-de-len): its card finds it again after a reload. */
-  subagent?: { readonly id: string; readonly preset: string };
+  subagent?: SubagentRef;
   /** What her `ask_len` passed (spec local 2026-11-16-movil-es-tu-asistente, §5.4): Len's row and project, for her card. */
   lenRequest?: import("@/lib/assistants/len-request-ref").LenRequestRef;
   /** LOTE 7-8 · el dueño DESCARTÓ la pregunta para hablar (el `ASK_CANCELLED`
@@ -3837,6 +3849,8 @@ async function ejecutarHerramienta(
         return await runListChats(session, args);
       case MESSAGE_CHAT:
         return await runMessageChat(session, args);
+      case START_CHAT:
+        return await runStartChat(session, args);
       // Len's artifacts (lib/len-artifacts/tools.ts): he publishes a folder of the project as a tab of the canvas, and reads
       // and writes the small database it keeps; his agents inherit both. What a turn can't do is refused when they run.
       case PUBLISH_ARTIFACT:

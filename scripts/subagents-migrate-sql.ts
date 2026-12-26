@@ -73,4 +73,6 @@ export const ALTER_SUBAGENT_RUNS: readonly string[] = [
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "launch" jsonb;`,
   `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "outcome" jsonb;`,
   `CREATE INDEX IF NOT EXISTS "subagentRuns_deviceId_running_idx" ON "subagentRuns" ("deviceId") WHERE "status" = 'running';`,
+  // A child in Len Spark (`len-spark`): it stays there when it is woken. Null: in Len's mode, as every run before.
+  `ALTER TABLE "subagentRuns" ADD COLUMN IF NOT EXISTS "model" text;`,
 ];

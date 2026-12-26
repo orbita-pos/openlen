@@ -1142,7 +1142,25 @@
     "failed": "잘 안 됐어요. 다시 해 보세요.",
     "working": "작업 중",
     "hide": "채팅 숨기기",
-    "show": "채팅 보기"
+    "show": "채팅 보기",
+    "waiting": "답변 대기 중",
+    "done": "완료",
+    "stopped": "중단됨",
+    "openedFrom": "«{chat}»에서 열림"
+  },
+  "chatProposal": {
+    "open": "채팅 열기",
+    "notNow": "나중에",
+    "more": "모두 보기",
+    "less": "접기",
+    "inSpark": "Len Spark로 작업합니다.",
+    "opened": "채팅: {title}",
+    "dismissed": "열지 않음: {title}",
+    "withdrawn": "더 이상 필요 없음: {title}",
+    "expired": "만료됨: {title}",
+    "tooManyWorking": "이미 채팅 5개가 작업 중입니다. 하나가 끝나면 여세요.",
+    "tooManyStarted": "이 채팅에서 이미 10개를 열었습니다. 더 열려면 Len에게 메시지를 보내세요.",
+    "failed": "열 수 없습니다. 다시 시도하세요."
   },
   "selection": {
     "quote": "인용",

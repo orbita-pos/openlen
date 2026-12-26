@@ -16,3 +16,8 @@ describe("a launch card's run, cleaned", () => {
     expect(subagentRefFrom(null)).toBeNull();
   });
 });
+
+it("a run in Len Spark keeps its model; any other value is dropped", () => {
+  expect(subagentRefFrom({ id: "r1", preset: "Explore", model: "len-spark" })).toEqual({ id: "r1", preset: "Explore", model: "len-spark" });
+  expect(subagentRefFrom({ id: "r1", preset: "Explore", model: "gpt" })).toEqual({ id: "r1", preset: "Explore" });
+});

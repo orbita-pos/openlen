@@ -31,6 +31,8 @@ function makeStored(overrides: Partial<PeerChatMessage> = {}): PeerChatMessage {
     senderUserId: "user-1",
     text: "Fix the hero spacing",
     summary: "Fix the hero spacing",
+    kind: "message",
+    wakes: false,
     ownerWords: "Tell the other chat to fix the hero",
     priority: "now",
     hopChain: ["chat-a"],

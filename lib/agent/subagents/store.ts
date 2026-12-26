@@ -10,6 +10,7 @@ import type { StoredChatTurn } from "@/lib/projects/types";
 
 import type { DeviceLaunch, DeviceOutcome } from "@/lib/agent/local-team/store";
 
+import type { SubagentModel } from "./card";
 import type { SubagentStatus, SubagentStopReason, WorktreeOutcome } from "./notice";
 
 export type { SubagentStatus } from "./notice";
@@ -56,9 +57,11 @@ export interface SubagentRunRow {
   readonly needsOk: boolean;
   readonly launch: DeviceLaunch | null;
   readonly outcome: DeviceOutcome | null;
+  /** It runs in Len Spark; null, in the mode of its Len. */
+  readonly model: SubagentModel | null;
 }
 
-export type NewSubagentRun = Pick<SubagentRunRow, "id" | "projectId" | "chatRowId" | "turnId" | "personId" | "preset" | "description" | "prompt" | "forked" | "planMode">;
+export type NewSubagentRun = Pick<SubagentRunRow, "id" | "projectId" | "chatRowId" | "turnId" | "personId" | "preset" | "description" | "prompt" | "forked" | "planMode"> & { readonly model?: SubagentModel };
 
 /** What Len's list of his children needs of each (`list_agents`, `interrupt_agent`). */
 export type ConversationRun = Pick<SubagentRunRow, "id" | "description" | "preset" | "status" | "executor">;

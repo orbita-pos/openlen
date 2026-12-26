@@ -1142,7 +1142,25 @@
     "failed": "Dat lukte niet. Probeer het opnieuw.",
     "working": "Bezig",
     "hide": "Chats verbergen",
-    "show": "Chats tonen"
+    "show": "Chats tonen",
+    "waiting": "Wacht op je",
+    "done": "Klaar",
+    "stopped": "Gestopt",
+    "openedFrom": "Geopend vanuit «{chat}»"
+  },
+  "chatProposal": {
+    "open": "Chat openen",
+    "notNow": "Niet nu",
+    "more": "Alles tonen",
+    "less": "Minder tonen",
+    "inSpark": "Werkt in Len Spark.",
+    "opened": "Chat: {title}",
+    "dismissed": "Niet geopend: {title}",
+    "withdrawn": "Niet meer nodig: {title}",
+    "expired": "Verlopen: {title}",
+    "tooManyWorking": "Er werken al vijf chats. Open deze als er een klaar is.",
+    "tooManyStarted": "Deze chat heeft er al tien geopend. Schrijf Len om er meer te openen.",
+    "failed": "Openen is niet gelukt. Probeer het opnieuw."
   },
   "selection": {
     "quote": "Citeren",

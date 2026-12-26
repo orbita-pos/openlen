@@ -188,6 +188,9 @@ export interface CapacidadesDelEntorno {
   /** Whether the project's repository has a remote (spec local 2026-10-28-ficheros-al-nivel-de-claude-code, §8): bash
    *  then carries Claude Code's push and pull request protocol. Absent: no remote, today's description. */
   readonly gitRemote?: boolean;
+  /** Whether the turn's account can start subagents in Len Spark (`sparkSubagentsAvailable`): `subagent` then takes
+   *  `model`. By account, never by mode. Absent: no parameter, the declaration of always. */
+  readonly sparkSubagents?: boolean;
 }
 
 export function buildFunctionDeclarations(
@@ -272,7 +275,7 @@ function declaracionesDelModo(
   if (conTerminal) for (const n of SUSTITUIDAS_POR_LA_TERMINAL) fuera.add(n);
   const declaraciones = conTerminal
     ? [
-        ...buildTodasLasDeclaraciones(gitEnabled(_env), eventTasksEnabled(_env), esOdyssey),
+        ...buildTodasLasDeclaraciones(gitEnabled(_env), eventTasksEnabled(_env), esOdyssey, capacidades.sparkSubagents === true),
         // GIT (spec local 2026-10-15-git-for-len, §5): with git on, bash says so and carries the commit protocol.
         gitEnabled(_env) ? { ...DECLARACION_BASH, description: withGit(String(DECLARACION_BASH.description)) } : DECLARACION_BASH,
         ...(conCodeMode ? [DECLARACION_RUN_CODE] : []),
@@ -280,7 +283,7 @@ function declaracionesDelModo(
         // Lo que nombra las herramientas que salen se dice con la terminal.
         typeof d.description === "string" ? { ...d, description: segunLasPalancas(d.description, _env, mode) } : d,
       )
-    : buildTodasLasDeclaraciones(gitEnabled(_env), eventTasksEnabled(_env), false);
+    : buildTodasLasDeclaraciones(gitEnabled(_env), eventTasksEnabled(_env), false, capacidades.sparkSubagents === true);
   // THE GAME MODE (spec local 2026-11-05-modo-juego-design, §8.2): with games off, convert_to_app offers no `game`.
   const conJuegos = gamesEnabled(_env) ? declaraciones : declaraciones.map((d) => (d.name === CONVERTIR_EN_APP ? declaracionConvertirEnApp(false) : d));
   const conOjos = artifactsOn ? conJuegos : stripArtifactEyes(conJuegos);
@@ -327,7 +330,7 @@ export function stripArtifactEyes(declarations: readonly Record<string, unknown>
 // se fue con ellas, porque una herramienta que carga lo que no existe es una
 // palanca a ninguna parte. Todo va cargado.
 
-function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey = false): Record<string, unknown>[] {
+function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey = false, spark = false): Record<string, unknown>[] {
   return [
     // El sitio como ficheros: nombres y parámetros de Claude Code; las descripciones, nuestras.
     ...DECLARACIONES_DE_FICHEROS,
@@ -648,7 +651,7 @@ function buildTodasLasDeclaraciones(isolation = false, events = false, odyssey =
     // its fork and its control tools, in DeepSeek's order.
     // Phase 4: with git on, both take `isolation` (Claude Code's worktree). The custom types are never in it: they
     // reach Len as an appended message (lib/agent/subagents/agent-listing.ts), so the tools don't move with them.
-    subagentDeclaration({ isolation, odyssey }),
+    subagentDeclaration({ isolation, odyssey, spark }),
     subagentForkDeclaration({ isolation }),
     SEND_MESSAGE_DECLARATION,
     INTERRUPT_AGENT_DECLARATION,

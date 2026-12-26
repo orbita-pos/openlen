@@ -123,15 +123,44 @@ describe("ChatSessionsList", () => {
 
   it("a list of several agents says whose each chat is, in that agent's words; without it the row is as it was", async () => {
     const { host: before, props } = lista();
-    expect(before.querySelector('[role="img"]')).toBeNull();
+    expect(before.querySelector('[role="img"]:not([data-chat-working])')).toBeNull();
     const ownerOf = (s: { id: string }) => (s.id === "a" ? { name: "Uno", face: <i />, deleteConfirm: "borra lo de Uno", busy: "Uno trabaja" } : undefined);
     const host = montar(<ChatRows {...props} onDelete={async () => "busy"} sessions={[{ ...SESSIONS[0]!, note: "Trabajo" }, SESSIONS[1]!]} ownerOf={ownerOf} />);
-    expect(filas(host).map((f) => f.querySelector('[role="img"]')?.getAttribute("aria-label"))).toEqual(["Uno", undefined]);
+    expect(filas(host).map((f) => f.querySelector('[role="img"]:not([data-chat-working])')?.getAttribute("aria-label"))).toEqual(["Uno", undefined]);
     expect(filas(host)[0]!.querySelector("[data-chat-open]")!.getAttribute("title")).toContain(" · Uno · Trabajo · ");
     act(() => (filas(host)[0]!.querySelector("[data-chat-more]") as HTMLButtonElement).click());
     act(() => (host.querySelector("[data-chat-delete]") as HTMLButtonElement).click());
     expect(host.textContent).toContain("borra lo de Uno");
     await act(async () => (host.querySelector("[data-chat-delete-confirm]") as HTMLButtonElement).click());
     expect(host.textContent).toContain("Uno trabaja");
+  });
+
+  it("a child goes under the chat that opened it and says how it went", () => {
+    const at = new Date().toISOString();
+    const { host, props } = lista({
+      sessions: [
+        { id: "c", title: "Fotos", lastActiveAt: at, working: false, parentId: "a", state: "waiting" },
+        { id: "d", title: "Envíos", lastActiveAt: at, working: false, parentId: "a", state: "working" },
+        { id: "b", title: "Otro", lastActiveAt: at, working: false },
+        { id: "a", title: "Tienda", lastActiveAt: at, working: false },
+      ],
+    });
+    expect(filas(host).map((f) => [f.dataset.chatSessionRow, f.dataset.chatChild !== undefined])).toEqual([["a", false], ["c", true], ["d", true], ["b", false]]);
+    expect(filas(host)[1]!.querySelector("[data-chat-state]")!.textContent).toBe("chats.waiting");
+    expect(filas(host)[2]!.querySelector("[data-chat-working]")!.getAttribute("aria-label")).toBe("chats.working");
+    act(() => filas(host)[1]!.querySelector<HTMLButtonElement>("[data-chat-open]")!.click());
+    expect(props.onOpen).toHaveBeenCalledWith("c");
+  });
+
+  it("under its days, a family goes whole on the day of its last one", () => {
+    const old = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    const { props } = lista();
+    const host = montar(<ChatRows {...props} byDay sessions={[
+      { id: "c", title: "Fotos", lastActiveAt: new Date().toISOString(), working: false, parentId: "a" },
+      { id: "a", title: "Tienda", lastActiveAt: old, working: false },
+      { id: "b", title: "Otro", lastActiveAt: old, working: false },
+    ]} />);
+    const items = [...host.querySelectorAll<HTMLElement>("li")].map((l) => l.dataset.chatSessionRow ?? "day");
+    expect(items).toEqual(["day", "a", "c", "day", "b"]);
   });
 });

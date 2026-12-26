@@ -38,6 +38,7 @@ import { collectPathRules } from "@/lib/agent/ficheros/path-rules";
 import { coercerEntradaEdit, planearEdit, type PlanDeEdit } from "@/lib/agent/ficheros/edit";
 import { coercerEntradaMultiEdit, planearMultiEdit } from "@/lib/agent/ficheros/multi-edit";
 import { coercerEntradaWrite, planearWrite } from "@/lib/agent/ficheros/write";
+import { addedOnSaveNote } from "@/lib/agent/ficheros/added-on-save";
 import { ejecutarGrep, type EntradaGrep, type SitioBuscable } from "@/lib/agent/ficheros/grep";
 import { ejecutarGlob } from "@/lib/agent/ficheros/glob";
 import {
@@ -940,7 +941,7 @@ async function aplicarPlan(
   const alEmpezar = (session.alEmpezar ??= new Map());
   if (!alEmpezar.has(plan.ruta) && guardado.previo !== null) alEmpezar.set(plan.ruta, sinOpIds(guardado.previo));
 
-  const texto = plan.respuesta({ guardadoIgual: guardado.html === plan.contenido }) + (nota ? `\n\n${nota}` : "");
+  const texto = plan.respuesta({ guardadoIgual: guardado.html === plan.contenido }) + addedOnSaveNote(plan.contenido, guardado.html) + (nota ? `\n\n${nota}` : "");
   return {
     response: respuesta({ ok: true, texto }, { cambio: guardado.cambio }),
     action: { tool: herramienta, ok: true, summary: detalle, cambio: guardado.cambio },
@@ -1381,6 +1382,9 @@ export async function guardarLoDeLaTerminal(
   const enLaTerminal: Record<string, string | null> = {};
   const escrituras: ToolOutcome[] = [];
   let rechazado = false;
+  // The owner's own terminal and editor don't get the note: it is for a model, Len or an outside agent (MCP).
+  const tellsWhatWasAdded = session.autor !== "usuario" || session.desde === "mcp";
+  let explained = false;
   // ⚰️ Aquí la terminal del usuario no podía meter en una página código que el
   // sitio no tenía (`codigoNuevo`). Retirado el 2026-10-07: ver el ⚰️ de
   // `guardarEnLaCarpeta`. Lo que escribe el dueño pasa por la misma puerta que
@@ -1594,7 +1598,9 @@ export async function guardarLoDeLaTerminal(
       const ahora = await virtualesDe(session, deps, (await deps.loadProject(session.projectId, session.userId))?.userBrief ?? null);
       enLaTerminal[c.ruta] = ahora.memoria.get(c.ruta) ?? ahora.folder.get(c.ruta) ?? c.contenido;
     }
-    notas.push(`${rutaRelativa(c.ruta)}: saved${c.crea && paginaDeRuta(c.ruta) ? " (new page)" : ""}.`);
+    const added = tellsWhatWasAdded && o.updatedHtml !== undefined ? addedOnSaveNote(c.contenido, o.updatedHtml, explained) : "";
+    if (added) explained = true;
+    notas.push(`${rutaRelativa(c.ruta)}: saved${c.crea && paginaDeRuta(c.ruta) ? " (new page)" : ""}.${added}`);
   }
   // NPM ABIERTO (spec 2026-10-13): una vez por comando, si se guardó algo que
   // entra a compilar la app. El /package.json nuevo vuelve a la terminal: el

@@ -12,6 +12,8 @@
 //   - the turn (`app/api/agent/route.ts`), its subagents (`subagents/run.ts`) and its idle summary
 //     (`idle-summary-job.ts`) are charged what OpenLen paid (`creditsForTurnMode`, `lib/credits.ts`, priced by
 //     `servedByOf`), and the ledger keeps what they were worth at the list rate (`listCenticredits`);
+//   - a single subagent of a Len or Odyssey turn can run in it (`model: "len-spark"`, `subagents/spark.ts`), with all of
+//     the above for that child alone;
 //   - its step rows (`telemetry/step-recorder.ts`) and its recordings (`grabacion.ts`) say `mini`.
 // Len and Odyssey go on exactly as before: same compaction, same charge.
 //

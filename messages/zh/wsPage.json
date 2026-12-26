@@ -87,7 +87,8 @@
       "run_code": "正在运行工具脚本",
       "search_places": "正在地图上搜索地点",
       "list_chats": "查看其他对话",
-      "message_chat": "向其他对话发消息"
+      "message_chat": "向其他对话发消息",
+      "start_chat": "正在打开另一个对话"
     },
     "toolApp": {
       "Read": "正在读取代码",

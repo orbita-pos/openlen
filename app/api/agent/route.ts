@@ -25,6 +25,9 @@ import { lenArtifactsOf, type LenArtifactRow, type LenArtifactScope } from "@/li
 import { isSpaceData } from "@/lib/space/types";
 import { ASK_LEN_DECLARATION } from "@/lib/assistants/ask-len";
 import { createChat, resolveChat, touchChat } from "@/lib/agent-chats/store";
+import { childChatsEnabled } from "@/lib/agent-chats/children/enabled";
+import { startChatDeclaration } from "@/lib/agent-chats/children/tool";
+import { childTurnEnded } from "@/lib/agent-chats/children/settle";
 import { otherChatWorkingLine } from "@/lib/agent-chats/concurrency";
 import { maybeTitleChat } from "@/lib/agent-chats/title";
 import { LIST_CHATS_DECLARATION, MESSAGE_CHAT_DECLARATION } from "@/lib/agent-chats/peer-messages/tool";
@@ -49,8 +52,9 @@ import { createDeviceLauncher } from "@/lib/agent/local-team/launcher";
 import { teamOfTurn } from "@/lib/agent/local-team/of-turn";
 import { localAgentTypes } from "@/lib/agent/local-team/types";
 import { createSubagentLauncher, type RunnerIO } from "@/lib/agent/subagents/run";
+import { sparkSubagentsAvailable } from "@/lib/agent/subagents/spark";
 import { createTurnSpend } from "@/lib/agent/subagents/spend";
-import { hasNotices, liveCount, noticeTurnPending, setNoticeTurnPending, takeNotices, waitForNoticeOrIdle } from "@/lib/agent/subagents/registry";
+import { hasNotices, liveCount, liveInChat, noticeTurnPending, setNoticeTurnPending, takeNotices, waitForNoticeOrIdle } from "@/lib/agent/subagents/registry";
 import { createRun, markNoticeDelivered, reopenRun, runOfCurrentConversation, runsOfCurrentConversation, saveProgress, settleRun, setWorktree, setWorktreeOutcome } from "@/lib/agent/subagents/store";
 import { addAgentWorktree, finishAgentWorktree } from "@/lib/agent/subagents/worktree";
 import { createStepStore, type StepStore } from "@/lib/agent/telemetry/step-store";
@@ -172,7 +176,7 @@ import { availableArtifactKinds } from "@/lib/artifacts/capabilities";
 import { createArtifactAgent } from "@/lib/artifacts/tools";
 
 import { abrirTurno, cerrarTurno, esperarRespuesta, hayTurnoVivoEnElProyecto, leerDireccionConAviso, leerMensajesDeChat, noteWidgetDrawn, rondaSiguiente, queuedDirections, setVisualStates, visualStatesOf, otherLiveChatOfProject, hayTurnoVivoEnElChat } from "@/lib/agent/direcciones";
-import { ASK_USER_TIMEOUT_MS, type UserQuestion } from "@/lib/agent/ask-user-question";
+import { ASK_USER_TIMEOUT_MS, asksTheOwner, type UserQuestion } from "@/lib/agent/ask-user-question";
 import { materializeSystemUpdates, planInHistoryEnabled, planModeFromRows, resolveTurnPlanMode, systemUpdateFor, withPlanSection } from "@/lib/agent/plan-mode";
 import {
   GoalError,
@@ -611,7 +615,6 @@ async function correrTurno(
   const wokenByLen = lenMessage !== null;
   /** Paso 2b: a message from another chat session woke this turn. */
   const chatPeerOrigin = opts.scheduled && isChatPeerOrigin(opts.scheduled.origin) ? opts.scheduled.origin : null;
-  const wokenByPeer = chatPeerOrigin !== null && chatPeerOrigin.withOwnerWords !== true;
   const agentsTask = !opts.scheduled || opts.scheduled.origin.kind === "scheduled" || wokenByLen || chatPeerOrigin !== null;
   if (typeof body?.assistantId === "string" && body.assistantId && !opts.round && !opts.hilo && !opts.email && agentsTask) {
     if (!assistantsEnabled()) return errorJson(404, "assistants are off", "assistants_off");
@@ -695,6 +698,17 @@ async function correrTurno(
       (lanzadoPorElServidor && chatPedido ? await resolveChat(duenoDelChat, undefined, quien).catch(() => null) : null);
   if (!chatDelTurno) return errorJson(404, "chat not found", "chat_not_found");
   const charlaDelTurno = chatDelTurno.id;
+  /** CHILD CHATS (spec local 2026-12-24-chats-hijos, §5.3): another chat opened this one. */
+  const isChildChat = Boolean(chatDelTurno.parentChatId);
+  const idiomaDelTurno = typeof body?.idioma === "string" ? body.idioma.slice(0, 10) : null;
+  /** The files its tools changed, for the chat that opened this one. */
+  const ficherosDelHijo = new Set<string>();
+  /** Nobody's own words started this turn: another chat did — in a child, even if its message carried them — or, in a
+   *  child no person has written in yet, its own subagents. */
+  const wokenByPeer =
+    chatPeerOrigin !== null
+      ? isChildChat || chatPeerOrigin.withOwnerWords !== true
+      : isChildChat && !chatDelTurno.lastPersonAt && opts.scheduled?.origin.kind === "subagents";
   /** Where this chat's subagents' notices wait: never another chat's (spec local 2026-11-28-varios-chats-como-claude-code). */
   const noticeKey = `${projectId}:${charlaDelTurno}`;
   /** A person typed this turn (not the server: a task, a thread, an email, a round): the chat becomes theirs. */
@@ -1053,7 +1067,11 @@ async function correrTurno(
       return [...assistantTools(todas), { ...ASK_LEN_DECLARATION }, { ...MESSAGE_LEN_DECLARATION }, { ...LIST_CHATS_DECLARATION }, { ...MESSAGE_CHAT_DECLARATION }];
     }
     // Cross-session sibling chat tools (Paso 2b): fixed declarations at the tail so cached prefixes stay stable.
-    const conPeer = [...todas, { ...LIST_CHATS_DECLARATION }, { ...MESSAGE_CHAT_DECLARATION }];
+    // `start_chat` by the account, never by the turn (what a turn can't do is refused when it runs).
+    const conPeer = [
+      ...todas, { ...LIST_CHATS_DECLARATION }, { ...MESSAGE_CHAT_DECLARATION },
+      ...(childChatsEnabled() ? [startChatDeclaration({ spark: sparkSubagents })] : []),
+    ];
     // And Len's `message_agent`, LAST — after the operations and the connectors — and only in a project with agents
     // related to it (never in a member's turn: none are read for one): in one with none, his declarations are byte for
     // byte as before.
@@ -1062,7 +1080,11 @@ async function correrTurno(
   // The custom agent types are never in the declarations (as in Claude Code): creating or
   // deleting one mid-turn reaches Len as an appended message (`agentListing` of the loop), and the tools stay byte for
   // byte — on 24/11 a `Write ~/.len/agents/language-teacher.md` rebuilt them here and the next call was a cache break.
-  const tools = conPostura(buildFunctionDeclarations(process.env, { functionSecrets: functionsEnabled(), artifactKinds, realTerminal, gitRemote }, mode, appDelTurno));
+  // By the account that has Len Spark (as `modeOfTurn`), never by the turn's mode: its prefix doesn't move with it.
+  const sparkSubagents = sparkSubagentsAvailable({ userId }, process.env);
+  const toolsOfMode = (m: AgentMode) =>
+    conPostura(buildFunctionDeclarations(process.env, { functionSecrets: functionsEnabled(), artifactKinds, realTerminal, gitRemote, sparkSubagents }, m, appDelTurno));
+  const tools = toolsOfMode(mode);
   /** Claude Code's gate on its delta: only where the tool that takes the types is offered. */
   const listsAgentTypes = subagentsOn && tools.some((d) => d.name === SUBAGENT_TOOL);
   let typesRefresh = Promise.resolve();
@@ -1654,7 +1676,7 @@ async function correrTurno(
       : [];
   const textoEnviado = programadaDelTurno?.sentText ?? withInvokedSkills(
     programadaDelTurno
-      ? programadaDelTurno.framing
+      ? `${programadaDelTurno.framing}${chatPeerOrigin ? otherChatWorkingLine(otroChatTrabajando) : ""}`
       : `${hiloDelTurno ? `${hiloDelTurno.contexto}\n\n` : ""}${correoDelTurno ? `${correoDelTurno.context}\n\n` : ""}${compartido ? neutralizarMarcas(prompt) : prompt}${visualStatesReminder(estadosVisuales)}${artifactChangesLine(cambiosDeHerramientas)}${otherChatWorkingLine(otroChatTrabajando)}`,
     skillsInvocadas,
   );
@@ -1985,6 +2007,7 @@ async function correrTurno(
           },
         }
       : {}),
+    ...(childChatsEnabled() && !asistente ? { childChats: { spark: sparkSubagents, proposed: 0, planning: () => planActivo } } : {}),
   };
   // LEN'S SUBAGENTS (spec local 2026-11-01-subagentes-de-len): on unless OPENLEN_SUBAGENTS=0, and not in a Len Watch
   // worktree (its row lives in another project's chat, where no notice turn could follow it).
@@ -2011,7 +2034,13 @@ async function correrTurno(
         return notices;
       },
       onStart: async () => {},
-      fail: async () => setNoticeTurnPending(noticeKey, false),
+      fail: async (fallo) => {
+        setNoticeTurnPending(noticeKey, false);
+        // A child chat that only waited for them ends here: nothing else will say how it went.
+        if (isChildChat) {
+          await childTurnEnded({ chatId: charlaDelTurno, personId, byPerson: false, how: "stopped", reason: fallo?.code ?? "failed", text: "", files: [], locale: idiomaDelTurno }).catch(() => {});
+        }
+      },
     });
   // Se guarda para las rutinas, que corren sin navegador. Nunca tumba el turno.
   if (zonaDelCuerpo) {
@@ -2571,7 +2600,10 @@ async function correrTurno(
                 : {}),
           }, charlaDelTurno);
           filaAbierta = true;
-          void touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server").catch(() => {});
+          await touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server", {
+            ...(loEscribioUnaPersona ? { mode: mode === "len" ? null : mode } : {}),
+            ...(isChildChat ? { working: true } : {}),
+          }).catch(() => {});
           // EL CHAT DEL EQUIPO: «@Len y @Eli …» es un turno que además avisa a
           // Eli y le deja la mención sin ver. Fail-soft: el turno sigue. Desde
           // un hilo del código no: el hilo ya avisó a los suyos (`avisarMenciones`).
@@ -2665,11 +2697,11 @@ async function correrTurno(
           : undefined;
         // LEN'S SUBAGENTS: the launcher of this turn's children, with what the turn has and the real world (`RunnerIO`).
         const subagentIo: RunnerIO = {
-          brain: (childTools, runId, signal, effort) => {
+          brain: (childTools, runId, signal, effort, childMode) => {
             const recorder =
               process.env.OPENLEN_STEP_TELEMETRY === "0"
                 ? null
-                : createStepRecorder({ projectId, turnId: turnIdDelCliente ?? turnoId, hasHistory: false, store: stepStore(), log: console.warn, subagentId: runId, mode });
+                : createStepRecorder({ projectId, turnId: turnIdDelCliente ?? turnoId, hasHistory: false, store: stepStore(), log: console.warn, subagentId: runId, mode: childMode });
             const b = createAgentBrain({
               ...(recorder ? { onCall: recorder.onCall } : {}),
               tools: childTools,
@@ -2677,7 +2709,7 @@ async function correrTurno(
               signal,
               esfuerzoDelTurno: effort ?? esfuerzoDelTurno,
               esfuerzoDelUsuario,
-              mode,
+              mode: childMode,
               // The provider Len is on now: its cache holds his prefix (a fork's whole request).
               preferredProvider: brain.lastProvider(),
             });
@@ -2721,7 +2753,8 @@ async function correrTurno(
           addTurnChanges: async (pid, rowId, before, after) => {
             await addChangesToTurn(pid, rowId, cambiosDelTurnoParaDeshacer(before, after));
           },
-          loopExtras: (session) => ({ compaction: { policy: compactionPolicyFor(mode), firstIndex: 2 }, lateDiagnostics: () => takeTypesAndLint(session) }),
+          // The child's own mode: Len Spark inside a Len turn compacts as Len Spark.
+          loopExtras: (session) => ({ compaction: { policy: compactionPolicyFor(session.mode ?? mode), firstIndex: 2 }, lateDiagnostics: () => takeTypesAndLint(session) }),
           flushOnExit,
           now: Date.now,
           newId: randomUUID,
@@ -2768,6 +2801,7 @@ async function correrTurno(
                 // plan-mode notice, spliced in just before that message.
                 forkSeed: messages.slice(0, planDelTurno.notice ? -2 : -1),
                 declarations: tools,
+                ...(sparkSubagents ? { spark: { declarations: mode === "dynamis" ? toolsOfMode("mini") : tools } } : {}),
                 // A child's page checks open their own browser: the turn's pool closes with the turn, and one
                 // reopened after that would never be closed.
                 deps: { ...deps, observarPagina: (input: Parameters<typeof observarPagina>[0]) => observarPagina(input) },
@@ -2787,6 +2821,7 @@ async function correrTurno(
                   // A child of Len's turn an agent's message woke, with none of the owner's words, has no owner in it
                   // either: it keeps the connectors' resource tools, and they are refused for it (final review I2, 2b).
                   ...(agentSession.wokenByAgent ? { wokenByAgent: true as const } : {}),
+                  ...(agentSession.wokenByPeer ? { wokenByPeer: true as const } : {}),
                   // A child of Len's turn in the person's space stays bound by the space rule (no Len artifacts there).
                   ...(agentSession.space ? { space: true as const } : {}),
                   // A non-worktree child publishing a new artifact mid-turn registers it on the parent turn's watcher.
@@ -2907,7 +2942,7 @@ async function correrTurno(
         }
         // Paso 2b: held cross-session peer messages waiting for this chat ride along on the next person turn.
         if (!programadaDelTurno && !opts.round && !compactCommand && !creacionDelTurno) {
-          peerRideAlong = await claimPeerRideAlong(charlaDelTurno, projectId, filaId, new Date()).catch((err: unknown) => {
+          peerRideAlong = await claimPeerRideAlong(charlaDelTurno, filaId, new Date()).catch((err: unknown) => {
             console.warn("[chat-peer] what waited for this chat couldn't be claimed", err);
             return null;
           });
@@ -3205,6 +3240,10 @@ async function correrTurno(
             // LA CARPETA (pieza 9 de Len 2.5, carril B): los ficheros que cambió
             // esta herramienta, cada uno con la versión de su «antes», para
             // que «Deshacer» los devuelva con la página o no se ofrezca.
+            if (isChildChat) {
+              for (const f of outcome.ficherosTocados ?? []) ficherosDelHijo.add(f.ruta);
+              if ((name === "Write" || name === "Edit") && typeof args.file_path === "string" && (outcome.response as { ok?: unknown }).ok !== false) ficherosDelHijo.add(args.file_path);
+            }
             if (outcome.ficherosTocados?.length) emit("ficheros", { ficherosTocados: outcome.ficherosTocados });
             return outcome;
           },
@@ -3681,6 +3720,25 @@ async function correrTurno(
         if (subagentsOn && hasNotices(noticeKey) && !hayTurnoVivoEnElChat(charlaDelTurno) && !noticeTurnPending(noticeKey)) {
           setNoticeTurnPending(noticeKey, true);
           launchNoticeTurn(projectId, quien);
+        }
+        // CHILD CHATS (spec local 2026-12-24-chats-hijos, §5.4): what came of it goes back to the chat that opened it —
+        // once nothing of it is left to run: not a round of its goal, nor its subagents, nor the turn that reads them.
+        if (
+          isChildChat && filaAbierta && siguienteFila === null && !hayTurnoVivoEnElChat(charlaDelTurno) &&
+          liveInChat(noticeKey) === 0 && !hasNotices(noticeKey) && !noticeTurnPending(noticeKey)
+        ) {
+          const asks = registro.tarjetas.some((t) => asksTheOwner(t.tool) && !t.respuesta);
+          const how = asks ? "waiting" : finDelTurno === "completed" ? "done" : "stopped";
+          void childTurnEnded({
+            chatId: charlaDelTurno,
+            personId: quien,
+            byPerson: loEscribioUnaPersona,
+            how,
+            ...(how === "stopped" ? { reason: detenido ? "stopped by your user" : (finDelTurno ?? "upstream") } : {}),
+            text: registro.finalText.trim(),
+            files: [...ficherosDelHijo],
+            locale: idiomaDelTurno,
+          }).catch((err: unknown) => console.warn("[child-chats] how this chat's turn ended couldn't be told", err));
         }
         // One image after the complete turn, including cancelled turns that
         // saved work. The queue waits if another turn already owns the project.

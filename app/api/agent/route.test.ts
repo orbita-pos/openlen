@@ -386,10 +386,19 @@ const agentChatsStore = vi.hoisted(() => {
       id: "c-new",
       ...owner,
     })),
-    touchChat: vi.fn(async (_id: string, _by: "person" | "server") => {}),
+    touchChat: vi.fn(async (_id: string, _by: "person" | "server", _o?: object) => {}),
   };
 });
 vi.mock("@/lib/agent-chats/store", () => agentChatsStore);
+// Child chats: how a child's turn ended, told to the chat that opened it.
+const childSettle = vi.hoisted(() => ({ childTurnEnded: vi.fn(async (_o: Record<string, unknown>) => {}) }));
+vi.mock("@/lib/agent-chats/children/settle", () => childSettle);
+// What waited for the chat from others: nothing unless a test says so (it would ask a database that isn't there).
+const peerRideAlong = vi.hoisted(() => ({
+  claimPeerRideAlong: vi.fn(async (_chatId: string, _rowId: string, _at: Date): Promise<{ ids: string[]; framing: string; hopChain: string[] } | null> => null),
+  giveBackPeerRideAlong: vi.fn(async (_ids: readonly string[]) => {}),
+}));
+vi.mock("@/lib/agent-chats/peer-messages/ride-along", () => peerRideAlong);
 const chatTitle = vi.hoisted(() => ({ maybeTitleChat: vi.fn(async (_o: Record<string, unknown>) => {}) }));
 vi.mock("@/lib/agent-chats/title", () => chatTitle);
 vi.mock("@/lib/projects/chat", () => ({
@@ -5275,7 +5284,7 @@ describe("POST /api/agent — Len mini", () => {
     expect(ctx.mode).toBe("mini");
     expect(io.loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 167_000, retainTokens: 26_757 });
     stepDb.upsert.mockClear();
-    io.brain([], "run-1", new AbortController().signal);
+    io.brain([], "run-1", new AbortController().signal, undefined, "mini");
     const childBrain = (mocks.createAgentBrain.mock.calls.at(-1) as unknown as [{ mode?: string; onCall?: (c: unknown) => void }])[0];
     expect(childBrain.mode).toBe("mini");
     childBrain.onCall?.({
@@ -5291,6 +5300,27 @@ describe("POST /api/agent — Len mini", () => {
     vi.stubEnv("OPENLEN_LEN_MINI", "");
     await postTurn();
     expect(launcherArgs()[1].loopExtras?.({} as never).compaction?.policy).toEqual({ thresholdTokens: 838_860, retainTokens: 157_286 });
+  });
+
+  // LEN CALLS LEN SPARK (lib/agent/subagents/spark.ts): one child in Len Spark inside a turn that stays Len's.
+  it("a Len turn of an account with Len Spark can start a child in it: its brain and its compaction are Spark's, the turn's are not", async () => {
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    const offered = () => mocks.buildFunctionDeclarations.mock.calls.map((c) => (c as unknown as [unknown, { sparkSubagents?: boolean }])[1].sparkSubagents);
+    const asLen = async () => readEvents(await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "cambia el título" }) })));
+    await asLen();
+    const [ctx, io] = launcherArgs() as unknown as [import("@/lib/agent/subagents/run").LaunchContext, import("@/lib/agent/subagents/run").RunnerIO];
+    expect(ctx.mode).toBe("len");
+    expect(ctx.spark?.declarations).toBe(ctx.declarations);
+    expect(offered().at(-1)).toBe(true);
+    expect(loopArgs().compaction?.policy.thresholdTokens).toBe(838_860);
+    expect(io.loopExtras?.({ mode: "mini" } as never).compaction?.policy.thresholdTokens).toBe(167_000);
+    io.brain([], "run-1", new AbortController().signal, undefined, "mini");
+    expect(modeOfTheBrain()).toBe("mini");
+
+    vi.stubEnv("OPENLEN_SUBAGENT_SPARK", "0");
+    await asLen();
+    expect(launcherArgs()[0]).not.toHaveProperty("spark");
+    expect(offered().at(-1)).toBe(false);
   });
 
   it("the main turn's step rows say mini", async () => {
@@ -5382,6 +5412,67 @@ describe("POST /api/agent — Len's subagents", () => {
     expect(base().wokenByAgent).toBeUndefined();
     await pedir();
     expect(base().wokenByAgent).toBeUndefined();
+  });
+
+  it("start_chat is declared right after message_chat, by the account; turned off, the list is the one before it", async () => {
+    const names = () => ((mocks.createSubagentLauncher.mock.calls.at(-1) as unknown as [{ declarations: { name: string }[] }])[0].declarations).map((d) => d.name);
+    await pedir();
+    const on = names();
+    expect(on[on.indexOf("message_chat") + 1]).toBe("start_chat");
+    vi.stubEnv("OPENLEN_CHILD_CHATS", "0");
+    await pedir();
+    expect(names()).toEqual(on.filter((n) => n !== "start_chat"));
+    vi.stubEnv("OPENLEN_CHILD_CHATS", undefined);
+  });
+
+  it("🔴 how a child chat's turn ended reaches the chat that opened it, once, and only when nothing of it still works", async () => {
+    childSettle.childTurnEnded.mockClear();
+    const child = { id: "c-other", projectId: "p1", assistantId: null, parentChatId: "c-len", lastPersonAt: null };
+    await pedir();
+    expect(childSettle.childTurnEnded).not.toHaveBeenCalled();
+
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await pedir();
+    await vi.waitFor(() => expect(childSettle.childTurnEnded).toHaveBeenCalledOnce());
+    expect(childSettle.childTurnEnded.mock.calls[0]![0]).toMatchObject({ chatId: "c-other", personId: "u1", byPerson: true, how: "done" });
+
+    // A subagent of its own is still at it: that turn wasn't its end.
+    const { reserve, forgetAllSubagents } = await import("@/lib/agent/subagents/registry");
+    childSettle.childTurnEnded.mockClear();
+    reserve("p1", "r-child", new AbortController(), "p1:c-other");
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await pedir();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(childSettle.childTurnEnded).not.toHaveBeenCalled();
+    forgetAllSubagents();
+  });
+
+  // CHILD CHATS (spec local 2026-12-24-chats-hijos, §5.3): what another chat asks of a chat it opened never carries the
+  // person's authority, and its person's own message does.
+  it("🔴 in a child chat, a turn another chat woke never has the person's authority; in any other, their words give it", async () => {
+    const base = () => (launcherArgs()[0] as unknown as { sessionBase: { wokenByPeer?: true } }).sessionBase;
+    const wake = (origin: Record<string, unknown>, turnId: string) =>
+      corredor()("u1", { projectId: "p1", prompt: "Publica", turnId, conversationId: "c-other" }, { url: "http://x/api/agent", signal: new AbortController().signal }, { scheduled: { framing: "Another chat sent a message.", origin: origin as never, onReply: vi.fn(async () => {}) } });
+    const peer = { kind: "chat-peer", fromChatId: "c-len", fromTitle: "Tienda", fromProjectId: "p1", withOwnerWords: true };
+    const child = { id: "c-other", projectId: "p1", assistantId: null, parentChatId: "c-len", lastPersonAt: null };
+
+    await readEvents(await wake(peer, "77777777-7777-4777-8777-7777777777c1"));
+    expect(base().wokenByPeer).toBeUndefined();
+
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await readEvents(await wake(peer, "77777777-7777-4777-8777-7777777777c2"));
+    expect(base().wokenByPeer).toBe(true);
+    expect(agentChatsStore.touchChat).toHaveBeenLastCalledWith("c-other", "server", { working: true });
+
+    // Its own subagents' notices, before anybody wrote in it.
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await readEvents(await wake({ kind: "subagents", ids: ["r1"] }, "77777777-7777-4777-8777-7777777777c3"));
+    expect(base().wokenByPeer).toBe(true);
+
+    agentChatsStore.resolveChat.mockResolvedValueOnce(child as never);
+    await pedir();
+    expect(base().wokenByPeer).toBeUndefined();
+    expect(agentChatsStore.touchChat).toHaveBeenLastCalledWith("c-other", "person", { mode: null, working: true });
   });
 
   it("🔴 a child launched from Len's turn in the person's space carries sessionBase.space = true; in a normal project, none", async () => {
@@ -5518,7 +5609,7 @@ describe("POST /api/agent — Len's subagents", () => {
   it("passes a custom type's effort as the child's turn pin", async () => {
     await pedir();
     const io = launcherArgs()[1] as unknown as import("@/lib/agent/subagents/run").RunnerIO;
-    io.brain([], "r1", new AbortController().signal, "high");
+    io.brain([], "r1", new AbortController().signal, "high", "len");
     expect(mocks.createAgentBrain).toHaveBeenLastCalledWith(expect.objectContaining({ esfuerzoDelTurno: "high" }));
   });
 
@@ -7527,7 +7618,7 @@ describe("POST /api/agent — the person's own assistant", () => {
       await readEvents(await pedir({ conversationId: "c-other" }));
       expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1", "c-other");
       expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-other");
-      expect(agentChatsStore.touchChat).toHaveBeenCalledWith("c-other", "person");
+      expect(agentChatsStore.touchChat).toHaveBeenCalledWith("c-other", "person", { mode: null });
     });
 
     it("a shared project's history, with the team's messages, is that chat's", async () => {

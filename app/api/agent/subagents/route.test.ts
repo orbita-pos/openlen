@@ -64,6 +64,11 @@ describe("GET /api/agent/subagents", () => {
     expect(((await ask()).body.runs as { prompt?: string }[])[0]?.prompt).toBe("Where is it?");
   });
 
+  it("a run in Len Spark says so", async () => {
+    mocks.runsOfRow.mockResolvedValue([{ ...RUN, model: "len-spark" }]);
+    expect(((await ask()).body.runs as { model?: string }[])[0]?.model).toBe("len-spark");
+  });
+
   it("ids: the runs a turn woke are read too (they hang from an earlier row), once each, in this project", async () => {
     mocks.runsByIds.mockResolvedValue([RUN, { ...RUN, id: "r2", chatRowId: "row0", forked: true }]);
     const { body } = await ask("project=p1&row=row1&ids=r1,r2,bad%20id");

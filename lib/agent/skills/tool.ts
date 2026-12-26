@@ -138,7 +138,7 @@ export async function toolSkill(session: AgentSession, args: Record<string, unkn
     const prompt = [task, renderSkillContent(found)].filter(Boolean).join("\n\n");
     const result = await deps.subagents.launch({ description: name, prompt, preset, fromSkill: name });
     if (!result.ok) return { response: { ok: false, error: result.code, message: result.message } };
-    return { response: { ok: true, tool_result: forkedSkillLine(name, result.id) }, action: { tool: SKILL_TOOL, ok: true, summary: name }, subagent: { id: result.id, preset } };
+    return { response: { ok: true, tool_result: forkedSkillLine(name, result.id) }, action: { tool: SKILL_TOOL, ok: true, summary: name }, subagent: { id: result.id, preset, ...(result.model ? { model: result.model } : {}) } };
   }
   // This turn's loads, «already loaded» included (DeepSeek's `turnLoads`): `propose_action` needs its skill here.
   (session.turnSkillLoads ??= new Set()).add(name);

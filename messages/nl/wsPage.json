@@ -87,7 +87,8 @@
       "run_code": "Toolscript uitvoeren",
       "search_places": "Plekken zoeken op de kaart",
       "list_chats": "Andere chats bekijken",
-      "message_chat": "Bericht sturen naar andere chat"
+      "message_chat": "Bericht sturen naar andere chat",
+      "start_chat": "Nog een chat openen"
     },
     "toolApp": {
       "Read": "De code lezen",

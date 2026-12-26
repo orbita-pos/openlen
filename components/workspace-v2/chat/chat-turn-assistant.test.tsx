@@ -227,3 +227,78 @@ describe("cross-session peer chat messages (Paso 2b)", () => {
     expect(onOpen).toHaveBeenCalledWith("chat-shop", "proj-2");
   });
 });
+
+// Seen in production with real child chats (2026-12-25): the result of another chat wore the person's photo, as if they
+// had written it, and showed its markdown raw.
+describe("what the server or another chat wrote never looks written by the person", () => {
+  const people = [
+    { userId: "u1", nombre: "Jesús", avatar: "https://x.invalid/me.png" },
+    { userId: "u2", nombre: "Ana", avatar: null },
+  ] as unknown as NonNullable<Parameters<typeof UserMessage>[0]["gente"]>;
+  const shown = (origen: unknown, userText = "Listo") => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    const turn = restoreTurn({
+      id: "w-1",
+      userText,
+      assistantReasoning: "",
+      status: "applied",
+      appliedAt: 0,
+      autorId: "u1",
+      autor: "Jesús",
+      ...(origen ? { origen } : {}),
+    } as Parameters<typeof restoreTurn>[0]);
+    act(() => root.render(<UserMessage turn={turn} initial="J" gente={people} yo="u1" />));
+    return host;
+  };
+  const peer = { kind: "chat-peer", fromChatId: "c1", fromTitle: "Página de precios" };
+
+  it("another chat's message, Len's, the subagents' and Len Watch's wear Len's face, not the person's photo", () => {
+    for (const origen of [
+      peer,
+      { kind: "len-message", projectId: "p1", projectTitle: "Tienda" },
+      { kind: "subagents" },
+      { kind: "len_watch" },
+    ]) {
+      const host = shown(origen);
+      expect(host.querySelector("[data-len-wrote]"), JSON.stringify(origen)).not.toBeNull();
+      expect(host.querySelector("[data-autor-del-turno]"), JSON.stringify(origen)).toBeNull();
+    }
+  });
+
+  it("the person's own message, and their task's or their assistant's, keep the person's photo", () => {
+    for (const origen of [
+      null,
+      { kind: "assistant", assistantId: "a1", assistantName: "Lucía" },
+      { kind: "scheduled", taskId: "s1", title: "Lunes", occurrenceAt: "2026-12-25T10:00:00Z" },
+    ]) {
+      const host = shown(origen);
+      expect(host.querySelector("[data-len-wrote]"), JSON.stringify(origen)).toBeNull();
+      expect(host.querySelector("[data-autor-del-turno]"), JSON.stringify(origen)).not.toBeNull();
+    }
+  });
+
+  it("another chat's message is painted with its formatting; the person's stays as typed", () => {
+    const text = "Listo: `/precios/index.html`.\n\n- **Contenido:** seis conceptos\n- **Revisión:** sin errores";
+    const host = shown(peer, text);
+    expect(host.querySelectorAll("li")).toHaveLength(2);
+    expect(host.textContent).toContain("Contenido:");
+    expect(host.textContent).not.toContain("**");
+    expect(host.textContent).not.toContain("`");
+    expect(shown(null, text).textContent).toContain("**Contenido:**");
+  });
+
+  it("a message that arrived during a turn is painted with its formatting too", () => {
+    const turn = {
+      ...restoreTurn({ id: "w-2", userText: "Sigue", assistantReasoning: "", status: "applied", appliedAt: 0 }),
+      peerMessages: [{ fromChatId: "c1", fromTitle: "Precios", text: "Quedó `/precios`\n\n- **Uno**\n- **Dos**" }],
+    };
+    const bubble = paint(turn).querySelector<HTMLElement>("[data-peer-message-bubble]")!;
+    expect(bubble.textContent).not.toContain("`");
+    act(() => bubble.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    expect(bubble.querySelectorAll("li")).toHaveLength(2);
+    expect(bubble.textContent).not.toContain("**");
+  });
+});

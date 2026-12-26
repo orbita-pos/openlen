@@ -221,3 +221,10 @@ describe("subagentRuns", () => {
     expect((await store.runById("r2"))!.forked).toBe(false);
   });
 });
+
+it("a run in Len Spark keeps its model for when it is woken, and its card reads it", async () => {
+  await store.createRun({ id: "r1", ...RUN, model: "len-spark" });
+  await store.createRun({ id: "r2", ...RUN });
+  expect((await store.runsOfRow("p1", "row1")).map((r) => r.model).sort()).toEqual(["len-spark", null]);
+  expect((await store.runOfCurrentConversation("p1", "row1", "r1"))?.model).toBe("len-spark");
+});

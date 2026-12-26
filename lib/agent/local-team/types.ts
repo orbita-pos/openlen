@@ -14,6 +14,7 @@ const definition = (name: LocalAgent): AgentDefinition => ({
   tools: ["its own, in that folder"],
   disallowedTools: [],
   skills: [],
+  model: null,
   effort: null,
   maxTurns: null,
   omitLenMd: true,

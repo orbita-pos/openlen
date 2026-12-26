@@ -4,9 +4,17 @@
 
 import { SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL, SUBAGENT_TOOL } from "./enabled";
 
+/** The one model a subagent can be given (./spark.ts): Len Spark, `mode: "mini"` inside. */
+export const SPARK_MODEL = "len-spark" as const;
+export type SubagentModel = typeof SPARK_MODEL;
+/** What people read on its card: a product name, the same in every language. */
+export const SPARK_NAME = "Len Spark";
+
 export interface SubagentRef {
   readonly id: string;
   readonly preset: string;
+  /** Present when it runs in Len Spark. */
+  readonly model?: SubagentModel;
 }
 
 /** The actions that carry a run's card when they name one: a launch, a fork, and a message that woke a child. */
@@ -17,6 +25,8 @@ const PRESET = /^[\w-]{1,64}$/;
 
 export function subagentRefFrom(v: unknown): SubagentRef | null {
   if (!v || typeof v !== "object") return null;
-  const { id, preset } = v as { id?: unknown; preset?: unknown };
-  return typeof id === "string" && ID.test(id) && typeof preset === "string" && PRESET.test(preset) ? { id, preset } : null;
+  const { id, preset, model } = v as { id?: unknown; preset?: unknown; model?: unknown };
+  return typeof id === "string" && ID.test(id) && typeof preset === "string" && PRESET.test(preset)
+    ? { id, preset, ...(model === SPARK_MODEL ? { model } : {}) }
+    : null;
 }

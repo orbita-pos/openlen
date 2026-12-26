@@ -237,6 +237,7 @@ export type AgentStreamEvent =
   // real publish endpoint — the user's tap is the only thing that publishes.
   /** A «Crear» card `propose_action` accepted (spec local 2026-11-04-herramientas-hechas-por-len, §4.10). */
   | { type: "tool_card"; card: import("@/lib/tools/cards/types").ToolCardView }
+  | { type: "chat_proposal"; proposal: import("@/lib/agent-chats/children/types").ChatProposalView }
   | { type: "mcp_approval"; card: import("@/lib/mcp-connectors/approval").McpApprovalCard }
   | { type: "confirm"; action: "publish"; subdominio: string; idiomas: string[]; republicar: boolean }
   // El borrador de respuesta (plans/len-resultados/): la tarjeta lo manda sólo si el usuario toca.
@@ -2247,6 +2248,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
                     });
                   }
                   if (subOut.toolCard) args.emit({ type: "tool_card", card: subOut.toolCard });
+                  if (subOut.chatProposal) args.emit({ type: "chat_proposal", proposal: subOut.chatProposal });
                   if (subOut.mcpApproval) args.emit({ type: "mcp_approval", card: subOut.mcpApproval });
                   if (subOut.diagnosticos?.length) innerDiagnosticos.push(...subOut.diagnosticos);
                   if (subOut.notice) innerNotices.push(subOut.notice);
@@ -2410,6 +2412,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
 
         // A «Crear» card: the chat draws it under this answer; the model reads the tool's own result.
         if (outcome.toolCard) args.emit({ type: "tool_card", card: outcome.toolCard });
+        if (outcome.chatProposal) args.emit({ type: "chat_proposal", proposal: outcome.chatProposal });
         // The «Conectar» card (spec local 2026-11-06-conectores-mcp, §5.3): drawn by OpenLen; Len's response is untouched.
         if (outcome.mcpApproval) args.emit({ type: "mcp_approval", card: outcome.mcpApproval });
 

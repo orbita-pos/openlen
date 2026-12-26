@@ -11,7 +11,7 @@ function row(o: Partial<SubagentRunRow> & Pick<SubagentRunRow, "id">): SubagentR
     projectId: "p1", chatRowId: "row1", turnId: "t1", personId: "u1", preset: "Explore", description: "Find", prompt: "Where?",
     status: "running", transcript: null, actions: [], finalText: null, diagnostic: null, usage: null, toolUses: 0, durationMs: null,
     chargedCenticredits: 0, createdAt: new Date(NOW - 60_000), settledAt: null, noticeDeliveredAt: null, forked: false, planMode: false,
-    worktreeCopyId: null, worktreeBranch: null, worktreeBase: null, worktreeOutcome: null, executor: "server", deviceId: null, offeredAt: null, claimedAt: null, heartbeatAt: null,
+    worktreeCopyId: null, worktreeBranch: null, worktreeBase: null, worktreeOutcome: null, model: null, executor: "server", deviceId: null, offeredAt: null, claimedAt: null, heartbeatAt: null,
     stopRequested: false, needsOk: false, launch: null, outcome: null,
     ...o,
   };
