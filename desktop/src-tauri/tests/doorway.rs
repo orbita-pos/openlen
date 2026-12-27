@@ -101,8 +101,9 @@ fn speaks_as_a_server_of_tools() {
         .iter()
         .map(|t| &t["name"])
         .collect();
-    assert_eq!(names[..2], ["start_chat", "message_chat"]);
-    assert_eq!(names[2..], len_desktop::browser::NAMES);
+    let first = ["start_chat", "message_chat", len_desktop::uploads::NAME];
+    assert_eq!(names[..3], first);
+    assert_eq!(names[3..], len_desktop::browser::NAMES);
     let needs = &tools[0]["inputSchema"]["required"];
     assert_eq!(*needs, json!(["title", "message", "background"]));
     assert_eq!(ask(&at, "ping", json!({}))["result"], json!({}));

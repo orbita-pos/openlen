@@ -18,6 +18,7 @@ import { followTheme } from "./themes";
 import { nativeWindow, wantPerson } from "./native-window";
 import { createNotices } from "./notices";
 import { createTeam } from "./team";
+import { createUploads } from "./uploads";
 
 followTheme();
 window.fetch = bridgeFetch(window.fetch.bind(window));
@@ -33,4 +34,4 @@ const opencode = createClaude(aboutOpenCode(text), files, "opencode", notices);
 const len = createLen();
 const lenLocal = createClaude(aboutLen(text), files, "len", notices, len);
 const team = createTeam({ ask: askLen, now: Date.now, attention: (what) => notices.len(what, text.own.notices), onState: (told) => void len.onState(told) });
-createRoot(document.getElementById("root")!).render(<DesktopApp agent={claude} chatgpt={chatgpt} gemini={gemini} opencode={opencode} lenLocal={lenLocal} text={text} native={nativeWindow} len={len} team={team} notices={notices} family={createFamily()} browsers={createBrowsers()} />);
+createRoot(document.getElementById("root")!).render(<DesktopApp agent={claude} chatgpt={chatgpt} gemini={gemini} opencode={opencode} lenLocal={lenLocal} text={text} native={nativeWindow} len={len} team={team} notices={notices} family={createFamily()} browsers={createBrowsers()} uploads={createUploads()} />);

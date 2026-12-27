@@ -17,6 +17,25 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimoséptima iteración: de tu carpeta a OpenLen
+
+26 de diciembre de 2026, sobre `a6641f97a`. Diseño y plan locales, `2026-12-26-carpeta-a-openlen`. Fase 2 de Len en local, para los cinco agentes: piden subir una carpeta y sale una tarjeta. Nada sube sin «Subir», y publicar es otro clic.
+
+| Pieza | Cómo |
+| --- | --- |
+| La herramienta | `upload_to_openlen`, en el servidor MCP de la app (`doorway.rs`). Contesta en el acto: la tarjeta la pulsa la persona |
+| Qué sube | Lo decide `packing.rs`: una web con `index.html`, una app React como las de OpenLen o lo compilado en `dist`, `build` u `out`. Se quedan claves, enlaces, lo que aparta git y los documentos que la web no nombra. Un documento va por su dirección: enlazar `docs/contrato.pdf` no sube `clientes/contrato.pdf` |
+| La tarjeta | `uploads.rs`. Si la carpeta cambió desde que se enseñó, se enseña otra vez. Un corte no crea otro proyecto: el número de un proyecto que se está creando se guarda por carpeta y cuenta hasta que OpenLen contesta |
+| El servidor | `POST` y `PUT /api/projects/from-folder`: entra todo o nada, con versión para deshacer, y vuelve a mirar si hay claves. Sólo acepta un ZIP sin comprimir, y corta lo que pase del tope mientras lo lee |
+| Actualizar | Se comparan tres huellas: la carpeta, OpenLen y la última subida (`/.openlen/upload.json`). Lo cambiado sólo en OpenLen se queda; lo cambiado en los dos lo decide la persona. «Que los junte» sólo cuenta para un archivo si el agente lo recibió y luego lo cambió |
+| Apagarlo | `OPENLEN_FOLDER_UPLOAD=0`. No depende de que Len en local esté encendido |
+
+**Probado** con un guion de punta a punta, sin tocar producción: Rust subió tres carpetas (HTML, React, Vite) a la ruta de verdad con una base de usar y tirar, y se publicaron en una carpeta temporal. El `clientes.xlsx` de cada una no estaba en lo enviado, ni en la base, ni en lo publicado.
+
+**Sin probar.** Un agente real que la llame, el servidor desplegado, publicar con una cuenta y la app instalada.
+
+**Límites.** 48 MB y 5.000 archivos por subida. Una carpeta llamada como una ruta que OpenLen se reserva (`/assets/`, `/api/`…) no se puede subir: hay que renombrarla. Lo que se escribe en las páginas desde OpenLen no baja solo a la carpeta: sólo con «Que los junte».
+
 ## Vigesimosexta iteración: Len en una carpeta del ordenador
 
 26 de diciembre de 2026, sobre `5a0a8b5f5`. Diseño y plan locales, `2026-12-26-len-en-local`. Fase 1: Len trabaja en una carpeta como los otros cuatro, con los créditos de OpenLen de la persona. «Len · tus páginas» sigue igual.

@@ -122,7 +122,7 @@ export interface LivePeerMessage {
   readonly fromProjectId?: string;
   readonly fromProjectTitle?: string;
   readonly summary?: string;
-  readonly kind?: "brief" | "report";
+  readonly kind?: "brief" | "report" | "app";
   readonly text: string;
 }
 

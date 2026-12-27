@@ -29,6 +29,7 @@ use crate::{
     sign_in::SignIn,
     team::{Order, Team, TeamState, TIME},
     terminal::Terminals,
+    uploads::{self, Act, Uploads},
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
@@ -120,6 +121,25 @@ pub fn press_card(
 ) -> Result<Card, Code> {
     let copy = copy.unwrap_or_default();
     agents.family.press(&id, open, agent, copy)
+}
+
+/// Hears of the folders that agents ask to upload, now and from here on.
+#[tauri::command(async)]
+pub fn watch_uploads(uploads: State<'_, Arc<Uploads>>, news: Channel<uploads::Card>) {
+    uploads.watch(move |one| {
+        let _ = news.send(one);
+    });
+}
+
+/// The person answers one: that is what uploads it. The page says which card, never a folder.
+#[tauri::command(async)]
+pub fn press_upload(
+    uploads: State<'_, Arc<Uploads>>,
+    id: String,
+    act: Act,
+    said: Option<String>,
+) -> Result<uploads::Card, Code> {
+    uploads.press(&id, act, said)
 }
 
 /// Hears of the chats' pages, now and from here on.
@@ -329,6 +349,7 @@ pub fn remove_account(
     agent: Option<Who>,
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
+    uploads: State<'_, Arc<Uploads>>,
     account: String,
 ) -> Result<(), Code> {
     let mine = agents.of(agent);
@@ -348,7 +369,9 @@ pub fn remove_account(
         held.forget(&id);
         terminals.close_of(&id);
         let of = agent.unwrap_or(Who::Claude);
-        agents.family.gone(&ChatRef { of, id });
+        let chat = ChatRef { of, id };
+        uploads.forget(&chat);
+        agents.family.gone(&chat);
     }
     Ok(())
 }
@@ -439,12 +462,14 @@ pub fn rename_thread(
 }
 
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // Half are what Tauri hands over, not what the page sends.
 pub fn delete_thread(
     agents: State<'_, Agents>,
     agent: Option<Who>,
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
     browser: State<'_, Arc<Browser>>,
+    uploads: State<'_, Arc<Uploads>>,
     id: String,
     copy: Option<bool>,
 ) -> Result<(), Code> {
@@ -469,6 +494,7 @@ pub fn delete_thread(
     let of = agent.unwrap_or(Who::Claude);
     let chat = ChatRef { of, id };
     browser.gone(&chat);
+    uploads.forget(&chat);
     agents.family.gone(&chat);
     Ok(())
 }

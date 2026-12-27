@@ -28,8 +28,8 @@ export default defineConfig({
       transform: (code, id) => (id.includes("@fontsource-variable/inter/") ? code.replaceAll("Inter Variable", "Inter") : null),
     },
   ],
-  // Shared modules read a few public variables, which the web inlines at build time. Here there are none.
-  define: { "process.env": "{}" },
+  // Shared modules read a few public variables, which the web inlines at build time. Here, only where pages are published.
+  define: { "process.env": JSON.stringify({ NEXT_PUBLIC_PUBLISH_BASE_HOST: "openlen.app" }) },
   resolve: { alias: [{ find: /^@\//, replacement: repo }], dedupe: ["react", "react-dom"] },
   css: {
     postcss: {

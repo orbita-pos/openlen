@@ -363,11 +363,11 @@ export function UserMessage({
           message={pm}
           whole={fromChats && pm.kind === "brief"}
           label={
-            pm.fromProjectTitle
+            pm.kind === "app" ? pm.fromTitle : pm.fromProjectTitle
               ? t("turn.fromChatProject", { chat: pm.fromTitle, project: pm.fromProjectTitle })
               : t("turn.fromChat", { chat: pm.fromTitle })
           }
-          onOpenChat={onAbrirChat ? () => onAbrirChat(pm.fromChatId, pm.fromProjectId) : undefined}
+          onOpenChat={onAbrirChat && pm.kind !== "app" ? () => onAbrirChat(pm.fromChatId, pm.fromProjectId) : undefined}
         />
       ))}
     </div>

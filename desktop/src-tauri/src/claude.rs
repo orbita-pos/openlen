@@ -180,7 +180,7 @@ pub fn launch(parts: Parts, billing: Arc<Billing>) -> Launch {
 }
 
 /// Node doesn't take Windows' `\\?\` paths.
-fn plain(path: PathBuf) -> PathBuf {
+pub(crate) fn plain(path: PathBuf) -> PathBuf {
     match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
         Some(short) => short.into(),
         None => path,

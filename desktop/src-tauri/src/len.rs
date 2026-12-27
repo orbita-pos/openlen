@@ -71,11 +71,16 @@ pub struct Said {
 
 /// Where Len's calls from this computer go: these, whatever asks for them.
 const LOCAL: &str = "/api/agent/local";
+/// Where a folder of the person's goes up.
+const FOLDER: &str = "/api/projects/from-folder";
 const LOCAL_WEB: &str = "/api/agent/local/web";
 /// The server says something every ten seconds, even if it is nothing.
 const SILENCE: Duration = Duration::from_secs(45);
 /// For the first word: a long conversation takes its time to go up.
 const FIRST: Duration = Duration::from_secs(150);
+/// For a whole site, on a slow line.
+const GOES_UP: Duration = Duration::from_secs(20 * 60);
+const JSON: &str = "application/json";
 
 /// The path as the server will read it: written another way, it is the same one.
 fn read_as(path: &str) -> String {
@@ -299,18 +304,47 @@ impl Len {
 
     /// What there is for Len in this computer: its modes, and the person's credits.
     pub fn offer(&self) -> Said {
-        self.local(Method::GET, LOCAL, vec![], &AtomicBool::new(false), |_| {})
+        self.local(
+            Method::GET,
+            LOCAL,
+            (JSON, vec![]),
+            &AtomicBool::new(false),
+            |_| {},
+        )
     }
 
     /// Something of the web for it: the server is who goes.
     pub fn web(&self, body: Vec<u8>) -> Said {
         let on = AtomicBool::new(false);
-        self.local(Method::POST, LOCAL_WEB, body, &on, |_| {})
+        self.local(Method::POST, LOCAL_WEB, (JSON, body), &on, |_| {})
     }
 
     /// One call to the model: `line` hears its lines as they come.
     pub fn step(&self, body: Vec<u8>, stopped: &AtomicBool, line: impl Fn(Value)) -> Said {
-        self.local(Method::POST, LOCAL, body, stopped, line)
+        self.local(Method::POST, LOCAL, (JSON, body), stopped, line)
+    }
+
+    /// What sending a folder would change.
+    pub fn folder(&self, body: &Value) -> Said {
+        let (on, body) = (AtomicBool::new(false), body.to_string().into());
+        self.local(Method::PUT, FOLDER, (JSON, body), &on, |_| {})
+    }
+
+    /// A folder of the person's, who has just pressed for it.
+    pub fn upload(&self, zip: &[u8], fields: &[(&str, &str)]) -> Said {
+        let edge = format!("len-{}", crate::team::uuid());
+        let mut body = vec![];
+        for (name, value) in fields {
+            let head = format!("--{edge}\r\ncontent-disposition: form-data; name=\"{name}\"");
+            body.extend(format!("{head}\r\n\r\n{value}\r\n").bytes());
+        }
+        let head = "content-disposition: form-data; name=\"file\"; filename=\"folder.zip\"";
+        body.extend(format!("--{edge}\r\n{head}\r\ncontent-type: application/zip\r\n\r\n").bytes());
+        body.extend(zip);
+        body.extend(format!("\r\n--{edge}--\r\n").bytes());
+        let kind = format!("multipart/form-data; boundary={edge}");
+        let on = AtomicBool::new(false);
+        self.local(Method::POST, FOLDER, (&kind, body), &on, |_| {})
     }
 
     /// The person stopped it: OpenLen needn't go on.
@@ -328,7 +362,7 @@ impl Len {
         &self,
         method: Method,
         path: &str,
-        body: Vec<u8>,
+        (kind, body): (&str, Vec<u8>),
         stopped: &AtomicBool,
         line: impl Fn(Value),
     ) -> Said {
@@ -344,12 +378,13 @@ impl Len {
         };
         let (tx, rx) = std::sync::mpsc::channel::<Part>();
         // Apart: a line that has gone quiet can't be told from one that thinks, and a stop doesn't wait for it.
-        let auth = format!("Bearer {key}");
+        let (auth, kind) = (format!("Bearer {key}"), kind.to_owned());
+        let first = if path == FOLDER { GOES_UP } else { FIRST };
         std::thread::spawn(move || {
             let request = Request::builder()
                 .method(method)
                 .uri(url.as_str())
-                .header("content-type", "application/json")
+                .header("content-type", kind)
                 .header("authorization", auth);
             let answer = if body.is_empty() {
                 request.body(()).ok().and_then(|r| http.run(r).ok())
@@ -393,7 +428,7 @@ impl Len {
                 Ok(Part::Line(_)) => {}
                 Ok(Part::End) => break,
                 Err(RecvTimeoutError::Timeout) => {
-                    let most = if status == 0 { FIRST } else { SILENCE };
+                    let most = if status == 0 { first } else { SILENCE };
                     if heard.elapsed() > most {
                         return Said::default();
                     }
@@ -424,9 +459,10 @@ impl Len {
     fn carry(&self, ask: Ask, stopped: &AtomicBool, piece: &impl Fn(Piece)) -> Option<()> {
         let method = Method::from_bytes(ask.method.as_bytes()).ok()?;
         let url = self.place(&ask.path)?;
-        // The key itself is only this process's business, and Len's calls from here, its agent's.
+        // The key itself is only this process's business, and Len's calls from here, its agent's; a folder goes up
+        // from its card.
         let real = read_as(url.path());
-        let ours = ["/api/movil/llave", LOCAL];
+        let ours = ["/api/movil/llave", LOCAL, FOLDER];
         if !url.path().starts_with("/api/") || ours.iter().any(|o| real.starts_with(o)) {
             return None;
         }

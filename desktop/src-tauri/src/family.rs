@@ -350,6 +350,7 @@ fn framed(notes: &[Note]) -> Option<String> {
              allow. If nothing is left, tell them in a sentence or two how it went.",
         );
     }
+    parts.extend(blocks(PeerKind::App));
     let messages = blocks(PeerKind::Message);
     let some = !messages.is_empty();
     parts.extend(messages);
@@ -820,6 +821,45 @@ impl Family {
         self.save(&state);
         state.wake(&to);
         Ok(())
+    }
+
+    /// What came of something the person asked the app for in that chat, in the place of the last that was said. With
+    /// `wakes`, they pressed for it to go on with that; if not, it is read with their next message.
+    pub fn tell(&self, to: &ChatRef, text: String, block: String, wakes: bool) -> Result<(), Code> {
+        self.house.about(to).ok_or("stale")?;
+        let mut state = self.lock();
+        let notes = &mut state.kept.notes;
+        notes.retain(|n| n.to != *to || n.peer.kind != PeerKind::App);
+        notes.push(Note {
+            id: crate::team::uuid(),
+            to: to.clone(),
+            from: to.clone(),
+            peer: Peer {
+                of: to.of.name().into(),
+                id: String::new(),
+                title: "OpenLen".into(),
+                kind: PeerKind::App,
+                text,
+            },
+            block,
+            wakes,
+            down: true,
+            pick: None,
+            copy: false,
+        });
+        self.save(&state);
+        if wakes {
+            state.wake(to);
+        }
+        Ok(())
+    }
+
+    /// What was to be read there of an upload isn't so any more.
+    pub fn untell(&self, to: &ChatRef) {
+        let mut state = self.lock();
+        let old = |n: &Note| n.to == *to && n.peer.kind == PeerKind::App && !n.wakes;
+        state.kept.notes.retain(|n| !old(n));
+        self.save(&state);
     }
 
     /// The person said something in that chat: what is counted begins again.

@@ -237,6 +237,15 @@ export default async function PrivacyPage({
             créditos gastó cada respuesta.
           </p>
           <p>
+            <strong>Las carpetas que subes a OpenLen.</strong> Desde la app de
+            escritorio puedes subir a tu cuenta la web de una carpeta, sólo cuando
+            pulsas «Subir», «Actualizar» o «Usar los de la carpeta». Se guardan en OpenLen, como
+            los de cualquier proyecto tuyo, los archivos que dice la tarjeta: la
+            app deja en tu ordenador los que llevan claves y los documentos que la
+            web no nombra. Nadie más los ve hasta que publicas; al publicar,
+            cualquiera puede abrir los de la web.
+          </p>
+          <p>
             <strong>Len y tus resultados.</strong> Si le pides a Len que revise tus
             visitas, tus formularios o los mensajes de tu chat, Len los lee para
             contestarte. Los mensajes y formularios contienen datos que tus
@@ -797,6 +806,15 @@ export default async function PrivacyPage({
             holds its last answer in memory, for a few minutes, so you aren&apos;t
             charged twice if the connection drops. We do keep how many credits each
             answer used.
+          </p>
+          <p>
+            <strong>Folders you upload to OpenLen.</strong> From the desktop app you
+            can upload a folder&apos;s site to your account, only when you press
+            &ldquo;Upload&rdquo;, &ldquo;Update&rdquo; or &ldquo;Use the folder&rsquo;s&rdquo;. The files the card names are
+            stored in OpenLen like those of any project of yours: the app leaves on
+            your computer the ones that hold keys and the documents the site
+            doesn&apos;t name. Nobody else sees them until you publish; once you do,
+            anyone can open the site&apos;s.
           </p>
           <p>
             <strong>Len and your results.</strong> If you ask Len to review your

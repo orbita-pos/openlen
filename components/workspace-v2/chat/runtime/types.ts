@@ -25,7 +25,8 @@ export interface LocalPeer {
   readonly of: LocalRuntime["kind"];
   readonly id: string;
   readonly title: string;
-  readonly kind: "brief" | "report" | "message";
+  /** `app`: Len Desktop itself, about something the person asked it for. */
+  readonly kind: "brief" | "report" | "message" | "app";
   readonly text: string;
 }
 

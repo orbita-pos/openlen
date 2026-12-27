@@ -31,6 +31,7 @@ import { runLocalStep } from "@/lib/agent/local/step";
 import { getUserMemoryBounded } from "@/lib/agent/user-memory";
 import { getCreditState } from "@/lib/credits";
 import { getUserPlan } from "@/lib/limits";
+import { accountMark } from "@/lib/movil/account-mark";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 
@@ -114,7 +115,7 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
   const [modes, credits] = await Promise.all([offered(me.userId), getCreditState(me.userId)]);
   const offer: LocalOffer = {
     v: LOCAL_CONTRACT,
-    who: createHash("sha256").update(`openlen-local:${me.userId}`).digest("hex").slice(0, 32),
+    who: accountMark(me.userId),
     modes: modes.map((id) => ({ id, name: NAMES[id], compaction: id === "mini" ? MINI_COMPACTION_POLICY : POLICY })),
     balance: credits.balance,
     allotment: credits.allotment,

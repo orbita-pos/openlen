@@ -24,6 +24,7 @@ use len_desktop::{
     runs::Runs,
     team::Team,
     terminal::{shell, Terminals},
+    uploads::{self, Uploads},
     webview::WebViews,
 };
 use serde_json::json;
@@ -108,7 +109,7 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     } else {
         for_len
     };
-    let asks_len = Arc::new(Local::new(signed, kept("len-chats")));
+    let asks_len = Arc::new(Local::new(signed.clone(), kept("len-chats")));
     let launch = len_local::launch(for_len, asks_len.clone());
     let history = History::new(kept("threads-len"));
     let theirs = accounts("accounts-len", "len");
@@ -144,12 +145,20 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let browser = Arc::new(Browser::new(Box::new(engine), chats, browser::lookup()));
     let _ = hears.set(Arc::downgrade(&browser));
     app.manage(browser.clone());
+    let rooms = each.to_vec();
+    let uploads = kept("uploads").with_extension("json");
+    let uploads = Arc::new(Uploads::new(uploads, rooms, family.clone(), signed));
+    app.manage(uploads.clone());
     let answers = family.clone();
     let doorway = Doorway::new(Arc::new(move |chat, tool, given| {
         if browser::NAMES.contains(&tool) {
             return browser.call(chat, tool, given);
         }
-        let said = answers.call(chat, tool, given)?;
+        let said = if tool == uploads::NAME {
+            uploads.call(chat, given)?
+        } else {
+            answers.call(chat, tool, given)?
+        };
         Ok(vec![json!({"type": "text", "text": said})])
     }));
     for (who, runs) in each {
@@ -191,6 +200,8 @@ fn main() {
             commands::start_run,
             commands::watch_family,
             commands::press_card,
+            commands::watch_uploads,
+            commands::press_upload,
             commands::watch_browser,
             commands::place_browser,
             commands::drive_browser,

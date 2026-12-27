@@ -3,7 +3,7 @@
 // dice por qué). Como `restoreVersion` (versions.ts): restaurar archiva lo de
 // ahora antes de escribir, así que el propio deshacer se deshace.
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { autorDelCambio } from "@/lib/projects/autor-del-cambio";
@@ -30,6 +30,28 @@ export async function archiveFileVersion(p: {
   const viejas = rows.slice(LIMIT_PER_PATH).map((r) => r.id);
   if (viejas.length > 0) await db.delete(schema.projectFileVersions).where(inArray(schema.projectFileVersions.id, viejas));
   return id;
+}
+
+/** The same, for all the files of one change at once. */
+export async function archiveFileVersions(p: {
+  readonly projectId: string;
+  readonly files: Readonly<Record<string, string | null>>;
+  readonly label: string;
+  readonly source: string;
+}): Promise<void> {
+  const all = Object.entries(p.files);
+  const common = { projectId: p.projectId, label: p.label.slice(0, LABEL_MAX), source: p.source, autorId: autorDelCambio() };
+  for (let i = 0; i < all.length; i += 100) {
+    const some = all.slice(i, i + 100);
+    await db.insert(schema.projectFileVersions).values(some.map(([path, content]) => ({ ...common, path, content })));
+    const v = schema.projectFileVersions;
+    const kept = db
+      .select({ id: v.id, n: sql<number>`row_number() over (partition by ${v.path} order by ${v.createdAt} desc)`.as("n") })
+      .from(v)
+      .where(and(eq(v.projectId, p.projectId), inArray(v.path, some.map(([path]) => path))))
+      .as("kept");
+    await db.delete(v).where(inArray(v.id, db.select({ id: kept.id }).from(kept).where(gt(kept.n, LIMIT_PER_PATH))));
+  }
 }
 
 /** Restaura una versión del dueño: escribe su contenido (o borra el fichero si

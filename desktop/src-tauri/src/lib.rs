@@ -26,12 +26,14 @@ pub mod notices;
 pub mod opencode;
 pub mod opencode_setup;
 pub mod openlen;
+pub mod packing;
 pub mod review;
 pub mod runs;
 pub mod sign_in;
 pub mod sites;
 pub mod team;
 pub mod terminal;
+pub mod uploads;
 #[cfg(windows)]
 pub mod webview;
 

@@ -471,7 +471,8 @@ export interface StoredPeerMessage {
   readonly fromProjectId?: string;
   readonly fromProjectTitle?: string;
   readonly summary?: string;
-  readonly kind?: "brief" | "report";
+  /** `app`: only on the desktop, never in the database. */
+  readonly kind?: "brief" | "report" | "app";
   readonly text: string;
 }
 

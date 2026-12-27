@@ -11,6 +11,7 @@ import { CopyQuestion } from "./copy-question";
 import { ENGINE_OF, EngineContext, FACES, NAMES, type Engine, type Engines } from "./engine";
 import type { Browsers } from "./browser";
 import type { Family } from "./family";
+import type { Uploads } from "./uploads";
 import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
@@ -38,7 +39,7 @@ const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers, uploads }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads }) {
   const { own, locale, messages, lenMessages } = text;
   const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}), ...(lenLocal ? { lenLocal } : {}) }), [agent, chatgpt, gemini, opencode, lenLocal]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
@@ -323,8 +324,8 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
           <TitleBar slot={setSlot} tools={setTools} words={own.window} locale={locale} native={native} />
           {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
-            <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} browsers={browsers} again={asked.claude ?? 0} {...views.claude} />
-            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} browsers={browsers} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
+            <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} browsers={browsers} uploads={uploads} again={asked.claude ?? 0} {...views.claude} />
+            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} browsers={browsers} uploads={uploads} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>

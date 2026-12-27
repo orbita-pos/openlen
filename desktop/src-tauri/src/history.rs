@@ -197,6 +197,8 @@ pub enum PeerKind {
     /// What came of it.
     Report,
     Message,
+    /// This app's own: what came of something the person asked it for.
+    App,
 }
 
 /// What another chat of the same family said, as the person reads it.

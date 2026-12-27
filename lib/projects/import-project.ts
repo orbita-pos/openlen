@@ -6,11 +6,13 @@
 // stores binaries in blob storage, and persists the project atomically.
 
 import "server-only";
+import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import { decideAppShapeTransition, detectCustomBuild } from "@/lib/agent/sync-app-shape";
 import { db, schema } from "@/lib/db";
 import { putBlob } from "@/lib/files/blob";
 import { makePointer } from "@/lib/files/blob-pointer";
+import { findSecretsInText } from "@/lib/apps/env/secret-patterns";
 import { gateReservedMarker } from "@/lib/html-engine";
 import { folderFingerprint } from "@/lib/projects/files-hash";
 import {
@@ -30,7 +32,7 @@ import {
 } from "@/lib/projects/import-filter";
 import { extractTitle } from "@/lib/projects/create-from-html";
 import { validatePageSlug } from "@/lib/projects/site-pages";
-import type { ProjectData, SitePage } from "@/lib/projects/types";
+import type { BuildOfProject, ProjectData, SitePage } from "@/lib/projects/types";
 import { createVersion } from "@/lib/projects/versions";
 
 export interface ExtractedImportEntry {
@@ -39,6 +41,15 @@ export interface ExtractedImportEntry {
   readonly isBinary: boolean;
   readonly text?: string;
   readonly bytes?: Uint8Array;
+  /** Only of a folder's upload: the sha256 of its bytes, as they were on the person's computer. */
+  readonly raw?: string;
+}
+
+/** Where a key is written. Never the key. */
+export interface SecretAt {
+  readonly path: string;
+  readonly line: number;
+  readonly kind: string;
 }
 
 export interface ExtractedImportArchive {
@@ -57,12 +68,33 @@ export type ExtractArchiveResult =
       readonly ok: false;
       readonly error: "zip_too_large" | "invalid_zip" | "too_large" | "too_many_files" | "empty_archive";
       readonly message: string;
-    };
+    }
+  | { readonly ok: false; readonly error: "secrets"; readonly message: string; readonly found: readonly SecretAt[] };
+
+const isStored = (file: JSZip.JSZipObject): boolean => {
+  const about = (file as unknown as { _data?: { compression?: { magic?: string } } })._data;
+  // JSZip keeps nothing of an empty one.
+  return !about?.compression || about.compression.magic === "\x00\x00";
+};
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
+const isUtf8 = (bytes: Uint8Array): boolean => {
+  try {
+    strictUtf8.decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** Extract, validate, filter, and sanitize a ZIP buffer (local upload or GitHub zipball). */
 export async function extractZipArchive(
   zipBytes: Uint8Array,
-  options: { readonly rootDir?: string } = {},
+  options: {
+    readonly rootDir?: string;
+    /** A folder that Len Desktop packs (spec local 2026-12-26-carpeta-a-openlen): its paths are the project's already,
+     *  a key written inside refuses it all instead of being covered up, and nothing is left out without saying it. */
+    readonly folder?: boolean;
+  } = {},
 ): Promise<ExtractArchiveResult> {
   if (zipBytes.byteLength === 0) {
     return { ok: false, error: "empty_archive", message: "The uploaded ZIP archive is empty." };
@@ -106,13 +138,19 @@ export async function extractZipArchive(
     rawFiles.push({ file: obj, norm });
   }
 
-  const singleRoot = detectSingleRootPrefix(rawFiles.map((r) => r.norm));
+  // Len Desktop compresses nothing: what says it weighs little and grows when read isn't its.
+  if (options.folder && rawFiles.some((r) => !isStored(r.file))) {
+    return { ok: false, error: "invalid_zip", message: "The files must be stored without compression." };
+  }
+
+  const singleRoot = options.folder ? null : detectSingleRootPrefix(rawFiles.map((r) => r.norm));
   const rootDirPrefix = normalizeRootDir(options.rootDir);
 
   const entries: ExtractedImportEntry[] = [];
   const envVarSet = new Set<string>();
   const secretFilesExcluded: string[] = [];
   const redactedSecrets: RedactedSecretHit[] = [];
+  const found: SecretAt[] = [];
   let totalBytes = 0;
   let packageJsonText: string | null = null;
   const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -166,6 +204,7 @@ export async function extractZipArchive(
 
     const bytes = await item.file.async("uint8array");
     if (bytes.byteLength > MAX_IMPORT_SINGLE_FILE_BYTES) {
+      if (options.folder) return { ok: false, error: "too_large", message: `/${rel} is over the limit for one file.` };
       skippedCount++;
       continue;
     }
@@ -176,6 +215,22 @@ export async function extractZipArchive(
         error: "too_large",
         message: `Uncompressed project exceeds the ${Math.round(MAX_IMPORT_UNCOMPRESSED_BYTES / (1024 * 1024))} MB limit.`,
       };
+    }
+
+    if (options.folder) {
+      const raw = createHash("sha256").update(bytes).digest("hex");
+      const page = /\.html?$/i.test(rel);
+      const utf8 = isUtf8(bytes);
+      // A page is always kept as text: an old one that isn't UTF-8 is read as the browsers do.
+      if (isBinaryContent(rel, bytes) || bytes.includes(0) || (!utf8 && !page)) {
+        entries.push({ path: `/${rel}`, isBinary: true, bytes, raw });
+        continue;
+      }
+      const text = utf8 ? decoder.decode(bytes) : new TextDecoder("windows-1252").decode(bytes);
+      for (const s of findSecretsInText(text)) found.push({ path: `/${rel}`, line: text.slice(0, s.start).split("\n").length, kind: s.kind });
+      if (rel === "package.json") packageJsonText = text;
+      entries.push({ path: `/${rel}`, isBinary: false, text, raw });
+      continue;
     }
 
     if (isBinaryContent(rel, bytes)) {
@@ -189,6 +244,9 @@ export async function extractZipArchive(
     }
   }
 
+  if (found.length > 0) {
+    return { ok: false, error: "secrets", message: "There are secret keys written in the files.", found: found.slice(0, 50) };
+  }
   if (entries.length === 0) {
     return {
       ok: false,
@@ -232,6 +290,8 @@ const TOP_PAGE_RE = /^\/([a-z0-9][a-z0-9-]*)\/index\.html$/;
 export function classifyImportedProject(
   allFiles: Readonly<Record<string, string>>,
   stackHint: string,
+  /** What it is, when it's known: null for one that has nothing to compile first. */
+  known?: BuildOfProject | null,
 ): ClassifiedImportShape {
   const rawHtml = allFiles["/index.html"] ?? "";
   const gatedHome = rawHtml ? gateReservedMarker(rawHtml).html : null;
@@ -244,9 +304,8 @@ export function classifyImportedProject(
   }
 
   // 1. Carril 3 (`data.build`: Svelte, Vue, Astro, Solid, Next/Nuxt, Rust, Python, Go, custom Vite, etc.)
-  const detectedBuild = detectCustomBuild(folderWithoutHome, html);
-  if (detectedBuild) {
-    const build = detectedBuild.build;
+  const build = known === undefined ? detectCustomBuild(folderWithoutHome, html)?.build : known;
+  if (build) {
     return {
       data: { html, build },
       folderFiles: folderWithoutHome,
@@ -261,7 +320,7 @@ export function classifyImportedProject(
       data: { html: "" },
       newHtml: html,
       folder: folderWithoutHome,
-      multiLang: true,
+      multiLang: known !== null,
     });
     if (appTransition.kind === "activate-blank") {
       return {
@@ -322,20 +381,11 @@ export interface CreateImportedProjectResult {
   readonly redactedSecrets: readonly RedactedSecretHit[];
 }
 
-/** Persist an extracted archive as a real unified OpenLen project (DB + binary blobs + initial version). */
-export async function createProjectFromImportedArchive(params: {
-  readonly userId: string;
-  readonly title?: string;
-  readonly source: "zip" | "github";
-  readonly githubOriginUrl?: string;
-  readonly archive: ExtractedImportArchive;
-}): Promise<CreateImportedProjectResult | { readonly ok: false; readonly error: "db_insert_failed"; readonly message: string }> {
-  const { userId, source, githubOriginUrl, archive } = params;
-
-  // 1. Materialize text & binary entries (store binary files in blob storage in small batches).
+/** What each file is kept as: a binary, by its pointer (its bytes go to storage). */
+export async function storedEntries(entries: readonly ExtractedImportEntry[]): Promise<Record<string, string>> {
   const allFiles: Record<string, string> = {};
-  const binaryEntries = archive.entries.filter((e) => e.isBinary && e.bytes);
-  for (const e of archive.entries) {
+  const binaryEntries = entries.filter((e) => e.isBinary && e.bytes);
+  for (const e of entries) {
     if (!e.isBinary) allFiles[e.path] = e.text ?? "";
   }
   const BLOB_BATCH = 8;
@@ -351,6 +401,21 @@ export async function createProjectFromImportedArchive(params: {
       allFiles[p] = ptr;
     }
   }
+  return allFiles;
+}
+
+/** Persist an extracted archive as a real unified OpenLen project (DB + binary blobs + initial version). */
+export async function createProjectFromImportedArchive(params: {
+  readonly userId: string;
+  readonly title?: string;
+  readonly source: "zip" | "github";
+  readonly githubOriginUrl?: string;
+  readonly archive: ExtractedImportArchive;
+}): Promise<CreateImportedProjectResult | { readonly ok: false; readonly error: "db_insert_failed"; readonly message: string }> {
+  const { userId, source, githubOriginUrl, archive } = params;
+
+  // 1. Materialize text & binary entries (store binary files in blob storage in small batches).
+  const allFiles = await storedEntries(archive.entries);
 
   // 2. Classify lane automatically (Carril 1 / 2 / 3).
   const shape = classifyImportedProject(allFiles, archive.stackHint);

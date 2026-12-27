@@ -20,6 +20,8 @@ import { useBrowser, type Browsers } from "./browser";
 import { BrowserPanel } from "./browser-panel";
 import type { Family } from "./family";
 import { Proposals } from "./proposals";
+import { UploadCards } from "./upload-card";
+import type { Uploads } from "./uploads";
 import { PlusMenu } from "./plus-menu";
 import { Prepare } from "./prepare";
 import { Scene } from "./scene";
@@ -60,7 +62,7 @@ function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], loca
 }
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
-export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, browsers, onWent, onSessions, again = 0 }: {
+export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, browsers, uploads, onWent, onSessions, again = 0 }: {
   readonly agent: LocalAgent;
   /** Its own: it speaks of this agent. */
   readonly text: DesktopText;
@@ -75,6 +77,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   readonly sends?: readonly LocalSend[] | undefined;
   readonly family?: Family | undefined;
   readonly browsers?: Browsers | undefined;
+  readonly uploads?: Uploads | undefined;
   readonly onWent?: (n: number) => void;
   readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
   /** Another number: one of its chats was changed from outside, and they are asked for again. */
@@ -180,7 +183,12 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   const its = rows.find((r) => r.engine === ENGINE_OF[kind] && r.id === chat)?.parentId;
   const opener = its ? rows.find((r) => r.id === its) : undefined;
   const openedFrom = useMemo(() => (opener && engines ? { title: opener.title, open: () => engines.openChat(opener.engine, opener.id) } : null), [opener, engines]);
-  const Cards = useMemo(() => family && (({ rowId }: { rowId: string }) => <Proposals rowId={rowId} kind={kind} family={family} own={own} />), [family, kind, own]);
+  const Cards = useMemo(() => (family || uploads) && (({ rowId }: { rowId: string }) => (
+    <>
+      {family && <Proposals rowId={rowId} kind={kind} family={family} own={own} />}
+      {uploads && <UploadCards rowId={rowId} kind={kind} uploads={uploads} words={own.upload} />}
+    </>
+  )), [family, uploads, kind, own]);
   const host = useMemo<ChatHost>(
     () => ({
       kind: "local",

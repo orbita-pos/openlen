@@ -115,6 +115,8 @@ export default defineConfig({
       "lib/agent/version-labels.test.ts",
       "lib/projects/create-from-html.test.ts",
       "lib/projects/import-project.test.ts",
+      "lib/folder-upload/**/*.test.ts",
+      "app/api/projects/from-folder/route.pglite.test.ts",
       "movil/src/**/*.test.tsx",
       // Len-Bench (plans/len-2/diseno.md). Las piezas puras de la vara; lo
       // que abre Chromium o habla con el servidor se prueba con

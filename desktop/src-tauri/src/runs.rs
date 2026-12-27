@@ -20,7 +20,7 @@ use crate::{
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
-    review,
+    review, uploads,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -824,7 +824,7 @@ fn is_ours(step: &Value) -> bool {
     let tool = tool.and_then(|t| t.strip_prefix("mcp__")?.strip_prefix(doorway::SERVER));
     let tool = tool.and_then(|t| t.strip_prefix("__"));
     tool.is_some_and(|t| {
-        [family::START, family::MESSAGE].contains(&t) || browser::NAMES.contains(&t)
+        [family::START, family::MESSAGE, uploads::NAME].contains(&t) || browser::NAMES.contains(&t)
     })
 }
 

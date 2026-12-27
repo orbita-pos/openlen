@@ -40,7 +40,7 @@ async function refreshFilesHash(projectId: string): Promise<void> {
  *  /supabase/functions/** o en config.toml redespliega el borrador, como
  *  `supabase functions serve` al guardar. Import perezoso: lib/functions/deploy
  *  importa el registro, que importa este fichero. */
-function despuesDeCambiar(projectId: string, paths: readonly string[]): void {
+export function despuesDeCambiar(projectId: string, paths: readonly string[]): void {
   if (!paths.some((p) => p.startsWith("/supabase/functions/") || p === "/supabase/config.toml")) return;
   afterCommit(() => { void import("@/lib/functions/deploy").then((m) => m.scheduleDraftDeployIfEnabled(projectId)).catch(() => undefined); });
 }
