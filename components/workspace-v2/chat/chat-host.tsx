@@ -83,6 +83,12 @@ export interface LocalAfterProps {
   readonly answer: string;
 }
 
+/** What goes under a message of the person's. */
+export interface LocalRewindProps {
+  readonly chat: string | null;
+  readonly turn: { readonly id: string; readonly userText: string; readonly attachedImage?: AttachedImage | undefined; readonly attachedImages?: readonly AttachedImage[] | undefined; readonly attachedFiles?: readonly AttachedFile[] | undefined };
+}
+
 /** What was said before this chat, with whoever answered then. It stays in its own chat: here it is only read. */
 export interface EarlierPart {
   readonly speaker: { readonly name: string; readonly face: ReactNode };
@@ -165,6 +171,8 @@ export type ChatHost = HostFrame & (
       /** Under the box to write in: how this conversation is answered. */
       readonly Below?: ComponentType<LocalBelowProps>;
       readonly After?: ComponentType<LocalAfterProps>;
+      /** While nothing is being answered. */
+      readonly Rewind?: ComponentType<LocalRewindProps>;
       /** What is written while the agent works. Without it, it stays in the box. */
       readonly later?: {
         /** Over a message that waits for the agent to finish. */

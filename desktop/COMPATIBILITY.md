@@ -17,6 +17,24 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimonovena iteración: volver atrás
+
+27 de diciembre de 2026, sobre `bd4a7d83a`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-volver-atras`. Segunda de cinco entregas: «Editar desde aquí», bajo cada mensaje de la persona.
+
+| Pieza | Cómo |
+| --- | --- |
+| La conversación | Un chat nuevo con lo de antes de ese mensaje, y el mensaje en la caja. No se envía nada y el otro chat queda entero. Al saludar se piden marcas (`session.cursors`); de cada turno se guarda la del final (`history::Mark`) y el chat nuevo empieza con `session/fork` hasta la del turno anterior |
+| Sin marcas, o si la copia falla | Lo de antes va adjunto en `conversation.md`, como al seguir con otro agente. En un chat de antes de esta versión no hay marcas |
+| Los archivos | `snapshots/returns.rs`. Uno a uno, sólo si se marca, y sólo los que siguen exactamente como los dejó el último turno de ese chat. Se mira otra vez al confirmar |
+| Deshacer | Lo necesario se escribe antes de tocar nada; si no se puede, no se toca nada. Con la misma regla |
+| Nunca | Claves, lo que ignora git, más de 10 MB, lo que no se copió y lo que lleva fuera de la carpeta. Tampoco con otro chat trabajando en ella, en otra rama, con una fusión a medias o si falta la foto de un turno |
+
+**Comprobado sin gastar:** Claude Code 2.1.354 y Codex dan las marcas, y la copia olvida lo posterior (con un modelo de mentira y guiones aparte). Gemini acepta el saludo nuevo; no se sabe si da marcas.
+
+**Límites.** «Deshacer» está hasta enviar el primer mensaje o cerrar la ventana. De los archivos adjuntos de un mensaje sólo se guarda el nombre: tras reiniciar hay que adjuntarlos otra vez, y se dice.
+
+**Sin probar todavía:** con un agente de verdad desde la app, con OpenCode y en la ventana instalada.
+
 ## Vigesimoctava iteración: ver todos los cambios y comentar
 
 27 de diciembre de 2026, sobre `dddd88490`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-ver-todos-los-cambios`. Primera de cinco entregas.

@@ -6,7 +6,7 @@ import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-
 import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { createBoard, type Agents, type LocalEngine } from "./board";
-import type { Held, LocalAgent } from "./claude";
+import type { Before, Held, LocalAgent } from "./claude";
 import { CopyQuestion } from "./copy-question";
 import { ENGINE_OF, EngineContext, FACES, NAMES, type Engine, type Engines } from "./engine";
 import type { Browsers } from "./browser";
@@ -178,17 +178,17 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
   /** The last one prepared from each chat for each agent. */
   const passed = useRef(new Map<string, { readonly at: string | undefined; readonly look: Held | undefined; readonly begin: LocalStart }>());
   /** Prepares that chat for another agent and shows it. Nothing is sent. */
-  const goOn = useCallback(async (to: LocalEngine, from: LocalEngine, id: string | undefined, look?: Held, then?: () => void) => {
+  const goOn = useCallback(async (to: LocalEngine, from: LocalEngine, id: string | undefined, look?: Held, then?: () => void, before?: Before) => {
     const prepare = agents[to]?.goOn;
     if (id === undefined || !prepare) throw "stale";
     stay();
     const mine = asks.current;
-    const [key, at] = [`${to} ${from} ${id}`, board.rows().find((r) => r.engine === from && r.id === id)?.lastActiveAt];
+    const [key, at] = [`${to} ${from} ${id} ${before?.turn ?? ""}`, board.rows().find((r) => r.engine === from && r.id === id)?.lastActiveAt];
     // One that was left without being sent, with nothing new since: that one, as it was left.
     const left = passed.current.get(key);
     const same = left && left.at === at && left.look?.text === look?.text && String(left.look?.files.map((f) => f.url)) === String(look?.files.map((f) => f.url)) && left.look?.images?.length === look?.images?.length;
     if (same && agents[to]!.earlier?.of(left.begin.id)) return wish(to, { begin: left.begin }, then);
-    const begin = await prepare(agents[from]!.runtime.kind, id, look);
+    const begin = await prepare(agents[from]!.runtime.kind, id, look, before);
     passed.current.set(key, { at, look, begin });
     // Meanwhile they went somewhere else.
     if (asks.current === mine) wish(to, { begin }, then);
@@ -214,6 +214,17 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
     },
     goOn: (to) => goOn(to, localRef.current, open.current[localRef.current]),
     open: () => open.current[localRef.current],
+    async rewind(chat, turn, look, lost, files) {
+      const by = localRef.current;
+      const agent = agents[by];
+      if (!agent?.goOn) throw "stale";
+      stay();
+      const mine = asks.current;
+      const begin = await agent.goOn(agent.runtime.kind, chat, look, { turn, lost });
+      if (files.length > 0) await agent.rewinds!.give(chat, turn, begin.id, files);
+      // Meanwhile they went somewhere else.
+      if (asks.current === mine) wish(by, { begin });
+    },
     engineOf: (kind) => locals.find((e) => agents[e]!.runtime.kind === kind),
     async review(by) {
       const [from, id] = [localRef.current, open.current[localRef.current]];
@@ -254,11 +265,11 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
       const source = agents[from]?.earlier?.from(chat);
       if (source) {
         const drop = () => void tell(from, "another");
-        if (agents[to]?.runtime.kind === source.of) {
+        if (agents[to]?.runtime.kind === source.of && !source.before) {
           const own = files.filter((f) => !source.files.includes(f.url));
           return wish(to, { open: source.id, add: text === source.draft ? "" : text, instead: source.draft, files: own, images }, drop);
         }
-        return goOn(to, ENGINE_OF[source.of], source.id, { text, was: source.draft, files: files.filter((f) => !source.files.includes(f.url)), images }, drop);
+        return goOn(to, ENGINE_OF[source.of], source.id, { text, was: source.draft, files: files.filter((f) => !source.files.includes(f.url)), images }, drop, source.before);
       }
       // A review that hasn't been sent is prepared again for that one, with what it was going to be asked.
       const its = agents[from]?.reviews?.of(chat);

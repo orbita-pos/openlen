@@ -3,6 +3,7 @@ import type { EarlierPart } from "@/components/workspace-v2/chat/chat-host";
 import type { LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import type { StoredChatTurn } from "@/lib/projects/types";
 import type { LocalEngine } from "./board";
+import type { Before } from "./claude";
 import type { Kept } from "./claude-runtime";
 import { ENGINE_OF, FACES, NAMES } from "./engine";
 import { Notice } from "./notice";
@@ -12,10 +13,10 @@ type Kind = LocalRuntime["kind"];
 type Words = DesktopText["own"]["earlier"];
 
 /** `handover.rs`'s Part: what was said with one agent before another went on. */
-export interface Part { readonly of: Kind; readonly turns: readonly Kept[]; readonly gone: boolean }
+export interface Part { readonly of: Kind; readonly turns: readonly Kept[]; readonly gone: boolean; /** They went back to the end of it. */ readonly back?: boolean }
 
 /** The chat that one goes on from, and what that one has in its box. */
-export interface Source { readonly of: Kind; readonly id: string; readonly draft: string; readonly files: readonly string[] }
+export interface Source { readonly of: Kind; readonly id: string; readonly draft: string; readonly files: readonly string[]; /** Only what was said before that message. */ readonly before?: Before }
 
 /** Those prepared to go on from another chat that haven't been sent. */
 export function createEarlier() {
@@ -40,14 +41,14 @@ export const useEarlier = (earlier: Earlier | undefined, chat: string | null) =>
 
 /** As the panel paints them. `by`: who goes on after the last. */
 export const paint = (parts: readonly Part[], by: Kind, words: Words, restore: (of: Kind, turn: Kept) => StoredChatTurn): readonly EarlierPart[] =>
-  parts.map(({ of, turns, gone }, i) => {
+  parts.map(({ of, turns, gone, back }, i) => {
     const next = parts[i + 1]?.of ?? by;
     const Face = FACES[ENGINE_OF[of]];
     return {
       speaker: { name: NAMES[ENGINE_OF[of]], face: <Face size={44} /> },
       turns: turns.map((t) => restore(of, t)),
       gone: gone ? words.gone : null,
-      line: next === of ? words.again : words.line.replace("{name}", NAMES[ENGINE_OF[next]]),
+      line: next === of ? (back ? words.back : words.again) : words.line.replace("{name}", NAMES[ENGINE_OF[next]]),
     };
   });
 

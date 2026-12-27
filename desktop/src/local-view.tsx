@@ -1,7 +1,7 @@
-import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalSend, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalRewindProps, type LocalSend, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
@@ -15,6 +15,7 @@ import { textOf, useNotes } from "./notes";
 import { ChangesPanel } from "./changes-panel";
 import { BelowBox } from "./below-box";
 import { EarlierNote, useEarlier } from "./earlier";
+import { RewindButton, RewindNote } from "./rewind";
 import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
 import { useReview } from "./reviews";
@@ -198,6 +199,10 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       {uploads && <UploadCards rowId={rowId} kind={kind} uploads={uploads} words={own.upload} />}
     </>
   )), [family, uploads, kind, own]);
+  const { rewinds } = agent;
+  const toRewind = useRef(engines);
+  toRewind.current = engines;
+  const Rewind = useMemo(() => rewinds && ((its: LocalRewindProps) => toRewind.current && <RewindButton {...its} rewinds={rewinds} engines={toRewind.current} words={own.rewind} />), [rewinds, own]);
   const host = useMemo<ChatHost>(
     () => ({
       kind: "local",
@@ -207,6 +212,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       ...box,
       ...(sends ? { sends } : {}),
       ...(Cards ? { Proposals: Cards } : {}),
+      ...(Rewind ? { Rewind } : {}),
       openedFrom,
       onOpenChat: (id) => { const row = board?.rows().find((r) => r.id === id); if (row) engines?.openChat(row.engine, row.id); },
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
@@ -236,12 +242,12 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, openedFrom, board],
+    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);
   const passed = source !== null && source.of !== kind;
-  const whole = useMemo(() => (reviews && host.kind === "local" ? { ...host, notice: <>{passed ? <EarlierNote by={ENGINE_OF[kind]} words={own.earlier} /> : <ReviewNote reviews={reviews} chat={chat} by={ENGINE_OF[kind]} words={own.review} />}{host.notice}</> } : host), [reviews, host, chat, kind, own, passed]);
+  const whole = useMemo(() => (reviews && host.kind === "local" ? { ...host, notice: <>{passed ? <EarlierNote by={ENGINE_OF[kind]} words={own.earlier} /> : <ReviewNote reviews={reviews} chat={chat} by={ENGINE_OF[kind]} words={own.review} />}<RewindNote key={chat} chat={chat} by={ENGINE_OF[kind]} rewinds={rewinds} words={own.rewind} />{host.notice}</> } : host), [reviews, rewinds, host, chat, kind, own, passed]);
   const accounts = useMemo(() => (agent.accounts && agent.signInTo ? { accounts: agent.accounts, own, signIn: agent.signInTo } : null), [agent, own]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>

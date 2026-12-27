@@ -30,6 +30,8 @@ export interface Engines {
   give(to: LocalEngine, chat: string | null, look: LocalBelowProps["look"]): Promise<void>;
   /** The chat on screen, with no plan left, goes on with that one. Rejects with a code. */
   goOn(to: LocalEngine): Promise<void>;
+  /** A chat that goes on from before that message, with it in the box, and those files as they were then. Rejects with a code. */
+  rewind(chat: string, turn: string, look: Held, lost: readonly string[], files: readonly string[]): Promise<void>;
   /** Who can go on with that chat of `now`'s. */
   others(now: LocalEngine, chat: string | null): readonly LocalEngine[];
   /** The chat on screen goes on from another and hasn't been sent. */

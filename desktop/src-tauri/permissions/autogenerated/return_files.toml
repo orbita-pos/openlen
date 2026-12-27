@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-return-files"
+description = "Enables the return_files command without any pre-configured scope."
+commands.allow = ["return_files"]
+
+[[permission]]
+identifier = "deny-return-files"
+description = "Denies the return_files command without any pre-configured scope."
+commands.deny = ["return_files"]

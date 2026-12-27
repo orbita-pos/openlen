@@ -19,6 +19,19 @@ pub fn of(folder: &Path) -> Option<String> {
     commit.then(|| head[..7].to_owned())
 }
 
+/// It is in the middle of joining two branches, or of moving commits.
+pub fn is_mid(folder: &Path) -> bool {
+    let left = [
+        "MERGE_HEAD",
+        "CHERRY_PICK_HEAD",
+        "REVERT_HEAD",
+        "rebase-merge",
+        "rebase-apply",
+    ];
+    let place = folder.ancestors().find_map(git);
+    place.is_some_and(|p| left.iter().any(|l| p.join(l).exists()))
+}
+
 fn git(folder: &Path) -> Option<PathBuf> {
     let place = folder.join(".git");
     let about = fs::metadata(&place).ok()?;

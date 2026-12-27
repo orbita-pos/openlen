@@ -9,6 +9,7 @@ fn part(of: &str, turns: &[Turn]) -> Part {
         of: of.into(),
         turns: turns.to_vec(),
         gone: false,
+        back: false,
     }
 }
 fn text(turns: &[Turn]) -> String {
@@ -184,7 +185,7 @@ fn from(of: &str, id: &str, until: &str) -> Option<Earlier> {
         id: id.into(),
         until: until.into(),
         title: "t".into(),
-        secret: vec![],
+        ..Earlier::default()
     })
 }
 

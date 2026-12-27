@@ -26,6 +26,8 @@ pub struct Part {
     pub turns: Vec<Turn>,
     /// It was deleted, or is somebody else's now.
     pub gone: bool,
+    /// The person went back to the end of it.
+    pub back: bool,
 }
 
 /// What came before `next`, the oldest first, each as far as it was passed on. `read`: that conversation of that agent,
@@ -36,7 +38,14 @@ pub fn chain(
 ) -> Vec<Part> {
     let mut parts = Vec::new();
     let mut seen = HashSet::new();
-    while let Some(Earlier { of, id, until, .. }) = next.take() {
+    while let Some(Earlier {
+        of,
+        id,
+        until,
+        back,
+        ..
+    }) = next.take()
+    {
         if parts.len() == HANDS || !seen.insert((of.clone(), id.clone())) {
             break;
         }
@@ -46,7 +55,12 @@ pub fn chain(
         if let Some(last) = turns.iter().position(|t| t.id == until) {
             turns.truncate(last + 1);
         }
-        parts.push(Part { of, turns, gone });
+        parts.push(Part {
+            of,
+            turns,
+            gone,
+            back,
+        });
         next = before;
     }
     parts.reverse();

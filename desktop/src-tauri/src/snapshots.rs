@@ -2,7 +2,11 @@
 //! says which files there are and which are as it has them; nothing is written in its folder. What git doesn't have as it
 //! is gets copied here, in the app's private folder, and of each turn only what changed is kept.
 
+mod returns;
+pub use returns::{Item, Plan, Returned, Stay};
+
 use crate::{
+    branch,
     branches::{blobs, listing},
     history::{is_name, Change, Edit, Turn},
     opencode_setup::free,
@@ -94,6 +98,9 @@ pub struct Moved {
 pub struct Record {
     pub folder: PathBuf,
     pub moved: Vec<Moved>,
+    /// The one it was on all along.
+    #[serde(default)]
+    pub branch: Option<String>,
 }
 
 /// The files of a folder that were copied, so that they aren't read again.
@@ -107,6 +114,7 @@ struct Open {
     turn: String,
     folder: PathBuf,
     before: Arc<Photo>,
+    branch: Option<String>,
     closing: bool,
 }
 
@@ -393,6 +401,7 @@ impl Snapshots {
             turn: turn.to_owned(),
             folder: folder.to_path_buf(),
             before: Arc::new(photo),
+            branch: branch::of(folder),
             closing: false,
         };
         now.open.insert(thread.to_owned(), open);
@@ -408,19 +417,34 @@ impl Snapshots {
 
     /// After the turn, however it ended.
     pub fn finish(&self, thread: &str) {
-        let (turn, folder, before) = {
+        let (turn, folder, before, on) = {
             let mut now = self.now.lock().unwrap();
             let Some(open) = now.open.get_mut(thread) else {
                 return;
             };
             open.closing = true;
-            (open.turn.clone(), open.folder.clone(), open.before.clone())
+            (
+                open.turn.clone(),
+                open.folder.clone(),
+                open.before.clone(),
+                open.branch.clone(),
+            )
         };
         let held = self.store.read().unwrap();
         let until = Instant::now() + LOOK;
         if let Some(after) = self.look(&folder, until) {
             let moved = self.moved_between(&folder, &before, &after, until);
-            let record = Record { folder, moved };
+            let ends = branch::of(&folder);
+            let branch = match (on, ends) {
+                (on, ends) if on == ends => on,
+                // On two: no branch is called like this.
+                (on, ends) => on.zip(ends).map(|(a, b)| format!("{a} > {b}")),
+            };
+            let record = Record {
+                folder,
+                moved,
+                branch,
+            };
             if let Ok(said) = serde_json::to_vec(&record) {
                 let _ = write(&self.record(thread, &turn), &said);
             }

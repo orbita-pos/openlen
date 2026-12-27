@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", () => native);
 
 type Whose = "claude" | "codex" | "gemini" | "opencode";
 type Update = { onmessage(u: unknown): void };
-type Args = { agent?: Whose; from?: string; of?: Whose; id?: string; title?: string; account?: string | null; mode?: string; files?: string[]; text?: string; key?: { threadId: string }; updates?: Update };
+type Args = { agent?: Whose; from?: string; of?: Whose; id?: string; title?: string; account?: string | null; mode?: string; files?: string[]; text?: string; before?: string; turn?: string; to?: string; key?: { threadId: string; runId: string }; updates?: Update };
 interface Kept { id: string; title: string; active: number; home: string | null }
 const WHOSE: readonly Whose[] = ["claude", "codex", "gemini", "opencode"];
 const of = ({ agent = "claude" }: Args = {}) => agent;
@@ -25,9 +25,11 @@ let runs: Map<string, () => void>;
 let told: Map<string, ReturnType<typeof said>[]>;
 let reviews: Map<string, { of: Whose; id: string; title: string }>;
 /** What each chat goes on from. */
-let from: Map<string, { of: Whose; id: string; until: number }>;
+let from: Map<string, { of: Whose; id: string; until: number; back?: boolean }>;
 /** Whether there is no plan left. */
 let spent: boolean;
+/** Whether an agent can copy its own conversation. */
+let forks: boolean;
 let root: Root | null = null;
 let host: HTMLElement;
 const HOUR = 3_600_000;
@@ -37,7 +39,11 @@ const turnsOf = (who: Whose, id: string) => { const t = threads[who].find((c) =>
 function pass(a: Args, who: Whose) {
   const turns = turnsOf(who, a.from!);
   if (!turns) throw "notBegun";
-  from.set(a.id!, { of: who, id: a.from!, until: turns.length });
+  const at = a.before === undefined ? turns.length : turns.findIndex((t) => t.id === a.before);
+  if (at < 0) throw "notBegun";
+  if (at === 0) return [];
+  from.set(a.id!, { of: who, id: a.from!, until: at, back: a.before !== undefined });
+  if (a.before !== undefined && forks && of(a) === who) return [];
   const its = reviews.get(a.from!);
   if (its) reviews.set(a.id!, its);
   return [{ id: `f-${a.id}`, name: "conversation.md", size: 40, image: null }, ...(its ? [{ id: "9", name: "changes.md", size: 40, image: null }] : [])];
@@ -46,9 +52,9 @@ function parts(id: string): unknown[] {
   const its = from.get(id);
   if (!its) return [];
   const turns = turnsOf(its.of, its.id);
-  return [...(turns ? parts(its.id) : []), { of: its.of, turns: turns?.slice(0, its.until) ?? [], gone: !turns }];
+  return [...(turns ? parts(its.id) : []), { of: its.of, turns: turns?.slice(0, its.until) ?? [], gone: !turns, back: its.back }];
 }
-const said = (text: string) => ({ id: `t-${text}`, text, answer: `re: ${text}`, tools: [], changes: text === "Fix the menu" || text === "Video ideas" ? [{ id: "e", edits: [{ path: "C:/w/menu.js", line: 1, old: "a", new: "b", long: false }] }] : [], started: 1, ended: 2, end: { reason: "ok", code: null, detail: null } });
+const said = (text: string, id = `t-${text}`) => ({ id, text, answer: `re: ${text}`, tools: [], changes: text === "Fix the menu" || text === "Video ideas" ? [{ id: "e", edits: [{ path: "C:/w/menu.js", line: 1, old: "a", new: "b", long: false }] }] : [], started: 1, ended: 2, end: { reason: "ok", code: null, detail: null } });
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -67,6 +73,7 @@ beforeEach(() => {
   told = new Map();
   const where = (a: Args) => { const [folder, ...more] = folders[of(a)].get(a.id!) ?? []; return { folder: folder ?? "C:\\len", own: folder === undefined, more, begun: threads[of(a)].some((t) => t.id === a.id) }; };
   spent = false;
+  forks = true;
   says = {
     read_account_limits: () => ({ plan: null, limits: [{ minutes: 300, of: null, used: spent ? 100 : 4, resets: null }] }),
     list_accounts: () => [{ id: null, name: null, chosen: true }],
@@ -90,7 +97,7 @@ beforeEach(() => {
       const had = turnsOf(of(a), threadId) ?? [];
       if (!threads[of(a)].some((t) => t.id === threadId)) threads[of(a)] = [{ id: threadId, title: a.text!, active: today + runs.size + 1, home: null }, ...threads[of(a)]];
       else threads[of(a)] = threads[of(a)].map((t) => (t.id === threadId ? { ...t, active: today + runs.size + 1 } : t));
-      told.set(threadId, [...had, said(a.text!)]);
+      told.set(threadId, [...had, said(a.text!, a.key!.runId)]);
       a.updates!.onmessage({ key: a.key, seq: 0, event: { kind: "delta", text: "on it" } });
       runs.set(a.text!, () => a.updates!.onmessage({ key: a.key, seq: 1, event: { kind: "end", reason: "ok", code: null, detail: null } }));
     },
@@ -464,4 +471,119 @@ it("left without being sent, asking for it again brings it back as it was", asyn
   await goOn("chatgpt", "ChatGPT");
   expect(asked("go_on_chat")).toHaveLength(2);
   expect(turns().join()).toContain("something new");
+});
+
+const note = () => seen("[data-rewind-note]").map((n) => n.textContent).join();
+const card = () => seen(".rewind-card")[0];
+const PLAN = { cant: null, files: [{ path: "a.ts", gone: false, stays: null }, { path: "new.ts", gone: true, stays: null }, { path: "mine.ts", gone: false, stays: "changed" }] };
+async function talk() {
+  await mount();
+  await open("c1");
+  await send("second");
+  await finish();
+  await send("third");
+  await finish();
+}
+const rewind = (i: number) => click(seen("[data-rewind]")[i]);
+const goBack = () => click(seen("[data-rewind-go]")[0]);
+const idOf = (i: number) => told.get("c1")![i]!.id;
+const lastBack = () => asked("go_on_chat").at(-1)!;
+
+it("goes back to before a message in a new chat, and sends nothing", async () => {
+  says.plan_return = () => PLAN;
+  await talk();
+  await rewind(2);
+  await goBack();
+  expect(asked("return_files")).toEqual([]);
+  expect(lastBack()).toMatchObject({ of: "claude", from: "c1", before: idOf(2) });
+  expect(box().value).toBe("third");
+  inOrder("Fix the menu", "second", "You went back here");
+  expect(host.textContent).not.toContain("re: third");
+  expect(note()).toContain("remembers what came before");
+  expect(asked("start_run")).toHaveLength(2);
+  expect(rows().join()).toContain("Fix the menu");
+  await send("third, better");
+  expect(asked("start_run").at(-1)).toMatchObject({ text: "third, better" });
+  expect(asked("start_run").at(-1)!.key!.threadId).toBe(lastBack().id);
+  expect(note()).toBe("");
+});
+
+it("an agent that can't copy it reads it, and the first message begins from nothing", async () => {
+  says.plan_return = () => ({ cant: null, files: [] });
+  forks = false;
+  await talk();
+  await rewind(1);
+  expect(card()!.textContent).toContain("No file has changed");
+  expect(card()!.querySelectorAll<HTMLInputElement>("input[type=radio]")[1]!.disabled).toBe(true);
+  await goBack();
+  expect(note()).toContain("conversation.md");
+  await open("c1");
+  await rewind(0);
+  await goBack();
+  expect(note()).toContain("starts from nothing");
+  expect(box().value).toBe("Fix the menu");
+  expect(turns()).toEqual([]);
+});
+
+it("the files go back only when it is chosen, one by one, and it can be undone from both chats", async () => {
+  says.plan_return = () => PLAN;
+  says.return_files = (a) => ({ done: a.files, left: [] });
+  let left = ["a.ts"];
+  says.undo_return = () => ({ done: [], left });
+  await talk();
+  await rewind(1);
+  expect(card()!.textContent).toContain("somebody else changed it");
+  const boxes = () => [...card()!.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  expect(boxes().map((b) => b.disabled)).toEqual([true, true]);
+  await click(card()!.querySelectorAll("input[type=radio]")[1]);
+  await click(boxes()[1]);
+  await goBack();
+  const to = lastBack().id;
+  expect(asked("return_files")).toEqual([{ id: "c1", turn: idOf(1), to, files: ["a.ts"] }]);
+  expect(note()).toContain("1 file is as it was");
+  await open("c1");
+  expect(note()).toContain("1 file is as it was");
+  await click(seen("[data-rewind-undo]")[0]);
+  expect(asked("undo_return")).toEqual([{ id: to }]);
+  expect(note()).toContain("couldn't be undone: a.ts");
+  left = [];
+  await click(seen("[data-rewind-undo]")[0]);
+  expect(note()).toBe("");
+});
+
+it("when the files can't be touched it stays there and says why", async () => {
+  says.plan_return = () => PLAN;
+  says.return_files = () => { throw "noUndo"; };
+  await talk();
+  await rewind(1);
+  await click(card()!.querySelectorAll("input[type=radio]")[1]);
+  await goBack();
+  expect(card()!.textContent).toContain("The files weren't touched");
+  expect(current()).toEqual(["c1"]);
+  says.plan_return = () => ({ cant: "otherBranch", files: [] });
+  await press(card()!, "Escape");
+  await rewind(1);
+  expect(card()!.textContent).toContain("on another branch");
+});
+
+it("given to another agent before it is sent, it is still from before that message", async () => {
+  says.plan_return = () => PLAN;
+  await talk();
+  await rewind(1);
+  await goBack();
+  await goOn("chatgpt", "ChatGPT");
+  expect(lastBack()).toMatchObject({ agent: "codex", of: "claude", from: "c1", before: idOf(1) });
+  expect(box().value).toBe("second");
+  await goOn("claude", "Claude");
+  expect(lastBack()).toMatchObject({ of: "claude", from: "c1", before: idOf(1) });
+  expect(current()).toEqual([]);
+  expect(box().value).toBe("second");
+});
+
+it("it isn't offered while the agent works", async () => {
+  await mount();
+  await open("c1");
+  expect(seen("[data-rewind]")).toHaveLength(1);
+  await send("second");
+  expect(seen("[data-rewind]")).toHaveLength(0);
 });

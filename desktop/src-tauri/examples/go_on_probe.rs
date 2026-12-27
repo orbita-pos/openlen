@@ -90,6 +90,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         of: of.into(),
         turns: vec![turn],
         gone: false,
+        back: false,
     }]);
     let shown = held.write(&id, "conversation.md", said.as_bytes())?;
     let shown = serde_json::to_value(shown)?;

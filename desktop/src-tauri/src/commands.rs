@@ -27,7 +27,7 @@ use crate::{
     review,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
-    snapshots::Changes,
+    snapshots::{Changes, Plan, Returned},
     team::{Order, Team, TeamState, TIME},
     terminal::Terminals,
     uploads::{self, Act, Uploads},
@@ -987,25 +987,40 @@ fn pass_on(
     held: &Files,
     (by, of): (Who, Who),
     (from, id): (&str, &str),
-    begin: impl FnOnce(&Runs, &Runs) -> Result<(), Code>,
+    before: Option<&str>,
+    begin: impl FnOnce(&Runs, &Runs, Option<Earlier>) -> Result<(), Code>,
 ) -> Result<Vec<Shown>, Code> {
     let (runs, theirs) = (&agents.of(Some(by)).runs, &agents.of(Some(of)).runs);
     let review = theirs.review_of(from);
     if review.as_ref().is_some_and(|r| r.of == by.name()) {
         return Err("stale");
     }
-    let Some(last) = theirs.history().leave_off(of.name(), from) else {
+    let history = theirs.history();
+    let last = match before {
+        Some(turn) => history.before(of.name(), from, turn),
+        None => history.leave_off(of.name(), from).map(Some),
+    };
+    let Some(mut last) = last else {
         let working = theirs.is_working(from);
         return Err(if working { "busy" } else { "notBegun" });
     };
-    let parts = agents.told(Some(last));
-    if parts.last().is_none_or(|p| p.gone) {
+    let forks = last
+        .as_ref()
+        .is_some_and(|l| l.fork.is_some() && l.of == by.name());
+    if let Some(last) = last.as_mut().filter(|_| !forks) {
+        last.fork = None;
+    }
+    let parts = agents.told(last.clone());
+    if last.is_some() && parts.last().is_none_or(|p| p.gone) && !forks {
         return Err("stale");
     }
-    begin(runs, theirs)?;
-    let said = handover::text(&parts);
+    begin(runs, theirs, last)?;
     let files = || {
-        let mut files = vec![held.write(id, "conversation.md", said.as_bytes())?];
+        let mut files = vec![];
+        if !parts.is_empty() {
+            let said = handover::text(&parts);
+            files.push(held.write(id, "conversation.md", said.as_bytes())?);
+        }
         let changed = review.and_then(|r| {
             let of = serde_json::from_value(r.of.into()).ok()?;
             agents.changed(of, &r.id).ok()
@@ -1015,14 +1030,21 @@ fn pass_on(
         }
         Ok(files)
     };
-    files().inspect_err(|_| {
+    let files = files().inspect_err(|_: &Code| {
         runs.leave(id);
         held.forget(id);
-    })
+    })?;
+    if !forks {
+        return Ok(files);
+    }
+    // It remembers by itself. They stay here in case it can't.
+    let ids: Vec<_> = files.into_iter().map(|f| f.id).collect();
+    runs.spare(id, held.find(&ids)?);
+    Ok(vec![])
 }
 
-/// Prepares `id`, which hasn't begun, to go on from `from`, a conversation with `of`. Nothing is sent, and that one stays
-/// as it was.
+/// Prepares `id`, which hasn't begun, to go on from `from`, a conversation with `of`: with all that was said, or only
+/// until that message. Nothing is sent, and that one stays as it was.
 #[tauri::command(async)]
 pub fn go_on_chat(
     agents: State<'_, Agents>,
@@ -1031,14 +1053,62 @@ pub fn go_on_chat(
     of: Option<Who>,
     from: String,
     id: String,
+    before: Option<String>,
 ) -> Result<Vec<Shown>, Code> {
     let (by, of) = (agent.unwrap_or(Who::Claude), of.unwrap_or(Who::Claude));
-    if by == of {
+    if by == of && before.is_none() {
         return Err("stale");
     }
-    pass_on(&agents, &held, (by, of), (&from, &id), |runs, theirs| {
-        runs.go_on(&id, theirs, of.name(), &from)
-    })
+    let (chats, before) = ((&*from, &*id), before.as_deref());
+    pass_on(
+        &agents,
+        &held,
+        (by, of),
+        chats,
+        before,
+        |runs, theirs, last| {
+            runs.go_on_from(&id, theirs, &from, last)?;
+            if by == of {
+                runs.begin_in(&id, theirs.home_of(&from));
+            }
+            Ok(())
+        },
+    )
+}
+
+/// Which files would go back to how they were before that message, and which stay.
+#[tauri::command(async)]
+pub fn plan_return(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    turn: String,
+) -> Plan {
+    agents.of(agent).runs.plan_return(&id, &turn)
+}
+
+/// Gives back those files, by their names in the plan. `to`: the conversation that goes on from there.
+#[tauri::command(async)]
+pub fn return_files(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    turn: String,
+    to: String,
+    files: Vec<String>,
+) -> Result<Returned, Code> {
+    let runs = &agents.of(agent).runs;
+    runs.return_files(&id, &turn, &to, &files)
+}
+
+/// `id`: the conversation they were given back for.
+#[tauri::command(async)]
+pub fn undo_return(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+) -> Result<Returned, Code> {
+    agents.of(agent).runs.undo_return(&id)
 }
 
 /// What was said before that conversation, the oldest first: none if it doesn't go on from another.
@@ -1058,7 +1128,8 @@ pub fn continue_with(
     account: Home,
 ) -> Result<Vec<Shown>, Code> {
     let who = agent.unwrap_or(Who::Claude);
-    pass_on(&agents, &held, (who, who), (&from, &id), |runs, _| {
+    let chats = (&*from, &*id);
+    pass_on(&agents, &held, (who, who), chats, None, |runs, _, _| {
         runs.begin_as(who.name(), &from, &id, account)
     })
 }

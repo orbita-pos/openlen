@@ -934,6 +934,7 @@ function AgentChatView({
                 colorDe={colorDe}
                 yo={equipo.yo}
                 projectId={projectId}
+                below={local?.Rewind && !chat.busy && <local.Rewind chat={chats.open.id} turn={turn} />}
               />
               <LenTurn
                 onOpenChat={openPeerChat}

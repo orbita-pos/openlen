@@ -14,14 +14,14 @@ use crate::{
     family::{self, ChatRef, Family, Over},
     files::{self, Attached},
     history::{
-        is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Origin,
-        Parent, Peer, Review, Sent, Step, Task, Turn,
+        is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Mark,
+        Origin, Parent, Peer, Review, Sent, Step, Task, Turn,
     },
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
     review,
-    snapshots::Snapshots,
+    snapshots::{Plan, Returned, Snapshots},
     uploads,
 };
 use serde::{Deserialize, Serialize};
@@ -370,6 +370,13 @@ impl Run {
         }
     }
 
+    /// Files that go with its message besides the person's.
+    fn gets(&self, files: &[Attached]) {
+        let mut state = self.state.lock().unwrap();
+        state.kept.files.extend(files.iter().map(sent));
+        state.dirty = true;
+    }
+
     fn forget_session(&self) {
         if let Some(place) = self.place.get() {
             *place.session.lock().unwrap() = None;
@@ -543,6 +550,19 @@ impl Run {
                     text.to_owned()
                 };
                 self.emit(&mut state, Event::Delta { text });
+            }
+            Some("cursor_update") => {
+                // One before a message says nothing of how this one ends.
+                let ends = |c: &&str| c.starts_with("after:");
+                let cursor = update["cursorId"].as_str().filter(ends);
+                let cursor = cursor.filter(|_| update["capabilities"]["fork"].is_object());
+                if let Some((cursor, (_, session))) = cursor.zip(self.agent.get()) {
+                    state.kept.mark = Some(Mark {
+                        session: session.clone(),
+                        cursor: cursor.to_owned(),
+                    });
+                    state.dirty = true;
+                }
             }
             Some("tool_call" | "tool_call_update") => {
                 self.show(&mut state, |t| t.seen(update));
@@ -1067,6 +1087,14 @@ enum For {
     Asking,
 }
 
+/// How its session begins.
+enum Begin {
+    New,
+    Resume(String),
+    /// A copy of another, as far as there.
+    Fork(Mark),
+}
+
 struct Shared {
     launch: Launch,
     grace: Duration,
@@ -1084,6 +1112,8 @@ struct Shared {
     origins: Mutex<HashMap<String, Origin>>,
     /// What was passed on to a conversation, until its agent gets a message: it goes with the next one.
     passed: Mutex<HashMap<String, Vec<Attached>>>,
+    /// What one that begins with a copy is given if it can't be made.
+    spare: Mutex<HashMap<String, Vec<Attached>>>,
     /// The commands each account's agent last said it has in each folder.
     given_in: Arc<Mutex<GivenIn>>,
     conns: Mutex<Vec<Weak<Conn>>>,
@@ -1153,6 +1183,7 @@ impl Runs {
             given: Mutex::default(),
             origins: Mutex::default(),
             passed: Mutex::default(),
+            spare: Mutex::default(),
             given_in: Arc::default(),
             conns: Mutex::default(),
             link: Link::default(),
@@ -1403,7 +1434,7 @@ impl Runs {
             ..Folders::default()
         };
         let live = shared
-            .open(&ready, &home, &folders, None, For::Asking, None)
+            .open(&ready, &home, &folders, Begin::New, For::Asking, None)
             .map_err(|(code, _)| code)?;
         // They come by themselves, a little after the session.
         let until = Instant::now() + TOLD;
@@ -1529,16 +1560,27 @@ impl Runs {
     /// `new`, which hasn't begun, will go on from `source`, one of `from`'s, which the window calls `of`: in its folders
     /// and, if that one is a review, as one. That one stays as it is.
     pub fn go_on(&self, new: &str, from: &Runs, of: &str, source: &str) -> Result<(), Code> {
+        let earlier = from.0.history.leave_off(of, source).ok_or("stale")?;
+        self.go_on_from(new, from, source, Some(earlier))
+    }
+
+    /// The same as far as `earlier` says; without it, nothing was said yet.
+    pub fn go_on_from(
+        &self,
+        new: &str,
+        from: &Runs,
+        source: &str,
+        earlier: Option<Earlier>,
+    ) -> Result<(), Code> {
         if !is_name(new) || self.0.history.has(new) {
             return Err("stale");
         }
         if from.is_working(source) {
             return Err("busy");
         }
-        let earlier = from.0.history.leave_off(of, source).ok_or("stale")?;
         let origin = Origin {
             review: from.review_of(source),
-            earlier: Some(earlier),
+            earlier,
             parent: None,
         };
         let folders = from.0.folders(source);
@@ -1553,6 +1595,77 @@ impl Runs {
         self.go_on(new, self, of, from)?;
         self.0.given.lock().unwrap().insert(new.into(), home);
         Ok(())
+    }
+
+    /// The files of that conversation's folder while nobody is at work there, nor begins to be.
+    fn at_rest<T>(
+        &self,
+        folder: Option<PathBuf>,
+        does: impl FnOnce(&Snapshots, &Path) -> Result<T, Code>,
+    ) -> Result<T, Code> {
+        let (snapshots, folder) = self.snapshots().zip(folder).ok_or("noPhoto")?;
+        // One that has just ended is still being written down.
+        let until = Instant::now() + Duration::from_millis(1500);
+        let _turn = loop {
+            let turn = self.0.desk.wait(&folder);
+            if !self.0.desk.is_taken(&folder, "") {
+                break turn;
+            }
+            drop(turn);
+            if Instant::now() > until {
+                return Err("busy");
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        if branch::is_mid(&folder) {
+            return Err("merging");
+        }
+        does(snapshots, &folder)
+    }
+
+    /// Its turns from that one on.
+    fn since(&self, id: &str, turn: &str) -> Result<Vec<(String, Turn)>, Code> {
+        let mut turns = self.told(id).ok_or("stale")?.0;
+        let at = turns.iter().position(|t| t.id == turn).ok_or("stale")?;
+        let turns = turns.drain(at..).map(|t| (id.to_owned(), t));
+        Ok(turns.collect())
+    }
+
+    /// What giving back the files as they were before that message would do.
+    pub fn plan_return(&self, id: &str, turn: &str) -> Plan {
+        let plan = self.since(id, turn).and_then(|turns| {
+            let folder = self.0.folders(id).cwd;
+            self.at_rest(folder, |all, folder| Ok(all.plan(&turns, folder)))
+        });
+        plan.unwrap_or_else(|code| Plan {
+            cant: Some(code),
+            ..Plan::default()
+        })
+    }
+
+    /// Does it with those. `new`: the conversation that goes on from there, and can undo it.
+    pub fn return_files(
+        &self,
+        id: &str,
+        turn: &str,
+        new: &str,
+        files: &[String],
+    ) -> Result<Returned, Code> {
+        let turns = self.since(id, turn)?;
+        self.at_rest(self.0.folders(id).cwd, |all, folder| {
+            all.put_back(new, &turns, folder, files)
+        })
+    }
+
+    pub fn undo_return(&self, id: &str) -> Result<Returned, Code> {
+        let folder = self.snapshots().and_then(|s| s.returned_in(id));
+        let folder = folder.ok_or("noUndo")?;
+        self.at_rest(Some(folder), |all, _| all.undo(id))
+    }
+
+    /// `new` will begin with a copy of what its agent keeps of another; if it can't be made, with these.
+    pub fn spare(&self, new: &str, files: Vec<Attached>) {
+        self.0.spare.lock().unwrap().insert(new.into(), files);
     }
 
     /// `id`, if it hasn't begun, goes in that account whichever is chosen.
@@ -1596,6 +1709,7 @@ impl Runs {
     pub fn leave(&self, new: &str) {
         self.0.origins.lock().unwrap().remove(new);
         self.0.passed.lock().unwrap().remove(new);
+        self.0.spare.lock().unwrap().remove(new);
         self.0.given.lock().unwrap().remove(new);
         self.0.chosen.lock().unwrap().remove(new);
     }
@@ -1696,6 +1810,7 @@ impl Runs {
         self.0.given.lock().unwrap().remove(id);
         self.0.origins.lock().unwrap().remove(id);
         self.0.passed.lock().unwrap().remove(id);
+        self.0.spare.lock().unwrap().remove(id);
         if let Some(thread) = threads.remove(id) {
             thread.close();
         }
@@ -1989,12 +2104,32 @@ impl Shared {
             if let Some(project) = self.history.project(&ready.account, id) {
                 run.openlen.lock().unwrap().restore(project);
             }
+            let back = run.origin.earlier.as_ref().and_then(|e| e.fork.clone());
+            let back = back.filter(|_| resume.is_none() && self.history.is_unanswered(id));
             run.keep(&ready.account, home, &folders, resume.clone());
             let why = match run.origin.review {
                 Some(_) => For::Review,
                 None => For::Chat,
             };
-            match self.open(&ready, home, &folders, resume, why, Some(id)) {
+            let begin = match (resume, back) {
+                (Some(session), _) => Begin::Resume(session),
+                (None, Some(at)) => Begin::Fork(at),
+                (None, None) => Begin::New,
+            };
+            let mut opened = self.open(&ready, home, &folders, begin, why, Some(id));
+            if opened
+                .as_ref()
+                .is_err_and(|(code, _)| *code == "forkFailed")
+            {
+                // It reads what was said instead.
+                let spare = self.spare.lock().unwrap().get(id).cloned();
+                if let Some(spare) = spare.filter(|_| !run.is_over()) {
+                    run.gets(&spare);
+                    message.files.extend(spare);
+                    opened = self.open(&ready, home, &folders, Begin::New, why, Some(id));
+                }
+            }
+            match opened {
                 Ok(new) => *live = Some(new),
                 Err((code, detail)) => {
                     if code == "resumeFailed" {
@@ -2037,6 +2172,7 @@ impl Shared {
             state.steers = agent.steers;
         }
         self.passed.lock().unwrap().remove(id);
+        self.spare.lock().unwrap().remove(id);
         *agent.turn.lock().unwrap() = Some(run.clone());
         let (tx, rx) = mpsc::channel();
         let (slot, mine) = (agent.turn.clone(), run.clone());
@@ -2084,7 +2220,7 @@ impl Shared {
         ready: &Ready,
         home: &Home,
         folders: &Folders,
-        resume: Option<String>,
+        from: Begin,
         why: For,
         id: Option<&str>,
     ) -> Result<Live, (Code, Option<String>)> {
@@ -2209,7 +2345,8 @@ impl Shared {
             "initialize",
             json!({
                 "protocolVersion": 1,
-                "clientCapabilities": {"elicitation": {"url": {}}},
+                // With `cursors`, it says where each message ends in what it keeps.
+                "clientCapabilities": {"elicitation": {"url": {}}, "session": {"cursors": {}}},
                 "clientInfo": {"name": "len-desktop", "version": env!("CARGO_PKG_VERSION")},
             }),
             "startFailed",
@@ -2247,16 +2384,29 @@ impl Shared {
         if !more.is_empty() {
             place["additionalDirectories"] = json!(more);
         }
-        let id = match resume {
-            Some(id) => {
+        let made = |said: Value, code| {
+            let id = said["sessionId"].as_str().map(str::to_owned);
+            id.ok_or((code, None))
+        };
+        let id = match from {
+            Begin::Resume(id) => {
                 place["sessionId"] = json!(id);
                 call("session/resume", place, "resumeFailed")?;
                 id
             }
-            None => call("session/new", place, "startFailed")?["sessionId"]
-                .as_str()
-                .ok_or(("startFailed", None))?
-                .to_owned(),
+            Begin::Fork(_)
+                if !hello["agentCapabilities"]["sessionCapabilities"]["fork"].is_object() =>
+            {
+                conn.close(CLOSE);
+                return Err(("forkFailed", None));
+            }
+            Begin::Fork(at) => {
+                place["sessionId"] = json!(at.session);
+                place["cursorId"] = json!(at.cursor);
+                let said = call("session/fork", place, "forkFailed");
+                made(said.inspect_err(|_| conn.close(CLOSE))?, "forkFailed")?
+            }
+            Begin::New => made(call("session/new", place, "startFailed")?, "startFailed")?,
         };
         // Whatever mode the person's settings start in, here the agent asks for what their own rules don't already allow,
         // unless they choose otherwise in this window.

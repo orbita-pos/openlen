@@ -19,6 +19,10 @@ use std::{
 fn is_zero(n: &u64) -> bool {
     *n == 0
 }
+#[allow(clippy::trivially_copy_pass_by_ref)] // So asks serde.
+fn is_false(b: &bool) -> bool {
+    !b
+}
 
 const VERSION: u32 = 1;
 const TITLE: usize = 60;
@@ -131,6 +135,16 @@ pub struct Turn {
     pub ended: Option<u64>,
     /// Absent: still going, or the app died with it.
     pub end: Option<Ending>,
+    /// Where it ends in what its agent keeps. Absent: that agent doesn't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<Mark>,
+}
+
+/// A place in a session of an agent's, by the name the agent gave it: a copy can be made as far as there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mark {
+    pub session: String,
+    pub cursor: String,
 }
 
 impl Turn {
@@ -160,7 +174,7 @@ pub struct Review {
 }
 
 /// The conversation this one goes on from, and how far. Its messages stay there: deleting it deletes them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Earlier {
     /// Whose it is, by the name the window calls that agent.
     pub of: String,
@@ -172,6 +186,12 @@ pub struct Earlier {
     /// The files that held keys by then, whatever they are called: that conversation may be deleted.
     #[serde(default)]
     pub secret: Vec<String>,
+    /// The person went back there, and that conversation went on from it another way.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub back: bool,
+    /// The same agent begins with a copy of what it kept until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fork: Option<Mark>,
 }
 
 /// The conversation that opened this one with an assignment. It may be gone.
@@ -228,7 +248,9 @@ impl Origin {
     /// What it is called while the person says nothing else.
     fn title(&self) -> Option<&str> {
         let review = self.review.as_ref().map(|r| r.title.as_str());
-        let earlier = self.earlier.as_ref().map(|e| e.title.as_str());
+        // Both are in the list: the one that goes back is called by what is said in it.
+        let earlier = self.earlier.as_ref().filter(|e| !e.back);
+        let earlier = earlier.map(|e| e.title.as_str());
         let given = self.parent.as_ref().map(|p| p.child.as_str());
         given.or(review).or(earlier)
     }
@@ -264,6 +286,21 @@ struct Thread {
 }
 
 impl Thread {
+    fn until(self, of: &str, last: String) -> Earlier {
+        let mut secret = review::secret(&self.turns);
+        secret.extend(self.earlier.into_iter().flat_map(|e| e.secret));
+        secret.sort();
+        secret.dedup();
+        Earlier {
+            of: of.into(),
+            id: self.id,
+            until: last,
+            title: self.title,
+            secret,
+            ..Earlier::default()
+        }
+    }
+
     fn origin(&self) -> Origin {
         Origin {
             review: self.review.clone(),
@@ -489,17 +526,32 @@ impl History {
         let _turn = self.turn.lock().unwrap();
         let path = is_name(id).then(|| self.file(id))?;
         let thread = self.load(&path)?;
-        let mut secret = review::secret(&thread.turns);
-        secret.extend(thread.earlier.into_iter().flat_map(|e| e.secret));
-        secret.sort();
-        secret.dedup();
-        Some(Earlier {
-            of: of.into(),
-            id: id.into(),
-            until: thread.turns.last()?.id.clone(),
-            title: thread.title,
-            secret,
-        })
+        let last = thread.turns.last()?.id.clone();
+        Some(thread.until(of, last))
+    }
+
+    /// For one to go on from what was said there before that message. Inside, none: nothing was.
+    pub fn before(&self, of: &str, id: &str, turn: &str) -> Option<Option<Earlier>> {
+        let _turn = self.turn.lock().unwrap();
+        let path = is_name(id).then(|| self.file(id))?;
+        let mut thread = self.load(&path)?;
+        let at = thread.turns.iter().position(|t| t.id == turn)?;
+        let Some(last) = at.checked_sub(1).map(|n| thread.turns.swap_remove(n)) else {
+            return Some(thread.earlier);
+        };
+        Some(Some(Earlier {
+            back: true,
+            fork: last.mark,
+            ..thread.until(of, last.id)
+        }))
+    }
+
+    /// Its agent has said nothing in it yet, nor done anything.
+    pub fn is_unanswered(&self, id: &str) -> bool {
+        let _turn = self.turn.lock().unwrap();
+        let thread = is_name(id).then(|| self.load(&self.file(id))).flatten();
+        let mut turns = thread.into_iter().flat_map(|t| t.turns);
+        turns.all(|t| t.answer.is_empty() && t.tools.is_empty() && t.mark.is_none())
     }
 
     pub fn has(&self, id: &str) -> bool {

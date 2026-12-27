@@ -16,6 +16,7 @@ import { createMenus } from "./menus";
 import type { LenLink, SignedIn } from "./len";
 import { createModels, type Models, type Offer } from "./models";
 import type { Notices } from "./notices";
+import { createRewinds, type Rewinds } from "./rewinds";
 import { createReviews, type Review, type Reviews } from "./reviews";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
 import { createSpent, GEMINIS, type Aside } from "./spent";
@@ -57,7 +58,9 @@ export interface LocalAgent {
   readonly earlier?: Earlier;
   /** Prepares a chat that goes on from that one of another agent's, with what `look` holds in its box or, without it, the last
       thing that was asked. Sends nothing. Rejects with a code. */
-  goOn?(of: LocalRuntime["kind"], from: string, look?: Held): Promise<LocalStart>;
+  /** With `before`, only what was said before that message. */
+  goOn?(of: LocalRuntime["kind"], from: string, look?: Held, before?: Before): Promise<LocalStart>;
+  readonly rewinds?: Rewinds;
   readonly reviews?: Reviews;
   /** Prepares a chat that reviews what that one of another agent's changed. Sends nothing. Rejects with a code. */
   review?(of: LocalRuntime["kind"], from: string, title: string, draft: string): Promise<LocalStart>;
@@ -92,6 +95,12 @@ export interface LocalAgent {
   /** Ends the turn that chat is in. */
   stop?(chat: string): Promise<void>;
 }
+
+/** A message to go back to, and the files of its that only their names are left of. */
+export interface Before { readonly turn: string; readonly lost: readonly string[] }
+/** `handover.rs`'s and `review.rs`'s, that go with the first message of a chat. */
+const GIVEN_WORDS = "conversation.md";
+const GIVEN: ReadonlySet<string> = new Set([GIVEN_WORDS, "changes.md"]);
 
 export type Held = Pick<LocalStart, "files" | "images"> & {
   readonly text: string;
@@ -265,6 +274,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
   const terminals = createTerminals(own.terminal.failed, call);
   const reviews = createReviews(call);
   const earlier = createEarlier();
+  const rewinds = createRewinds(call);
   /** How to stop each turn there is. */
   const stops = new Map<string, () => Promise<void>>();
   /** Written to since the app opened. */
@@ -320,6 +330,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     unsent.forget(id);
     reviews.forget(id);
     earlier.forget(id);
+    rewinds.forget(id);
     terminals.forget(id);
     menus.forget(id);
   };
@@ -332,14 +343,17 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
   };
   const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer(ends[of], cancelled, label)(turn));
   /** `id`, which Rust has just prepared to go on from that one, for its box to be filled in. */
-  const start = async (id: string, of: LocalRuntime["kind"], from: string, given: readonly Shown[], look?: Held): Promise<LocalStart> => {
+  const start = async (id: string, of: LocalRuntime["kind"], from: string, given: readonly Shown[], look?: Held, back?: Before): Promise<LocalStart> => {
     const parts = await before(id);
     const draft = look ? look.text : `${own.accounts.spent.draft}\n\n${parts.at(-1)?.turns.at(-1)?.text ?? ""}`.trim();
     const files = given.map(shownAs).map(({ url, name, size }) => ({ url, name, size }));
     const review = await call<Review | null | undefined>("read_review", { id });
     if (review) reviews.prepared(id, review);
-    earlier.prepared(id, { of, id: from, draft: look?.was ?? draft, files: files.map((f) => f.url) });
-    return { id, draft, files: [...(look?.files ?? []), ...files], ...(look?.images ? { images: look.images } : {}), earlier: painted(parts), apart: true };
+    earlier.prepared(id, { of, id: from, draft: look?.was ?? draft, files: files.map((f) => f.url), ...(back ? { before: back } : {}) });
+    // That message may have carried its own.
+    const isGiven = (name: string) => back !== undefined && GIVEN.has(name);
+    if (back) rewinds.prepared(id, { kind: of, knows: files.some((f) => f.name === GIVEN_WORDS) ? "reads" : parts.length > 0 ? "itself" : "nothing", lost: back.lost.filter((n) => !isGiven(n)) });
+    return { id, draft, files: [...(look?.files ?? []).filter((f) => !isGiven(f.name)), ...files], ...(look?.images ? { images: look.images } : {}), earlier: painted(parts), apart: true };
   };
   const signInTo = async (id: string | null, api = false) => {
     usage.stale();
@@ -422,9 +436,10 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     terminals,
     earlier,
     stop: async (id) => stops.get(id)?.(),
-    async goOn(of, from, look) {
+    rewinds,
+    async goOn(of, from, look, before) {
       const id = crypto.randomUUID();
-      return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id }), look);
+      return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id, ...(before ? { before: before.turn } : {}) }), look, before);
     },
     runtime: createClaudeRuntime(own.ends, {
       onStart: (threadId, stop) => void stops.set(threadId, stop),
@@ -458,6 +473,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
         begun.add(threadId);
         reviews.sent(threadId);
         earlier.sent(threadId);
+        rewinds.sent(threadId);
         return models.use(threadId);
       },
       place(threadId, text) {

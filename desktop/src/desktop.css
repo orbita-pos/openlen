@@ -122,6 +122,26 @@ body {
 .copy-question label { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; color: var(--fg); }
 .copy-question input { margin-top: 3px; accent-color: #2f7fe0; }
 .copy-question p { margin-top: 4px; }
+/* Under a message of the person's: to go back to before it. */
+.rewind { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; width: 100%; }
+.rewind-open { padding: 1px 6px; border-radius: 8px; font-size: 12.5px; color: var(--fg-muted); opacity: 0; transition: opacity 0.12s; }
+.group\/said:hover .rewind-open, .rewind-open:focus-visible, .rewind-open[aria-expanded="true"] { opacity: 1; }
+.rewind-open:hover { color: var(--fg); }
+.rewind-open:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+@media (hover: none) { .rewind-open { opacity: 1; } }
+.rewind-card { scroll-margin: 12px; width: min(460px, 100%); border-radius: 16px; padding: 14px 16px; background: var(--bg-elev); color: var(--fg); box-shadow: 0 0 0 1px var(--nc-line), 0 6px 24px rgb(0 0 0 / 0.08); font-size: 14px; line-height: 1.45; }
+.rewind-card > strong { display: block; margin-bottom: 8px; font-weight: 600; }
+.rewind-card label { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+.rewind-card label:has(:disabled) { color: var(--fg-muted); }
+.rewind-card input { flex: none; margin-top: 4px; accent-color: #2f7fe0; }
+.rewind-card p { margin: 6px 0 0; font-size: 13px; color: var(--fg-muted); }
+.rewind-files { max-height: 220px; margin: 2px 0 4px 22px; overflow-y: auto; font-size: 13px; }
+.rewind-files[data-off] { opacity: 0.6; }
+.rewind-files li { padding: 1px 0; }
+.rewind-files small { display: block; padding-left: 21px; font-size: 12px; color: var(--fg-muted); }
+.rewind-path { min-width: 0; overflow-wrap: anywhere; }
+.rewind-stays { display: block; padding: 3px 0 0 21px; color: var(--fg-muted); }
+.rewind-do { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .model-end { display: flex; margin-left: auto; align-items: center; gap: 8px; font-size: 13.5px; color: var(--fg-muted); }
 .model-check { color: #2f7fe0; }
 .model-credits { display: inline-flex; min-width: 0; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; background: var(--nc-soft); font-size: 12px; font-weight: 500; color: var(--fg-muted); }

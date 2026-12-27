@@ -104,8 +104,11 @@ export function UserMessage({
   colorDe = SIN_COLOR,
   yo = null,
   projectId,
+  below,
 }: {
   turn: DesignTurn;
+  /** Under what the person wrote. */
+  below?: ReactNode;
   initial: string;
   /** Pedido desde un hilo del código: abrir ese fichero en «Código». */
   onAbrirOrigen?: (ruta: string) => void;
@@ -165,7 +168,7 @@ export function UserMessage({
     );
   }
   return (
-    <div className="flex flex-col items-end gap-1.5">
+    <div className={below ? "group/said flex flex-col items-end gap-1.5" : "flex flex-col items-end gap-1.5"}>
       {!fromChats && <div className="nc-up flex w-full items-end justify-end gap-2">
         <div data-user-bubble="" className="max-w-[86%] whitespace-pre-wrap break-words rounded-[20px] border border-transparent bg-[var(--nc-bubble)] px-4 py-2.5 text-[15px] leading-[1.5] fg">
           {fotos.length > 0 && (
@@ -357,6 +360,7 @@ export function UserMessage({
       {corrections.map((c, i) => (
         <CorrectionBubble key={i} text={c} />
       ))}
+      {below}
       {(turn.peerMessages ?? []).map((pm, i) => (
         <PeerMessageBubble
           key={`${pm.fromChatId}-${i}`}

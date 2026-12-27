@@ -5,14 +5,16 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
-const session = process.env.FAKE_SESSION ?? "s1";
+let session = process.env.FAKE_SESSION ?? "s1";
 const update = (u, sessionId = session) => send({ method: "session/update", params: { sessionId, update: u } });
 const say = (text, meta) => update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, ...meta });
 const seen = [];
 let prompt = null;
 let gone = false;
 let mode = "auto";
-const end = (stopReason = "end_turn") => { const id = prompt; prompt = null; send({ id, result: { stopReason } }); };
+let ends = 0;
+let forked = null;
+const end = (stopReason = "end_turn") => { const id = prompt; prompt = null; if (process.env.FAKE_CURSORS && client.session?.cursors) for (const cursorId of ["before:x", `after:${session}-${++ends}`]) update({ sessionUpdate: "cursor_update", cursorId, capabilities: { fork: {} }, anchor: {} }); send({ id, result: { stopReason } }); };
 const options = [
   { optionId: "once", name: "Yes", kind: "allow_once" },
   { optionId: "no", name: "No", kind: "reject_once" },
@@ -48,6 +50,7 @@ const turns = {
   child() { const c = spawn(process.execPath, ["-e", "setInterval(()=>{},1e3)"], { stdio: "ignore" }); say(`${process.pid} ${c.pid}`); },
   home() { say(`${process.env.FAKE_HOME ?? "usual"} ${process.pid}`); end(); },
   pid() { say(`${process.pid}`); end(); },
+  began() { say(JSON.stringify({ forked, seen, files: words.slice(1).map((p) => p.resource?.uri ?? p.uri) })); end(); },
   seen() { say(JSON.stringify({ seen, mode })); end(); },
 };
 // OpenLen's tools, as Claude Code's adapter reports them.
@@ -153,7 +156,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     place = { cwd, additionalDirectories, _meta };
   }
   if (m.method === "initialize") client = m.params.clientCapabilities;
-  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } }, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
+  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true }, ...(process.env.FAKE_CURSORS ? { sessionCapabilities: { fork: {} } } : {}) }, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
   if (m.method === "_session/steering") {
     if (prompt === null || m.params.prompt[0].text === "too late") return send({ id: m.id, result: { outcome: m.params._meta?.steering?.idleBehavior === "promptRequired" ? "promptRequired" : "startedNewTurn" } });
     added.push(m.params);
@@ -176,8 +179,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     if (process.env.FAKE_SIGNED_OUT) return send({ id: m.id, error: { code: -32000, message: "Authentication required" } });
     return setTimeout(() => send({ id: m.id, result: { sessionId: session } }), Number(process.env.FAKE_SLOW ?? 0));
   }
+  if (m.method === "session/fork") {
+    if (process.env.FAKE_NO_FORK) return send({ id: m.id, error: { code: -32602, message: "Unknown cursor" } });
+    forked = { sessionId: m.params.sessionId, cursorId: m.params.cursorId, cwd: m.params.cwd };
+    session = `${session}-copy`;
+    return send({ id: m.id, result: { sessionId: session } });
+  }
   if (m.method === "session/resume" && process.env.FAKE_NO_RESUME) return send({ id: m.id, error: { code: -32002, message: "Resource not found" } });
-  if (m.method === "session/resume") return send({ id: m.id, result: {} });
+  if (m.method === "session/resume") { session = m.params.sessionId; return send({ id: m.id, result: {} }); }
   if (m.method === "session/set_config_option") {
     if (m.params.value === "gone") return send({ id: m.id, error: { code: -32603, message: "Internal error" } });
     chosen.push(`${m.params.configId}=${m.params.value}`);
