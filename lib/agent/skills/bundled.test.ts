@@ -638,7 +638,8 @@ describe("OpenLen's skills in the / menu", () => {
     for (const loc of LOCALES) {
       const chat = JSON.parse(readFileSync(`messages/${loc}/panelsChat.json`, "utf8")) as { composer: { skillDescriptions?: Record<string, string> } };
       const lines = chat.composer.skillDescriptions ?? {};
-      expect(Object.keys(lines).sort(), loc).toEqual(names);
+      // `/btw` is the menu's own, not a skill.
+      expect(Object.keys(lines).filter((n) => n !== "btw").sort(), loc).toEqual(names);
       for (const n of names) expect(lines[n]!.trim().length, `${loc} ${n}`).toBeGreaterThan(0);
     }
   });

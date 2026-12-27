@@ -190,3 +190,16 @@ export function guessStackHint(
   if (set.has("index.html")) return "html";
   return "code";
 }
+
+/** Somebody's papers, the list Len Desktop leaves at home (`PAPERS`, desktop/src-tauri/src/packing.rs). */
+const PAPERS = /\.(?:xls[xmb]?|ods|docx?|odt|rtf|pptx?|odp|csv|tsv|pdf|sqlite3?|db|mdb|accdb|dump|sql|zip|rar|7z|gz|tar|bak|old|log|eml|msg|pst|ics|vcf)$/i;
+const SITE_CODE = /\.(?:html?|css|m?js|cjs|[jt]sx?|json|xml|svg|webmanifest)$/i;
+
+/** The documents that no file of the site names. A name written with its accents or spaces encoded counts too. */
+export function unlinkedDocuments(files: Readonly<Record<string, string>>): string[] {
+  const papers = Object.keys(files).filter((p) => PAPERS.test(p));
+  if (papers.length === 0) return [];
+  const code = Object.keys(files).filter((p) => SITE_CODE.test(p)).map((p) => files[p]!);
+  const named = (name: string) => [name, encodeURI(name), encodeURIComponent(name)].some((n) => code.some((text) => text.includes(n)));
+  return papers.filter((p) => !named(p.slice(p.lastIndexOf("/") + 1))).sort();
+}

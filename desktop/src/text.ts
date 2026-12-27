@@ -341,6 +341,8 @@ const OWN = {
       done: "Claude finished",
       failed: "Claude stopped: {why}",
       len: "Len needs your permission",
+      lenDone: "Len finished",
+      lenFailed: "Len stopped before finishing",
     },
     /** The box's `/`. */
     commands: {
@@ -858,6 +860,8 @@ const OWN = {
       done: "Claude terminó",
       failed: "Claude se paró: {why}",
       len: "Len necesita tu permiso",
+      lenDone: "Len terminó",
+      lenFailed: "Len se paró antes de terminar",
     },
     commands: {
       label: "Comandos de Claude",

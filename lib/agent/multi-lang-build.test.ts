@@ -329,9 +329,8 @@ describe("5. real publishToDir & carpetaServida for Carril 3", () => {
       expect(publishedIndex).toContain("/assets/index.js");
       const publishedJs = await readFile(join(releaseDir, "assets", "index.js"), "utf8");
       expect(publishedJs).toBe("console.log('built svelte bundle');");
-      // Caddy serves `handle /assets/*` from `<subDir>/assets/` (sibling of `current/`), so Vite default assets must also be mirrored there.
-      const mirroredAssetJs = await readFile(join(root, "svelte-demo", "assets", "index.js"), "utf8");
-      expect(mirroredAssetJs).toBe("console.log('built svelte bundle');");
+      // Beside the releases, immutable, goes only what carries its content in its name.
+      await expect(readFile(join(root, "svelte-demo", "assets", "index.js"), "utf8")).rejects.toThrow(/ENOENT/);
 
       // Missing /dist/index.html must reject cleanly
       await expect(

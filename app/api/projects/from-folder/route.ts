@@ -1,5 +1,6 @@
 // A folder of the person's computer to their account (spec local 2026-12-26-carpeta-a-openlen): Len Desktop asks with
 // its key. PUT says what uploading it would change; POST does it. Nothing here publishes.
+import { atMost } from "@/lib/ingestion/body-cap";
 import { z } from "zod";
 
 import { erroresDeLaApp, problemasDelCascaron } from "@/lib/agent/compila-la-app";
@@ -52,19 +53,6 @@ const listed = (text: string): unknown => {
   }
 };
 
-/** The request with its body cut where it is too much, whatever its headers say. */
-function atMost(req: Request, bytes: number): { readonly body: Response; readonly over: () => boolean } {
-  let read = 0;
-  const count = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, to) {
-      read += chunk.byteLength;
-      if (read > bytes) to.error(new Error("too big"));
-      else to.enqueue(chunk);
-    },
-  });
-  const type = req.headers.get("content-type") ?? "";
-  return { body: new Response(req.body?.pipeThrough(count) ?? null, { headers: { "content-type": type } }), over: () => read > bytes };
-}
 const MOST_ASKED = 8_000_000;
 
 async function mayWrite(projectId: string, userId: string): Promise<{ ownerId: string } | Response> {

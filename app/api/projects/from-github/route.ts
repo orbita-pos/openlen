@@ -199,6 +199,7 @@ export async function POST(req: Request): Promise<Response> {
       envVarNames: created.envVarNames,
       secretFilesExcluded: created.secretFilesExcluded,
       redactedSecrets: created.redactedSecrets,
+      unlinkedDocuments: created.unlinkedDocuments,
     },
     200,
   );

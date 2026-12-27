@@ -1721,13 +1721,13 @@ describe("guardarLoDeLaTerminal — lo que escribe la terminal, por el camino de
       makeSession(),
       deps,
       [
-        { tipo: "escrito", ruta: "/assets/foto.png", contenido: "x", crea: true },
+        { tipo: "escrito", ruta: "/uploads/foto.png", contenido: "x", crea: true },
         { tipo: "escrito", ruta: "/clases/index.html", contenido: MENU.replace("<h1>Menú</h1>", "<h1>Clases</h1>"), crea: true },
       ],
       antes,
     );
-    assert.equal(r.enLaTerminal["/assets/foto.png"], null);
-    assert.match(r.notas[0]!, /^assets\/foto\.png: not saved — .*reserved.*It was removed\.$/);
+    assert.equal(r.enLaTerminal["/uploads/foto.png"], null);
+    assert.match(r.notas[0]!, /^uploads\/foto\.png: not saved — .*reserved.*It was removed\.$/);
     assert.match(r.notas[1]!, /^clases\/index\.html: saved \(new page\)\./);
     assert.match(store.data.pages?.clases?.html ?? "", /<h1>Clases<\/h1>/);
   });
@@ -2706,7 +2706,7 @@ describe("la carpeta del proyecto (pieza 9)", () => {
 
   it("🔴 una ruta reservada o la de git se rechaza diciendo por qué; cualquier otra extensión se crea", async () => {
     const { deps, archivos } = conCarpeta({ html: HOME });
-    const a = await runAgentTool(makeSession(), deps, "Write", { file_path: "/assets/x.js", content: "1" });
+    const a = await runAgentTool(makeSession(), deps, "Write", { file_path: "/uploads/x.js", content: "1" });
     assert.equal(a.response.ok, false);
     assert.match(texto(a), /reserved/);
     const g = await runAgentTool(makeSession(), deps, "Write", { file_path: "/.git/config", content: "1" });

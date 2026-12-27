@@ -161,7 +161,7 @@ describe("el manual de la plataforma", () => {
     expect(manual).toContain("any file, hidden ones too");
     // Las raíces que el sitio publicado contesta con otra cosa; las de Len y su
     // terminal (`memoria`, `tmp`…) no son cosa del manual.
-    const delSitio = ["api", "c", "assets", "uploads", "rest", "auth", "storage", "functions", "realtime", "ai", "email", "openlen"];
+    const delSitio = ["api", "c", "uploads", "rest", "auth", "storage", "functions", "realtime", "ai", "email", "openlen"];
     expect(RESERVED_ROOTS).toEqual(expect.arrayContaining(delSitio));
     expect(manual).toContain(`except the reserved roots (${delSitio.map((r) => `/${r}`).join(", ")})`);
     expect(manual).not.toContain("/memoria,");
@@ -581,7 +581,8 @@ describe("the manual and ~/.len/mcp.json", () => {
   it("🔴 with OPENLEN_MCP_OAUTH=0 the section is master's, byte for byte", () => {
     const manual = buildManualDeLaPlataforma({ ...process.env, OPENLEN_MCP: "1", OPENLEN_MCP_OAUTH: "0" });
     expect(sectionOf(manual)).toBe(MASTER_SECTION.join("\n"));
-    expect(manual).not.toContain("authenticate");
+    // The backend part speaks of `authenticated` users.
+    expect(manual).not.toContain("__authenticate");
   });
 
   it("🔴 with the switch on the section is this branch's: master's plus the OAuth line, in its place", () => {

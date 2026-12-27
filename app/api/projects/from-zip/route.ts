@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { atMost } from "@/lib/ingestion/body-cap";
 import { topeDeIngestion } from "@/lib/ingestion/tope";
 import { MAX_IMPORT_ZIP_BYTES } from "@/lib/projects/import-filter";
 import {
@@ -21,10 +22,20 @@ export async function POST(req: Request): Promise<Response> {
   const limite = await topeDeIngestion(session.user.id);
   if (limite) return limite;
 
+  const tooLarge = () =>
+    json(
+      {
+        error: "zip_too_large",
+        message: `ZIP exceeds the ${Math.round(MAX_IMPORT_ZIP_BYTES / (1024 * 1024))} MB upload limit.`,
+      },
+      413,
+    );
+  const sent = atMost(req, MAX_IMPORT_ZIP_BYTES + 1_000_000);
   let form: FormData;
   try {
-    form = await req.formData();
+    form = await sent.body.formData();
   } catch {
+    if (sent.over()) return tooLarge();
     return json({ error: "invalid_body", message: "Expected multipart/form-data with a ZIP file." }, 400);
   }
 
@@ -35,15 +46,7 @@ export async function POST(req: Request): Promise<Response> {
   if (file.size === 0) {
     return json({ error: "empty_archive", message: "The uploaded ZIP file is empty." }, 400);
   }
-  if (file.size > MAX_IMPORT_ZIP_BYTES) {
-    return json(
-      {
-        error: "zip_too_large",
-        message: `ZIP exceeds the ${Math.round(MAX_IMPORT_ZIP_BYTES / (1024 * 1024))} MB upload limit.`,
-      },
-      413,
-    );
-  }
+  if (file.size > MAX_IMPORT_ZIP_BYTES) return tooLarge();
 
   const rawTitle = form.get("title");
   const rawRootDir = form.get("rootDir");
@@ -82,6 +85,7 @@ export async function POST(req: Request): Promise<Response> {
       envVarNames: created.envVarNames,
       secretFilesExcluded: created.secretFilesExcluded,
       redactedSecrets: created.redactedSecrets,
+      unlinkedDocuments: created.unlinkedDocuments,
     },
     200,
   );

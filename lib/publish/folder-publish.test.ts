@@ -4,7 +4,7 @@
 // Run: npx tsx --require ./scripts/test-node-server-only-shim.cjs --test lib/publish/folder-publish.test.ts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -54,6 +54,27 @@ describe("publicar la carpeta (pieza 9)", () => {
     assert.match(actual("carpeta", "index.html"), /<h1>home<\/h1>/);
   });
 
+  it("🔴 the project's own /assets/ is served from the release, and only a build's hashed files stay beside it", async () => {
+    const shared = (rel: string) => existsSync(path.join(root, "own-assets", rel));
+    const dist = (css: string) => ({
+      subdomain: "own-assets", html: "", build: { outDir: "/dist" },
+      files: [
+        { path: "/dist/index.html", content: DOC("built") },
+        { path: "/dist/assets/index-B4x9Kq2f.js", content: "1" },
+        { path: "/dist/assets/style.css", content: css },
+      ],
+    });
+    await publishToDir(dist("a{}"));
+    assert.equal(actual("own-assets", "assets/style.css"), "a{}");
+    assert.ok(shared("assets/index-B4x9Kq2f.js"));
+    assert.ok(!shared("assets/style.css"));
+    // Left by a publish from before this rule: it would hide the new one.
+    writeFileSync(path.join(root, "own-assets", "assets", "style.css"), "old");
+    await publishToDir({ subdomain: "own-assets", html: DOC("plain"), files: [{ path: "/assets/style.css", content: "b{}" }] });
+    assert.equal(actual("own-assets", "assets/style.css"), "b{}");
+    assert.ok(!shared("assets/style.css"));
+  });
+
   // Borrador y producción de datos (spec local 2026-10-09): las migraciones
   // van a producción en `beforeSwap`, con la release YA escrita. Si fallan o
   // piden confirmación, la publicada sigue siendo la de antes.
@@ -93,12 +114,12 @@ describe("publicar la carpeta (pieza 9)", () => {
       files: [
         { path: "/tests/a.spec.ts", content: "t" },
         { path: "/supabase/migrations/1_a.sql", content: "s" },
-        { path: "/assets/x.js", content: "x" },
+        { path: "/uploads/x.js", content: "x" },
         { path: "/../../fuera.js", content: "x" },
         { path: "/menu/index.html", content: "<h1>no</h1>" },
       ],
     });
-    for (const rel of ["tests/a.spec.ts", "supabase/migrations/1_a.sql", "assets/x.js", "menu/index.html"]) {
+    for (const rel of ["tests/a.spec.ts", "supabase/migrations/1_a.sql", "uploads/x.js", "menu/index.html"]) {
       assert.equal(enActual("privado", rel), false, rel);
     }
     assert.equal(existsSync(path.join(root, "fuera.js")), false);

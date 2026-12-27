@@ -49,6 +49,19 @@ describe("/served/<host>/", () => {
     expect(res.headers.get("permissions-policy")).toBe(PAGE_PERMISSIONS_POLICY);
   });
 
+  it("🔴 the project's own /assets/ comes from its release and is revalidated; what publishing baked goes first, for good", async () => {
+    const ask = (file: string) => GET(pide(DOMINIO), { params: Promise.resolve({ host: DOMINIO, path: ["assets", file] }) });
+    mkdirSync(path.join(raiz, "demo", "current", "assets"), { recursive: true });
+    mkdirSync(path.join(raiz, "demo", "assets"), { recursive: true });
+    writeFileSync(path.join(raiz, "demo", "current", "assets", "a.css"), "own{}");
+    writeFileSync(path.join(raiz, "demo", "assets", "f00.webp"), "baked");
+    const own = await ask("a.css");
+    expect([await own.text(), own.headers.get("cache-control")]).toEqual(["own{}", "public, max-age=0, must-revalidate"]);
+    const baked = await ask("f00.webp");
+    expect([await baked.text(), baked.headers.get("cache-control")]).toEqual(["baked", "public, max-age=2592000, immutable"]);
+    expect((await ask("no.css")).status).toBe(404);
+  });
+
   it("también con puerto y en mayúsculas", async () => {
     const res = await GET(pide("Landing.MiEmpresa.com:443"), params());
     expect(res.status).toBe(200);

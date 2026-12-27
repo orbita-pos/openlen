@@ -95,7 +95,8 @@ describe("widgetApiBase", () => {
 // mismo agujero, y sólo se nota mirando la pantalla.
 //
 // `marketing.json` queda fuera a propósito: ahí el dominio es la marca en prosa
-// de venta, no la dirección donde nace una página.
+// de venta, no la dirección donde nace una página. `auth.json` también: dice
+// dónde se entra a OpenLen, que es siempre openlen.com.
 describe("ningún texto traducido lleva el dominio escrito a mano", () => {
   const raiz = path.join(process.cwd(), "messages");
   const locales = readdirSync(raiz, { withFileTypes: true })
@@ -111,7 +112,7 @@ describe("ningún texto traducido lleva el dominio escrito a mano", () => {
       const dir = path.join(raiz, loc);
       const culpables: string[] = [];
       for (const f of readdirSync(dir)) {
-        if (!f.endsWith(".json") || f === "marketing.json") continue;
+        if (!f.endsWith(".json") || f === "marketing.json" || f === "auth.json") continue;
         const txt = readFileSync(path.join(dir, f), "utf8");
         if (/openlen\.(com|app)/.test(txt)) culpables.push(f);
       }

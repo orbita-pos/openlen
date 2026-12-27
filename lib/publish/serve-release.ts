@@ -76,10 +76,9 @@ export async function resolveReleasePath(subDir: string, releaseSha: string, pat
   if (decoded.split("/").some((s) => s === "..")) return null;
   if (isBlockedInternalAbPath(decoded)) return null;
   if (decoded.startsWith("/assets/")) {
-    const name = decoded.slice("/assets/".length);
-    if (!/^[A-Za-z0-9._-]+$/.test(name)) return null;
-    const file = path.join(subDir, "assets", name);
-    return (await isFile(file)) ? file : null;
+    // What publishing baked; then, the project's own.
+    for (const file of [path.join(subDir, decoded), path.join(releaseDir, decoded)]) if (await isFile(file)) return file;
+    return null;
   }
   const inside = (p: string) => p === releaseDir || p.startsWith(releaseDir + path.sep);
   const direct = path.join(releaseDir, decoded);
@@ -102,7 +101,7 @@ export async function serveRelease(subDir: string, releaseSha: string): Promise<
       }
       let file: string | null = null;
       let abDecision: AbServeDecision | null = null;
-      if (!pathname.startsWith("/assets/")) {
+      if (!pathname.startsWith("/assets/") || !(await isFile(path.join(subDir, pathname)))) {
         const manifest = await readReleaseAbManifest(releaseDir);
         if (manifest) {
           const d = evaluateAbManifest(manifest, {

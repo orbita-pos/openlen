@@ -181,6 +181,32 @@ it("where Windows doesn't show them, only what waits for the person asks for att
   expect(flash).toHaveBeenCalledTimes(1);
 });
 
+it("Len's own turn is told when it ends, and never to whoever is looking at it", async () => {
+  let seen = false;
+  const open = vi.fn();
+  const { own } = await loadText("en");
+  const some = createNotices(flash);
+  some.watch({ sees: () => seen, titleOf: () => undefined, open });
+  some.lenTurn("began", "Bakery", own.notices);
+  some.lenTurn("done", "Bakery", own.notices);
+  // Another one follows right away: it hasn't finished.
+  some.lenTurn("began", "Bakery", own.notices);
+  await pause(1_100);
+  expect(shown()).toEqual([]);
+  some.lenTurn("done", "Bakery", own.notices);
+  await pause(1_100);
+  some.lenTurn("began", "Bakery", own.notices);
+  some.lenTurn("failed", "Bakery", own.notices);
+  await pause();
+  expect(shown()).toEqual([["Bakery", "Len finished", true], ["Bakery", "Len stopped before finishing", false]]);
+  press.onmessage("len:turn");
+  expect(open).toHaveBeenCalledWith({ kind: null, chat: "turn" });
+  seen = true;
+  some.lenTurn("done", "Bakery", own.notices);
+  await pause(1_100);
+  expect(shown()).toHaveLength(2);
+});
+
 it("what Len's team waits for is told, and pressing it goes to Len", async () => {
   const [open, sees] = [vi.fn(), vi.fn(() => false)];
   const { own } = await loadText("en");

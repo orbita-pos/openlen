@@ -109,7 +109,7 @@ describe("Caddy, la carpeta y el host lienzo-*", () => {
   });
 
   it("🔴 nota 4: ni las cabeceras de caché ni los tipos se estampan en un host lienzo (Next pone los suyos; Caddy los duplicaría)", () => {
-    for (const nombre of ["assets", "carpeta", "fuentes", "doc", "webmanifest", "markdown"]) {
+    for (const nombre of ["assets", "own_assets", "shared_assets", "ab_own_asset", "carpeta", "fuentes", "doc", "webmanifest", "markdown"]) {
       expect(matcher(nombre), `@${nombre}`).toMatch(/\n\s*not header_regexp Host \^lienzo-\n/);
     }
   });
@@ -182,7 +182,7 @@ describe("Caddy, la carpeta y el host lienzo-*", () => {
     const delDisco = [...PAGINAS.matchAll(/handle(?:_path)? (\/[^\s{]+) \{([^}]*)\}/g)]
       .filter(([, , cuerpo]) => !cuerpo!.includes("reverse_proxy"))
       .map(([, ruta]) => ruta!);
-    expect(delDisco.sort()).toEqual(["/assets/*", "/uploads/*"]);
+    expect(delDisco.sort()).toEqual(["/uploads/*"]);
     for (const ruta of delDisco) expect(RESERVED_ROOTS).toContain(ruta.split("/")[1]);
   });
 });

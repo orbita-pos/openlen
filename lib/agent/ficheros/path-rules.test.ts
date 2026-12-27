@@ -5,7 +5,7 @@ describe("just-in-time path rules (Plan Ruta 98 %, P2)", () => {
   it("matches built-in Supabase migration rules once per turn and stays silent on ordinary pages", () => {
     const seen = new Set<string>();
     expect(collectPathRules("/index.html", seen)).toBeNull();
-    expect(collectPathRules("/src/App.tsx", seen)).toBeNull();
+    expect(collectPathRules("/css/site.css", seen)).toBeNull();
 
     const first = collectPathRules("/supabase/migrations/001_orders.sql", seen);
     expect(first).toContain("<path-rules for=\"/supabase/migrations/001_orders.sql\">");

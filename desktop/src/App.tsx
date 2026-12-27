@@ -329,7 +329,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                  <LenView len={len} state={signedIn} words={own.len} locale={locale} theme={theme} frame={frameOf("len")} pageShown={pageShown} onPage={setPage} team={team} teamWords={own.team} onTeam={setTeamOf} />
+                  <LenView len={len} state={signedIn} words={own.len} locale={locale} theme={theme} frame={frameOf("len")} pageShown={pageShown} onPage={setPage} team={team} teamWords={own.team} onTeam={setTeamOf} onTurn={(how, title) => notices?.lenTurn(how, title, own.notices)} />
                 </div>
               </NextIntlClientProvider>
             )}

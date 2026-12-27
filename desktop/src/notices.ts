@@ -28,6 +28,7 @@ export interface TurnNotices {
 /** What waits for the turn to end goes out right after it: it hasn't finished. */
 const SOON = 1_000;
 const LEN: Whose = { kind: null, chat: "team" };
+const LEN_TURN: Whose = { kind: null, chat: "turn" };
 const nameOf = ({ kind, chat }: Whose) => `${kind ?? "len"}:${chat}`;
 
 /** Windows' notices: one per chat, never of what the person is looking at. `flash`: where Windows doesn't show them. */
@@ -51,6 +52,9 @@ export function createNotices(flash: () => void, call: Call = invoke) {
     clearTimeout(ending.get(name));
     ending.delete(name);
     if (shown.delete(name)) void tell("drop_notice", { id: name }).catch(() => {});
+  };
+  const soon = (whose: Whose, body: string, title?: string) => {
+    ending.set(nameOf(whose), setTimeout(() => { ending.delete(nameOf(whose)); show(whose, body, false, title); }, SOON));
   };
   const show = (whose: Whose, body: string, wants: boolean, title = eyes?.titleOf(whose) ?? said.get(nameOf(whose)) ?? "Len Desktop") => {
     if (eyes?.sees(whose)) return drop(whose);
@@ -115,12 +119,19 @@ export function createNotices(flash: () => void, call: Call = invoke) {
           drop(whose);
           if (reason === "cancelled" || eyes?.sees(whose)) return;
           if (reason !== "ok") return show(whose, words.failed.replace("{why}", () => why), true);
-          ending.set(nameOf(whose), setTimeout(() => { ending.delete(nameOf(whose)); show(whose, words.done, false); }, SOON));
+          soon(whose, words.done);
         },
       };
     },
     /** What Len's team waits for the person to say, or null when nothing. */
     len: (what: string | null, words: NoticeWords) => (what === null ? drop(LEN) : show(LEN, words.len, true, what)),
+    /** How Len's own turn goes, in the project called `title`. */
+    lenTurn(how: "began" | "done" | "failed", title: string, words: NoticeWords) {
+      drop(LEN_TURN);
+      if (how === "began" || eyes?.sees(LEN_TURN)) return;
+      if (how === "failed") show(LEN_TURN, words.lenFailed, true, title);
+      else soon(LEN_TURN, words.lenDone, title);
+    },
   };
 }
 export type Notices = ReturnType<typeof createNotices>;

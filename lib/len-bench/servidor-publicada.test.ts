@@ -139,7 +139,7 @@ describe("servirPublicada", () => {
     const bloque = caddy.slice(inicio, caddy.indexOf("\n}", inicio));
     const handles = [...bloque.matchAll(/^\s*handle(?:_path)?\s+(\/\S+?)\*/gm)].map((m) => m[1]);
     expect(handles.length).toBeGreaterThan(5);
-    expect(new Set(handles)).toEqual(new Set([...PREFIJOS_A_NEXT, "/assets/"]));
+    expect(new Set(handles)).toEqual(new Set(PREFIJOS_A_NEXT));
   });
   it("cerrar no espera a las conexiones que el navegador deja abiertas", async () => {
     // Medido en graders.browser.test.ts: tras enviar un formulario, Chromium

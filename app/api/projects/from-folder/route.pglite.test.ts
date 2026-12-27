@@ -123,7 +123,8 @@ describe("a folder, the first time", () => {
   });
 
   it("says which files wouldn't be seen, and what doesn't compile", async () => {
-    expect((await send({ ...SITE, "assets/a.css": "a{}" })).errors).toEqual([expect.stringContaining("/assets/ is reserved")]);
+    expect((await send({ ...SITE, "assets/a.css": "a{}" })).errors).toEqual([]);
+    expect((await send({ ...SITE, "api/a.css": "a{}" })).errors).toEqual([expect.stringContaining("/api/ is reserved")]);
     const app = await send({ "index.html": '<div id="root"></div><script type="module" src="/src/main.jsx"></script>', "src/main.jsx": "const a = (" });
     expect(app.errors.join()).toContain("/src/main.jsx");
   });

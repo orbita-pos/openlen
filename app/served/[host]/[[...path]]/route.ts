@@ -24,7 +24,7 @@ import { PAGE_PERMISSIONS_POLICY } from "@/lib/publish/permissions-policy";
 //   1. Looks up the host in `customDomains` (must be verified).
 //   2. Resolves it to a project + subdomain.
 //   3. Serves the static file from /var/www/openlen/<sub>/current/<path>
-//      (or /var/www/openlen/<sub>/assets/<file> for /assets/* paths).
+//      (for /assets/*, first what publishing baked in /var/www/openlen/<sub>/assets/)
 //
 // The path prefix is `/served/` (not `/_custom/`) because Next.js App Router
 // excludes any folder starting with `_` from the route tree — that
@@ -138,19 +138,20 @@ async function currentSegments(subDir: string): Promise<string[]> {
 }
 
 /** Mirror the nginx wildcard root layout: requests to / return index.html,
- *  paths under /assets/ resolve to the shared assets dir (sibling of
+ *  `shared` paths under /assets/ resolve to the shared assets dir (sibling of
  *  `current/`), and everything else lives under the current release. */
 function resolveFile(
   subdomain: string,
   pathParts: string[],
   releaseSegments: string[],
+  shared: boolean,
 ): ResolvedFile | null {
   if (!isPathSafe(pathParts)) return null;
   const subDir = path.join(PUBLISH_ROOT, subdomain);
 
   // /assets/<file> — published-asset cache (Unsplash hotlinks, LocalFs
   // uploads). Lives in <sub>/assets/, shared across releases.
-  if (pathParts[0] === "assets" && pathParts.length >= 2) {
+  if (shared) {
     const filename = pathParts.slice(1).join("/");
     const absolutePath = path.join(subDir, "assets", filename);
     return {
@@ -241,11 +242,12 @@ async function serve(
   const subDir = path.join(PUBLISH_ROOT, found.subdomain);
   const releaseSegments = await currentSegments(subDir);
   const releaseDir = path.join(subDir, ...releaseSegments);
-  const resolved = resolveFile(
-    found.subdomain,
-    pathParts,
-    releaseSegments,
-  );
+  // The project's own /assets/ is in the release, like any other folder of it (@own_assets in the Caddyfile).
+  const shared =
+    pathParts[0] === "assets" &&
+    isPathSafe(pathParts) &&
+    (await stat(path.join(subDir, ...pathParts)).then((s) => s.isFile(), () => false));
+  const resolved = resolveFile(found.subdomain, pathParts, releaseSegments, shared);
   if (!resolved) return notFound(includeBody);
 
   // Containment check — never let a constructed path escape the publish root.
@@ -258,7 +260,7 @@ async function serve(
   let servedFromBTree = false;
   // The release directory the request is served from, once it is resolved (below).
   let releaseReal = releaseDir;
-  if (pathParts[0] !== "assets") {
+  if (!shared) {
     // ONE release per request. `current` is swapped in one move by a publish, so the manifest, Variant
     // B's files AND control's file are all read from the directory `current` named at this moment
     // (resolved once, cached per release) — never through `current` again, which a publish may have

@@ -262,12 +262,13 @@ fn says_what_openlen_cant_show() {
     assert_eq!(f.code(), "noIndex");
     f.put(&[("app.py", "x")]);
     assert_eq!(f.code(), "noIndex");
-    f.put(&[("index.html", "x"), ("assets/a.css", "x")]);
+    f.put(&[
+        ("index.html", "x"),
+        ("assets/a.css", "x"),
+        ("api/a.css", "x"),
+    ]);
     let said = f.look().unwrap_err();
-    assert_eq!(
-        (said.code, said.files),
-        ("taken", vec!["assets/a.css".into()])
-    );
+    assert_eq!((said.code, said.files), ("taken", vec!["api/a.css".into()]));
     assert_eq!(look(&f.0.join("nowhere")).unwrap_err().code, "notFolder");
     let big = File::create(f.0.join("big.mp4")).unwrap();
     big.set_len(60 << 20).unwrap();

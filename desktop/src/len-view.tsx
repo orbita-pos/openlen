@@ -8,6 +8,7 @@ import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-
 import { BackToChats } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
+import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
 import { Scene } from "./scene";
 import type { TeamLink } from "./team";
 import { useLocalTeam, type TeamProject, type TeamWords } from "./team-panel";
@@ -33,6 +34,8 @@ interface LenViewProps {
   readonly teamWords: TeamWords;
   /** The project whose team the window's bar shows. */
   readonly onTeam: (project: TeamProject | null) => void;
+  /** Len began or ended a turn in the project called `title`. */
+  readonly onTurn?: ((how: "began" | "done" | "failed", title: string) => void) | undefined;
 }
 
 export function LenView(props: LenViewProps) {
@@ -55,7 +58,7 @@ function SignIn({ len, state, words, locale }: LenViewProps) {
   );
 }
 
-function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, teamWords, onTeam }: LenViewProps) {
+function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, teamWords, onTeam, onTurn }: LenViewProps) {
   const projects = useLenProjects();
   const { open, failed, reload, retry } = projects;
   // How many times the page may have changed: the picture beside is asked for again.
@@ -75,6 +78,15 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
     return () => onTeam(null);
   }, [ours, onTeam]);
   const localTeam = useLocalTeam(team, ours, teamWords);
+  const working = useRef(false);
+  const title = open ? titleOf(open, projects.list, words) : "Len";
+  const followTurn = (turn: LatestTurn | null) => {
+    const was = working.current;
+    working.current = turn?.status === "streaming";
+    // With no turn, that project was closed: nobody follows it any more.
+    if (!turn || was === working.current) return;
+    onTurn?.(working.current ? "began" : turn.status === "error" || turn.cut ? "failed" : "done", title);
+  };
   const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, ...(localTeam ? { localTeam } : {}), ...frame }), [frame, localTeam]);
   return (
     <LenSide.Provider value={side}>
@@ -99,6 +111,7 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
                 chatId={open.chatId}
                 onFlatHtmlUpdate={painted}
                 onChatChange={settled}
+                onLatestTurnChange={followTurn}
                 centered
                 esApp={Boolean(open.data.app)}
                 esJuego={Boolean(open.data.game)}

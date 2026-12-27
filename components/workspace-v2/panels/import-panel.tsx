@@ -70,6 +70,7 @@ interface ImportApiResult {
   readonly envVarNames: readonly string[];
   readonly secretFilesExcluded: readonly string[];
   readonly redactedSecrets: ReadonlyArray<{ readonly path: string; readonly kind: string }>;
+  readonly unlinkedDocuments?: readonly string[];
 }
 
 function formatBytes(bytes: number): string {
@@ -85,6 +86,12 @@ function buildHandoffPrompt(res: ImportApiResult, source: "github" | "zip", orig
   }
   if (res.redactedSecrets.length > 0) {
     notes.push(`redacted ${res.redactedSecrets.length} literal secret(s) in code`);
+  }
+  // Said first and by name: they become public when the project is published.
+  const papers = res.unlinkedDocuments ?? [];
+  if (papers.length > 0) {
+    const more = papers.length > 10 ? ` and ${papers.length - 10} more` : "";
+    notes.unshift(`no page links to ${papers.slice(0, 10).join(", ")}${more}, but publishing would let anyone with the address open them; before I publish, ask me whether to delete them from the project`);
   }
   const sourceNote = source === "github" && originUrl ? ` from ${originUrl}` : "";
   const extra = notes.length > 0 ? ` Note: ${notes.join("; ")}.` : "";

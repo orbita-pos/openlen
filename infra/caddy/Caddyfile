@@ -239,6 +239,18 @@ openlen.com, www.openlen.com {
 		not path /storage/v1/*
 	}
 	header @assets Cache-Control "public, immutable, max-age=2592000"
+	# The project's own /assets/ (26/12): the most common folder of a hand-made site. Its files are named after
+	# themselves, so they are served from the release and revalidated, like any other folder's. What publishToDir puts
+	# in <sub>/assets/, with its content in its name, comes first and stays immutable.
+	@own_assets {
+		path /assets/*
+		not header_regexp Host ^lienzo-
+		not file {
+			root /var/www/openlen/{labels.2}
+			try_files {path}
+		}
+	}
+	header @own_assets Cache-Control "public, max-age=0, must-revalidate"
 
 	# Los ficheros de la carpeta, como `public/` en Vercel: se revalidan siempre
 	# (ETag → 304), o un js/app.js nuevo no llegaría — y un sw.js viejo seguiría
@@ -367,6 +379,20 @@ openlen.com, www.openlen.com {
 	# (handle_errors) what was delegated.
 	vars @ab_page ab_delegated sidecar
 	vars @ab_asset ab_probe sidecar
+	# The project's own /assets/ too: Variant B may bring another stylesheet.
+	@ab_own_asset {
+		file {
+			root /var/www/openlen/{labels.2}/current
+			try_files /openlen/ab.json
+		}
+		path /assets/*
+		not header_regexp Host ^lienzo-
+		not file {
+			root /var/www/openlen/{labels.2}
+			try_files {path}
+		}
+	}
+	vars @ab_own_asset ab_probe sidecar
 	@ab_delegated expression {http.vars.ab_delegated} == "sidecar"
 	@ab_probed expression {http.vars.ab_probe} == "sidecar"
 
@@ -403,9 +429,9 @@ openlen.com, www.openlen.com {
 	# la versión. MEDIDO el 2026-10-04 con Caddy 2.11.4 (`caddy adapt` y curl
 	# contra uno local): éste va PRIMERO, antes de los de una ruta (/c/*,
 	# /assets/*…). Versiones anteriores pueden poner antes los de una ruta. Con
-	# los dos órdenes lo único que cambia en un host lienzo es /assets/* y
-	# /uploads/*: al disco o a Next (→ 404). Son carpetas RESERVADAS de la
-	# carpeta, así que ningún fichero del dueño vive ahí. Lo fija
+	# los dos órdenes lo único que cambia en un host lienzo es /uploads/*: al
+	# disco o a Next (→ 404). Es una carpeta RESERVADA, así que ningún fichero
+	# del dueño vive ahí. /assets/, que sí es suya, no entra con un host lienzo. Lo fija
 	# lib/lienzo/caddy-lienzo.test.ts.
 	# `lienzo-visuals` es el host del marco de los visuales de Len en el chat
 	# (spec local 2026-10-16-len-inline-visuals): también va entero a Next.
@@ -644,7 +670,16 @@ openlen.com, www.openlen.com {
 	# publish time, plus LocalFs upload migrations. Lives at
 	# <sub>/assets/, NOT under current/ (publishToDir writes them to
 	# the shared sibling dir so they survive release rotations).
-	handle /assets/* {
+	# The project's own ones (@own_assets) are in the release, further down.
+	@shared_assets {
+		path /assets/*
+		not header_regexp Host ^lienzo-
+		file {
+			root /var/www/openlen/{labels.2}
+			try_files {path}
+		}
+	}
+	handle @shared_assets {
 		root * /var/www/openlen/{labels.2}
 		file_server
 	}
@@ -737,6 +772,12 @@ openlen.com, www.openlen.com {
 				file_server
 			}
 		}
+	}
+
+	# One that isn't there is a 404, never the home page.
+	handle @own_assets {
+		root * /var/www/openlen/{labels.2}/current
+		file_server
 	}
 
 	handle {

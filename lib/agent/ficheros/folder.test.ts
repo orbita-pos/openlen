@@ -87,7 +87,6 @@ describe("qué rutas son de la carpeta", () => {
 
   it("🔴 rechaza lo que Caddy sirve de otro sitio o es de la plataforma, con su motivo", () => {
     for (const p of [
-      "/assets/x.js",
       "/api/x.json",
       "/c/x.js",
       "/uploads/a.svg",
@@ -210,6 +209,7 @@ describe("lo que se publica", () => {
     };
     expect(publishableFolderFiles(files)).toEqual([
       { path: "a.css", content: "a" },
+      { path: "assets/x.js", content: "x" },
       { path: "img/logo.png", content: files["/img/logo.png"] },
       { path: "js/b.js", content: "b" },
     ]);

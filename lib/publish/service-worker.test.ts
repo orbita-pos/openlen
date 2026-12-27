@@ -19,7 +19,7 @@ describe("las rutas de service worker de una release", () => {
       {
         path: "index.html",
         content: `navigator.serviceWorker.register("https://otro.com/sw.js"); navigator.serviceWorker.register(url);
-          navigator.serviceWorker.register("//cdn.com/sw.js"); navigator.serviceWorker.register("/assets/sw.js");
+          navigator.serviceWorker.register("//cdn.com/sw.js"); navigator.serviceWorker.register("/uploads/sw.js");
           navigator.serviceWorker.register("/datos.json")`,
       },
       { path: "data/x.json", content: `{"a":"navigator.serviceWorker.register('/js/no.js')"}` },

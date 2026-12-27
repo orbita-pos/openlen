@@ -914,6 +914,12 @@ function seal(html: string, label: string): string {
   }
 }
 
+/** `index-B4x9Kq2f.js`: what a bundler writes. `style.css` or `app-recetario.js` may change and keep their name. */
+export const namedByContent = (file: string): boolean => {
+  const hash = /[-._]([A-Za-z0-9_-]{8,})\.[A-Za-z0-9.]+$/.exec(file.slice(file.lastIndexOf("/") + 1))?.[1];
+  return hash !== undefined && /\d|[a-z][A-Z]|[A-Z]{2}/.test(hash);
+};
+
 export async function publishToDir(
   params: PublishParams,
 ): Promise<PublishResult> {
@@ -1437,27 +1443,28 @@ export async function publishToDir(
     }
   }
 
-  // Carril 3 (Vite/Svelte/Vue/Astro default `assetsDir: "assets"`): Caddy serves
-  // `handle /assets/*` from `<sub>/assets/` (sibling of `current/`), so mirror
-  // any compiled `assets/...` files from `buildOut` there before flipping `current`.
-  if (buildOut) {
-    for (const f of folder) {
-      if (!f.path.startsWith("assets/")) continue;
-      const dst = safeJoin(subDir, f.path);
-      await mkdir(path.dirname(dst), { recursive: true });
-      const tmp = `${dst}.${randomUUID()}.tmp`;
-      try {
-        if (isBlobPointer(f.content)) await writeFile(tmp, await getBlob(f.content));
-        else await writeFile(tmp, f.content, "utf8");
-        await rename(tmp, dst);
-      } catch (err) {
-        await rm(tmp, { force: true }).catch(() => {});
-        throw err;
-      }
+  // The project's own /assets/. It is in the release, where it is revalidated. A build's file with its content in its
+  // name also goes to `<sub>/assets/`: immutable, and there for whoever still has the page from before open.
+  const ownAssets = folder.filter((f) => f.path.startsWith("assets/"));
+  const lasting = ownAssets.filter((f) => buildOut !== null && namedByContent(f.path));
+  for (const f of lasting) {
+    const dst = safeJoin(subDir, f.path);
+    await mkdir(path.dirname(dst), { recursive: true });
+    const tmp = `${dst}.${randomUUID()}.tmp`;
+    try {
+      if (isBlobPointer(f.content)) await writeFile(tmp, await getBlob(f.content));
+      else await writeFile(tmp, f.content, "utf8");
+      await rename(tmp, dst);
+    } catch (err) {
+      await rm(tmp, { force: true }).catch(() => {});
+      throw err;
     }
   }
 
   await params.beforeSwap?.();
+
+  // One left there by an earlier publish would be served instead of this release's.
+  for (const f of ownAssets) if (!lasting.includes(f)) await rm(safeJoin(subDir, f.path), { force: true }).catch(() => {});
 
   // Atomically flip the current symlink. symlink(target, current.new) then
   // rename(current.new, current) is atomic across POSIX. We use a relative

@@ -78,8 +78,8 @@ const TAKEN: [&str; 11] = [
     "email",
     "openlen",
 ];
-const TAKEN_IN_PAGES: [&str; 9] = [
-    "assets", "memoria", "ajustes", "tmp", "bin", "usr", "dev", "proc", "home",
+const TAKEN_IN_PAGES: [&str; 8] = [
+    "memoria", "ajustes", "tmp", "bin", "usr", "dev", "proc", "home",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

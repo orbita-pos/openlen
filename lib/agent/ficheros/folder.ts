@@ -61,14 +61,15 @@ const TEST_EXTENSIONS = [
 
 export const MAX_TEST_FILE_BYTES = 256 * 1024;
 
-/** Primeras carpetas que no pueden ser del proyecto. Las de la primera línea
+/** Primeras carpetas que no pueden ser del proyecto. `/assets/` SÍ puede (26/12): lo que hornea publicar vive en
+ *  `<sub>/assets/` con su contenido en el nombre, y lo del proyecto en su release, revalidado (@own_assets). Las de la primera línea
  *  son cada `handle` del bloque `*.openlen.app` del Caddyfile —un fichero ahí
  *  nunca se vería: Caddy contesta esa ruta con otra cosa— más las rutas de
  *  Supabase que vienen (`storage`, `functions`, `realtime`) y `openlen`, donde
  *  la plataforma sirve las dependencias de las apps (`lib/apps/dependencias.ts`);
  *  las de la segunda, las carpetas de Len y de su terminal. */
 export const RESERVED_ROOTS: readonly string[] = [
-  "api", "c", "assets", "uploads", "rest", "auth", "storage", "functions", "realtime", "ai", "email", "openlen",
+  "api", "c", "uploads", "rest", "auth", "storage", "functions", "realtime", "ai", "email", "openlen",
   "memoria", "ajustes", "tmp", "bin", "usr", "dev", "proc", "home",
 ];
 /** Ficheros sueltos que no son de la carpeta: el manual de Len y el LEN.md

@@ -157,7 +157,7 @@ describe("leerTurnoDelUsuario (el sondeo del chat)", () => {
     undoable.of.mockClear();
     respuestas.fila = [{ ...fila("t1", "en_curso"), goal: null }];
     expect((await leerTurnoDelUsuario("t1", "u1"))?.enCurso).toBe(true);
-    expect(consultas.some((c) => "duenoId" in c.columnas)).toBe(false);
+    expect(consultas.some((c) => "duenoId" in (c.columnas ?? {}))).toBe(false);
     expect(undoable.of).not.toHaveBeenCalled();
   });
 

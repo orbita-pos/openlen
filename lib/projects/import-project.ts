@@ -8,6 +8,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
+import { isPublishableFolderPath } from "@/lib/agent/ficheros/folder";
 import { decideAppShapeTransition, detectCustomBuild } from "@/lib/agent/sync-app-shape";
 import { db, schema } from "@/lib/db";
 import { putBlob } from "@/lib/files/blob";
@@ -28,6 +29,7 @@ import {
   normalizeImportPath,
   normalizeRootDir,
   redactSecretsInText,
+  unlinkedDocuments,
   type RedactedSecretHit,
 } from "@/lib/projects/import-filter";
 import { extractTitle } from "@/lib/projects/create-from-html";
@@ -76,6 +78,45 @@ const isStored = (file: JSZip.JSZipObject): boolean => {
   // JSZip keeps nothing of an empty one.
   return !about?.compression || about.compression.magic === "\x00\x00";
 };
+/** What the ZIP says a file weighs once opened. JSZip keeps nothing of an empty one. */
+const sizeOf = (file: JSZip.JSZipObject): number => (file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
+
+/** A file's bytes, or null as soon as it is over `most`: a few KB of ZIP can hold gigabytes, so it is never opened whole first. */
+function readAtMost(file: JSZip.JSZipObject, most: number): Promise<Uint8Array | null> {
+  type Stream = {
+    on(event: "data", then: (chunk: Uint8Array) => void): Stream;
+    on(event: "end", then: () => void): Stream;
+    on(event: "error", then: (err: Error) => void): Stream;
+    pause(): void;
+    resume(): void;
+  };
+  // Of JSZip's own API (`internalStream`), missing in its types.
+  const stream = (file as unknown as { internalStream(type: "uint8array"): Stream }).internalStream("uint8array");
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    stream
+      .on("data", (chunk) => {
+        size += chunk.byteLength;
+        if (size > most) {
+          chunks.length = 0;
+          stream.pause();
+          resolve(null);
+        } else chunks.push(chunk);
+      })
+      .on("error", reject)
+      .on("end", () => {
+        const all = new Uint8Array(size);
+        let at = 0;
+        for (const c of chunks) {
+          all.set(c, at);
+          at += c.byteLength;
+        }
+        resolve(all);
+      })
+      .resume();
+  });
+}
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
 const isUtf8 = (bytes: Uint8Array): boolean => {
   try {
@@ -181,8 +222,8 @@ export async function extractZipArchive(
       const base = rel.slice(rel.lastIndexOf("/") + 1).toLowerCase();
       if (base.startsWith(".env")) {
         try {
-          const buf = await item.file.async("uint8array");
-          if (buf.byteLength <= 256 * 1024) {
+          const buf = sizeOf(item.file) > 256 * 1024 ? null : await readAtMost(item.file, 256 * 1024);
+          if (buf) {
             for (const name of extractEnvVarNames(decoder.decode(buf))) {
               envVarSet.add(name);
             }
@@ -202,13 +243,13 @@ export async function extractZipArchive(
       };
     }
 
-    const bytes = await item.file.async("uint8array");
-    if (bytes.byteLength > MAX_IMPORT_SINGLE_FILE_BYTES) {
+    const size = sizeOf(item.file);
+    if (size > MAX_IMPORT_SINGLE_FILE_BYTES) {
       if (options.folder) return { ok: false, error: "too_large", message: `/${rel} is over the limit for one file.` };
       skippedCount++;
       continue;
     }
-    totalBytes += bytes.byteLength;
+    totalBytes += size;
     if (totalBytes > MAX_IMPORT_UNCOMPRESSED_BYTES) {
       return {
         ok: false,
@@ -216,6 +257,9 @@ export async function extractZipArchive(
         message: `Uncompressed project exceeds the ${Math.round(MAX_IMPORT_UNCOMPRESSED_BYTES / (1024 * 1024))} MB limit.`,
       };
     }
+    // One that weighs more than it said is lying: nothing of that ZIP is taken.
+    const bytes = await readAtMost(item.file, size).catch(() => null);
+    if (!bytes) return { ok: false, error: "invalid_zip", message: `Could not read /${rel} in the ZIP archive.` };
 
     if (options.folder) {
       const raw = createHash("sha256").update(bytes).digest("hex");
@@ -379,6 +423,8 @@ export interface CreateImportedProjectResult {
   readonly envVarNames: readonly string[];
   readonly secretFilesExcluded: readonly string[];
   readonly redactedSecrets: readonly RedactedSecretHit[];
+  /** What publishing would show to anyone with its address, though no page names it. */
+  readonly unlinkedDocuments: readonly string[];
 }
 
 /** What each file is kept as: a binary, by its pointer (its bytes go to storage). */
@@ -488,5 +534,6 @@ export async function createProjectFromImportedArchive(params: {
     envVarNames: archive.envVarNames,
     secretFilesExcluded: archive.secretFilesExcluded,
     redactedSecrets: archive.redactedSecrets,
+    unlinkedDocuments: shape.data.build ? [] : unlinkedDocuments(allFiles).filter(isPublishableFolderPath),
   };
 }

@@ -10,6 +10,7 @@ import {
   isBinaryContent,
   normalizeImportPath,
   redactSecretsInText,
+  unlinkedDocuments,
 } from "./import-filter";
 import { classifyImportedProject, extractZipArchive } from "./import-project";
 
@@ -124,6 +125,45 @@ describe("2. extractZipArchive — real ZIP extraction, root unwrapping, monorep
     const wasmEntry = res.archive.entries.find((e) => e.path === "/wasm/calc.wasm")!;
     expect(wasmEntry.isBinary).toBe(true);
     expect(Array.from(wasmEntry.bytes!)).toEqual(Array.from(wasmBytes));
+  });
+
+  it("🔴 a few KB that open into gigabytes are cut while they are read, not after", async () => {
+    const zip = new JSZip();
+    const zeros = new Uint8Array(120 * 1024 * 1024);
+    zip.file("index.html", "hi");
+    zip.file("huge.txt", zeros);
+    zip.file(".env", zeros);
+    const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+    expect(bytes.byteLength).toBeLessThan(400_000);
+    const res = await extractZipArchive(bytes);
+    expect(res.ok && res.archive.entries.map((e) => e.path)).toEqual(["/index.html"]);
+    expect(res.ok && [res.archive.skippedCount, res.archive.envVarNames, res.archive.totalBytes]).toEqual([2, [], 2]);
+
+    // The same ZIP, saying that each file weighs 9 bytes.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i < bytes.byteLength - 46; i++) if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, 9, true);
+    let most = 0;
+    const before = process.memoryUsage().arrayBuffers;
+    const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().arrayBuffers - before)), 1);
+    expect(await extractZipArchive(bytes)).toMatchObject({ ok: false, error: "invalid_zip" });
+    clearInterval(watch);
+    expect(most).toBeLessThan(110 * 1024 * 1024);
+  }, 30_000);
+
+  it("🔴 many files that fit one by one still stop at the project's limit", async () => {
+    const zip = new JSZip();
+    for (let i = 0; i < 6; i++) zip.file(`${i}.txt`, new Uint8Array(40 * 1024 * 1024).fill(65));
+    const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+    expect(await extractZipArchive(bytes)).toMatchObject({ ok: false, error: "too_large" });
+  }, 30_000);
+
+  it("🔴 says which documents no page links to: publishing would make them public", () => {
+    const files = {
+      "/index.html": '<a href="docs/carta%20nueva.pdf">Carta</a>', "/js/app.js": 'fetch("/data/precios.csv")',
+      "/docs/carta nueva.pdf": "x", "/data/precios.csv": "x", "/clientes.xlsx": "x", "/README.md": "clientes.xlsx",
+    };
+    expect(unlinkedDocuments(files)).toEqual(["/clientes.xlsx"]);
+    expect(unlinkedDocuments({ "/index.html": "" })).toEqual([]);
   });
 
   it("supports monorepo rootDir slicing", async () => {

@@ -34,7 +34,7 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Sin probar.** Un agente real que la llame, el servidor desplegado, publicar con una cuenta y la app instalada.
 
-**Límites.** 48 MB y 5.000 archivos por subida. Una carpeta llamada como una ruta que OpenLen se reserva (`/assets/`, `/api/`…) no se puede subir: hay que renombrarla. Lo que se escribe en las páginas desde OpenLen no baja solo a la carpeta: sólo con «Que los junte».
+**Límites.** 48 MB y 5.000 archivos por subida. Una carpeta llamada como una ruta que OpenLen se reserva (`/api/`, `/uploads/`…) no se puede subir: hay que renombrarla. Lo que se escribe en las páginas desde OpenLen no baja solo a la carpeta: sólo con «Que los junte».
 
 ## Vigesimosexta iteración: Len en una carpeta del ordenador
 
@@ -104,7 +104,7 @@ La misma caja de la web, con lo del agente que contesta. `/` al principio enseñ
 
 ## Vigesimosegunda iteración: avisos de Windows
 
-Un aviso cuando un agente pide permiso (con sonido), termina (sin él) o se para por un fallo (con él), como la app de Claude Code. Vale para los cuatro agentes y para lo que el equipo de Len espera de la persona; cuando termina Len, todavía no.
+Un aviso cuando un agente pide permiso (con sonido), termina (sin él) o se para por un fallo (con él), como la app de Claude Code. Vale para los cuatro agentes y para Len: lo que su equipo espera de la persona, y cuándo termina o se para él.
 
 - **Calla** si ese chat está en pantalla y la ventana es la activa; si lo paró la persona; y si algo que esperaba sale justo después (se espera un segundo antes de decir que terminó). Con otro chat delante, sí avisa.
 - **Uno por chat**: el siguiente ocupa su sitio, y se retira al contestar, al abrir el chat, al borrarlo y al cerrar la app. Pulsarlo trae la ventana y abre ese chat, como un clic en la lista. El permiso se da en la app: en el aviso puede no caber entero.
