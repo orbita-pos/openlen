@@ -7,10 +7,10 @@
 // with its own button and the chat's header opens it again.
 import { Fragment, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
+import { ChevronDown, ChevronRight, MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
 
 import { useMandoDesplegable } from "../use-mando-desplegable";
-import { inFamilies } from "./chat-family";
+import { inFamilies, type FamilyRow } from "./chat-family";
 import type { ChatSessionView } from "./use-chat-sessions";
 
 /** The column's width, added to the chat panel's own (never taken from it). */
@@ -70,34 +70,107 @@ export interface RowOwner {
   readonly asking?: (id: string) => ReactNode;
 }
 
+/** What a chat is listed under. */
+export interface RowGroup {
+  readonly key: string;
+  readonly name: string;
+  /** What tells it from another of the same name. */
+  readonly title?: string;
+}
+
+export interface RowGroups {
+  of(session: ChatSessionView): RowGroup;
+  isClosed(key: string): boolean;
+  toggle(key: string): void;
+}
+
+/** Each group where its latest chat was, with its families whole. */
+function inGroups(rows: readonly FamilyRow[], groups: RowGroups) {
+  const all = new Map<string, { group: RowGroup; rows: FamilyRow[] }>();
+  let its: FamilyRow[] = [];
+  for (const row of rows) {
+    // A child goes with the chat that opened it, wherever it works.
+    if (!row.child) {
+      const group = groups.of(row.session);
+      const known = all.get(group.key) ?? { group, rows: [] };
+      all.set(group.key, known);
+      its = known.rows;
+    }
+    its.push(row);
+  }
+  return [...all.values()];
+}
+
 /** The chats alone, for whoever puts its own buttons over them. */
-export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relativeTime, byDay = false, ownerOf }: Omit<ChatSessionsListProps, "onCreate" | "onHide"> & {
+export function ChatRows({ sessions, current, onOpen, onRename, onDelete, relativeTime, byDay = false, groups, ownerOf }: Omit<ChatSessionsListProps, "onCreate" | "onHide"> & {
   /** Under the day each was last active. */
   readonly byDay?: boolean;
+  /** Under what the host says of each, which folds. */
+  readonly groups?: RowGroups;
   readonly ownerOf?: (session: ChatSessionView) => RowOwner | undefined;
 }) {
   const locale = useLocale();
   if (!sessions || sessions.length === 0) return null;
   const rows = inFamilies(sessions);
+  const row = ({ session: s, child }: FamilyRow) => (
+    <ChatRow
+      key={s.id}
+      session={s}
+      child={child}
+      current={s.id === current}
+      onOpen={onOpen}
+      onRename={onRename}
+      onDelete={onDelete}
+      relativeTime={relativeTime}
+      owner={ownerOf?.(s)}
+    />
+  );
+  if (groups) {
+    return (
+      <ul className="nice-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
+        {inGroups(rows, groups).map(({ group, rows: its }) => {
+          const closed = groups.isClosed(group.key);
+          return (
+            <Fragment key={group.key}>
+              <GroupRow group={group} closed={closed} working={its.some(({ session: s }) => s.working || s.state === "working")} current={its.some((r) => r.session.id === current)} onToggle={() => groups.toggle(group.key)} />
+              {!closed && its.map(row)}
+            </Fragment>
+          );
+        })}
+      </ul>
+    );
+  }
   const days = byDay ? rows.map((r) => dayOf(Date.parse(r.at), Date.now(), locale)) : [];
   return (
         <ul className="nice-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" role="list">
-          {rows.map(({ session: s, child }, i) => (
-            <Fragment key={s.id}>
-            {byDay && !child && days[i] !== days[i - 1] && <li data-chat-day="" className="px-2.5 pb-1 pt-3 text-[13px] fg-faint">{days[i]}</li>}
-            <ChatRow
-              session={s}
-              child={child}
-              current={s.id === current}
-              onOpen={onOpen}
-              onRename={onRename}
-              onDelete={onDelete}
-              relativeTime={relativeTime}
-              owner={ownerOf?.(s)}
-            />
+          {rows.map((r, i) => (
+            <Fragment key={r.session.id}>
+            {byDay && !r.child && days[i] !== days[i - 1] && <li data-chat-day="" className="px-2.5 pb-1 pt-3 text-[13px] fg-faint">{days[i]}</li>}
+            {row(r)}
             </Fragment>
           ))}
         </ul>
+  );
+}
+
+/** The name of a group: pressing it folds its chats. Folded, it still says that something in it works. */
+function GroupRow({ group, closed, working, current, onToggle }: { readonly group: RowGroup; readonly closed: boolean; readonly working: boolean; readonly current: boolean; readonly onToggle: () => void }) {
+  const t = useTranslations("panelsChat");
+  const Arrow = closed ? ChevronRight : ChevronDown;
+  return (
+    <li data-chat-group={group.key} className="pt-2">
+      <button
+        type="button"
+        aria-expanded={!closed}
+        title={group.title}
+        onClick={onToggle}
+        className={`flex w-full min-w-0 items-center gap-1.5 rounded-[11px] px-2.5 py-1.5 text-left text-[13px] hover:bg-[color:var(--nc-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--fg)] ${closed && current ? "fg" : "fg-muted"}`}
+      >
+        <span className="min-w-0 truncate">{group.name}</span>
+        <Arrow size={13} aria-hidden className="shrink-0" />
+        {closed && working && <span data-chat-working="" role="img" aria-label={t("chats.working")} className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--fg)]" />}
+      </button>
+    </li>
   );
 }
 

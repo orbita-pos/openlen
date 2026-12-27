@@ -2,7 +2,7 @@ use len_desktop::{
     accounts::Accounts,
     acp::{Check, Launch, Ready},
     branch,
-    branches::{can_choose, go, left, list, remove, undo, Copy, Desk, Place},
+    branches::{can_choose, go, left, list, original, remove, undo, Copy, Desk, Place},
     dialect::Dialect,
     history::{Folders, History, Origin, Review},
     runs::{Event, Key, Message, Runs},
@@ -543,6 +543,10 @@ fn a_chat_in_a_copy_and_what_is_left_of_it() {
     // As it is when the app opens again.
     let again = agent(&desk, &repo, "one", Box::new(|_, _| Ok(ready())));
     assert_eq!(again.folders("a").folder, now.folder);
+    // The list says the person's folder, not the copy.
+    assert_eq!(runs.list()[0].folder, Some(repo.at()));
+    assert_eq!(original(&now.folder.join("site")), repo.at().join("site"));
+    assert_eq!(original(&repo.at()), repo.at());
     // One that goes on from it works there too.
     let other = agent(&desk, &repo, "two", Box::new(|_, _| Ok(ready())));
     other.go_on("b", &runs, "claude", "a").unwrap();

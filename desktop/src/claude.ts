@@ -456,7 +456,8 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
       },
       place(threadId, text) {
         const place = folders.use(threadId);
-        if (place) unsent.add(threadId, text);
+        const where = folders.of(threadId);
+        if (place) unsent.add(threadId, text, where?.own ? undefined : where?.copy ?? where?.folder);
         return place;
       },
       onGiven: models.given,

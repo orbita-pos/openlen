@@ -936,6 +936,18 @@ fn works_in_the_folder_chosen_before_it_began() {
         (Some(one.0.clone()), vec![three.0.clone()])
     );
     assert!(t.runs.folders("b").own);
+    // The list says the first one, and nothing of the app's own.
+    assert_eq!(Turn::start(&t, "b", "1", "ask me nothing").end().0, "ok");
+    let said: Vec<_> = t
+        .runs
+        .list()
+        .into_iter()
+        .map(|e| (e.id, e.folder))
+        .collect();
+    assert_eq!(
+        said,
+        [("b".into(), None), ("a".into(), Some(one.0.clone()))]
+    );
     std::fs::remove_dir_all(&one.0).unwrap();
     let mut gone = Turn::start(&t, "a", "3", "place");
     assert_eq!(gone.end(), ended("failed", Some("folderGone")));

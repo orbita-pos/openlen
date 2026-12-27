@@ -387,6 +387,8 @@ pub struct Listed {
     /// The one that opened it, if it is still there.
     parent: Option<ChatRef>,
     state: Option<ChildState>,
+    /// The person's folder it works in, if they chose one.
+    folder: Option<PathBuf>,
 }
 
 /// The conversations of the account in use, or why there is none to use.
@@ -425,6 +427,7 @@ fn listed(runs: &Runs, team: &Team) -> Vec<Listed> {
             active: t.active,
             parent: t.parent.and_then(|p| ChatRef::of(&p)),
             state: t.state,
+            folder: t.folder,
         })
         .collect()
 }

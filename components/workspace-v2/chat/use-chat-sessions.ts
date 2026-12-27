@@ -18,6 +18,8 @@ export interface ChatSessionView {
   readonly titlePending?: boolean;
   /** Beside its title, when the host has something to say of it. */
   readonly note?: string;
+  /** The folder it works in, where the host has them. Absent: none was chosen. */
+  readonly folder?: string;
   /** The chat it was opened from (spec local 2026-12-24-chats-hijos), the mode it runs in (null: Len) and how it goes. */
   readonly parentId?: string | null;
   readonly mode?: string | null;

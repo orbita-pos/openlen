@@ -384,6 +384,16 @@ fn plain(path: &Path) -> PathBuf {
     path.components().collect()
 }
 
+/// The person's folder that one is in a copy of, also for a chat that was given the copy of another. If not, itself.
+pub fn original(folder: &Path) -> PathBuf {
+    let parts: Vec<_> = folder.components().collect();
+    let is = |w: &[Component]| w[0].as_os_str() == COPIES[0] && w[1].as_os_str() == COPIES[1];
+    match parts.windows(3).position(is) {
+        Some(at) => parts[..at].iter().chain(&parts[at + 3..]).collect(),
+        None => folder.to_path_buf(),
+    }
+}
+
 /// Also a folder that Windows takes elsewhere.
 fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())

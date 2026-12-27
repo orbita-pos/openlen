@@ -187,9 +187,9 @@ export interface Kept {
 }
 
 /** `commands.rs`'s Listed. */
-export interface Listed { readonly id: string; readonly home?: string | null; readonly title: string; readonly active: number; readonly parent?: { readonly id: string } | null; readonly state?: "working" | "done" | "stopped" | null }
-/** What the list says of a chat's family. */
-export const familyOf = ({ parent, state }: Listed) => ({ ...(parent ? { parentId: parent.id } : {}), ...(state ? { state } : {}) });
+export interface Listed { readonly id: string; readonly home?: string | null; readonly title: string; readonly active: number; readonly parent?: { readonly id: string } | null; readonly state?: "working" | "done" | "stopped" | null; readonly folder?: string | null }
+/** What the list says of a chat's family, and of where it works. */
+export const familyOf = ({ parent, state, folder }: Listed) => ({ ...(parent ? { parentId: parent.id } : {}), ...(state ? { state } : {}), ...(folder ? { folder } : {}) });
 
 /** A turn as the panel paints it. `words`: those of the agent that answered it. */
 export const restorer = (words: Words, cancelled: string, label: (label: string) => string) => {

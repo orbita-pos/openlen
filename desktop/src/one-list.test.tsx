@@ -100,6 +100,7 @@ const pick = async (engine: string) => { await click(seen(".engine-now")[0]); aw
 const remove = async (id: string) => { for (const what of ["more", "delete", "delete-confirm"]) await click(row(id).querySelector(`[data-chat-${what}]`)); };
 
 it("has every agent's chats by day, each with its face, and starts nobody for it", async () => {
+  localStorage.setItem("len:chats-by", JSON.stringify({ by: "day" }));
   await mount();
   expect(seen("[data-chat-day], [data-chat-session-row]").map((e) => e.textContent)).toEqual(["Today", "Fix the menu", "Video ideas", "The PDF", "Yesterday", "Old script", "Backups"]);
   expect(seen('[data-chat-session-row] [role="img"]').map((f) => f.getAttribute("aria-label"))).toEqual(["Claude", "ChatGPT", "Gemini", "Claude", "OpenCode"]);

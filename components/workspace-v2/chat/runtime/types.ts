@@ -50,7 +50,7 @@ export interface Run {
 /** The conversations a local host keeps by itself. */
 export interface LocalHistory {
   /** The latest first. */
-  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string; /** Its first message hasn't gone out: only its view has it. */ readonly unsent?: true; /** The chat that opened it, and what it has to say until it is opened. */ readonly parentId?: string; readonly state?: ChatSessionView["state"] }[]>;
+  list(): Promise<readonly { readonly id: string; readonly title: string; readonly lastActiveAt: string; readonly note?: string; /** The folder the person chose for it. */ readonly folder?: string; /** Its first message hasn't gone out: only its view has it. */ readonly unsent?: true; /** The chat that opened it, and what it has to say until it is opened. */ readonly parentId?: string; readonly state?: ChatSessionView["state"] }[]>;
   read(id: string): Promise<StoredChatTurn[]>;
   /** What was said before that one, the oldest first. Asked for before `read`. */
   earlier?(id: string): Promise<readonly EarlierPart[]>;

@@ -189,6 +189,14 @@ El selector de agente de arriba ya no existe. La barra lleva los chats de Claude
 
 Comprobado con agentes de mentira y con capturas en claro, oscuro y con un tema, a 1200 y 420 píxeles, y con 0 y 300 chats. **Sin probar:** en la app instalada con los agentes reales.
 
+### La lista de chats, por carpeta
+
+Los chats de todos salen bajo la carpeta en la que trabajan; la usada más recientemente, arriba (27/12/2026). El botón de encima de la lista la pone por día, como antes, y se recuerda, igual que las carpetas plegadas (`len:chats-by`, `grouping.ts`).
+
+- **La carpeta la dice Rust** con la lista (`history.rs`, `Entry.folder`): la que eligió la persona, también cuando el chat trabaja en una copia aparte o sigue a otro que está en una (`branches.rs`, `original`). Sin carpeta elegida, «Sin carpeta».
+- **Un chat hijo va con el que lo abrió**, trabaje donde trabaje.
+- **Dos carpetas con el mismo nombre** dicen dentro de cuál están. Plegada, una carpeta sigue diciendo que algo trabaja en ella. Al buscar no hay ninguna plegada.
+
 ## Decimosexta iteración: OpenCode, gratis y sin cuenta
 
 Un cuarto agente para quien no tiene ningún plan. Se prepara con un clic: baja [OpenCode](https://opencode.ai) 2.6.7 (125 MB) y habla con sus modelos gratis por ACP. No hay cuentas, ni límites de un plan, ni OpenLen dentro, y no entra en el equipo de Len.

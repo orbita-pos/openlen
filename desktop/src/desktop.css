@@ -50,6 +50,11 @@ body {
 .side [data-chat-session-row] [data-chat-open] { height: 32px; padding-block: 0; }
 .side [data-chat-session-row] [data-chat-open]:not([aria-current]) .fg { color: var(--fg-muted); }
 .side [data-chat-session-row]:hover [data-chat-open] .fg { color: var(--fg); }
+.side-by { display: flex; flex: none; align-items: center; justify-content: space-between; margin-top: 10px; padding: 0 10px 0 18px; font-size: 12px; color: var(--fg-muted); }
+.side-by button { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; }
+.side-by button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+.side-by button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.side-by + div { margin-top: 0; }
 .side [data-chat-day] { padding-top: 14px; font-size: 12px; }
 .workspace-v2:has([data-view]:not([hidden]) [data-stage] > div:not([hidden]) [data-chats-overlay="false"]) {
   & .title-bar { margin-left: var(--side); border-left: 1px solid var(--border); border-top-left-radius: 12px; }

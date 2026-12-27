@@ -1,7 +1,13 @@
 //! The conversations kept on this computer: one file each, in the app's private folder. What the person wrote, what the
 //! agent answered, the names of its steps and what they changed in files; never what those steps read, nor a permission.
 
-use crate::{accounts::Home, acp::Code, branches::Copy, openlen::Project, review};
+use crate::{
+    accounts::Home,
+    acp::Code,
+    branches::{original, Copy},
+    openlen::Project,
+    review,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
@@ -275,6 +281,8 @@ pub struct Entry {
     pub active: u64,
     pub parent: Option<Parent>,
     pub state: Option<ChildState>,
+    /// The one the person chose, also when it works in a copy of it. Absent: the app's own.
+    pub folder: Option<PathBuf>,
 }
 
 /// What the others of its family need to know of a conversation.
@@ -520,6 +528,10 @@ impl History {
                 active: t.active,
                 parent: t.parent,
                 state: t.child,
+                folder: match t.folders.copy {
+                    Some(copy) => Some(copy.of),
+                    None => t.folders.cwd.map(|f| original(&f)),
+                },
             })
             .collect();
         list.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.id.cmp(&b.id)));
