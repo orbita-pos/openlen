@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "incremental": false, "paths": { "@/*": ["../../*"] }, "baseUrl": ".", "types": ["node"] },
+  "include": ["./**/*.ts", "../../global.d.ts", "../../lib/document/tailwind-interno.d.ts"],
+  "exclude": []
+}

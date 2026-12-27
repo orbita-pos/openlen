@@ -48,9 +48,13 @@ impl Homes {
 
     fn ask(&self, who: Who, runs: &Runs, home: &Home) -> Result<(), Code> {
         runs.last_account(home)?;
-        // One that doesn't say how much is used isn't left out for it.
-        let limits = (self.used)(who, home).unwrap_or_default().limits;
-        let spent = limits.iter().any(|l| l.of.is_none() && l.used >= USED);
+        // One that doesn't say how much is used isn't left out for it; Len always says, unless it can't work.
+        let said = match (self.used)(who, home) {
+            Err(code) if who == Who::Len => return Err(code),
+            said => said.unwrap_or_default(),
+        };
+        let spent = said.credits.is_some_and(|c| c.balance <= 0.0)
+            || (said.limits.iter()).any(|l| l.of.is_none() && l.used >= USED);
         (!spent).then_some(()).ok_or("planLimit")
     }
 }

@@ -37,6 +37,7 @@ export interface CompactInput {
   /** `"too_long"`: la petición del resumen tampoco cupo (se reintenta una vez). */
   summarize(request: Message[]): Promise<string | null | "too_long">;
   saveRecovery?(path: string, text: string): Promise<boolean>;
+  recoveryFolder?: string;
 }
 
 export interface CompactOutcome {
@@ -79,7 +80,7 @@ export async function compactIfNeeded(o: CompactInput): Promise<CompactOutcome> 
       // Invariant 5: what visitors wrote never goes into a file of the terminal (the E2B box on a paid plan): pruned with
       // no file, the model asks the tool again (../visitor-data.ts).
       if (carriesVisitorData(name, text)) continue;
-      const path = `/tmp/pruned/${stamp}-${key.replace(":", "-")}.txt`;
+      const path = `${o.recoveryFolder ?? "/tmp/pruned"}/${stamp}-${key.replace(":", "-")}.txt`;
       // Un fichero que no se pudo dejar —la terminal se reinició a medias— no
       // se nombra y ya está: el aviso de la poda sale sin ruta, y el turno sigue.
       const saved = await o.saveRecovery(path, text).catch(() => false);

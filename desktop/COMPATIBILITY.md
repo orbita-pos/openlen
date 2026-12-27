@@ -17,6 +17,20 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimosexta iteración: Len en una carpeta del ordenador
+
+26 de diciembre de 2026, sobre `5a0a8b5f5`. Diseño y plan locales, `2026-12-26-len-en-local`. Fase 1: Len trabaja en una carpeta como los otros cuatro, con los créditos de OpenLen de la persona. «Len · tus páginas» sigue igual.
+
+| Pieza | Cómo |
+| --- | --- |
+| El agente | `len.mjs` (`desktop/agent/`), un agente ACP más, con el mismo bucle que la web (`runAgentLoop`). Lee, escribe y ejecuta aquí |
+| El modelo | Cada llamada va de `len.mjs` a Rust, que tiene la clave, y de ahí a `POST /api/agent/local`. El servidor pone el prompt y las herramientas y cobra esa llamada |
+| Lo dicho | Sólo en el ordenador. El servidor guarda en memoria la última respuesta 2 minutos, para no cobrarla dos veces si se corta la línea. Un deploy la pierde |
+| Los permisos | Mirar dentro de la carpeta no pregunta. Cambiar, ejecutar, salir de ella y los ficheros con claves, sí (`permissions.ts`) |
+| Encenderlo | `OPENLEN_LOCAL_LEN=1`, o la persona en `OPENLEN_LOCAL_LEN_ONLY_USERS`. Apagado, la ventana no lo ofrece |
+
+**Sin probar.** Un encargo real con el modelo, y cuántos créditos gasta; el servidor desplegado; la app instalada. Todo lo de ahora es con un modelo de mentira.
+
 ## Vigesimoquinta iteración: el navegador integrado
 
 26 de diciembre de 2026, sobre `a9fbafcac`. Diseño y plan locales, `2026-12-26-navegador-len-desktop`. El agente abre y prueba lo que programa en una página dentro de la ventana, y la persona la ve y la usa.

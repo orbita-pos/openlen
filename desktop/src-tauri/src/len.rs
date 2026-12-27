@@ -7,12 +7,13 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
-    io::Read,
+    io::{BufRead, BufReader, Read},
     sync::{
         atomic::{AtomicBool, Ordering},
+        mpsc::RecvTimeoutError,
         Arc, Mutex,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::Url;
 use ureq::{
@@ -53,6 +54,41 @@ pub struct Ask {
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+}
+
+enum Part {
+    Head(u16),
+    Line(Vec<u8>),
+    End,
+}
+
+/// What OpenLen answered. 0: it couldn't be reached, or it was cut short.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Said {
+    pub status: u16,
+    pub body: Value,
+}
+
+/// Where Len's calls from this computer go: these, whatever asks for them.
+const LOCAL: &str = "/api/agent/local";
+const LOCAL_WEB: &str = "/api/agent/local/web";
+/// The server says something every ten seconds, even if it is nothing.
+const SILENCE: Duration = Duration::from_secs(45);
+/// For the first word: a long conversation takes its time to go up.
+const FIRST: Duration = Duration::from_secs(150);
+
+/// The path as the server will read it: written another way, it is the same one.
+fn read_as(path: &str) -> String {
+    let (mut out, mut rest) = (Vec::new(), path.as_bytes());
+    while let [b, after @ ..] = rest {
+        let hex = after.get(..2).filter(|_| *b == b'%');
+        let code = hex.and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok());
+        rest = if code.is_some() { &after[2..] } else { after };
+        out.push(code.unwrap_or(*b).to_ascii_lowercase());
+    }
+    let text = String::from_utf8_lossy(&out).replace('\\', "/");
+    let parts: Vec<&str> = text.split('/').filter(|p| !p.is_empty()).collect();
+    format!("/{}", parts.join("/"))
 }
 
 type Told = Box<dyn Fn(&'static str) + Send>;
@@ -254,6 +290,128 @@ impl Len {
         }
     }
 
+    /// Which key it has now, without telling it.
+    pub fn mark(&self) -> Option<String> {
+        let key = self.key.lock().unwrap();
+        key.as_ref()
+            .map(|key| crate::billing::digest(&["key", key]))
+    }
+
+    /// What there is for Len in this computer: its modes, and the person's credits.
+    pub fn offer(&self) -> Said {
+        self.local(Method::GET, LOCAL, vec![], &AtomicBool::new(false), |_| {})
+    }
+
+    /// Something of the web for it: the server is who goes.
+    pub fn web(&self, body: Vec<u8>) -> Said {
+        let on = AtomicBool::new(false);
+        self.local(Method::POST, LOCAL_WEB, body, &on, |_| {})
+    }
+
+    /// One call to the model: `line` hears its lines as they come.
+    pub fn step(&self, body: Vec<u8>, stopped: &AtomicBool, line: impl Fn(Value)) -> Said {
+        self.local(Method::POST, LOCAL, body, stopped, line)
+    }
+
+    /// The person stopped it: OpenLen needn't go on.
+    pub fn stop_step(&self, id: &str) {
+        if !id.is_empty()
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+        {
+            self.send(Method::DELETE, &format!("{LOCAL}?id={id}"), &[], vec![]);
+        }
+    }
+
+    fn local(
+        &self,
+        method: Method,
+        path: &str,
+        body: Vec<u8>,
+        stopped: &AtomicBool,
+        line: impl Fn(Value),
+    ) -> Said {
+        let with = self.key.lock().unwrap().clone();
+        let Some(key) = with else {
+            return Said {
+                status: 401,
+                body: json!({"code": "unauthorized"}),
+            };
+        };
+        let (Some(url), http) = (self.place(path), self.http.clone()) else {
+            return Said::default();
+        };
+        let (tx, rx) = std::sync::mpsc::channel::<Part>();
+        // Apart: a line that has gone quiet can't be told from one that thinks, and a stop doesn't wait for it.
+        let auth = format!("Bearer {key}");
+        std::thread::spawn(move || {
+            let request = Request::builder()
+                .method(method)
+                .uri(url.as_str())
+                .header("content-type", "application/json")
+                .header("authorization", auth);
+            let answer = if body.is_empty() {
+                request.body(()).ok().and_then(|r| http.run(r).ok())
+            } else {
+                request.body(body).ok().and_then(|r| http.run(r).ok())
+            };
+            let Some(answer) = answer else { return };
+            if tx.send(Part::Head(answer.status().as_u16())).is_err() {
+                return;
+            }
+            let mut lines = BufReader::new(answer.into_body().into_reader()).split(b'\n');
+            loop {
+                let part = match lines.next() {
+                    Some(Ok(text)) => Part::Line(text),
+                    Some(Err(_)) => return,
+                    None => Part::End,
+                };
+                let over = matches!(part, Part::End);
+                if tx.send(part).is_err() || over {
+                    return;
+                }
+            }
+        });
+        let (mut status, mut said) = (0, Vec::new());
+        let mut heard = Instant::now();
+        loop {
+            if stopped.load(Ordering::Relaxed) {
+                return Said::default();
+            }
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok(Part::Head(code)) => status = code,
+                Ok(Part::Line(text)) if status == 200 && path == LOCAL => {
+                    match serde_json::from_slice::<Value>(&text) {
+                        // The offer comes in one.
+                        Ok(all) if all["modes"].is_array() => said = text,
+                        Ok(one) => line(one),
+                        Err(_) => {}
+                    }
+                }
+                Ok(Part::Line(text)) if said.len() < 4 << 20 => said.extend(text),
+                Ok(Part::Line(_)) => {}
+                Ok(Part::End) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    let most = if status == 0 { FIRST } else { SILENCE };
+                    if heard.elapsed() > most {
+                        return Said::default();
+                    }
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => return Said::default(),
+            }
+            heard = Instant::now();
+        }
+        if status == 401 && self.key.lock().unwrap().as_ref() == Some(&key) {
+            self.forget();
+        }
+        Said {
+            status,
+            body: serde_json::from_slice(&said).unwrap_or_default(),
+        }
+    }
+
     /// One request of the window's. Returns when it is over.
     pub fn ask(&self, id: u32, ask: Ask, piece: impl Fn(Piece)) {
         let stopped = Arc::new(AtomicBool::new(false));
@@ -266,8 +424,10 @@ impl Len {
     fn carry(&self, ask: Ask, stopped: &AtomicBool, piece: &impl Fn(Piece)) -> Option<()> {
         let method = Method::from_bytes(ask.method.as_bytes()).ok()?;
         let url = self.place(&ask.path)?;
-        // The key itself is only this process's business.
-        if !url.path().starts_with("/api/") || url.path().starts_with("/api/movil/llave") {
+        // The key itself is only this process's business, and Len's calls from here, its agent's.
+        let real = read_as(url.path());
+        let ours = ["/api/movil/llave", LOCAL];
+        if !url.path().starts_with("/api/") || ours.iter().any(|o| real.starts_with(o)) {
             return None;
         }
         let response = self.send(method, &ask.path, &ask.headers, ask.body)?;

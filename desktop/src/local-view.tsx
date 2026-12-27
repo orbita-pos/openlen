@@ -91,6 +91,10 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   useEffect(() => agent.onApart?.(setApart), [agent]);
   const [aside, setAside] = useState<Aside | null>(null);
   useEffect(() => agent.onAside?.(setAside), [agent]);
+  const { folderLen } = agent;
+  const [broke, setBroke] = useState(false);
+  useEffect(() => folderLen?.onBroke(setBroke), [folderLen]);
+  const [untold, setUntold] = useState(() => folderLen?.untold() === true);
   const [waits, setWaits] = useState<Waits>(false);
   useEffect(() => agent.onRetry?.(setWaits), [agent]);
   /** The chat that was prepared and isn't open yet. */
@@ -194,12 +198,16 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
         : trouble === "mayTrain" && agent.acceptModel
         ? { notice: <Note says={own.ends.mayTrain} action={own.prepare.accept} onAction={agent.acceptModel} /> }
-        : trouble === "noneLeft" || trouble === "usualGone"
+        : trouble === "noneLeft" || trouble === "usualGone" || trouble === "lenOff" || trouble === "updateApp"
         ? { notice: <Note says={own.ends[trouble]} /> }
         : waits !== false
         ? { notice: <Note says={busyUntil(waits, own.prepare, locale)} /> }
         : trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
+        : folderLen && broke
+        ? { notice: <Note says={own.ends.spent} action={own.folderLen.plans} onAction={folderLen.plans} /> }
+        : folderLen && untold
+        ? { notice: <Note says={own.folderLen.first} action={own.folderLen.understood} onAction={async () => { folderLen.understood(); setUntold(false); }} /> }
         : aside && agent.accounts && agent.continueWith && agent.signInTo
           ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} /> }
         : openlen && link !== "none" && !reviewing
@@ -211,7 +219,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, openedFrom, board],
+    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);

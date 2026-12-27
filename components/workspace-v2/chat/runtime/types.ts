@@ -92,7 +92,7 @@ export interface LocalMenus {
 
 /** Optional desktop port. The web host never imports the native implementation. */
 export interface LocalRuntime {
-  kind: "claude" | "codex" | "gemini" | "opencode";
+  kind: "claude" | "codex" | "gemini" | "opencode" | "len";
   /** `files` are the addresses of the `LocalFile`s that go with it; `mentions`, what its text says with an `@`. */
   start(key: Key, text: string, files?: readonly string[], mentions?: readonly string[], /** Instead of a message of the person's: what the host has for that chat. */ delivery?: string): Run;
 }

@@ -44,6 +44,8 @@ export type LedgerSurface =
   | "session_title"
   /** A side question (`/btw` / selection «Pregunta aparte»): one tool-free call over the chat's cached prefix, charged to the owner. */
   | "side_question"
+  /** A call of Len working in a folder of the person's computer (spec local 2026-12-26-len-en-local): one row per call, no project. */
+  | "local_agent"
   | "page_assistant"
   /** The person's own assistant answering a visitor (spec local 2026-11-06-asistente-propio, §4.7): the owner pays. */
   | "assistant_visitor"

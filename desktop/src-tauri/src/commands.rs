@@ -16,6 +16,7 @@ use crate::{
     handover::{self, Part},
     history::{ChildState, Earlier, Review, Turn},
     len::{writes_to_len, Ask, Len, Piece},
+    len_local::Local,
     limits::Limits,
     links,
     models::{self, Offer, Pick},
@@ -221,6 +222,7 @@ pub fn read_models(
         Some(Who::Codex) => return Ok(agents.asks_codex.known(own.as_deref())?.1.offer),
         Some(Who::Gemini) => return agents.asks_gemini.offer(own.as_deref()),
         Some(Who::OpenCode) => return agents.asks_opencode.offer(),
+        Some(Who::Len) => return agents.asks_len.offer(),
         None | Some(Who::Claude) => {}
     }
     let mut claude = claude::command(own.as_deref())?;
@@ -258,7 +260,7 @@ pub fn read_account_limits(
 
 /// How much of the plan of the account in that folder of the agent's is used, as it says.
 pub fn limits_of(
-    (codex, gemini): (&Codex, &Gemini),
+    (codex, gemini, len): (&Codex, &Gemini, &Local),
     who: Who,
     own: Option<&Path>,
     folder: &Path,
@@ -268,6 +270,7 @@ pub fn limits_of(
         Who::Gemini => return gemini.limits(own),
         // It doesn't say, of the free ones.
         Who::OpenCode => return Ok(Limits::default()),
+        Who::Len => return len.limits(),
         Who::Claude => {}
     }
     let mut claude = claude::command(own)?;
@@ -308,7 +311,7 @@ pub fn add_account(
     agent: Option<Who>,
     name: String,
 ) -> Result<Home, Code> {
-    if agent == Some(Who::OpenCode) {
+    if matches!(agent, Some(Who::OpenCode | Who::Len)) {
         return Err("stale");
     }
     let mine = agents.of(agent);
@@ -456,7 +459,11 @@ pub fn delete_thread(
         terminals.close_of(&id);
         runs.remove_copy(&id, |folder| agents.use_it(folder, &id))?;
     }
+    let session = runs.history().session(&account, &id).ok().flatten();
     runs.delete(&account, &id)?;
+    if let (Some(Who::Len), Some(session)) = (agent, session) {
+        agents.asks_len.forget(&session);
+    }
     held.forget(&id);
     terminals.close_of(&id);
     let of = agent.unwrap_or(Who::Claude);
@@ -492,11 +499,11 @@ pub fn sign_in(
         let mut login = match agent {
             Some(Who::Codex) => agents.asks_codex.sign_in(None)?,
             Some(Who::Gemini) => agents.asks_gemini.sign_in(None)?,
-            Some(Who::OpenCode) => return Err("stale"),
+            Some(Who::OpenCode | Who::Len) => return Err("stale"),
             None | Some(Who::Claude) => claude::command(None)?,
         };
         match agent {
-            Some(Who::Codex | Who::Gemini | Who::OpenCode) => &mut login,
+            Some(Who::Codex | Who::Gemini | Who::OpenCode | Who::Len) => &mut login,
             // Claude Code keeps Console's sign-in outside an account's folder: only the usual one can go with it.
             None | Some(Who::Claude) => login.args([
                 "auth",
@@ -524,6 +531,8 @@ pub enum Who {
     Gemini,
     #[serde(rename = "opencode")]
     OpenCode,
+    /// In a folder, with this computer's tools. The one that makes pages is another.
+    Len,
 }
 
 impl Who {
@@ -534,6 +543,7 @@ impl Who {
             Who::Codex => "codex",
             Who::Gemini => "gemini",
             Who::OpenCode => "opencode",
+            Who::Len => "len",
         }
     }
 }
@@ -566,14 +576,22 @@ pub struct Agents {
     pub codex: Agent,
     pub gemini: Agent,
     pub opencode: Agent,
+    pub len: Agent,
     pub asks_codex: Arc<Codex>,
     pub asks_gemini: Arc<Gemini>,
     pub asks_opencode: Arc<OpenCode>,
+    pub asks_len: Arc<Local>,
     pub family: Arc<Family>,
 }
 impl Agents {
-    fn all(&self) -> [&Agent; 4] {
-        [&self.claude, &self.codex, &self.gemini, &self.opencode]
+    fn all(&self) -> [&Agent; 5] {
+        [
+            &self.claude,
+            &self.codex,
+            &self.gemini,
+            &self.opencode,
+            &self.len,
+        ]
     }
     /// A conversation other than that one works in that folder, whoever answers there.
     fn use_it(&self, folder: &Path, but: &str) -> bool {
@@ -584,12 +602,13 @@ impl Agents {
             Some(Who::Codex) => &self.codex,
             Some(Who::Gemini) => &self.gemini,
             Some(Who::OpenCode) => &self.opencode,
+            Some(Who::Len) => &self.len,
             None | Some(Who::Claude) => &self.claude,
         }
     }
     fn limits(&self, who: Option<Who>, home: &Home, folder: &Folder) -> Result<Limits, Code> {
         let own = self.of(who).runs.accounts().folder(home)?;
-        let asks = (&*self.asks_codex, &*self.asks_gemini);
+        let asks = (&*self.asks_codex, &*self.asks_gemini, &*self.asks_len);
         let who = who.unwrap_or(Who::Claude);
         limits_of(asks, who, own.as_deref(), &folder.0)
     }
@@ -599,7 +618,7 @@ impl Agents {
             Some(Who::Codex) => return self.asks_codex.sign_in(Some(own)),
             Some(Who::Gemini) => return self.asks_gemini.sign_in(Some(own)),
             // Nobody signs in to it.
-            Some(Who::OpenCode) => return Err("stale"),
+            Some(Who::OpenCode | Who::Len) => return Err("stale"),
             None | Some(Who::Claude) => {}
         }
         let mut login = claude::command(Some(own))?;
@@ -610,7 +629,7 @@ impl Agents {
         match agent {
             Some(Who::Codex) => self.asks_codex.whose(own),
             Some(Who::Gemini) => self.asks_gemini.whose(own),
-            Some(Who::OpenCode) => Err("stale"),
+            Some(Who::OpenCode | Who::Len) => Err("stale"),
             None | Some(Who::Claude) => claude::whose(own),
         }
     }
@@ -640,7 +659,7 @@ impl Agents {
         match agent {
             Some(Who::Codex) => self.asks_codex.sign_out(own),
             Some(Who::Gemini) => self.asks_gemini.sign_out(own),
-            Some(Who::OpenCode) => Err("stale"),
+            Some(Who::OpenCode | Who::Len) => Err("stale"),
             None | Some(Who::Claude) => claude::sign_out(own),
         }
     }
@@ -1083,36 +1102,36 @@ pub fn skip_openlen(agents: State<'_, Agents>, agent: Option<Who>) {
 
 /// Hears whether the person is signed in to OpenLen: `in`, `out`, `waiting` or `failed`.
 #[tauri::command(async)]
-pub fn watch_len(len: State<'_, Len>, states: Channel<&'static str>) {
+pub fn watch_len(len: State<'_, Arc<Len>>, states: Channel<&'static str>) {
     len.watch(move |state| {
         let _ = states.send(state);
     });
 }
 
 #[tauri::command(async)]
-pub fn sign_in_len(len: State<'_, Len>, locale: String) -> Result<(), Code> {
+pub fn sign_in_len(len: State<'_, Arc<Len>>, locale: String) -> Result<(), Code> {
     links::open(&len.sign_in(&locale)?);
     Ok(())
 }
 
 #[tauri::command(async)]
-pub fn cancel_len(len: State<'_, Len>) {
+pub fn cancel_len(len: State<'_, Arc<Len>>) {
     len.cancel();
 }
 
 #[tauri::command(async)]
-pub fn sign_out_len(len: State<'_, Len>) {
+pub fn sign_out_len(len: State<'_, Arc<Len>>) {
     len.sign_out();
 }
 
 #[tauri::command(async)]
-pub fn forget_len(len: State<'_, Len>) {
+pub fn forget_len(len: State<'_, Arc<Len>>) {
     len.forget();
 }
 
 /// A page of OpenLen's in the person's browser.
 #[tauri::command(async)]
-pub fn open_len(len: State<'_, Len>, path: String) {
+pub fn open_len(len: State<'_, Arc<Len>>, path: String) {
     len.open(&path);
 }
 
@@ -1140,7 +1159,7 @@ pub fn ask_len(
     };
     // A turn of Len's can take many minutes: not on a thread the other commands need.
     std::thread::spawn(move || {
-        app.state::<Len>().ask(id, ask, |piece| {
+        app.state::<Arc<Len>>().ask(id, ask, |piece| {
             let _ = answer.send(match piece {
                 Piece::Bytes(bytes) => InvokeResponseBody::Raw(bytes),
                 said => InvokeResponseBody::Json(serde_json::to_string(&said).unwrap_or_default()),
@@ -1212,7 +1231,7 @@ pub fn start_team_run(
 }
 
 #[tauri::command(async)]
-pub fn stop_len(len: State<'_, Len>, id: u32) {
+pub fn stop_len(len: State<'_, Arc<Len>>, id: u32) {
     len.stop(id);
 }
 
@@ -1271,11 +1290,18 @@ mod tests {
             let billing = Arc::new(Billing::new(dir.join("billing.json")));
             Agent::new(Runs::new(launch, Duration::ZERO, history), billing)
         };
+        let nobody = Len::new(
+            crate::len::home(),
+            Box::new(crate::len::Credential::new("")),
+        );
+        let local = Arc::new(Local::new(Arc::new(nobody), dir.join("len")));
         let agents = Agents {
             claude: agent("a"),
             codex: agent("b"),
             gemini: agent("c"),
             opencode: agent("d"),
+            len: agent("e"),
+            asks_len: local.clone(),
             asks_codex: Arc::new(Codex::new(dir.clone())),
             asks_gemini: Arc::new(Gemini::new(dir.clone(), "len-desktop-test")),
             asks_opencode: asks_opencode.clone(),
@@ -1291,9 +1317,12 @@ mod tests {
         assert_eq!(agents.login(who, &dir).err(), Some("stale"));
         assert_eq!(agents.whose(who, &dir), Err("stale"));
         assert_eq!(agents.sign_out(who, &dir), Err("stale"));
-        assert_eq!(agents.all().len(), 4);
+        assert_eq!(agents.all().len(), 5);
+        let len: Option<Who> = serde_json::from_str("\"len\"").unwrap();
+        assert!(std::ptr::eq(agents.of(len), &agents.len));
+        assert_eq!(agents.login(len, &dir).err(), Some("stale"));
         let limits = limits_of(
-            (&agents.asks_codex, &agents.asks_gemini),
+            (&agents.asks_codex, &agents.asks_gemini, &agents.asks_len),
             Who::OpenCode,
             None,
             &dir,

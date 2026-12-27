@@ -14,6 +14,8 @@ use len_desktop::{
     gemini::{self, Gemini},
     history::History,
     homes::Homes,
+    len::{self, Credential, Len},
+    len_local::Local,
     models::Pick,
     runs::{Event, Key, Message, Runs},
 };
@@ -63,8 +65,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let all = vec![(Who::Claude, claude.clone()), (Who::Gemini, gemini.clone())];
     let (codex, place) = (Codex::new(env::temp_dir()), work.clone());
+    let nobody = Len::new(len::home(), Box::new(Credential::new("")));
+    let local = Local::new(Arc::new(nobody), data.join("len"));
     let used = move |who, _: &_| {
-        let limits = commands::limits_of((&codex, &asks), who, None, &place);
+        let limits = commands::limits_of((&codex, &asks, &local), who, None, &place);
         println!("PLAN {who:?} {:?}", limits.as_ref().map(|l| &l.limits));
         limits
     };

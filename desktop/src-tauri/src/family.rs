@@ -232,9 +232,16 @@ fn name_of(who: Who) -> &'static str {
         Who::Codex => "chatgpt",
         Who::Gemini => "gemini",
         Who::OpenCode => "opencode",
+        Who::Len => "len",
     }
 }
-const ALL: [Who; 4] = [Who::Claude, Who::Codex, Who::Gemini, Who::OpenCode];
+const ALL: [Who; 5] = [
+    Who::Claude,
+    Who::Codex,
+    Who::Gemini,
+    Who::OpenCode,
+    Who::Len,
+];
 
 /// Another chat's words can't pass for the frame they come in.
 fn plain(text: &str) -> String {
@@ -508,7 +515,7 @@ impl Family {
                 let named = text("agent");
                 let agent = ALL.into_iter().find(|w| name_of(*w) == named);
                 if agent.is_none() && !named.is_empty() {
-                    return Err(format!("There is no agent «{named}»: claude, chatgpt, gemini or opencode."));
+                    return Err(format!("There is no agent «{named}»: claude, chatgpt, gemini, opencode or len."));
                 }
                 let ask = Ask {
                     title: text("title"),

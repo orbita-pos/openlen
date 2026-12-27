@@ -247,7 +247,10 @@ fn a_plan_nearly_used_up_isnt_offered() {
     t.chats.spent.lock().unwrap().push(Who::Claude);
     let card = t.card("Texts");
     assert_eq!(card.agent, Who::Codex);
-    assert_eq!(card.agents, [Who::Codex, Who::Gemini, Who::OpenCode]);
+    assert_eq!(
+        card.agents,
+        [Who::Codex, Who::Gemini, Who::OpenCode, Who::Len]
+    );
     let named = Ask {
         agent: Some(Who::Claude),
         ..ask("Photos")

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config agent/vitest.config.ts",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "installer": "node scripts/bundle-agent.mjs && tauri build --config src-tauri/tauri.installer.conf.json"

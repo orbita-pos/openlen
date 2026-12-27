@@ -6,6 +6,9 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/projects/[id]/route.ts", metodos: ["GET"] },
   { fichero: "app/api/projects/[id]/preview/route.ts", metodos: ["GET", "POST"] },
   { fichero: "app/api/agent/route.ts", metodos: ["POST"] },
+  // Len in a folder of the person's computer (spec local 2026-12-26-len-en-local): Len Desktop asks with its key.
+  { fichero: "app/api/agent/local/route.ts", metodos: ["GET", "POST", "DELETE"] },
+  { fichero: "app/api/agent/local/web/route.ts", metodos: ["POST"] },
   // The person's own assistant's tab (spec local 2026-11-06-asistente-propio, §4.6.3, phase 5).
   // POST: her welcome creates her from the phone (spec local 2026-11-16-movil-es-tu-asistente, §5.1).
   { fichero: "app/api/assistants/route.ts", metodos: ["GET", "POST"] },

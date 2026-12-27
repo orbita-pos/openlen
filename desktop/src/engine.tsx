@@ -15,7 +15,7 @@ import { ReviewerRows, useReviewers } from "./review";
 import type { Review } from "./reviews";
 import type { DesktopText } from "./text";
 
-/** Who answers in this window: Claude, ChatGPT, Gemini or OpenCode, on this computer, or Len, on OpenLen. */
+/** Who answers in this window: Claude, ChatGPT, Gemini, OpenCode or Len, on this computer, or the Len of their pages, on OpenLen. */
 export type Engine = LocalEngine | "len";
 
 export interface Engines {
@@ -54,9 +54,9 @@ export interface Engines {
 export const EngineContext = createContext<Engines | null>(null);
 
 /** By the name Rust gives each. */
-export const ENGINE_OF = { claude: "claude", codex: "chatgpt", gemini: "gemini", opencode: "opencode" } as const satisfies Readonly<Record<LocalRuntime["kind"], LocalEngine>>;
-export const NAMES: Readonly<Record<LocalEngine, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", opencode: "OpenCode" };
-export const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace };
+export const ENGINE_OF = { claude: "claude", codex: "chatgpt", gemini: "gemini", opencode: "opencode", len: "lenLocal" } as const satisfies Readonly<Record<LocalRuntime["kind"], LocalEngine>>;
+export const NAMES: Readonly<Record<LocalEngine, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", opencode: "OpenCode", lenLocal: "Len" };
+export const FACES = { claude: ClaudeFace, chatgpt: ChatGPTFace, gemini: GeminiFace, opencode: OpenCodeFace, lenLocal: LenFace };
 
 const still = () => () => {};
 const NONE: ReturnType<Board["rows"]> = [];

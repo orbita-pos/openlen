@@ -69,6 +69,7 @@ pub fn text(parts: &[Part]) -> String {
         "codex" => "ChatGPT",
         "gemini" => "Gemini",
         "opencode" => "OpenCode",
+        "len" => "Len",
         _ => "another",
     };
     let said = |p| {

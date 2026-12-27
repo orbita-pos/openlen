@@ -13,6 +13,7 @@
 
 // Cache effect: [system, manual, …history] is the cached prefix, rebuilt byte for byte from the saved transcripts; what changes each turn (memory changes, context, the request) goes last; a history over the ceiling is not pruned here, it is compacted first (`compactFirst`).
 
+import { TOKENS_POR_FOTO } from "@/lib/agent/photo-tokens";
 import { todayLine } from "@/lib/ai/today-line";
 import { LOCALE_ENGLISH_NAMES } from "@/lib/publish/publish-locales";
 import type { Message } from "@/lib/ai-gateway";
@@ -457,11 +458,7 @@ export function estimateContextTokens(userContent: string, systemPrompt: string)
   return Math.ceil((userContent.length + systemPrompt.length) / 3.5);
 }
 
-/** Lo que cuenta una foto de la conversación para el techo: el TOPE por imagen
- *  de DeepSeek V4.1 (su calculadora publicada, en el arnés de DeepSeek:
- *  `image-tokens.ts`, `MAX_IMAGE_TOKENS`). Cuadra con lo medido en Fireworks el
- *  2026-10-01: 945 una foto de 1672×941; una de 800 px, ~280. */
-export const TOKENS_POR_FOTO = 1_024;
+export { TOKENS_POR_FOTO };
 
 
 export interface BuildAgentMessagesArgs {

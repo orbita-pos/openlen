@@ -50,8 +50,23 @@ const OWN = {
       spent: "This Claude account reached its limit.",
       stale: "This chat's account is no longer here, so nothing was sent. Open a new chat.",
       unreadable: "This chat's file can't be read. Open a new one.",
+      /** Only of Len. */
+      updateApp: "This version of Len Desktop is too old for Len. Update the app and send your message again.",
+      lenOff: "Len can't work in your folders with this account yet.",
+      lenBusy: "Len has too much work from your account right now. Wait a moment and send your message again.",
+      modelPlan: "Your OpenLen plan doesn't include that model. Choose another below the box.",
+      offline: "OpenLen can't be reached. Check your connection and send your message again. What was done in the folder stays.",
+      tooLong: "This chat has grown too much to be sent. Open a new one.",
       interrupted: "Len Desktop closed before Claude finished. What it had written is here; send a message to go on.",
       unknown: "Claude couldn't finish. Send your message again to retry.",
+    },
+    /** Only of Len in a folder. By the names its agent gives what can be answered. */
+    folderLen: {
+      first: "What Len reads in this folder goes through OpenLen to DeepInfra or Fireworks, where its model runs. OpenLen doesn't keep the text.",
+      understood: "Got it",
+      plans: "See plans",
+      plan: "Go ahead with this plan?",
+      answers: { once: "Allow", always: "Always in this chat", edits: "Allow all edits in this chat", no: "Don't allow", plan_edits: "Yes, and allow edits in the folder", plan_ask: "Yes, and ask me for each change", plan_no: "Keep planning", other: "Something else" },
     },
     /** Only of the agent that this app makes ready by itself. */
     prepare: {
@@ -140,12 +155,14 @@ const OWN = {
         chatgpt: "It uses your ChatGPT plan.",
         gemini: "It uses your Gemini plan.",
         opencode: "It runs in OpenCode, with the model you have chosen there.",
+        lenLocal: "It uses your OpenLen credits.",
       },
       reads: {
         claude: "Anthropic will read this assignment.",
         chatgpt: "OpenAI will read this assignment.",
         gemini: "Google will read this assignment.",
         opencode: "Whoever serves that model will read this assignment.",
+        lenLocal: "OpenLen, and whoever runs its model, will read this assignment.",
       },
       why: {
         tooManyWorking: "Five chats are already working. Open this one when one of them finishes.",
@@ -214,7 +231,7 @@ const OWN = {
       begun: "This chat is with {name}",
       all: "All chats",
       pages: "Len · your pages",
-      about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", opencode: "Free, no account", len: "Your pages and apps" },
+      about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", opencode: "Free, no account", lenLocal: "With your OpenLen credits", len: "Your pages and apps" },
       title: "Talk to Len",
       says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
       signIn: "Sign in to OpenLen",
@@ -251,6 +268,9 @@ const OWN = {
       weekly: "Weekly limit",
       days: "{n}-day limit",
       resets: "Resets {when}",
+      credits: "OpenLen credits",
+      left: "Left",
+      here: "Used in this chat",
     },
     /** Windows' notices, for whoever isn't looking. */
     notices: {
@@ -360,6 +380,7 @@ const OWN = {
         chatgpt: "ChatGPT, from OpenAI, will read this conversation when you send.",
         gemini: "Gemini, from Google, will read this conversation when you send.",
         opencode: "Whoever serves the model you choose in OpenCode will read this conversation when you send.",
+        lenLocal: "OpenLen, and whoever runs its model, will read this conversation when you send.",
       },
       gone: "What came before was in a chat that is no longer here.",
       other: "Go on with another",
@@ -375,6 +396,7 @@ const OWN = {
         chatgpt: "These changes will be read by OpenAI's ChatGPT, with your account.",
         gemini: "These changes will be read by Google's Gemini, with your account.",
         opencode: "These changes will be read by whoever serves the model you choose in OpenCode.",
+        lenLocal: "These changes will be read by OpenLen and whoever runs its model.",
       },
       heading: "What should it look at?",
       reads: "Read only",
@@ -489,8 +511,21 @@ const OWN = {
       spent: "Esta cuenta de Claude llegó a su límite.",
       stale: "La cuenta de este chat ya no está aquí, así que no se envió nada. Abre un chat nuevo.",
       unreadable: "No se puede leer el archivo de este chat. Abre uno nuevo.",
+      updateApp: "Esta versión de Len Desktop es demasiado antigua para Len. Actualiza la app y vuelve a enviar tu mensaje.",
+      lenOff: "Len todavía no puede trabajar en tus carpetas con esta cuenta.",
+      lenBusy: "Len tiene ahora demasiado trabajo de tu cuenta. Espera un momento y vuelve a enviar tu mensaje.",
+      modelPlan: "Tu plan de OpenLen no incluye ese modelo. Elige otro debajo de la caja.",
+      offline: "No se puede conectar con OpenLen. Revisa tu conexión y vuelve a enviar tu mensaje. Lo hecho en la carpeta se queda.",
+      tooLong: "Este chat ha crecido demasiado para enviarse. Abre uno nuevo.",
       interrupted: "Len Desktop se cerró antes de que Claude terminara. Lo que llevaba escrito está aquí; envía un mensaje para seguir.",
       unknown: "Claude no pudo terminar. Vuelve a enviar tu mensaje para reintentarlo.",
+    },
+    folderLen: {
+      first: "Lo que Len lea de esta carpeta pasa por OpenLen y va a DeepInfra o Fireworks, donde corre su modelo. OpenLen no guarda el texto.",
+      understood: "Entendido",
+      plans: "Ver planes",
+      plan: "¿Seguir adelante con este plan?",
+      answers: { once: "Permitir", always: "Siempre en este chat", edits: "Permitir todas las ediciones en este chat", no: "No permitir", plan_edits: "Sí, y permitir cambios en la carpeta", plan_ask: "Sí, y pregúntame cada cambio", plan_no: "Seguir planificando", other: "Otra cosa" },
     },
     prepare: {
       title: "Un agente gratis en tu ordenador",
@@ -577,12 +612,14 @@ const OWN = {
         chatgpt: "Gasta tu plan de ChatGPT.",
         gemini: "Gasta tu plan de Gemini.",
         opencode: "Trabaja en OpenCode, con el modelo que tengas elegido allí.",
+        lenLocal: "Gasta tus créditos de OpenLen.",
       },
       reads: {
         claude: "Anthropic leerá este encargo.",
         chatgpt: "OpenAI leerá este encargo.",
         gemini: "Google leerá este encargo.",
         opencode: "Quien sirve ese modelo leerá este encargo.",
+        lenLocal: "OpenLen, y quien ejecuta su modelo, leerán este encargo.",
       },
       why: {
         tooManyWorking: "Ya hay cinco chats trabajando. Abre este cuando termine uno.",
@@ -651,7 +688,7 @@ const OWN = {
       begun: "Este chat es de {name}",
       all: "Todos los chats",
       pages: "Len · tus páginas",
-      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", opencode: "Gratis, sin cuenta", len: "Tus páginas y apps" },
+      about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", opencode: "Gratis, sin cuenta", lenLocal: "Con tus créditos de OpenLen", len: "Tus páginas y apps" },
       title: "Habla con Len",
       says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",
       signIn: "Entrar en OpenLen",
@@ -688,6 +725,9 @@ const OWN = {
       weekly: "Límite semanal",
       days: "Límite de {n} días",
       resets: "Se restablece: {when}",
+      credits: "Créditos de OpenLen",
+      left: "Te quedan",
+      here: "Gastado en este chat",
     },
     notices: {
       asks: "Claude quiere permiso: {what}",
@@ -794,6 +834,7 @@ const OWN = {
         chatgpt: "ChatGPT, de OpenAI, leerá esta conversación al enviar.",
         gemini: "Gemini, de Google, leerá esta conversación al enviar.",
         opencode: "Quien sirve el modelo que elijas en OpenCode leerá esta conversación al enviar.",
+        lenLocal: "OpenLen, y quien ejecuta su modelo, leerán esta conversación al enviar.",
       },
       gone: "Lo anterior estaba en un chat que ya no está aquí.",
       other: "Seguir con otro",
@@ -809,6 +850,7 @@ const OWN = {
         chatgpt: "Estos cambios los leerá ChatGPT, de OpenAI, con tu cuenta.",
         gemini: "Estos cambios los leerá Gemini, de Google, con tu cuenta.",
         opencode: "Estos cambios los leerá quien sirve el modelo que elijas en OpenCode.",
+        lenLocal: "Estos cambios los leerán OpenLen y quien ejecuta su modelo.",
       },
       heading: "¿Qué tiene que mirar?",
       reads: "Sólo lee",
@@ -1022,12 +1064,53 @@ const OPENCODE = {
   },
 };
 
+/** The same with Len in a folder: the person's OpenLen, paid with credits. */
+const LEN = {
+  en: {
+    subtitle: "It works in your folder and asks before changing your files or running commands.",
+    disclaimer: "Len, in your folder, with your OpenLen credits. It can make mistakes. The chats are kept on this computer.",
+    ends: {
+      signedOut: "Len needs your OpenLen account. Sign in above, then send your message again.",
+      choiceRefused: "That model isn't available for you now, so nothing was sent. Choose another below the box.",
+      otherAccount: "This chat belongs to another OpenLen account. Open a new one.",
+      spent: "You have no OpenLen credits left. What was done in the folder stays.",
+    },
+    signIn: { title: "To work here, Len needs your OpenLen account.", start: "Sign in to OpenLen" },
+    modes: {
+      default: { says: "It looks in its folders without asking, and asks before changing files or running commands." },
+      acceptEdits: { says: "It changes files in its folders without asking. It asks before leaving them or running commands." },
+    },
+    plus: { trust: "Choose a folder you trust: Len will read its CLAUDE.md or its AGENTS.md" },
+    chats: { deleteConfirm: "Delete this chat from Len Desktop? This can't be undone. No other copy is kept." },
+  },
+  es: {
+    subtitle: "Trabaja en tu carpeta y pregunta antes de cambiar tus archivos o ejecutar comandos.",
+    disclaimer: "Len, en tu carpeta, con tus créditos de OpenLen. Puede equivocarse. Los chats se guardan en este ordenador.",
+    ends: {
+      signedOut: "Len necesita tu cuenta de OpenLen. Entra arriba y vuelve a enviar tu mensaje.",
+      choiceRefused: "Ese modelo no está disponible para ti ahora, así que no se envió nada. Elige otro debajo de la caja.",
+      otherAccount: "Este chat es de otra cuenta de OpenLen. Abre uno nuevo.",
+      spent: "No te quedan créditos de OpenLen. Lo hecho en la carpeta se queda.",
+    },
+    signIn: { title: "Para trabajar aquí, Len necesita tu cuenta de OpenLen.", start: "Entrar en OpenLen" },
+    modes: {
+      default: { says: "Mira en sus carpetas sin preguntar, y pregunta antes de cambiar archivos o ejecutar comandos." },
+      acceptEdits: { says: "Cambia archivos de sus carpetas sin preguntar. Pregunta antes de salir de ellas o ejecutar comandos." },
+    },
+    plus: { trust: "Elige una carpeta en la que confíes: Len leerá su CLAUDE.md o su AGENTS.md" },
+    chats: { deleteConfirm: "¿Borrar este chat de Len Desktop? No se puede deshacer. No queda otra copia." },
+  },
+};
+
 /** The same words, about their ChatGPT. */
 export const aboutChatGPT = (text: DesktopText) => about(text, "ChatGPT", "Codex", CODEX);
 /** The same words, about their Gemini. */
 export const aboutGemini = (text: DesktopText) => about(text, "Gemini", "Antigravity", GEMINI);
 /** The same words, about OpenCode. */
 export const aboutOpenCode = (text: DesktopText) => about(text, "OpenCode", "OpenCode", OPENCODE);
+
+/** The same words, about Len in a folder. */
+export const aboutLen = (text: DesktopText) => about(text, "Len", "Len", LEN);
 
 function about(text: DesktopText, name: string, program: string, own: { readonly en: object; readonly es: object }): DesktopText {
   const said = <T,>(value: T, apart: unknown = {}): T => {
@@ -1039,7 +1122,7 @@ function about(text: DesktopText, name: string, program: string, own: { readonly
     ...text,
     // The cards name each agent by itself.
     own: { ...said(text.own, own[text.locale]), family: text.own.family },
-    messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(OWN[text.locale].chats) } } },
+    messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(OWN[text.locale].chats, (own[text.locale] as { chats?: object }).chats) } } },
   };
 }
 
@@ -1056,5 +1139,5 @@ export async function loadText(language: string): Promise<DesktopText> {
   const panel = messages.panelsChat as { chats: Record<string, string> };
   const claudes = { ...messages, panelsChat: { ...panel, chats: { ...panel.chats, ...OWN[locale].chats } } };
   const text: DesktopText = { locale, messages: claudes, lenMessages: messages, own: OWN[locale], ends: {} as DesktopText["ends"] };
-  return { ...text, ends: { claude: text.own.ends, codex: aboutChatGPT(text).own.ends, gemini: aboutGemini(text).own.ends, opencode: aboutOpenCode(text).own.ends } };
+  return { ...text, ends: { claude: text.own.ends, codex: aboutChatGPT(text).own.ends, gemini: aboutGemini(text).own.ends, opencode: aboutOpenCode(text).own.ends, len: aboutLen(text).own.ends } };
 }

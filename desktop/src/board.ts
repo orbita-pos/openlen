@@ -1,8 +1,8 @@
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import type { LocalAgent } from "./claude";
 
-/** Who answers from this computer. */
-export type LocalEngine = "claude" | "chatgpt" | "gemini" | "opencode";
+/** Who answers from this computer. `lenLocal`: Len in a folder; the one that makes pages is another. */
+export type LocalEngine = "claude" | "chatgpt" | "gemini" | "opencode" | "lenLocal";
 export type Agents = Readonly<Partial<Record<LocalEngine, LocalAgent>>>;
 export interface Row extends ChatSessionView { readonly engine: LocalEngine }
 

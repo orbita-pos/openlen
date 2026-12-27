@@ -102,6 +102,11 @@ pub enum Event {
         peers: Vec<Peer>,
         pick: Pick,
     },
+    /// What the turn has cost so far, in hundredths of a credit, and what is left.
+    Spent {
+        spent: u64,
+        balance: f64,
+    },
     /// Its list of things to do, whole each time.
     Tasks {
         tasks: Vec<Task>,
@@ -290,6 +295,10 @@ impl Run {
             }
             Event::Context(context) => {
                 state.kept.context = Some(*context);
+                false
+            }
+            Event::Spent { spent, .. } => {
+                state.kept.spent = *spent;
                 false
             }
             Event::Permission { .. }
@@ -587,6 +596,15 @@ impl Run {
                 }
             }
             Some("session_info_update") => {
+                let charged = &update["_meta"]["openlen/charged"];
+                if let (Some(now), Some(balance)) = (
+                    charged["centicredits"].as_u64(),
+                    charged["balance"].as_f64(),
+                ) {
+                    let spent = state.kept.spent + now;
+                    self.emit(&mut state, Event::Spent { spent, balance });
+                    return;
+                }
                 let Some(retry) = update["_meta"].get("opencode/retry") else {
                     return;
                 };
@@ -893,7 +911,17 @@ fn explain(fail: Fail, otherwise: Code) -> (Code, Option<String>) {
         Fail::Rpc {
             code: QUOTA_EXCEEDED,
             message,
-        } => ("spent", Some(message).filter(|m| !m.is_empty())),
+        } => (
+            "spent",
+            Some(message).filter(|m| !m.is_empty() && m != "no_credits"),
+        ),
+        // Len's own (`desktop/agent/session.ts`).
+        Fail::Rpc { code: -32010, .. } => ("updateApp", None),
+        Fail::Rpc { code: -32011, .. } => ("lenBusy", None),
+        Fail::Rpc { code: -32012, .. } => ("modelPlan", None),
+        Fail::Rpc { code: -32013, .. } => ("lenOff", None),
+        Fail::Rpc { code: -32014, .. } => ("offline", None),
+        Fail::Rpc { code: -32015, .. } => ("tooLong", None),
         // The adapters' words for the agent's own death: they live on, without the session.
         Fail::Rpc { message, .. }
             if message.contains("process exited") || message.contains("process has exited") =>
@@ -1978,7 +2006,7 @@ impl Shared {
         let own = folders.cwd.as_ref().unwrap_or(&launch.cwd);
         let (given_in, here) = (self.given_in.clone(), (home.clone(), own.clone()));
         let places: Vec<_> = [own].into_iter().chain(&folders.more).cloned().collect();
-        let lets = launch.lets.clone();
+        let (lets, calls) = (launch.lets.clone(), launch.calls.clone());
         let whose = self.accounts.folder(&home).map_err(|code| (code, None))?;
         let with = (&*ready.args, &*ready.env);
         let conn = Conn::start(program, launch, with, move |conn, mut message| {
@@ -1999,6 +2027,9 @@ impl Shared {
                 if mine || ours.get().is_none() {
                     given_in.lock().unwrap().insert(here.clone(), given);
                 }
+                return;
+            }
+            if calls.as_ref().is_some_and(|calls| calls(conn, &message)) {
                 return;
             }
             match (message["method"].as_str(), message.get("id")) {

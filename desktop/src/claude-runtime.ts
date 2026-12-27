@@ -25,6 +25,7 @@ type NativeEvent =
   | { kind: "mode"; mode: Mode }
   | { kind: "retry"; waiting: boolean; at: number | null }
   | ({ kind: "context" } & Context)
+  | { kind: "spent"; spent: number; balance: number }
   | End;
 /** `browser.rs`'s SiteAsk: where the browser wants to be. `home`: in the person's own network. */
 export interface SiteAsk { readonly host: string; readonly home: boolean }
@@ -51,6 +52,12 @@ export interface Ears {
   readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
   readonly onMode?: (threadId: string, mode: Mode) => void;
   readonly onContext?: (threadId: string, context: Context) => void;
+  /** What that turn has cost so far, in hundredths of a credit, and what is left. */
+  readonly onSpent?: (threadId: string, runId: string, spent: number, balance: number) => void;
+  /** How to say what a permission can be answered with, by the agent's own names. */
+  readonly answers?: Readonly<Record<string, string>>;
+  /** How to ask for the yes to a plan. */
+  readonly planned?: string;
   /** The model is busy and is asked again at that time, or at one that isn't known. False once it goes on. */
   readonly onRetry?: (threadId: string, at: Waits) => void;
   readonly label?: (label: string) => string;
@@ -71,7 +78,7 @@ export interface Ears {
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onSpent, answers, planned, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -96,6 +103,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }]);
         if (event.kind === "mode") return onMode?.(key.threadId, event.mode);
         if (event.kind === "retry") return onRetry?.(key.threadId, event.waiting && event.at);
+        if (event.kind === "spent") return onSpent?.(key.threadId, key.runId, event.spent, event.balance);
         if (event.kind === "context") return onContext?.(key.threadId, { used: event.used, size: event.size });
         if (event.kind === "from") {
           if (delivery !== undefined) onGiven?.(key.threadId, event.pick);
@@ -107,7 +115,9 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           const its = site && siteOf?.(site);
           const shown = its
             ? { ...asked, title: its.title, detail: its.detail, options: asked.options.map((o) => ({ ...o, label: its.options[o.id] ?? o.label })) }
-            : openlen && about ? { ...asked, ...about(openlen) } : asked;
+            : openlen && about ? { ...asked, ...about(openlen) }
+            : answers ? { ...asked, ...(planned && asked.options.some((o) => o.id === "plan_edits") ? { title: planned } : {}), options: asked.options.map((o) => ({ ...o, label: answers[o.id] ?? o.label })) }
+            : asked;
           notices?.asked(key.threadId, shown.id, shown.title ?? "");
           return push(shown);
         }
@@ -169,6 +179,8 @@ export interface Kept {
   readonly changes?: readonly Change[];
   readonly tasks?: readonly TodoItem[];
   readonly context?: Context | null;
+  /** In hundredths of a credit. */
+  readonly spent?: number;
   readonly started: number;
   readonly ended: number | null;
   readonly end: { readonly reason: End["reason"]; readonly code: string | null; readonly detail: string | null } | null;
@@ -206,7 +218,7 @@ export const restorer = (words: Words, cancelled: string, label: (label: string)
 };
 
 /** The conversations Rust keeps on this computer. `note` says whose one is, where that isn't plain. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined, copies?: Copies): LocalHistory {
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined, copies?: Copies, onSpent: (id: string, turn: string, spent: number) => void = () => {}): LocalHistory {
   const restore = restorer(words, cancelled, label);
   return {
     async list() {
@@ -226,6 +238,7 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
     async read(id) {
       const turns = await call<Kept[]>("read_thread", { id });
       onChange(id, turns.flatMap((t) => t.changes ?? []));
+      for (const t of turns) if (t.spent) onSpent(id, t.id, t.spent);
       const last = turns.findLast((t) => t.context)?.context;
       if (last) onContext(id, last);
       return turns.map(restore);

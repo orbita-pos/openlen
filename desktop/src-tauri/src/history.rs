@@ -10,6 +10,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
 const VERSION: u32 = 1;
 const TITLE: usize = 60;
 
@@ -114,6 +118,9 @@ pub struct Turn {
     pub tasks: Vec<Task>,
     #[serde(default)]
     pub context: Option<Context>,
+    /// In hundredths of a credit, of what is paid with them.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spent: u64,
     pub started: u64,
     pub ended: Option<u64>,
     /// Absent: still going, or the app died with it.

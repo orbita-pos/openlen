@@ -241,6 +241,7 @@ fn launch_of(program: OsString, cwd: PathBuf) -> Launch {
         // A key there, or its own settings, would change what it may do and who pays.
         clears: Some(|name| name.starts_with("OPENCODE_")),
         serves: None,
+        calls: None,
     }
 }
 

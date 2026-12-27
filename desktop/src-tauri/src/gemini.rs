@@ -421,6 +421,7 @@ impl Gemini {
             lets: None,
             clears: None,
             serves: None,
+            calls: None,
             check: Box::new(|_, _| Err("startFailed")),
         };
         let agent = Conn::open(&launch, &env, |_, _| {}).map_err(|_| "notInstalled")?;
@@ -465,6 +466,7 @@ pub fn launch(cwd: PathBuf, gemini: Arc<Gemini>, billing: Arc<Billing>) -> Launc
         dialect: Dialect::Gemini,
         clears: None,
         serves: None,
+        calls: None,
         lets: Some(Arc::new(move |mode, call, folders, home| {
             // Where it writes its own plans.
             lets(mode, call, folders, &its.own(home).join("brain"))

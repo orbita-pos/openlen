@@ -16,6 +16,7 @@ use len_desktop::{
     history::History,
     homes::Homes,
     len::{self, Credential, Len},
+    len_local::{self, Local},
     links,
     notices::Notices,
     opencode::{self, OpenCode},
@@ -36,7 +37,7 @@ use tauri::{
 const GRACE: Duration = Duration::from_secs(8);
 
 /// In development, apart: those conversations belong to another folder of the agents', and couldn't be gone on with here.
-fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
+fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let (data, paths) = (app.path().app_local_data_dir()?, app.path());
     let dev = cfg!(debug_assertions);
     let parts = |package: &str, file: &str| -> Result<Parts, Box<dyn Error>> {
@@ -47,9 +48,10 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
         })
     };
     let kept = |name: &str| data.join(format!("{name}{}", if dev { "-dev" } else { "" }));
-    let (for_claude, for_codex) = (
+    let (for_claude, for_codex, for_len) = (
         parts("claude-agent-acp", "agent.mjs")?,
         parts("codex-acp", "codex.mjs")?,
+        parts("", "len.mjs")?,
     );
     let own = for_claude.cwd.clone();
     let folder = own.clone();
@@ -101,9 +103,21 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
     // Nobody pays for it: it is never written.
     let billing = Arc::new(Billing::new(data.join("billing-opencode.json")));
     let opencode = Agent::new(runs, billing);
+    let for_len = if dev {
+        len_local::parts_of_the_repo(&for_len)
+    } else {
+        for_len
+    };
+    let asks_len = Arc::new(Local::new(signed, kept("len-chats")));
+    let launch = len_local::launch(for_len, asks_len.clone());
+    let history = History::new(kept("threads-len"));
+    let theirs = accounts("accounts-len", "len");
+    let runs = Runs::beside(desk.clone(), launch, GRACE, history, theirs);
+    let billing = Arc::new(Billing::new(data.join("billing-len.json")));
+    let len = Agent::new(runs, billing);
     let files = Files::new(kept("pasted"));
     files.sweep(|t| {
-        let all = [&claude, &codex, &gemini, &opencode];
+        let all = [&claude, &codex, &gemini, &opencode, &len];
         all.iter().any(|a| a.runs.history().has(t))
     });
     app.manage(files);
@@ -112,13 +126,15 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
         (Who::Codex, &codex),
         (Who::Gemini, &gemini),
         (Who::OpenCode, &opencode),
+        (Who::Len, &len),
     ];
     let each = each.map(|(who, agent)| (who, agent.runs.clone()));
-    let (asks, all) = ((asks_codex.clone(), asks_gemini.clone()), each.clone());
+    let asks = (asks_codex.clone(), asks_gemini.clone(), asks_len.clone());
+    let all = each.clone();
     let used = move |who: Who, home: &Home| {
         let its = all.iter().find(|(w, _)| *w == who);
         let own = its.map_or(Ok(None), |(_, runs)| runs.accounts().folder(home))?;
-        commands::limits_of((&asks.0, &asks.1), who, own.as_deref(), &folder)
+        commands::limits_of((&asks.0, &asks.1, &asks.2), who, own.as_deref(), &folder)
     };
     let homes = Homes::new(each.to_vec(), Box::new(used));
     let family = Arc::new(Family::new(kept("family").with_extension("json"), homes));
@@ -145,9 +161,11 @@ fn agents(app: &AppHandle) -> Result<Agents, Box<dyn Error>> {
         codex,
         gemini,
         opencode,
+        len,
         asks_codex,
         asks_gemini,
         asks_opencode,
+        asks_len,
     })
 }
 
@@ -159,7 +177,7 @@ fn main() {
             // The browser gives the sign-in back by opening the app again.
             if let Some(url) = len::way_back(&args) {
                 let app = app.clone();
-                std::thread::spawn(move || app.state::<Len>().back(&url));
+                std::thread::spawn(move || app.state::<Arc<Len>>().back(&url));
             }
             bring(app);
         }));
@@ -249,20 +267,21 @@ fn main() {
             commands::check_model
         ])
         .setup(|app| {
-            app.manage(agents(app.handle())?);
+            let vault = Credential::new(&format!("OpenLen/{}", app.config().identifier));
+            let signed = Arc::new(Len::new(len::home(), Box::new(vault)));
+            app.manage(signed.clone());
+            app.manage(agents(app.handle(), signed)?);
             let on_press = app.handle().clone();
             let notices = Notices::new(&app.config().identifier, move |id| {
                 bring(&on_press);
                 on_press.state::<Pressed>().tell(id);
             });
             app.manage(notices);
-            let vault = Credential::new(&format!("OpenLen/{}", app.config().identifier));
-            app.manage(Len::new(len::home(), Box::new(vault)));
             let dev = app.config().build.dev_url.clone();
             let (on_web, dev_too) = (app.handle().clone(), dev.clone());
             let elsewhere = move |url: &tauri::Url| {
                 let path = len_desktop::of_openlen(url, dev_too.as_ref())?;
-                on_web.state::<Len>().open(&path);
+                on_web.state::<Arc<Len>>().open(&path);
                 Some(())
             };
             let opened = elsewhere.clone();
@@ -288,7 +307,7 @@ fn main() {
                         window.state::<Notices>().clear();
                         window.state::<Terminals>().close_all();
                         window.state::<Arc<Browser>>().leave();
-                        window.state::<Len>().stop_all();
+                        window.state::<Arc<Len>>().stop_all();
                         window.state::<Setup>().cancel();
                         window.state::<Agents>().leave(window.label());
                     }

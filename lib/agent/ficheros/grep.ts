@@ -36,6 +36,10 @@ export interface EntradaGrep {
  *  fecha por página (decisión B6). */
 export interface SitioBuscable extends SitioLegible {
   readonly recientes?: readonly string[];
+  /** The folder of work when it isn't a site: the one of the person's computer where Len Desktop works. */
+  readonly cwd?: string;
+  /** What `type` can say there, besides the site's. */
+  readonly tipos?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Cuántas entradas se dan si no se pide otra cosa. */
@@ -67,10 +71,9 @@ function paginacion(limite: number | undefined, desde: number | undefined): stri
 
 /** Lo escrito en este turno primero; luego por ruta. */
 export function ordenPorFecha(rutas: readonly string[], recientes: readonly string[] = []): string[] {
-  const edad = (r: string) => {
-    const i = recientes.indexOf(r);
-    return i === -1 ? Number.POSITIVE_INFINITY : i;
-  };
+  const puestos = new Map<string, number>();
+  recientes.forEach((r, i) => puestos.has(r) || puestos.set(r, i));
+  const edad = (r: string) => puestos.get(r) ?? Number.MAX_SAFE_INTEGER;
   return [...rutas].sort((a, b) => edad(a) - edad(b) || a.localeCompare(b));
 }
 
@@ -103,7 +106,7 @@ export function ejecutarGrep(entrada: EntradaGrep, sitio: SitioBuscable): Result
       return fallo(`${nombre} has to be a whole number, 0 or more (got ${valor}).${nombre === "head_limit" ? " 0 means no limit." : ""}`);
     }
   }
-  const alcance = alcanceDeBusqueda(entrada.path, sitio.ficheros);
+  const alcance = alcanceDeBusqueda(entrada.path ?? sitio.cwd, sitio.ficheros);
   if (alcance === null) {
     const parecido = sugerirRuta(entrada.path ?? CWD, sitio.ficheros);
     return fallo(
@@ -123,6 +126,7 @@ export function ejecutarGrep(entrada: EntradaGrep, sitio: SitioBuscable): Result
 
   const esCarpeta = "carpeta" in alcance;
   const raiz = esCarpeta ? alcance.carpeta : "/";
+  const tipos = { ...TIPOS, ...sitio.tipos };
   const globs = entrada.glob ? partirGlobs(entrada.glob) : [];
   const candidatos = (esCarpeta ? alcance.ficheros : [alcance.fichero]).filter((ruta) => {
     const relativa = ruta.slice(raiz === "/" ? 1 : raiz.length + 1);
@@ -132,10 +136,10 @@ export function ejecutarGrep(entrada: EntradaGrep, sitio: SitioBuscable): Result
     // código entero es .jsx: `type: "js"` no encontraba nada. Ahora, por su
     // extensión, como `rg --type`.
     if (entrada.type === undefined || entrada.type === "") return true;
-    return (TIPOS[entrada.type] ?? []).some((ext) => ruta.toLowerCase().endsWith(ext));
+    return (tipos[entrada.type] ?? []).some((ext) => ruta.toLowerCase().endsWith(ext));
   });
-  if (entrada.type && !Object.hasOwn(TIPOS, entrada.type)) {
-    return fallo(`unrecognized file type: ${entrada.type}. Known types: ${Object.keys(TIPOS).join(", ")}.`);
+  if (entrada.type && !Object.hasOwn(tipos, entrada.type)) {
+    return fallo(`unrecognized file type: ${entrada.type}. Known types: ${Object.keys(tipos).join(", ")}.`);
   }
   const ordenados = [...candidatos].sort((a, b) => a.localeCompare(b));
 
@@ -156,11 +160,11 @@ export function ejecutarGrep(entrada: EntradaGrep, sitio: SitioBuscable): Result
       return exito(desde && todos.length > 0 ? `Nothing left from this offset on. [page: ${pag}]` : "No file matches.");
     }
     const cabecera = `${entradas.length} matching ${entradas.length === 1 ? "file" : "files"}${pag ? ` (${pag})` : ""}`;
-    return exito(recortarResultado([cabecera, ...entradas.map(rutaRelativa)].join("\n"), TOPE_DE_CARACTERES));
+    return exito(recortarResultado([cabecera, ...entradas.map((ruta) => rutaRelativa(ruta, sitio.cwd))].join("\n"), TOPE_DE_CARACTERES));
   }
 
   if (modo === "count") {
-    const lineas = conAlgo.map((f) => `${rutaRelativa(f.ruta)}:${f.lineas.size}`);
+    const lineas = conAlgo.map((f) => `${rutaRelativa(f.ruta, sitio.cwd)}:${f.lineas.size}`);
     const total = conAlgo.reduce((n, f) => n + f.lineas.size, 0);
     const { entradas, limiteAplicado } = paginarEntradas(lineas, entrada.head_limit, desde);
     const pag = paginacion(limiteAplicado, desde);
@@ -179,7 +183,7 @@ export function ejecutarGrep(entrada: EntradaGrep, sitio: SitioBuscable): Result
     const texto = normalizarFinales(sitio.contenido(ruta) ?? "").split("\n");
     const prefijo = (numero: number, sep: ":" | "-") => {
       const conNumero = conNumeros ? `${numero}${sep}` : "";
-      return esCarpeta ? `${rutaRelativa(ruta)}${conNumeros ? sep : ":"}${conNumero}` : conNumero;
+      return esCarpeta ? `${rutaRelativa(ruta, sitio.cwd)}${conNumeros ? sep : ":"}${conNumero}` : conNumero;
     };
     if (entrada["-o"]) {
       for (const i of [...lineas.keys()].sort((a, b) => a - b)) {

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useLocale } from "next-intl";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
+import { creditsIn } from "@/components/workspace-v2/chat/turn-close";
 import type { DesktopText } from "./text";
-import { useContextOf, useLimits, type Limits, type Usage } from "./usage";
+import { useContextOf, useLimits, useSpent, type Limits, type Usage } from "./usage";
 
 type Words = DesktopText["own"]["usage"];
 const DAY = 24 * 60;
@@ -12,6 +13,8 @@ export function UsageMenu({ usage, chat, words, onCompact }: { readonly usage: U
   const locale = useLocale();
   const context = useContextOf(usage, chat);
   const [limits, asking] = useLimits(usage);
+  const spent = useSpent(usage, chat);
+  const credits = limits?.credits;
   const [open, setOpen] = useState(false);
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: open, cerrar: () => setOpen(false) });
   const full = context ? Math.min(100, Math.round((context.used / context.size) * 100)) : null;
@@ -37,7 +40,14 @@ export function UsageMenu({ usage, chat, words, onCompact }: { readonly usage: U
               {usage.compacts && <button type="button" className="usage-compact" onClick={() => { setOpen(false); onCompact(); }}>{words.compact}</button>}
             </>
           ) : <p>{words.later}</p>}
-          {limits && limits.limits.length > 0 ? (
+          {(credits || spent > 0) && (
+            <section data-credits="">
+              <h3>{words.credits}</h3>
+              {credits && <Figure name={words.left} says={creditsIn(locale, credits.balance)} />}
+              <Figure name={words.here} says={creditsIn(locale, spent)} />
+            </section>
+          )}
+          {credits ? null : limits && limits.limits.length > 0 ? (
             <section>
               <h3>{words.plan}{limits.plan && ` · ${limits.plan.charAt(0).toUpperCase()}${limits.plan.slice(1)}`}</h3>
               <LimitRows limits={limits} words={words} />
@@ -48,6 +58,10 @@ export function UsageMenu({ usage, chat, words, onCompact }: { readonly usage: U
     </div>
   );
 }
+
+const Figure = ({ name, says }: { readonly name: string; readonly says: string }) => (
+  <div className="usage-row flex items-baseline gap-3"><span className="min-w-0 truncate">{name}</span><span className="ml-auto shrink-0 fg-muted">{says}</span></div>
+);
 
 /** Each limit of a plan. */
 export function LimitRows({ limits, words }: { readonly limits: Limits; readonly words: Words }) {

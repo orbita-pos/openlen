@@ -18,7 +18,7 @@ export const TOPE_DE_RESULTADOS = 100;
 export function ejecutarGlob(entrada: EntradaGlob, sitio: SitioBuscable): Resultado {
   // Un patrón absoluto lleva dentro su carpeta, como en Claude Code.
   const absoluto = entrada.pattern.startsWith("/");
-  const alcance = alcanceDeBusqueda(absoluto ? CWD : entrada.path, sitio.ficheros);
+  const alcance = alcanceDeBusqueda(absoluto ? CWD : (entrada.path ?? sitio.cwd), sitio.ficheros);
   if (alcance === null) {
     const parecido = sugerirRuta(entrada.path ?? CWD, sitio.ficheros);
     return fallo(
@@ -34,7 +34,7 @@ export function ejecutarGlob(entrada: EntradaGlob, sitio: SitioBuscable): Result
 
   const ordenadas = ordenPorFecha(casan, sitio.recientes);
   const dadas = ordenadas.slice(0, TOPE_DE_RESULTADOS);
-  const lineas = dadas.map(rutaRelativa);
+  const lineas = dadas.map((ruta) => rutaRelativa(ruta, sitio.cwd));
   if (ordenadas.length > dadas.length) {
     lineas.push(
       `(${dadas.length} of ${ordenadas.length} matching files shown; ${ordenadas.length - dadas.length} left out. Use a narrower pattern or path to see them.)`,

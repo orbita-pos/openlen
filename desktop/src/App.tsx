@@ -18,14 +18,14 @@ import type { Notices } from "./notices";
 import { LenSidebar, Sidebar, type AllChats } from "./sidebar";
 import type { TeamLink } from "./team";
 import { TeamButton, type TeamProject } from "./team-panel";
-import { aboutChatGPT, aboutGemini, aboutOpenCode, type DesktopText } from "./text";
+import { aboutChatGPT, aboutGemini, aboutLen, aboutOpenCode, type DesktopText } from "./text";
 import { BarTools, ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
 import { useTheme } from "./themes";
 
 const ENGINE = "len:engine";
 /** The chat that was on screen, to begin there the next time. */
 const LAST = "len:last-chat";
-const EVERY: readonly LocalEngine[] = ["claude", "chatgpt", "gemini", "opencode"];
+const EVERY: readonly LocalEngine[] = ["claude", "chatgpt", "gemini", "opencode", "lenLocal"];
 function lastChat(all: readonly LocalEngine[]): { engine: LocalEngine; id: string } | null {
   try {
     const { engine, id } = JSON.parse(localStorage.getItem(LAST) ?? "{}") as { engine?: LocalEngine; id?: string };
@@ -38,9 +38,9 @@ const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len, team, notices, family, browsers }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers }) {
   const { own, locale, messages, lenMessages } = text;
-  const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}) }), [agent, chatgpt, gemini, opencode]);
+  const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}), ...(lenLocal ? { lenLocal } : {}) }), [agent, chatgpt, gemini, opencode, lenLocal]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
   const [last] = useState(() => lastChat(locals));
   const [engine, setEngine] = useState<Engine>(() => ([...locals, ...(len ? ["len" as const] : [])]).find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
@@ -136,7 +136,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
   }), [board, choose, notices, stay, wish]);
 
   const chats = useMemo<AllChats>(() => {
-    const chatsOf = (e: LocalEngine) => ((e === "claude" ? text : e === "chatgpt" ? aboutChatGPT(text) : e === "gemini" ? aboutGemini(text) : aboutOpenCode(text)).messages.panelsChat as { chats: { deleteConfirm: string; busy: string } }).chats;
+    const chatsOf = (e: LocalEngine) => ((e === "claude" ? text : e === "chatgpt" ? aboutChatGPT(text) : e === "gemini" ? aboutGemini(text) : e === "lenLocal" ? aboutLen(text) : aboutOpenCode(text)).messages.panelsChat as { chats: { deleteConfirm: string; busy: string } }).chats;
     const again = (e: LocalEngine) => { setAsked((n) => ({ ...n, [e]: (n[e] ?? 0) + 1 })); void board.look(e); };
     return {
       board,
@@ -192,9 +192,13 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     // Meanwhile they went somewhere else.
     if (asks.current === mine) wish(to, { begin }, then);
   }, [agents, board, stay, wish]);
+  /** OpenLen doesn't give this person Len in their folders: it isn't offered. */
+  const [lenOff, setLenOff] = useState(false);
+  useEffect(() => lenLocal?.onOff?.(setLenOff), [lenLocal]);
+  const offered = useMemo(() => locals.filter((e) => e !== "lenLocal" || !lenOff || engine === e), [locals, lenOff, engine]);
   const engines = useMemo<Engines>(() => ({
     now: engine,
-    all: locals,
+    all: offered,
     words: own.len,
     ...(len ? { toLen: () => { stay(); choose("len"); } } : {}),
     board,
@@ -205,7 +209,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     others(from, chat) {
       // A review isn't given to who made the changes.
       const review = agents[from]?.reviews?.of(chat);
-      return locals.filter((e) => e !== from && agents[e]!.goOn && agents[e]!.runtime.kind !== review?.of);
+      return offered.filter((e) => e !== from && agents[e]!.goOn && agents[e]!.runtime.kind !== review?.of);
     },
     goOn: (to) => goOn(to, localRef.current, open.current[localRef.current]),
     open: () => open.current[localRef.current],
@@ -282,7 +286,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
         wish(to, { begin: { id: chat, draft: text, files, images } }, () => void tell(from, "another"));
       });
     },
-  }), [agents, choose, engine, goOn, len, locals, own, stay, tell, wish]);
+  }), [agents, board, choose, engine, goOn, len, locals, offered, own, stay, tell, wish]);
   const withLen = engine === "len";
   const lenVisited = visited.includes("len");
   const [signedIn, setSignedIn] = useState<SignedIn | null>(null);
@@ -310,7 +314,8 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, text, native, len
     { engine: "chatgpt" as const, agent: chatgpt, text: aboutChatGPT(text) },
     { engine: "gemini" as const, agent: gemini, text: aboutGemini(text) },
     { engine: "opencode" as const, agent: opencode, text: aboutOpenCode(text) },
-  ], [chatgpt, gemini, opencode, text]);
+    { engine: "lenLocal" as const, agent: lenLocal, text: aboutLen(text) },
+  ], [chatgpt, gemini, opencode, lenLocal, text]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
       <EngineContext.Provider value={engines}>

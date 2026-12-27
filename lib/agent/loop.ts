@@ -273,7 +273,7 @@ export interface AgentLoopArgs {
   /** La retención de resultados grandes, como la `spill-policy` de DeepSeek
    *  (`compaction/spill.ts`): un resultado de más de `maxInlineTokens` llega
    *  recortado y su texto entero queda donde `save` lo deje. Sin esto, enteros. */
-  spill?: { maxInlineTokens: number; save(path: string, text: string): Promise<boolean> };
+  spill?: { maxInlineTokens: number; /** Where they are left, when it isn't the terminal's `/tmp` (Len Desktop). */ folder?: string; save(path: string, text: string): Promise<boolean> };
   // ⚰️ `planModeActive` (pieza 7) sólo apagaba la insistencia en modo plan; se
   // fue con ella el 2026-10-17. El modo plan lo sigue llevando la ruta.
   /** La sesión no puede escribir (un subagente de sólo lectura, el asistente de la persona): el aviso de «deja de
@@ -320,6 +320,8 @@ export interface AgentLoopArgs {
     /** Deja el resultado entero de lo que se poda en un fichero que Len puede
      *  leer (`spill-policy` de DeepSeek); `false` si no pudo. */
     saveRecovery?(path: string, text: string): Promise<boolean>;
+    /** Where, when it isn't the terminal's `/tmp` (Len Desktop). */
+    recoveryFolder?: string;
     /** A11 · tras resumir, los ficheros que lo resumido leyó (del más reciente):
      *  el mensaje que va justo detrás del resumen (`restoredFilesMessage`), o
      *  `null`. Como Claude Code, que vuelve a adjuntar los leídos. */
@@ -1196,6 +1198,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       protectFrom: messagesAtLastCall > 0 ? messagesAtLastCall : args.messages.length - 1,
       summarize: summarizeWithModel,
       saveRecovery: args.compaction.saveRecovery,
+      recoveryFolder: args.compaction.recoveryFolder,
     });
     if (!outcome.changed) return false;
     // Lo que había leído ya no está delante del modelo (podado o resumido): releerlo no es dar vueltas, así que las
@@ -2500,7 +2503,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
         const retenido = spill && call.name !== "Read"
           ? await retainOversized(contenidoDeRespuesta(respuesta), {
               maxTokens: spill.maxInlineTokens,
-              path: `/tmp/spill/${turns}-${indice}-${call.name}.txt`,
+              path: `${spill.folder ?? "/tmp/spill"}/${turns}-${indice}-${call.name}.txt`,
               save: (path, text) => (codeMode?.sawVisitorData || carriesVisitorData(call.name, text) ? Promise.resolve(false) : spill.save(path, text)),
             })
           : null;

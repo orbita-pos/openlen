@@ -9,6 +9,7 @@ pub enum Dialect {
     Codex,
     Gemini,
     OpenCode,
+    Len,
 }
 
 /// Codex's ways of asking by the names of `models::MODES`. Planning is something else there: with the one that asks.
@@ -25,7 +26,7 @@ impl Dialect {
     /// Its option for how hard the model thinks.
     pub fn effort(self) -> &'static str {
         match self {
-            Dialect::Claude | Dialect::OpenCode => "effort",
+            Dialect::Claude | Dialect::OpenCode | Dialect::Len => "effort",
             Dialect::Codex => "reasoning_effort",
             Dialect::Gemini => "thought_level",
         }
@@ -40,7 +41,8 @@ impl Dialect {
             )
         };
         match self {
-            Dialect::Claude => return vec![set(mode)],
+            // Len is ours: it speaks as Claude Code does.
+            Dialect::Claude | Dialect::Len => return vec![set(mode)],
             Dialect::Gemini if mode == ACCEPT.0 => return vec![set(ACCEPT.1)],
             Dialect::Gemini => return vec![set(mode)],
             // It has two: planning, and doing things as its rules say. Here they say that it asks.
@@ -130,7 +132,9 @@ impl Dialect {
         }
         let input = &update["rawInput"];
         let server = input["server"].as_str().unwrap_or_default();
-        if self == Dialect::Claude || ![crate::openlen::SERVER, SERVER].contains(&server) {
+        if matches!(self, Dialect::Claude | Dialect::Len)
+            || ![crate::openlen::SERVER, SERVER].contains(&server)
+        {
             return;
         }
         let server = server.to_owned();

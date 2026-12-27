@@ -20,6 +20,16 @@ pub struct Limit {
 pub struct Limits {
     pub plan: Option<String>,
     pub limits: Vec<Limit>,
+    /// Of what is paid with them, as Len.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credits: Option<Credits>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Credits {
+    pub balance: f64,
+    /// What the plan gives each month.
+    pub allotment: f64,
 }
 
 const HOURS: u64 = 5 * 60;
@@ -55,6 +65,7 @@ pub fn of_claude(said: &Value) -> Limits {
     Limits {
         plan: text(&said["subscription_type"]),
         limits: limits.into_iter().flatten().collect(),
+        credits: None,
     }
 }
 
@@ -79,6 +90,7 @@ pub fn of_codex(said: &Value) -> Limits {
     Limits {
         plan: text(&main["planType"]),
         limits: two(main, None).into_iter().chain(more).flatten().collect(),
+        credits: None,
     }
 }
 
@@ -110,6 +122,7 @@ pub fn of_gemini(said: &Value) -> Limits {
     Limits {
         plan: None,
         limits: limits.collect(),
+        credits: None,
     }
 }
 

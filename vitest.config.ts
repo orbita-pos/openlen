@@ -712,6 +712,9 @@ export default defineConfig({
       // Len's subagents (spec local 2026-11-01-subagentes-de-len). LISTA BLANCA.
       "lib/agent/subagents/**/*.test.ts",
       "lib/agent/local-team/**/*.test.ts",
+      // Len in a folder of the person's computer (spec local 2026-12-26-len-en-local). LISTA BLANCA.
+      "lib/agent/local/**/*.test.ts",
+      "app/api/agent/local/**/*.test.ts",
       // Code Mode / Programmatic Tool Calling (`run_code` in Len Odyssey) and Odyssey creation posture. LISTA BLANCA.
       "lib/agent/code-mode/**/*.test.ts",
       "lib/agent/odyssey-posture.test.ts",

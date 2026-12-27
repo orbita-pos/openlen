@@ -188,7 +188,7 @@ it("speaks of nobody else, nor of accounts and plans", async () => {
   for (const language of ["es", "en"]) {
     const { own } = aboutOpenCode(await loadText(language));
     const { ends, modes, prepare, disclaimer, subtitle, placeholder, asks, plus, models } = own;
-    const { unknownAccount: _a, paidApart: _b, otherAccount: _c, notApart: _d, noSandbox: _e, ...said } = ends;
+    const { updateApp: _1, lenOff: _2, lenBusy: _3, modelPlan: _4, offline: _5, tooLong: _6, unknownAccount: _a, paidApart: _b, otherAccount: _c, notApart: _d, noSandbox: _e, ...said } = ends;
     const all = JSON.stringify({ said, modes: [modes.default, modes.acceptEdits], prepare, disclaimer, subtitle, placeholder, asks, plus, models });
     expect(all).not.toMatch(/Claude|Codex|\bplan\b|cuenta de|Your account|your account|sesión iniciada|signed in/);
   }

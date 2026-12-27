@@ -3,7 +3,7 @@
 // llamada y estima sólo lo añadido después; el bucle hace eso mismo
 // (`lastInputTokens`) y usa esto para lo nuevo y para elegir el tramo.
 import type { Message } from "@/lib/ai-gateway";
-import { TOKENS_POR_FOTO } from "@/lib/agent/context";
+import { TOKENS_POR_FOTO } from "@/lib/agent/photo-tokens";
 
 export const CHARS_PER_TOKEN = 3.5;
 

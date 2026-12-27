@@ -28,6 +28,7 @@ fn launch(env: &[(&str, &str)]) -> Launch {
         lets: None,
         clears: None,
         serves: None,
+        calls: None,
         check: ready("me", env),
     }
 }

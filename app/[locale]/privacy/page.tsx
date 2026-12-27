@@ -33,7 +33,7 @@ export default async function PrivacyPage({
   return (
     <LegalPage
       title={es ? "Aviso de privacidad" : "Privacy Policy"}
-      updated={es ? "Última actualización: 14 de diciembre de 2026" : "Last updated: December 14, 2026"}
+      updated={es ? "Última actualización: 26 de diciembre de 2026" : "Last updated: December 26, 2026"}
     >
       {es ? (
         <>
@@ -224,6 +224,17 @@ export default async function PrivacyPage({
             terminal), nunca los envíos de formularios, los mensajes ni las visitas
             que guarda OpenLen; se borra tras una semana sin uso. No
             tomamos ninguna decisión automatizada con efectos jurídicos sobre ti.
+          </p>
+          <p>
+            <strong>Len en las carpetas de tu ordenador.</strong> En la app de
+            escritorio puedes pedirle a Len que trabaje en una carpeta tuya. Lo que
+            escribes, lo que Len lee de esa carpeta, la salida de los comandos que
+            ejecuta y las imágenes que mira pasan por OpenLen y van a DeepInfra o a
+            Fireworks AI, donde corre su modelo. OpenLen no guarda ese texto ni esas
+            imágenes: la conversación se queda en tu ordenador, y nuestro servidor
+            sólo retiene en memoria, unos minutos, su última respuesta, para no
+            cobrártela dos veces si se corta la conexión. Sí guardamos cuántos
+            créditos gastó cada respuesta.
           </p>
           <p>
             <strong>Len y tus resultados.</strong> Si le pides a Len que revise tus
@@ -775,6 +786,17 @@ export default async function PrivacyPage({
             never the form submissions, messages or visits OpenLen stores; it is
             deleted after a week unused. We make no
             automated decision producing legal effects concerning you.
+          </p>
+          <p>
+            <strong>Len in your computer&apos;s folders.</strong> In the desktop
+            app you can ask Len to work in a folder of yours. What you write, what
+            Len reads from that folder, the output of the commands it runs and the
+            pictures it looks at go through OpenLen to DeepInfra or Fireworks AI,
+            where its model runs. OpenLen doesn&apos;t store that text or those
+            pictures: the conversation stays on your computer, and our server only
+            holds its last answer in memory, for a few minutes, so you aren&apos;t
+            charged twice if the connection drops. We do keep how many credits each
+            answer used.
           </p>
           <p>
             <strong>Len and your results.</strong> If you ask Len to review your

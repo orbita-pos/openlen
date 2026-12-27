@@ -32,7 +32,11 @@ pub struct Launch {
     pub clears: Option<fn(&str) -> bool>,
     /// The model a message goes with, or why it can't go. Absent, the agent decides.
     pub serves: Option<Serves>,
+    /// What the agent may ask of this app besides the protocol's: only Len, of OpenLen.
+    pub calls: Option<Calls>,
 }
+/// Whether it was one of those. It is heard on the reader's thread: it mustn't wait there.
+pub type Calls = Arc<dyn Fn(&Arc<Conn>, &Value) -> bool + Send + Sync>;
 pub type Serves = Arc<dyn Fn(Option<&str>) -> Result<String, Code> + Send + Sync>;
 /// How much it asks now, what it asks for, the conversation's folders and its account's.
 pub type Lets = Arc<dyn Fn(&str, &Value, &[PathBuf], Option<&Path>) -> bool + Send + Sync>;

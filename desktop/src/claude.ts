@@ -5,12 +5,14 @@ import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/compo
 import { createClaudeHistory, createClaudeRuntime, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createChanges, type Changes } from "./changes";
+import { keepOff, signInToOpenLen, understood, untold, wasOff, type FolderLen } from "./folder-len";
 import { createEarlier, paint, type Earlier, type Part } from "./earlier";
 import { createFiles, shownAs, type Shown } from "./files";
 import { createCopies, type Copies } from "./copies";
 import { createFolders, type Call, type Folders } from "./folders";
 import { PLACE_CODES } from "./places";
 import { createMenus } from "./menus";
+import type { LenLink, SignedIn } from "./len";
 import { createModels, type Models, type Offer } from "./models";
 import type { Notices } from "./notices";
 import { createReviews, type Review, type Reviews } from "./reviews";
@@ -71,6 +73,10 @@ export interface LocalAgent {
   /** Hears that the model of the chat on screen is busy, and when it is asked again. */
   onRetry?(listener: (at: Waits) => void): () => void;
   readonly openlen?: OpenLen;
+  /** Only of Len. */
+  readonly folderLen?: FolderLen;
+  /** Hears whether this person can't use it, and it isn't offered. */
+  onOff?(listener: (off: boolean) => void): () => void;
   readonly models?: Models;
   readonly usage?: Usage;
   /** Of the usual account, whichever is chosen: it is the one that Len's team works in. */
@@ -130,17 +136,25 @@ function told<T>(first: T) {
   };
 }
 
+/** What only OpenLen says of Len, and stays until it says otherwise. */
+const STAYS = new Set(["lenOff", "updateApp"]);
 /** What the person can solve from the window; the rest is said in the turn itself. */
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox", "notApart"]);
+const OF_LEN = new Set([...SOLVABLE, ...STAYS]);
 
-/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, or OpenCode, which needs no account. `files`: what is dropped is heard once for both. */
-export function createClaude({ own, messages, ends }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices): LocalAgent {
+/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, OpenCode, which needs no account, or Len, which needs their OpenLen's (`link`). `files`: what is dropped is heard once for both. */
+export function createClaude({ own, messages, ends, locale }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices, link?: LenLink): LocalAgent {
   const claude = kind === "claude";
   const free = kind === "opencode";
+  const len = kind === "len";
+  const solvable = len ? OF_LEN : SOLVABLE;
   // Without a name, Rust understands Claude.
   const call: Call = claude ? invoke : (command, args) => invoke(command, { ...args, agent: kind });
   const trouble = told<string | null>(null);
   const apart = told(false);
+  const off = told(len && wasOff());
+  const broke = told(false);
+  const isOff = (now: boolean) => { if (now !== off.get()) { keepOff(now); off.tell(now); } };
   const aside = told<Aside | null>(null);
   /** Why each account can't work. Only what concerns the chat on screen is said. */
   const troubles = new Map<string | null, string>();
@@ -170,11 +184,12 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   };
   const works = () => {
     if (free) return look();
+    if (len) return;
     const id = whose(open);
     void call<boolean>("pays_apart", { account: id }).then((now) => { if (whose(open) === id) apart.tell(now); }, () => {});
   };
   const shown = told<Draft | null>(null);
-  const link = told<LinkState>("none");
+  const joined = told<LinkState>("none");
   /** Each conversation's project, while the app is open. */
   const drafts = new Map<string, Draft>();
   let open: string | null = null;
@@ -188,12 +203,30 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   });
   const whose = (chat: string | null) => accounts.of(chat);
   const states = new Channel<LinkState>();
-  states.onmessage = link.tell;
+  states.onmessage = joined.tell;
   // Without it there is only no offer to connect: the conversation goes on.
   void call("watch_openlen", { states }).catch(() => {});
   const label = (step: string) => sayStep(own.openlen, step);
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
-  const models = createModels(() => call<Offer>("read_models"), claude ? "" : `:${kind}`);
+  const models = createModels(async () => {
+    const asked = call<Offer>("read_models");
+    if (!len) return asked;
+    // It is OpenLen who says whether this person has it.
+    try {
+      const offer = await asked;
+      if (STAYS.has(troubles.get(null) ?? "")) { troubles.delete(null); say(); }
+      isOff(false);
+      return offer;
+    } catch (code) {
+      if (code === "signedOut") isOff(false);
+      if (typeof code === "string" && STAYS.has(code)) {
+        troubles.set(null, code);
+        isOff(code === "lenOff");
+        say();
+      }
+      throw code;
+    }
+  }, claude ? "" : `:${kind}`);
   const spent = createSpent(accounts, models, () => say(), kind === "gemini" ? GEMINIS : undefined);
   // Another model may have plan left.
   models.listen(() => { say(); if (free) look(); });
@@ -207,9 +240,17 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     if (chat === open) waiting.tell(at);
   };
   // A timer may be late after the computer has slept.
-  window.addEventListener("focus", () => say());
+  window.addEventListener("focus", () => {
+    say();
+    // They may come from getting some.
+    if (broke.get()) { usage.stale(); usage.look(); }
+  });
   const usualUsage = createUsage(() => call<Limits>("read_account_limits", { account: null }));
-  const usage = createUsage((chat) => call<Limits>("read_limits", { chat }), claude, whose);
+  const usage = createUsage(async (chat) => {
+    const limits = await call<Limits>("read_limits", { chat });
+    if (limits?.credits) broke.tell(limits.credits.balance <= 0);
+    return limits;
+  }, claude || len, whose);
   const changes = createChanges();
   const folders = createFolders(own.plus.trust, call);
   folders.listen(() => {
@@ -251,8 +292,9 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
   const kept = createClaudeHistory(own.ends, cancelled, (heard) => {
     const code = heard ?? stuck;
     const chosen = whose(null);
-    if (code === null) troubles.delete(chosen);
-    else troubles.set(chosen, code);
+    // Those are only over when OpenLen says so, and its chats can be read meanwhile.
+    if (code !== null) troubles.set(chosen, code);
+    else if (!STAYS.has(troubles.get(chosen) ?? "")) troubles.delete(chosen);
     say();
     recheck();
     if (code !== null) return;
@@ -264,7 +306,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     usage.settle();
     say();
     return whoseOf();
-  }, copies);
+  }, copies, usage.spend);
   const forget = (id: string) => {
     models.forget(id);
     changes.forget(id);
@@ -334,6 +376,34 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
     },
     cancelSignIn: () => call<void>("cancel_sign_in"),
   };
+  const listAgain = () => { for (const listener of again) listener(); };
+  const ofLen = link && {
+    async signIn() {
+      await signInToOpenLen(link, locale);
+      troubles.delete(null);
+      say();
+    },
+    cancelSignIn: () => link.cancel(),
+    onOff: off.listen,
+    folderLen: { onBroke: broke.listen, plans: () => link.open(`/${locale}/pricing`), untold, understood },
+  };
+  if (len) {
+    // They may sign in, or out, among their pages.
+    let was: SignedIn | null = null;
+    link?.onState((state) => {
+      if (state !== "in" && state !== "out") return;
+      const first = was === null;
+      if (state === was) return;
+      was = state;
+      if (state === "in") models.renew();
+      if (first) return;
+      troubles.delete(null);
+      broke.tell(false);
+      usage.stale();
+      say();
+      listAgain();
+    });
+  }
   return {
     openFolder: (id) => call("open_folder", { id }),
     models,
@@ -364,12 +434,14 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
         menus.stale(threadId);
         usage.stale();
         usualUsage.stale();
-        if (code !== null && SOLVABLE.has(code)) troubles.set(whose(threadId), code);
+        if (code === "spent" && len) broke.tell(true);
+        if (code === "lenOff") isOff(true);
+        if (code !== null && solvable.has(code)) troubles.set(whose(threadId), code);
         else if (code === null) troubles.delete(whose(threadId));
         say();
         if (code === null) works();
         if (reason === "ok") spent.went(threadId);
-        else if (code !== null) void spent.failed(threadId, code);
+        else if (code !== null && !len) void spent.failed(threadId, code);
       },
       onProject(threadId, draft) {
         drafts.set(threadId, draft);
@@ -396,6 +468,11 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
       onChange: changes.add,
       onMode: models.setMode,
       onContext: usage.set,
+      ...(len ? { answers: own.folderLen.answers, planned: own.folderLen.plan } : {}),
+      onSpent(threadId, runId, cost, balance) {
+        usage.spend(threadId, runId, cost, balance);
+        broke.tell(balance <= 0);
+      },
       onRetry: wait,
       about: (about) => sayAbout(own.openlen, about),
       notices: notices?.of(kind, own.notices),
@@ -439,9 +516,9 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
       },
     },
     // Theirs can't sign in to it from here.
-    ...(kind === "gemini" || free ? {} : { openlen: {
+    ...(kind === "gemini" || free || len ? {} : { openlen: {
       onProject: shown.listen,
-      onLink: link.listen,
+      onLink: joined.listen,
       connect: () => call("connect_openlen"),
       skip: () => call("skip_openlen"),
     } }),
@@ -489,7 +566,7 @@ export function createClaude({ own, messages, ends }: DesktopText, files: LocalF
         if (troubles.get(null) === "mayTrain") troubles.delete(null);
         say();
       },
-    } : signing),
+    } : len ? ofLen : signing),
     onChats: (listener) => { again.add(listener); return () => void again.delete(listener); },
   };
 }

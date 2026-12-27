@@ -43,6 +43,7 @@ impl Test {
             lets: None,
             clears: None,
             serves: None,
+            calls: None,
             check: Box::new(move |_, _| {
                 Ok(Ready {
                     cant: None,

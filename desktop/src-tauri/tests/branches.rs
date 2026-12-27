@@ -457,6 +457,7 @@ fn agent(desk: &Arc<Desk>, repo: &Repo, name: &str, check: Check) -> Runs {
         lets: None,
         clears: None,
         serves: None,
+        calls: None,
         check,
     };
     let history = History::new(repo.0.join(name));
