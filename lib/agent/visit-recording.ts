@@ -4,8 +4,7 @@
 // it clicked, red arrows for drags, a black label per action and an orange progress bar; the screenshots the model
 // looks at stay clean. `use_page` with `record: true` does the same: a frame when the visit starts and one after each
 // step, drawn with those marks, joined into a GIF that goes to the step's card in the chat — never to the model.
-// Claude's prompt asks to «capture extra frames before and after taking actions» (Claude Code 2.1.347), so a step that
-// presses the mouse also gets a frame right BEFORE the press: the page already scrolled to the target, the circle on it.
+// A step that presses the mouse also gets a frame right BEFORE the press: the page already scrolled to the target, the circle on it.
 // A step that doesn't act (a wait, an eval, a screenshot) whose frame looks like the one before adds nothing to watch,
 // so it is left out (seen in production on 17/12: half of a 17-frame GIF was waits and evals repeating the last image).
 //

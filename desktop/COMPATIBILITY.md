@@ -98,7 +98,7 @@ La misma caja de la web, con lo del agente que contesta. `/` al principio enseñ
 - **Va el texto tal cual y un `resource_link`** con la dirección, sin el contenido: lo lee el agente, con sus permisos. Rust sólo deja salir lo que él mismo ofreció. Lo que se borra del texto no va.
 - **Fuera:** señalar otros chats, líneas o recursos de MCP; crear habilidades; las de OpenCode.
 
-**Con los agentes reales, sin enviar ningún mensaje** (26/12/2026, `cargo run --example commands_probe`): Claude da 89 en 2 s, ChatGPT 89 en 13 s y Gemini 31 en 11 s. Claude y ChatGPT no guardan esa conversación; Gemini deja una vacía en la carpeta de la app, que no sale en la lista de chats. El `/plan` de ChatGPT avisa de su cambio de modo y la caja lo sigue (leído en su código). Si a la persona le falta aceptar que se paga aparte, no hay menú hasta que lo acepte.
+**Con los agentes reales, sin enviar ningún mensaje** (26/12/2026, `cargo run --example commands_probe`): Claude da 89 en 2 s, ChatGPT 89 en 13 s y Gemini 31 en 11 s. Claude y ChatGPT no guardan esa conversación; Gemini deja una vacía en la carpeta de la app, que no sale en la lista de chats. El `/plan` de ChatGPT avisa de su cambio de modo y la caja lo sigue. Si a la persona le falta aceptar que se paga aparte, no hay menú hasta que lo acepte.
 
 **Sin probar:** OpenCode de verdad (no está descargado en este equipo), enviar un comando o un `@` a un agente real, y la app instalada.
 

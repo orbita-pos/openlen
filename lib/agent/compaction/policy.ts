@@ -37,10 +37,7 @@ export function resolveCompaction(input: CompactionPolicyInput): CompactionPolic
 export const MINI_WINDOW_TOKENS = 200_000;
 
 // WHEN TO COMPACT, as Claude Code does for a 200k window:
-// threshold = window - min(output, 20,000) - 13,000. That formula is Claude Code's.
-// On 2026-12-18 its 2.1.3xx binary could not be re-read for the numbers (only its
-// strings are visible, e.g. "effectiveWindow="), so the 20,000 and the 13,000 are
-// the values already known, not re-measured.
+// threshold = window - min(output, 20,000) - 13,000.
 // The literal tail keeps DeepSeek's 16 % of (window - output) because Len's
 // compaction IS DeepSeek's (summary + a literal tail); Claude Code keeps no literal
 // tail, so it has no number to give here.

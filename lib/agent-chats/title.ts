@@ -1,8 +1,8 @@
-// THE CHAT'S TITLE, AS CLAUDE CODE MAKES IT (spec local 2026-11-28-varios-chats-como-claude-code, «Título»; read in its
-// binary: `generate_session_title`, a small model with no tools, JSON `{ "title" }`, retried with the following messages
-// up to two more times, a custom title over the generated one). Asked after the turn closes, never in its way, for a
+// THE CHAT'S TITLE, AS CLAUDE CODE MAKES IT (spec local 2026-11-28-varios-chats-como-claude-code, «Título»):
+// a small model with no tools, JSON `{ "title" }`, retried with the following messages up to two more times, a custom
+// title over the generated one. Asked after the turn closes, never in its way, for a
 // chat that has no title yet; charged to the owner (ledger surface `session_title`) and skipped when the balance can't
-// cover it — the list keeps the first message, as Claude Code's `firstPrompt`.
+// cover it — the list keeps the first message.
 import type { LedgerEntry } from "@/lib/credit-ledger";
 import type { AgentChatRow } from "@/lib/db/schema";
 import { creditsForUsage } from "@/lib/credits";
