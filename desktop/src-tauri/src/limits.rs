@@ -1,6 +1,7 @@
 //! How much of the person's plan is used, as each agent itself says it. Nothing here is worth stopping for: an agent
 //! that answers in another way just has no limits to show.
 
+use crate::{commands::Who, runs::millis};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -126,10 +127,92 @@ pub fn of_gemini(said: &Value) -> Limits {
     }
 }
 
+/// When a limit begins again, in milliseconds since 1970: agents write it as a date or as seconds.
+pub fn back_at(resets: &Value) -> Option<u64> {
+    if let Some(seconds) = resets.as_f64() {
+        return (seconds > 0.0).then_some((seconds * 1000.0) as u64);
+    }
+    let iso = resets.as_str()?;
+    if iso.ends_with('Z') {
+        return millis(iso);
+    }
+    let (time, zone) = iso.split_at_checked(iso.len().checked_sub(6)?)?;
+    let (hours, minutes) = zone.get(1..)?.split_once(':')?;
+    let away = (hours.parse::<u64>().ok()? * 60 + minutes.parse::<u64>().ok()?) * 60_000;
+    let there = millis(&format!("{time}Z"))?;
+    match zone.get(..1)? {
+        "+" => there.checked_sub(away),
+        "-" => Some(there + away),
+        _ => None,
+    }
+}
+
+/// Whether a model known by those names has no plan left, and until when if it is said. The same rules as the window's
+/// (`desktop/src/spent.ts`).
+pub fn stopping(limits: &Limits, who: Who, names: &[String], now: u64) -> Option<Option<u64>> {
+    let names: Vec<_> = names.iter().map(|n| n.to_lowercase()).collect();
+    let counts = |l: &&Limit| match (&l.of, who) {
+        (of, Who::Gemini) => of.is_none() == names.iter().all(|n| n.starts_with("gemini")),
+        (None, _) => true,
+        (Some(of), _) => names.iter().any(|n| n.contains(&of.to_lowercase())),
+    };
+    let full = limits.limits.iter().filter(|l| l.used >= 100.0);
+    let backs = full.filter(counts).map(|l| back_at(&l.resets));
+    // The last to be back is the one that stops it.
+    let still = backs.filter(|b| b.is_none_or(|at| at > now));
+    still.max_by_key(|b| b.unwrap_or(u64::MAX))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn when_it_is_back() {
+        let at = Some(1_798_412_400_000);
+        for said in [
+            json!(1_798_412_400),
+            json!("2026-12-27T23:00:00Z"),
+            json!("2026-12-27T23:00:00.000123+00:00"),
+            json!("2026-12-28T00:00:00+01:00"),
+            json!("2026-12-27T17:30:00-05:30"),
+        ] {
+            assert_eq!(back_at(&said), at, "{said}");
+        }
+        for wrong in [json!(null), json!("soon"), json!("ñañaña"), json!(0)] {
+            assert_eq!(back_at(&wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn what_stops_a_model() {
+        let one = |of: Option<&str>, used, resets| Limit {
+            minutes: HOURS,
+            of: of.map(str::to_owned),
+            used,
+            resets,
+        };
+        let some = |limits| Limits {
+            limits,
+            ..Limits::default()
+        };
+        let opus = ["opus".to_owned(), "Opus 5.6".to_owned()];
+        let gemini = ["Gemini 3".to_owned()];
+        let all = some(vec![
+            one(None, 100.0, json!(20)),
+            one(Some("Opus"), 100.0, json!(50)),
+            one(Some("Sonnet"), 100.0, json!(90)),
+        ]);
+        assert_eq!(stopping(&all, Who::Claude, &opus, 1), Some(Some(50_000)));
+        assert_eq!(stopping(&all, Who::Claude, &opus, 50_000), None);
+        assert_eq!(stopping(&all, Who::Gemini, &gemini, 1), Some(Some(20_000)));
+        assert_eq!(stopping(&all, Who::Gemini, &opus, 1), Some(Some(90_000)));
+        let unsaid = some(vec![one(None, 100.0, json!(null))]);
+        assert_eq!(stopping(&unsaid, Who::Claude, &opus, 1), Some(None));
+        let left = some(vec![one(None, 99.0, json!(20))]);
+        assert_eq!(stopping(&left, Who::Claude, &opus, 1), None);
+    }
 
     fn seen(limits: &Limits) -> Vec<(u64, Option<&str>, i64)> {
         let all = limits.limits.iter();

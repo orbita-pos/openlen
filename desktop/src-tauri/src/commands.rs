@@ -24,6 +24,7 @@ use crate::{
     opencode::OpenCode,
     opencode_setup::Setup,
     openlen::Project,
+    resumes::{self, Resumes},
     review,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
@@ -124,6 +125,48 @@ pub fn press_card(
 ) -> Result<Card, Code> {
     let copy = copy.unwrap_or_default();
     agents.family.press(&id, open, agent, copy)
+}
+
+/// That chat, stopped because the plan ran out, goes on by itself when it is back; or, with `on` false, it doesn't any
+/// more. Only ever because the person said so.
+#[tauri::command(async)]
+pub fn wait_for_plan(
+    resumes: State<'_, Resumes>,
+    agent: Option<Who>,
+    id: String,
+    on: bool,
+    choice: Option<Pick>,
+    names: Option<Vec<String>>,
+) -> Result<(), Code> {
+    let of = agent.unwrap_or(Who::Claude);
+    let chat = ChatRef { of, id };
+    if !on {
+        resumes.stop(&chat);
+        return Ok(());
+    }
+    resumes.wait(chat, choice.unwrap_or_default(), names.unwrap_or_default())
+}
+
+/// The person says that a chat that didn't go on at its time does it now.
+#[tauri::command(async)]
+pub fn resume_now(
+    resumes: State<'_, Resumes>,
+    agent: Option<Who>,
+    id: String,
+    choice: Option<Pick>,
+    names: Option<Vec<String>>,
+) -> Result<(), Code> {
+    let of = agent.unwrap_or(Who::Claude);
+    let chat = ChatRef { of, id };
+    resumes.now(chat, choice.unwrap_or_default(), names.unwrap_or_default())
+}
+
+/// Hears of the chats that wait for their plan, all of them each time.
+#[tauri::command(async)]
+pub fn watch_resumes(resumes: State<'_, Resumes>, news: Channel<Vec<resumes::Shown>>) {
+    resumes.watch(move |all| {
+        let _ = news.send(all);
+    });
 }
 
 /// Hears of the folders that agents ask to upload, now and from here on.

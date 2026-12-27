@@ -3,6 +3,7 @@ use len_desktop::{
     commands::Who,
     family::{About, Ask, Card, CardState, ChatRef, Family, House, News, Over},
     history::{ChildState, Folders, History, Origin, Parent, PeerKind, Turn},
+    limits::Limits,
     models::Pick,
 };
 use std::{
@@ -31,6 +32,9 @@ impl House for Seen {
     fn serves(&self, who: Who) -> Result<(), Code> {
         let spent = self.0.spent.lock().unwrap().contains(&who);
         (!spent).then_some(()).ok_or("planLimit")
+    }
+    fn limits(&self, _: &ChatRef) -> Result<Limits, Code> {
+        Err("stale")
     }
     fn begin(&self, child: &ChatRef, from: &ChatRef, parent: Parent) -> Result<(), Code> {
         let about = About {

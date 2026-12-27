@@ -962,7 +962,7 @@ fn changed(old: &str, new: &str) -> String {
 }
 
 /// Of `2026-10-02T12:00:05.000Z`, the only way it is told.
-fn millis(iso: &str) -> Option<u64> {
+pub(crate) fn millis(iso: &str) -> Option<u64> {
     let (date, time) = iso.strip_suffix('Z')?.split_once('T')?;
     let numbers = |text: &str, by| -> Option<Vec<u64>> {
         let parts = text.split(by);

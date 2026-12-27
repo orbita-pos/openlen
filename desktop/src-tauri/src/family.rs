@@ -7,6 +7,7 @@ use crate::{
     acp::Code,
     commands::Who,
     history::{now, ChildState, Parent, Peer, PeerKind},
+    limits::Limits,
     models::{mode, Pick},
 };
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,7 @@ use std::{
     collections::HashMap,
     fs,
     path::PathBuf,
-    sync::{Mutex, MutexGuard},
+    sync::{Mutex, MutexGuard, OnceLock},
 };
 
 /// Of a family, at once.
@@ -41,6 +42,8 @@ const KEPT: usize = 400;
 
 pub const START: &str = "start_chat";
 pub const MESSAGE: &str = "message_chat";
+/// Who says that the plan is back.
+pub const PLAN: &str = "plan";
 
 /// A conversation of one of the agents.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -119,6 +122,9 @@ struct Note {
     pick: Option<Pick>,
     #[serde(default)]
     copy: bool,
+    /// Good only for the turn it was meant to begin: nobody reads it later.
+    #[serde(default)]
+    once: bool,
 }
 
 /// What a message to an agent carries from other chats.
@@ -182,6 +188,8 @@ pub trait House: Send + Sync {
     fn about(&self, chat: &ChatRef) -> Option<About>;
     /// Whether that agent can be given work now: ready, and with plan left. It may take a few seconds.
     fn serves(&self, who: Who) -> Result<(), Code>;
+    /// How much is used of the plan of the account that chat is of. It may take a few seconds.
+    fn limits(&self, chat: &ChatRef) -> Result<Limits, Code>;
     /// `child` will begin where `from` works.
     fn begin(&self, child: &ChatRef, from: &ChatRef, parent: Parent) -> Result<(), Code>;
     /// As if it had never been going to.
@@ -189,6 +197,14 @@ pub trait House: Send + Sync {
     fn mark(&self, chat: &ChatRef, state: ChildState);
     /// Those that the app left working when it closed.
     fn cut_short(&self) -> Vec<(ChatRef, About)>;
+}
+
+/// Whoever has something waiting on a chat. It is called with nothing of the family's held.
+pub trait Ears: Send + Sync {
+    /// The person said something in it.
+    fn wrote(&self, chat: &ChatRef);
+    fn over(&self, chat: &ChatRef, over: &Over);
+    fn gone(&self, chat: &ChatRef);
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -224,6 +240,7 @@ pub struct Family {
     file: PathBuf,
     house: Box<dyn House>,
     state: Mutex<State>,
+    ears: OnceLock<Box<dyn Ears>>,
 }
 
 fn name_of(who: Who) -> &'static str {
@@ -433,6 +450,7 @@ impl Family {
                 kept: kept.unwrap_or_default(),
                 ..State::default()
             }),
+            ears: OnceLock::new(),
         };
         family.after_closing();
         family
@@ -452,6 +470,7 @@ impl Family {
                 card.state = CardState::Waiting;
             }
         }
+        kept.notes.retain(|n| !n.once);
         for note in &mut kept.notes {
             note.wakes = false;
         }
@@ -741,6 +760,7 @@ impl Family {
                 down: true,
                 pick: Some(begins_with(&card.pick, who == from.of)),
                 copy: copy && card.git,
+                once: false,
                 from,
             });
             (card.state, card.agent) = (CardState::Opened, who);
@@ -817,6 +837,7 @@ impl Family {
             down,
             pick: None,
             copy: false,
+            once: false,
         });
         self.save(&state);
         state.wake(&to);
@@ -829,7 +850,7 @@ impl Family {
         self.house.about(to).ok_or("stale")?;
         let mut state = self.lock();
         let notes = &mut state.kept.notes;
-        notes.retain(|n| n.to != *to || n.peer.kind != PeerKind::App);
+        notes.retain(|n| n.to != *to || n.peer.kind != PeerKind::App || n.once);
         notes.push(Note {
             id: crate::team::uuid(),
             to: to.clone(),
@@ -846,6 +867,7 @@ impl Family {
             down: true,
             pick: None,
             copy: false,
+            once: false,
         });
         self.save(&state);
         if wakes {
@@ -854,19 +876,81 @@ impl Family {
         Ok(())
     }
 
+    /// The plan is back, and the person had asked for that chat to go on then: with `pick`, as it was.
+    pub fn go_on(&self, to: &ChatRef, pick: Pick) -> Result<(), Code> {
+        self.house.about(to).ok_or("stale")?;
+        let mut state = self.lock();
+        let notes = &mut state.kept.notes;
+        notes.retain(|n| n.to != *to || !n.once);
+        notes.push(Note {
+            id: crate::team::uuid(),
+            to: to.clone(),
+            from: to.clone(),
+            peer: Peer {
+                of: to.of.name().into(),
+                // The window says it in the person's language.
+                id: PLAN.into(),
+                title: "Len Desktop".into(),
+                kind: PeerKind::App,
+                text: "Continue where you left off.".into(),
+            },
+            block: "Your user's plan ran out while you were working and it is back now. They asked for this chat to go on \
+                    by itself when it was. Continue where you left off: look first at what is already done, and don't do it \
+                    again. If nothing was left, say so in a sentence."
+                .into(),
+            wakes: true,
+            down: true,
+            pick: Some(pick),
+            copy: false,
+            once: true,
+        });
+        self.save(&state);
+        state.wake(to);
+        Ok(())
+    }
+
+    /// Asks the agent: it may take a few seconds.
+    pub fn limits(&self, chat: &ChatRef) -> Result<Limits, Code> {
+        self.house.limits(chat)
+    }
+
+    /// How that chat is called, if it is there.
+    pub fn title(&self, chat: &ChatRef) -> Option<String> {
+        self.house.about(chat).map(|a| a.title)
+    }
+
+    pub fn listen(&self, ears: impl Ears + 'static) {
+        let _ = self.ears.set(Box::new(ears));
+    }
+
     /// What was to be read there of an upload isn't so any more.
     pub fn untell(&self, to: &ChatRef) {
         let mut state = self.lock();
-        let old = |n: &Note| n.to == *to && n.peer.kind == PeerKind::App && !n.wakes;
+        let old = |n: &Note| n.to == *to && n.peer.kind == PeerKind::App && !n.wakes && !n.once;
         state.kept.notes.retain(|n| !old(n));
         self.save(&state);
     }
 
     /// The person said something in that chat: what is counted begins again.
     pub fn person_wrote(&self, chat: &ChatRef) {
+        if let Some(ears) = self.ears.get() {
+            ears.wrote(chat);
+        }
         let mut state = self.lock();
         state.opened.remove(chat);
         state.wakes.remove(chat);
+        // They go on by themselves: nothing has to do it for them.
+        let old = |n: &Note| n.once && n.to == *chat;
+        if state.kept.notes.iter().any(old) {
+            let State { kept, sending, .. } = &mut *state;
+            for d in sending.iter_mut().filter(|d| d.to == *chat) {
+                d.notes
+                    .retain(|id| !kept.notes.iter().any(|n| n.id == *id && old(n)));
+            }
+            sending.retain(|d| !d.notes.is_empty());
+            kept.notes.retain(|n| !old(n));
+            self.save(&state);
+        }
         state.said.retain(|(a, b), _| a != chat && b != chat);
     }
 
@@ -926,7 +1010,8 @@ impl Family {
         let mut state = self.lock();
         state.working.remove(chat);
         state.given.remove(chat);
-        state.kept.notes.extend(taken.notes);
+        let rest = taken.notes.into_iter().filter(|n| !n.once);
+        state.kept.notes.extend(rest);
         self.save(&state);
     }
 
@@ -962,11 +1047,15 @@ impl Family {
             down: false,
             pick: None,
             copy: false,
+            once: false,
         });
     }
 
     /// A chat's turn ended. What comes of it is told in `settle`, once nothing of that turn is left.
     pub fn over(&self, chat: &ChatRef, over: &Over) {
+        if let Some(ears) = self.ears.get() {
+            ears.over(chat, over);
+        }
         let mut state = self.lock();
         let Some(parent) = state.working.remove(chat) else {
             return;
@@ -989,6 +1078,7 @@ impl Family {
             }
         }
         if !over.read {
+            given.retain(|n| !n.once);
             given.iter_mut().for_each(|n| n.wakes = false);
             state.kept.notes.extend(given);
         }
@@ -1020,6 +1110,9 @@ impl Family {
 
     /// The person deleted it. Those it opened stay, as any other.
     pub fn gone(&self, chat: &ChatRef) {
+        if let Some(ears) = self.ears.get() {
+            ears.gone(chat);
+        }
         let mut state = self.lock();
         state.kept.cards.retain(|c| c.from != *chat);
         state.kept.notes.retain(|n| n.to != *chat);

@@ -29,6 +29,8 @@ import { PlusMenu } from "./plus-menu";
 import { Prepare } from "./prepare";
 import { Scene } from "./scene";
 import type { Aside } from "./spent";
+import { ResumeNotice } from "./resume-notice";
+import { useResume, type Resumes } from "./resumes";
 import { SpentNotice } from "./spent-notice";
 import type { DesktopText } from "./text";
 import { BarTools } from "./title-bar";
@@ -62,7 +64,7 @@ function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], loca
 }
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
-export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, browsers, uploads, onWent, onSessions, again = 0 }: {
+export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, browsers, uploads, resumes, onWent, onSessions, again = 0 }: {
   readonly agent: LocalAgent;
   /** Its own: it speaks of this agent. */
   readonly text: DesktopText;
@@ -78,6 +80,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   readonly family?: Family | undefined;
   readonly browsers?: Browsers | undefined;
   readonly uploads?: Uploads | undefined;
+  readonly resumes?: Resumes | undefined;
   readonly onWent?: (n: number) => void;
   readonly onSessions?: (sessions: readonly ChatSessionView[] | null, open: string | null) => void;
   /** Another number: one of its chats was changed from outside, and they are asked for again. */
@@ -136,6 +139,14 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   /** The chat on screen, for what is said over it. */
   const [chat, setChat] = useState<string | null>(null);
   const tab = useBrowser(browsers, kind, chat);
+  const resume = useResume(resumes, kind, chat);
+  const { models: choosing } = agent;
+  useEffect(() => {
+    if (!resumes || !choosing) return;
+    const check = () => resumes.check(kind, choosing);
+    check();
+    return choosing.listen(check);
+  }, [resumes, choosing, kind]);
   const said = useNotes(agent.notes, chat);
   const place = agent.folders?.of(chat);
   const at = place && !place.own ? place.folder : null;
@@ -231,8 +242,10 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         ? { notice: <Note face={Face} says={own.ends.spent} action={own.folderLen.plans} onAction={folderLen.plans} /> }
         : folderLen && untold
         ? { notice: <Note face={Face} says={own.folderLen.first} action={own.folderLen.understood} onAction={async () => { folderLen.understood(); setUntold(false); }} /> }
+        : resume && resumes && chat !== null
+        ? { notice: <ResumeNotice key={`resume:${chat}`} by={ENGINE_OF[kind]} resume={resume} words={own.resume} onOff={() => resumes.off(kind, chat)} onNow={() => resumes.now(kind, chat, agent.models)} /> }
         : aside && agent.accounts && agent.continueWith && agent.signInTo
-          ? { notice: <SpentNotice by={ENGINE_OF[kind]} aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} /> }
+          ? { notice: <SpentNotice by={ENGINE_OF[kind]} aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} onWait={resumes && chat !== null && !apart ? () => resumes.on(kind, chat, agent.models) : undefined} /> }
         : openlen && link !== "none" && !reviewing
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
@@ -242,7 +255,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, openedFrom, board],
+    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);

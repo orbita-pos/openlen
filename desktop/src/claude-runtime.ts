@@ -38,6 +38,9 @@ interface Update { readonly key: Key; readonly seq: number; readonly event: Nati
 export type Words = Readonly<Record<string, string>> & { readonly unknown: string };
 const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && Object.hasOwn(words, code) ? words[code]! : words.unknown);
 
+/** What this app says to an agent is told to the person in their language: `family.rs`'s PLAN. */
+const heard = (words: Words, peers: readonly LocalPeer[]) => peers.map((p) => (p.kind === "app" && p.id === "plan" ? { ...p, text: words.planBack ?? p.text } : p));
+
 export type Waits = number | null | false;
 /** The agent's own words and, where there is something else to try, what. */
 const inFull = (words: Words, code: unknown, detail: string) =>
@@ -108,7 +111,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "context") return onContext?.(key.threadId, { used: event.used, size: event.size });
         if (event.kind === "from") {
           if (delivery !== undefined) onGiven?.(key.threadId, event.pick);
-          return push({ kind: "from", peers: event.peers });
+          return push({ kind: "from", peers: heard(words, event.peers) });
         }
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
@@ -198,7 +201,7 @@ export const restorer = (words: Words, cancelled: string, label: (label: string)
   return ({ id, text, from = [], added = [], files = [], answer, tools, tasks = [], started, ended, end }: Kept): StoredChatTurn => ({
     id,
     userText: [text, ...added].join("\n↳ "),
-    ...(from.length > 0 ? { peerMessages: from.map((p) => ({ fromChatId: p.id, fromTitle: p.title, ...(p.kind === "message" ? {} : { kind: p.kind }), text: p.text })) } : {}),
+    ...(from.length > 0 ? { peerMessages: heard(words, from).map((p) => ({ fromChatId: p.id, fromTitle: p.title, ...(p.kind === "message" ? {} : { kind: p.kind }), text: p.text })) } : {}),
     // Their names are kept, not where they were.
     ...(files.length > 0 ? { attachedFiles: files.map(({ name, size }, i) => ({ url: `${LOCAL_FILE}${id}/${i}`, name, size })) } : {}),
     assistantReasoning: answer,

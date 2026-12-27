@@ -6,6 +6,7 @@ import { AccountLine, nameOf } from "./accounts-menu";
 import type { LocalEngine } from "./board";
 import { FACES, NAMES, type Engines } from "./engine";
 import { Notice } from "./notice";
+import { isSoon } from "./resumes";
 import type { Aside } from "./spent";
 import type { DesktopText } from "./text";
 import { resetOf } from "./usage-menu";
@@ -13,7 +14,7 @@ import { resetOf } from "./usage-menu";
 const NOBODY: readonly LocalEngine[] = [];
 
 /** What there is to say of the account of this chat: it is spent, with the others to go on with, or it was given to it. */
-export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: agents = NOBODY, engines = null }: {
+export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: agents = NOBODY, engines = null, onWait }: {
   /** Whose the account is. */
   readonly by: LocalEngine;
   readonly aside: Aside;
@@ -25,12 +26,15 @@ export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: 
   /** The other agents that can go on with it. */
   readonly others?: readonly LocalEngine[];
   readonly engines?: Engines | null;
+  /** It goes on by itself when the plan is back. Rejects with a code. Absent, there is no such time for it. */
+  readonly onWait?: (() => Promise<void>) | undefined;
 }) {
   useAccounts(accounts);
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const busy = useRef(false);
+  const [asking, setAsking] = useState(false);
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: open, cerrar: () => setOpen(false) });
   const words = own.accounts.spent;
   const all = accounts.list();
@@ -44,7 +48,8 @@ export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: 
       </div>
     );
   const others = all.filter((a) => a.id !== aside.account);
-  if (others.length + agents.length === 0) return null;
+  const canWait = onWait !== undefined && isSoon(aside.resets);
+  if (others.length + agents.length === 0 && !canWait) return null;
   const only = others.length + agents.length > 1 ? null : others[0] ? nameOf(others[0], own) : NAMES[agents[0]!];
   const other = agents.length > 0 ? own.earlier.other : words.other;
   const when = resetOf(aside.resets, locale);
@@ -54,6 +59,11 @@ export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: 
     busy.current = true;
     setFailed(null);
     begin().then(() => setOpen(false), (code) => setFailed(why(code))).finally(() => { busy.current = false; });
+  };
+  const wait = () => {
+    setFailed(null);
+    setAsking(true);
+    onWait!().catch((code) => setFailed(code === "tooFar" ? own.resume.tooFar : own.resume.unknown)).finally(() => setAsking(false));
   };
   const toggle = () => {
     setFailed(null);
@@ -66,13 +76,20 @@ export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: 
         face={FACES[by]}
         inner={refContenedor}
         onKeyDown={alPulsarTecla}
-        actions={
+        actions={others.length + agents.length > 0 && (
           <button ref={refDisparador} type="button" className="nc-btn nc-btn-sm nc-btn-primary max-w-full" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
             <span className="truncate">{only !== null ? words.one.replace("{name}", () => only) : other}</span>
           </button>
-        }
-        below={open && (
-          <div className="spent-list">
+        )}
+        below={<>
+          {canWait && (
+            <label className="spent-wait">
+              <input type="checkbox" checked={asking} disabled={asking} onChange={wait} />
+              {asking ? own.resume.asking : own.resume.tick}
+            </label>
+          )}
+          {failed && !open && <p role="alert" className="nc-bad">{failed}</p>}
+          {open && <div className="spent-list">
             <div role="menu" aria-label={other}>
               {others.map((a) => (
                 <div key={a.id} className="flex items-center gap-1" data-account={a.id ?? ""}>
@@ -93,8 +110,8 @@ export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: 
             </div>
             <p>{words.says}</p>
             {failed && <p role="alert" className="nc-bad">{failed}</p>}
-          </div>
-        )}
+          </div>}
+        </>}
       >
         {(aside.of ? words.reachedOf : words.reached).replace("{name}", () => name).replace("{model}", () => aside.of ?? "")}
         {when && ` ${words.back.replace("{when}", () => when)}`}

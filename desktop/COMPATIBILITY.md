@@ -17,6 +17,23 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigésima iteración: seguir cuando vuelva el plan
+
+27 de diciembre de 2026, sobre `03b02972a`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-seguir-cuando-vuelva`. Tercera de cinco entregas: la casilla «Seguir aquí cuando vuelva» en el aviso de plan agotado.
+
+| Pieza | Cómo |
+| --- | --- |
+| Quién decide | `resumes.rs`. La página dice qué chat y con qué modelo; la hora se la pregunta Rust al agente, con la cuenta de ese chat. Nunca cambia de cuenta |
+| A la hora | Vuelve a leer los límites. Con plan, el chat sigue con el modelo y los permisos que tenía; sin plan, espera a la hora nueva. Si no puede leerlos, lo intenta cada 5 minutos, 12 veces |
+| El envío | El camino de los chats hijos (`family.rs`, `go_on`): la página recibe un número y las palabras las pone Rust. Si no llega al agente, no se queda para otro mensaje |
+| Límites | Apagado siempre. Sólo si vuelve en menos de 24 horas. Si se agota otra vez a mitad, vuelve a esperar: tres veces como mucho hasta que la persona escriba |
+| Se cancela | Con «Cancelar», al escribir en el chat, al cambiar su modelo, esfuerzo o permisos, al borrarlo o al quitar la cuenta |
+| No sigue solo | Si a esa hora la app estaba cerrada, o el ordenador llevaba dormido más de 30 minutos: lo dice en el chat y con un aviso de Windows, y ofrece «Seguir ahora». Abierta otra vez antes de la hora, sigue esperando |
+
+**Límites.** Len, OpenCode y el pago por uso no tienen esa hora y no lo ofrecen. Gemini no dice que un mensaje se cortó por el plan, así que con él no se vuelve a esperar solo. El ordenador no se mantiene despierto.
+
+**Sin probar todavía:** con un plan agotado de verdad, y en la ventana instalada.
+
 ## Vigesimonovena iteración: volver atrás
 
 27 de diciembre de 2026, sobre `bd4a7d83a`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-volver-atras`. Segunda de cinco entregas: «Editar desde aquí», bajo cada mensaje de la persona.

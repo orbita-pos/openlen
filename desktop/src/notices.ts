@@ -123,6 +123,8 @@ export function createNotices(flash: () => void, call: Call = invoke) {
         },
       };
     },
+    /** That chat was to go on by itself and didn't. */
+    missed: (whose: Whose, title: string, what: string) => show(whose, what, true, title || undefined),
     /** What Len's team waits for the person to say, or null when nothing. */
     len: (what: string | null, words: NoticeWords) => (what === null ? drop(LEN) : show(LEN, words.len, true, what)),
     /** How Len's own turn goes, in the project called `title`. */

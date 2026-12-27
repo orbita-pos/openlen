@@ -6,6 +6,7 @@ use len_desktop::{
     family::{About, ChatRef, Family, House, News},
     history::{ChildState, Parent, PeerKind},
     len::{Len, Vault},
+    limits::Limits,
     uploads::{Act, Card, Room, Rooms, State, Uploads},
 };
 use serde_json::{json, Value};
@@ -120,6 +121,9 @@ impl House for Chats {
     }
     fn serves(&self, _: Who) -> Result<(), Code> {
         Ok(())
+    }
+    fn limits(&self, _: &ChatRef) -> Result<Limits, Code> {
+        Err("stale")
     }
     fn begin(&self, _: &ChatRef, _: &ChatRef, _: Parent) -> Result<(), Code> {
         Ok(())

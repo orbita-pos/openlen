@@ -99,6 +99,14 @@ impl House for Homes {
         said
     }
 
+    fn limits(&self, chat: &ChatRef) -> Result<Limits, Code> {
+        let runs = self.of(chat.of).ok_or("notInstalled")?;
+        // The one that chat is of, whichever is chosen now.
+        let home = runs.home_of(&chat.id);
+        runs.last_account(&home)?;
+        (self.used)(chat.of, &home)
+    }
+
     fn begin(&self, child: &ChatRef, from: &ChatRef, parent: Parent) -> Result<(), Code> {
         let (runs, theirs) = (self.of(child.of), self.of(from.of));
         let (runs, theirs) = runs.zip(theirs).ok_or("stale")?;

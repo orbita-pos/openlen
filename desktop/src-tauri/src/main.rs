@@ -21,6 +21,7 @@ use len_desktop::{
     notices::Notices,
     opencode::{self, OpenCode},
     opencode_setup::{Package, Setup},
+    resumes::Resumes,
     runs::Runs,
     snapshots::Snapshots,
     team::Team,
@@ -141,6 +142,10 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     };
     let homes = Homes::new(each.to_vec(), Box::new(used));
     let family = Arc::new(Family::new(kept("family").with_extension("json"), homes));
+    let resumes = Resumes::new(kept("resumes").with_extension("json"), family.clone());
+    family.listen(resumes.clone());
+    resumes.run();
+    app.manage(resumes);
     let engine = WebViews::new(app.clone(), kept("browser"));
     let hears = engine.hears();
     let chats = Arc::new(each.to_vec());
@@ -278,6 +283,9 @@ fn main() {
             commands::plan_return,
             commands::return_files,
             commands::undo_return,
+            commands::wait_for_plan,
+            commands::resume_now,
+            commands::watch_resumes,
             commands::choose_account,
             commands::rename_account,
             commands::add_account,

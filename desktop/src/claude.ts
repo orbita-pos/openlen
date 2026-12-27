@@ -156,6 +156,8 @@ const OF_LEN = new Set([...SOLVABLE, ...STAYS]);
 /** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, OpenCode, which needs no account, or Len, which needs their OpenLen's (`link`). `files`: what is dropped is heard once for both. */
 export function createClaude({ own, messages, ends, locale }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices, link?: LenLink): LocalAgent {
   const claude = kind === "claude";
+  /** What a chat says besides its agent's words. */
+  const inChat = { ...own.ends, planBack: own.resume.says };
   const free = kind === "opencode";
   const len = kind === "len";
   const solvable = len ? OF_LEN : SOLVABLE;
@@ -302,7 +304,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     const all = accounts.list();
     return ({ home = null }: Listed) => (all.length > 1 ? all.find((a) => a.id === home)?.name ?? own.accounts.usual : undefined);
   };
-  const kept = createClaudeHistory(own.ends, cancelled, (heard) => {
+  const kept = createClaudeHistory(inChat, cancelled, (heard) => {
     const code = heard ?? stuck;
     const chosen = whose(null);
     // Those are only over when OpenLen says so, and its chats can be read meanwhile.
@@ -341,7 +343,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     parts.forEach((p, i) => changes.add(id, p.turns.flatMap((t) => t.changes ?? []).map((c) => ({ ...c, id: `${i}:${c.id}` }))));
     return parts;
   };
-  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer(ends[of], cancelled, label)(turn));
+  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer({ ...ends[of], planBack: own.resume.says }, cancelled, label)(turn));
   /** `id`, which Rust has just prepared to go on from that one, for its box to be filled in. */
   const start = async (id: string, of: LocalRuntime["kind"], from: string, given: readonly Shown[], look?: Held, back?: Before): Promise<LocalStart> => {
     const parts = await before(id);
@@ -441,7 +443,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
       const id = crypto.randomUUID();
       return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id, ...(before ? { before: before.turn } : {}) }), look, before);
     },
-    runtime: createClaudeRuntime(own.ends, {
+    runtime: createClaudeRuntime(inChat, {
       onStart: (threadId, stop) => void stops.set(threadId, stop),
       site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse } }),
       onEnd(code, threadId, reason) {
