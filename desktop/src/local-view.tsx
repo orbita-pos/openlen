@@ -13,6 +13,7 @@ import { ConnectOpenLen, ProjectPreview } from "./project-preview";
 import { useChanges, useKnown, useScope, within } from "./changes";
 import { textOf, useNotes } from "./notes";
 import { ChangesPanel } from "./changes-panel";
+import { CopyClose } from "./copy-close";
 import { BelowBox } from "./below-box";
 import { EarlierNote, useEarlier } from "./earlier";
 import { RewindButton, RewindNote } from "./rewind";
@@ -289,6 +290,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
               known={known}
               {...(agent.changes ? { scope: { now: scope, see: agent.changes.see } } : {})}
               {...(agent.notes && chat !== null && engines ? { notes: { all: said, write: (note) => agent.notes!.write(chat, note), take: toBox } } : {})}
+              {...(agent.closings && folders && chat !== null && engines ? { foot: <CopyClose key={chat} chat={chat} closings={agent.closings} folders={folders} own={own} onBox={(says) => engines.toBox(chat, { text: says, files: [], images: [] })} /> } : {})}
             />
           )}
           {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onClose={() => surf(false)} />}

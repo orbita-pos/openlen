@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-copy"
+description = "Enables the delete_copy command without any pre-configured scope."
+commands.allow = ["delete_copy"]
+
+[[permission]]
+identifier = "deny-delete-copy"
+description = "Denies the delete_copy command without any pre-configured scope."
+commands.deny = ["delete_copy"]

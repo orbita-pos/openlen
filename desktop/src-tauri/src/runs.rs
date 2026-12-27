@@ -5,7 +5,7 @@ use crate::{
     accounts::{Accounts, Home},
     acp::{Code, Conn, Fail, Launch, Ready},
     branch,
-    branches::{self, Desk, Left, Place as Chosen},
+    branches::{self, Closing, Copy, Desk, Left, Place as Chosen},
     browser::{self, SiteAsk},
     commands::Who,
     commands_of::{self, Given},
@@ -1465,6 +1465,29 @@ impl Runs {
         branches::left(&copy, used(&copy.folder))
     }
 
+    /// The copy that folder is in, if one of these conversations began in it.
+    pub fn copy_with(&self, folder: &Path) -> Option<Copy> {
+        let chosen = self.0.chosen.lock().unwrap();
+        let of = |f: &Folders| f.copy.clone().filter(|c| folder.starts_with(&c.folder));
+        let copy = chosen.values().find_map(of);
+        copy.or_else(|| self.0.history.copy_with(folder))
+    }
+
+    /// How that copy stands before the branch it came from, for that conversation.
+    pub fn closing(&self, id: &str, copy: &Copy) -> Closing {
+        branches::closing(copy, id, &self.0.desk, self.is_working(id))
+    }
+
+    /// Brings its commits to that branch, if all is as it was `seen`.
+    pub fn bring_copy(
+        &self,
+        id: &str,
+        copy: &Copy,
+        seen: &str,
+    ) -> Result<(), (Code, Option<String>)> {
+        branches::join(copy, id, &self.0.desk, self.is_working(id), seen)
+    }
+
     /// Another conversation of this agent works in that folder, or will.
     pub fn uses(&self, folder: &Path, but: &str) -> bool {
         let chosen = self.0.chosen.lock().unwrap();
@@ -1604,6 +1627,10 @@ impl Runs {
         does: impl FnOnce(&Snapshots, &Path) -> Result<T, Code>,
     ) -> Result<T, Code> {
         let (snapshots, folder) = self.snapshots().zip(folder).ok_or("noPhoto")?;
+        // One that was deleted isn't begun again with a few files.
+        if !folder.is_dir() {
+            return Err("folderGone");
+        }
         // One that has just ended is still being written down.
         let until = Instant::now() + Duration::from_millis(1500);
         let _turn = loop {
@@ -2031,7 +2058,11 @@ impl Shared {
         let mut folders = self.folders(id);
         let own = &self.launch.cwd;
         if folders.cwd.as_ref().is_some_and(|f| !f.is_dir()) {
-            return run.end("failed", Some("folderGone"), None);
+            let code = match folders.copy {
+                Some(_) => "copyGone",
+                None => "folderGone",
+            };
+            return run.end("failed", Some(code), None);
         }
         let check = |folder: &Path| {
             let ready = self.check(folder, home)?;

@@ -5,7 +5,7 @@ use crate::{
     accounts::{Account, Home},
     acp::Code,
     billing::Billing,
-    branches::{Left, Named, Place},
+    branches::{Closing, Copy, Left, Named, Place},
     browser::{self, Browser, Drive, Spot},
     claude,
     codex::{self, Codex},
@@ -678,6 +678,13 @@ impl Agents {
     fn use_it(&self, folder: &Path, but: &str) -> bool {
         self.all().iter().any(|a| a.runs.uses(folder, but))
     }
+    /// Also for one that goes on from another, in the copy of that one.
+    fn copy_of(&self, who: Option<Who>, id: &str) -> Option<(&Runs, Copy)> {
+        let runs = &self.of(who).runs;
+        let at = Some(runs.folders(id)).filter(|w| !w.own && runs.review_of(id).is_none())?;
+        let copy = self.all().iter().find_map(|a| a.runs.copy_with(&at.folder));
+        Some((runs, copy?))
+    }
     fn of(&self, who: Option<Who>) -> &Agent {
         match who {
             Some(Who::Codex) => &self.codex,
@@ -885,6 +892,43 @@ pub fn list_commands(
 pub fn read_copy(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Option<Left> {
     let runs = &agents.of(agent).runs;
     runs.copy_of(&id, |folder| agents.use_it(folder, &id))
+}
+
+/// The copy that conversation works in, how it stands before the branch it came from. None: it works in none, or only
+/// reads what is there.
+#[tauri::command(async)]
+pub fn read_closing(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Option<Closing> {
+    let (runs, copy) = agents.copy_of(agent, &id)?;
+    Some(runs.closing(&id, &copy))
+}
+
+/// Brings its commits to that branch, in the person's folder. `seen`: what they were shown. If it can't be, why, and
+/// what git said.
+#[tauri::command(async)]
+pub fn bring_copy(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    seen: String,
+) -> Result<(), (Code, Option<String>)> {
+    let (runs, copy) = agents.copy_of(agent, &id).ok_or(("moved", None))?;
+    runs.bring_copy(&id, &copy, &seen)
+}
+
+/// Deletes the copy, if nothing would be lost but what `read_copy` says. The conversation stays, and its branch.
+#[tauri::command(async)]
+pub fn delete_copy(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    terminals: State<'_, Terminals>,
+    id: String,
+) -> Result<(), Code> {
+    let runs = &agents.of(agent).runs;
+    if runs.is_working(&id) {
+        return Err("busy");
+    }
+    terminals.close_of(&id);
+    runs.remove_copy(&id, |folder| agents.use_it(folder, &id))
 }
 
 /// The system's window to choose a folder for that conversation: one more or, `instead`, the one it works in. `title` is

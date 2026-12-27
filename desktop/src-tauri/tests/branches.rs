@@ -552,6 +552,11 @@ fn a_chat_in_a_copy_and_what_is_left_of_it() {
     other.go_on("b", &runs, "claude", "a").unwrap();
     let theirs = other.folders("b");
     assert_eq!((&theirs.folder, theirs.choosable), (&now.folder, false));
+    // And can close it.
+    let copy = runs.copy_with(&theirs.folder).unwrap();
+    assert_eq!(copy.from.as_deref(), Some("main"));
+    assert_eq!(other.closing("b", &copy).state, "nothing");
+    assert_eq!(runs.copy_with(&repo.at()), None);
     let used = |f: &Path| other.uses(f, "a") || runs.uses(f, "a");
     assert_eq!(runs.copy_of("a", used).unwrap().stays, Some("used"));
     assert_eq!(runs.remove_copy("a", used), Err("copyStays"));
@@ -561,6 +566,10 @@ fn a_chat_in_a_copy_and_what_is_left_of_it() {
     assert_eq!(runs.remove_copy("a", used), Ok(()));
     assert!(!now.folder.exists());
     assert_eq!(repo.on(), "main");
+    // It says so, and isn't answered from anywhere else.
+    assert_eq!(runs.closing("a", &copy).state, "gone");
+    let (end, said) = send(&runs, "a", "place", Place::default(), || {});
+    assert_eq!((&*end, &*said), ("copyGone", ""));
 }
 
 #[test]

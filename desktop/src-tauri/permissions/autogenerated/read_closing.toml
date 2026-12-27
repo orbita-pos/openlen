@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-closing"
+description = "Enables the read_closing command without any pre-configured scope."
+commands.allow = ["read_closing"]
+
+[[permission]]
+identifier = "deny-read-closing"
+description = "Denies the read_closing command without any pre-configured scope."
+commands.deny = ["read_closing"]

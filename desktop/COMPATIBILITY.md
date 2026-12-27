@@ -17,6 +17,23 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimoprimera iteración: cerrar una copia aparte
+
+27 de diciembre de 2026, sobre `e34308544`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-cerrar-una-copia`. Cuarta de cinco entregas: al pie del panel de cambios de un chat que trabaja en una copia, «Traer a main», «Pedir propuesta en GitHub» y «Borrar la copia».
+
+| Pieza | Cómo |
+| --- | --- |
+| Traer | `branches/joins.rs`. Los commits de la copia pasan a la rama de la que salió, en la carpeta original. Primero se prueba con `git merge-tree`, que no toca la carpeta; al confirmar se hace sólo si nada cambió desde lo que se enseñó |
+| Sin commit, o choca | No trae nada: deja en la caja el mensaje para que lo haga el agente. La app no envía nada |
+| Lo que ha de cumplir la carpeta original | Estar en esa rama, sin cambios sin commit y sin otro chat trabajando. Los archivos nuevos que git no conoce no estorban, salvo que lleguen con ese nombre: una unión de git escribe encima de lo ignorado sin avisar, así que se niega y los nombra |
+| Lo que nunca hace | Forzar, descartar, guardar un stash (tampoco si git lo tiene puesto) o subir nada. Si git falla a mitad, deja la carpeta como estaba |
+| Propuesta en GitHub | Sólo llena la caja, y sólo si el proyecto tiene un remoto. La abre el agente, con el acceso de la persona |
+| Borrar la copia | El borrado que ya había. La rama y el chat se quedan; un mensaje en ese chat dice que la copia se borró (`copyGone`) |
+
+**Límites.** Traer necesita git 2.38; con uno anterior lo dice. De las copias hechas antes no se sabe de qué rama salieron: se usa la que tenga la carpeta original, y se ve antes de confirmar. Los hooks del proyecto no corren al unir, como en el resto de lo que hace la app con git. Mientras dos chats trabajen en la misma copia, no se puede borrar; un chat hijo que trabaja en la de quien lo abrió puede traer, pero no borrarla.
+
+**Sin probar todavía:** en la ventana instalada, con un agente real y con una propuesta de verdad en GitHub.
+
 ## Trigésima iteración: seguir cuando vuelva el plan
 
 27 de diciembre de 2026, sobre `03b02972a`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-seguir-cuando-vuelva`. Tercera de cinco entregas: la casilla «Seguir aquí cuando vuelva» en el aviso de plan agotado.

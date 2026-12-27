@@ -9,6 +9,7 @@ import { createNotes, type Notes } from "./notes";
 import { keepOff, signInToOpenLen, understood, untold, wasOff, type FolderLen } from "./folder-len";
 import { createEarlier, paint, type Earlier, type Part } from "./earlier";
 import { createFiles, shownAs, type Shown } from "./files";
+import { createClosings, type Closings } from "./closings";
 import { createCopies, type Copies } from "./copies";
 import { createFolders, type Call, type Folders } from "./folders";
 import { PLACE_CODES } from "./places";
@@ -91,6 +92,8 @@ export interface LocalAgent {
   readonly folders?: Folders;
   /** The copies its chats work in, for when one is deleted. */
   readonly copies?: Copies;
+  /** What is done with one when its chat is done. */
+  readonly closings?: Closings;
   readonly terminals?: Terminals;
   /** Ends the turn that chat is in. */
   stop?(chat: string): Promise<void>;
@@ -435,6 +438,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     folders,
     menus,
     copies,
+    closings: createClosings(call),
     terminals,
     earlier,
     stop: async (id) => stops.get(id)?.(),

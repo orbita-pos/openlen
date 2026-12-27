@@ -19,6 +19,9 @@ use std::{
     time::Duration,
 };
 
+mod joins;
+pub use joins::{closing, join, Closing};
+
 /// To look at something.
 const LOOK: Duration = Duration::from_secs(20);
 /// To write a whole folder: cut short, it would be left half done.
@@ -54,6 +57,9 @@ pub struct Copy {
     pub repo: PathBuf,
     pub folder: PathBuf,
     pub branch: String,
+    /// The branch it came from. Absent: none, or it was made before this was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -441,7 +447,9 @@ pub fn go(
         return Err(("folderNotThere", None));
     }
     if place.copy {
-        return copy(&git, folder, within, &start).map(Some);
+        let on = || git.line(folder, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
+        let of = chosen.map(|b| b.name.clone()).or_else(on);
+        return copy(&git, folder, within, &start, of).map(Some);
     }
     let Some(to) = chosen.filter(|b| branch::of(folder).as_ref() != Some(&b.name)) else {
         return Ok(None);
@@ -496,7 +504,13 @@ fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
-fn copy(git: &Git, folder: &Path, within: &str, start: &str) -> Result<(Copy, PathBuf), Fail> {
+fn copy(
+    git: &Git,
+    folder: &Path,
+    within: &str,
+    start: &str,
+    from: Option<String>,
+) -> Result<(Copy, PathBuf), Fail> {
     let failed = |why: &str| ("notCopied", Some(why.to_owned()).filter(|w| !w.is_empty()));
     let (repo, common) = main_of(git, folder).ok_or_else(|| failed(""))?;
     let first = repo.join(COPIES[0]);
@@ -523,6 +537,7 @@ fn copy(git: &Git, folder: &Path, within: &str, start: &str) -> Result<(Copy, Pa
         repo,
         folder: to.clone(),
         branch: branch.clone(),
+        from,
     };
     if let Some(why) = git.write(folder, &args) {
         undo(&made);

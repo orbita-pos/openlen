@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 import { within, type ChangedFile, type Known, type Place, type Scope } from "./changes";
 import { keyOf, type Note } from "./notes";
@@ -25,7 +25,7 @@ function Count({ added, removed }: { readonly added: number; readonly removed: n
 }
 
 /** The files that changed in this conversation, how each one was and is, and what the person says of a line. */
-export function ChangesPanel({ files, words, onClose, folder = null, known = "said", scope, notes }: {
+export function ChangesPanel({ files, words, onClose, folder = null, known = "said", scope, notes, foot }: {
   readonly files: readonly ChangedFile[];
   readonly words: Words;
   readonly onClose: () => void;
@@ -33,6 +33,8 @@ export function ChangesPanel({ files, words, onClose, folder = null, known = "sa
   readonly known?: Known;
   readonly scope?: { readonly now: Scope; see(to: Scope): void };
   readonly notes?: Noting;
+  /** What is done with all of it. */
+  readonly foot?: ReactNode;
 }) {
   // With one file there is nothing to choose.
   const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
@@ -87,6 +89,7 @@ export function ChangesPanel({ files, words, onClose, folder = null, known = "sa
           </div>
         </div>
       )}
+      {foot}
       <p className="m-0 shrink-0 border-t bd px-4 py-2 text-[12.5px] fg-muted">{known === "whole" ? words.whole : known === "partial" ? words.partial : words.only}</p>
     </aside>
   );

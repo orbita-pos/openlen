@@ -471,6 +471,13 @@ impl History {
         all.any(|t| t.id != but && t.folders.uses(folder))
     }
 
+    /// The copy that folder is in, if one of them began in it.
+    pub fn copy_with(&self, folder: &Path) -> Option<Copy> {
+        let _turn = self.turn.lock().unwrap();
+        let mut copies = self.all().filter_map(|t| t.folders.copy);
+        copies.find(|c| folder.starts_with(&c.folder))
+    }
+
     /// Whose account it goes on in, once it has begun.
     pub fn home(&self, id: &str) -> Option<Home> {
         let _turn = self.turn.lock().unwrap();
