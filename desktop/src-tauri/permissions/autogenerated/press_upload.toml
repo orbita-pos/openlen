@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-press-upload"
+description = "Enables the press_upload command without any pre-configured scope."
+commands.allow = ["press_upload"]
+
+[[permission]]
+identifier = "deny-press-upload"
+description = "Denies the press_upload command without any pre-configured scope."
+commands.deny = ["press_upload"]

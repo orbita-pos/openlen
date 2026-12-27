@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-watch-uploads"
+description = "Enables the watch_uploads command without any pre-configured scope."
+commands.allow = ["watch_uploads"]
+
+[[permission]]
+identifier = "deny-watch-uploads"
+description = "Denies the watch_uploads command without any pre-configured scope."
+commands.deny = ["watch_uploads"]

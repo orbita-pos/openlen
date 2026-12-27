@@ -715,7 +715,7 @@ impl Run {
             Value::Null => state.inputs.get(step).cloned().unwrap_or_default(),
             input => input.clone(),
         };
-        let same = input["command"].as_str() == Some(&title);
+        let same = input["command"].as_str().map(str::trim) == Some(title.trim());
         let edits = state.changing.get(step).map(|(edits, _)| written(edits));
         let detail = if input.is_object() && !same {
             Some(serde_json::to_string_pretty(&input).unwrap_or_default())
@@ -858,13 +858,72 @@ fn edits_of(update: &Value) -> Vec<Edit> {
 
 /// Changes as the person reads them before saying yes.
 fn written(edits: &[Edit]) -> String {
-    let lines =
-        |sign, text: &str| -> String { text.lines().map(|l| format!("{sign} {l}\n")).collect() };
     let one = |e: &Edit| {
-        let old = lines('-', e.old.as_deref().unwrap_or_default());
-        format!("{}\n{old}{}", e.path, lines('+', &e.new))
+        let old = e.old.as_deref().unwrap_or_default();
+        format!("{}\n{}", e.path, changed(old, &e.new))
     };
     edits.iter().map(one).collect::<Vec<_>>().join("\n")
+}
+
+/// What goes and what comes, with a few of the lines around that stay.
+fn changed(old: &str, new: &str) -> String {
+    const AROUND: usize = 3;
+    const COMPARED: usize = 1_000_000;
+    let (a, b): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+    let top = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let ends = a[top..].iter().rev().zip(b[top..].iter().rev());
+    let end = ends.take_while(|(x, y)| x == y).count();
+    let (x, y) = (&a[top..a.len() - end], &b[top..b.len() - end]);
+    let mut all: Vec<(char, &str)> = a[..top].iter().map(|l| (' ', *l)).collect();
+    // The longest both have from each place on. Two that are too long go whole: one out, the other in.
+    let compared = x.len() * y.len() <= COMPARED;
+    let wide = y.len() + 1;
+    let mut same = vec![0u32; if compared { (x.len() + 1) * wide } else { 0 }];
+    if compared {
+        for i in (0..x.len()).rev() {
+            for j in (0..y.len()).rev() {
+                same[i * wide + j] = if x[i] == y[j] {
+                    same[(i + 1) * wide + j + 1] + 1
+                } else {
+                    same[(i + 1) * wide + j].max(same[i * wide + j + 1])
+                };
+            }
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    while i < x.len() || j < y.len() {
+        if compared && i < x.len() && j < y.len() && x[i] == y[j] {
+            all.push((' ', x[i]));
+            (i, j) = (i + 1, j + 1);
+        } else if i < x.len()
+            && (j == y.len() || !compared || same[(i + 1) * wide + j] >= same[i * wide + j + 1])
+        {
+            all.push(('-', x[i]));
+            i += 1;
+        } else {
+            all.push(('+', y[j]));
+            j += 1;
+        }
+    }
+    all.extend(a[a.len() - end..].iter().map(|l| (' ', *l)));
+    // Only the ends of the lines change, which can't be seen: all of it is said to.
+    if all.iter().all(|(sign, _)| *sign == ' ') && old != new {
+        let whole = a.iter().map(|l| ('-', *l));
+        all = whole.chain(b.iter().map(|l| ('+', *l))).collect();
+    }
+    let mut near = vec![false; all.len()];
+    for at in (0..all.len()).filter(|n| all[*n].0 != ' ') {
+        near[at.saturating_sub(AROUND)..(at + AROUND + 1).min(all.len())].fill(true);
+    }
+    let mut said = String::new();
+    for (n, (sign, line)) in all.iter().enumerate() {
+        if near[n] {
+            said += &format!("{sign} {line}\n");
+        } else if n == 0 || near[n - 1] {
+            said += "…\n";
+        }
+    }
+    said
 }
 
 /// Of `2026-10-02T12:00:05.000Z`, the only way it is told.
@@ -2263,5 +2322,37 @@ impl Live {
     fn stop(&self) {
         self.conn
             .send(json!({"method": "session/cancel", "params": {"sessionId": self.session}}));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::changed;
+
+    #[test]
+    fn a_change_says_only_the_lines_that_change() {
+        assert_eq!(changed("a\nb\nc", "a\nB\nc"), "  a\n- b\n+ B\n  c\n");
+        assert_eq!(changed("", "a\nb\n"), "+ a\n+ b\n");
+        assert_eq!(changed("a\nb", ""), "- a\n- b\n");
+        // Two apart, and what is far from both isn't told.
+        let old = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12";
+        let new = old.replace("2\n3", "2\nx").replace("11", "y");
+        assert_eq!(
+            changed(old, &new[..]),
+            "  1\n  2\n- 3\n+ x\n  4\n  5\n  6\n…\n  8\n  9\n  10\n- 11\n+ y\n  12\n"
+        );
+        assert_eq!(changed("a\r\nb\r\n", "a\nb\n"), "- a\n- b\n+ a\n+ b\n");
+        assert_eq!(changed("a\na\nb", "a\nb"), "  a\n- a\n  b\n");
+    }
+
+    #[test]
+    fn two_very_long_ones_go_whole() {
+        let many = |c: &str| (0..1_100).map(|n| format!("{c}{n}\n")).collect::<String>();
+        let said = changed(
+            &format!("same\n{}", many("a")),
+            &format!("same\n{}", many("b")),
+        );
+        assert!(said.starts_with("  same\n- a0\n"));
+        assert_eq!(said.lines().count(), 2_201);
     }
 }

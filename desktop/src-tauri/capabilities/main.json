@@ -7,6 +7,8 @@
     "allow-start-run",
     "allow-watch-family",
     "allow-press-card",
+    "allow-watch-uploads",
+    "allow-press-upload",
     "allow-watch-browser",
     "allow-place-browser",
     "allow-drive-browser",

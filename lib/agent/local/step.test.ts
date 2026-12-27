@@ -115,6 +115,7 @@ describe("what the model is told", () => {
     expect(plan.at(-1)).toMatchObject({ role: "system", content: expect.stringContaining("PLAN MODE") });
   });
   it("speaks of a folder, never of a project of OpenLen's", () => {
+    expect(localPrompt({ place, shell: "bash", personal: null })).toContain("Everything you say reaches the user as you say it, not only your final answer: use the language of their current request");
     const said = JSON.stringify([localPrompt({ place, shell: "powershell", personal: null }), localTools("powershell", [])]);
     expect(said).not.toMatch(/website|canvas|lienzo|E2B|subdomain|whole site|site root|view_page|\/index\.html/i);
     expect(localPrompt({ place, shell: "bash", personal: "Trátame de tú" })).toMatch(/Trátame de tú[\s\S]*Use tabs\./);

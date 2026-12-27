@@ -85,6 +85,20 @@ describe("commands that only look", () => {
     for (const c of ["gci; rm a", "gci | rm", "gc $env:X", "gc Env:PATH", "gci Env:", "gci HKLM:\\", "gc '*.env'", "gc prod.env", "gc a.ts,.env", "gc a.ts -Wait", "gc 'a'''", "gc \"$(rm a)\"", "gc a.ts `\nrm a", "gc “.env”", "sls x *", "sls x .env", "sls -Pattern x -Path .env", "gci ..", "gci -Path 'way'", "& ls", "gc @a", "Remove-Item a.ts", "gc -Path", "ls --% x"])
       expect(ps(c), c).toBe("ask");
   });
+  it("several joined aren't either, when each one only looks", () => {
+    const here = toPosix(cwd);
+    for (const c of [`ls -laR ${here}/src ${here}; cat ${here}/a.ts`, `cd ${here} && cat a.ts && echo "---" && cat src/b.ts`, "cd src && cat b.ts && cat ../a.ts", "cd src && cd .. && ls", "cat a.ts | head -3", "ls -la 2>/dev/null | wc -l",
+      "cat a.ts | grep -n x", "ls nothing || pwd", "ls\ncat a.ts", "ls;", "git status && git diff", `grep -n "a\\|b" a.ts`, "cat a.ts 2>&1", "cd src", "ls; cd src && ls", "cd src && ls | head -3", `cd ${here}; cat a.ts`, `cd ${here} && ls || pwd`, `echo "a; rm b"`]) expect(bash(c), c).toBe("allow");
+    for (const c of ["cd src; gc a.ts", "gc a.ts; gci src", `Set-Location '${cwd}' && gci`]) expect(ps(c), c).toBe(c.startsWith("cd src;") ? "ask" : "allow");
+  });
+  it("🔴 are asked for as soon as one does anything else, or looks where it can't", () => {
+    for (const c of ["cd .. && ls", "cd ../proj2 && cat a.ts", "cd way && cat x.ts", "cd way && ls ..", "cd - && ls", "cd && ls", "cd nothing && cat a.ts", "cd a.ts && ls", "cd src; cat ../a.ts", "cd src || cat ../a.ts", "ls | cd src && ls", "cd src | cat && ls", "cd src && ls; cat ../a.ts", "cd src && ls || cat ../a.ts", "cd src\ncat ../a.ts",
+      "cd src && cat ../.env", "cd src && cat ../../proj2/a.ts", "cd .git && cat ../.env", "ls && cat .env", "echo a > b", "echo a 2> b", "ls 2>err", "ls 2>/dev/null > b", "ls &", "ls && ", "&& ls", "ls ;; ls", "ls | | ls", "ls | xargs cat", "ls | sh", "ls | tee b",
+      "echo \"$(rm a)\"", "echo `rm a`", `echo "a\\" ; rm b"`, `echo "\\$HOME"`, "echo 'a' ; rm 'b'", "cat a.ts | grep -f .env", "cat a.ts | grep -r x", "cat a.ts | grep x .env", "ls\nrm a", "ls\r\nrm a", "for f in a; do ls; done", "echo 'a", "cat a.ts | rg x"])
+      expect(bash(c), c).toBe("ask");
+    for (const c of ["'.env' | gc", "gci | gc", "gci | sls x a.ts", "gci || gc a.ts", "gci; gc .env", "cd .. && gci", "cd way && gci", "gci; rm a", "gci 2>b", "echo $env:X", "echo (rm a)"]) expect(ps(c), c).toBe("ask");
+    expect(say("bash", { command: "cd src && cat b.ts" }, "plan")).toBe("allow");
+  });
   it("🔴 `link/..` is where the link leads", () => {
     for (const c of ["cat way/../proj2/a.ts", "head way/../a.ts", "ls way/..", "find way/.. -name x", "grep x way/../a.ts", "wc src/../way/../a.ts", "cat a.b./../a.ts"]) expect(say("bash", { command: c }), c).toBe("ask");
     expect(say("bash", { command: "cat ./src/b.ts" })).toBe("allow");

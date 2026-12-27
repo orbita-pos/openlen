@@ -4,6 +4,8 @@ fn main() {
         "start_run",
         "watch_family",
         "press_card",
+        "watch_uploads",
+        "press_upload",
         "watch_browser",
         "place_browser",
         "drive_browser",

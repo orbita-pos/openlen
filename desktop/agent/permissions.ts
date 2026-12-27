@@ -91,7 +91,7 @@ const isGuarded = (real: string, at: Where): boolean =>
 
 // ─── Commands that only look ───────────────────────────────────────────────
 
-/** Its words, or null as soon as there is something that isn't plain: a join, a detour, a variable, a sign of several files. */
+/** The words of one, or null as soon as there is something that isn't plain: a join, a detour, a variable, a sign of several files. */
 export function words(command: string, shell: ShellKind): string[] | null {
   const text = command.trim();
   // PowerShell takes the curly quotes as quotes.
@@ -106,7 +106,7 @@ export function words(command: string, shell: ShellKind): string[] | null {
     } else if (c === "'" || c === '"') {
       const end = text.indexOf(c, i + 1);
       const inside = text.slice(i + 1, end);
-      if (end === -1 || (c === '"' && (shell === "bash" ? /[$`\\!]/ : /[$`]/).test(inside))) return null;
+      if (end === -1 || (c === '"' && (shell === "bash" ? /[$`!]|\\([$`"\\\n]|$)/ : /[$`]/).test(inside))) return null;
       // There two together are one written inside.
       if (shell === "powershell" && (word !== null || !/^(\s|$)/.test(text.slice(end + 1)))) return null;
       word = (word ?? "") + inside;
@@ -143,9 +143,69 @@ const PS_FLAGS = /^-(path|literalpath|filter|recurse|file|directory|force|name|d
 /** `link/..` is where the link leads, for a command, and not the folder the link is in. */
 const climbs = (path: string): boolean => /[^.\\/][\\/]+\.\.([\\/]|$)|\.{3,}|[^\\/.]\.+[\\/]+\.\.([\\/]|$)/.test(path);
 
+type Join = "&&" | "||" | "|" | ";" | "";
+
+/** The commands there are in one line, with what joins each to the next. Null: something that isn't understood. */
+function parts(command: string, shell: ShellKind): { text: string; join: Join }[] | null {
+  const out: { text: string; join: Join }[] = [];
+  const text = command.trim();
+  let from = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]!;
+    if (c === "'" || c === '"') {
+      i = text.indexOf(c, i + 1);
+      if (i === -1) return null;
+      continue;
+    }
+    const two = text.slice(i, i + 2);
+    const join: Join = two === "&&" || two === "||" ? two : c === "|" ? "|" : c === ";" || c === "\n" ? ";" : "";
+    if (!join) continue;
+    // PowerShell hands objects on, and a command takes from them the files it reads.
+    if (shell === "powershell" && join !== ";" && join !== "&&") return null;
+    out.push({ text: text.slice(from, i), join });
+    if (two === join) i += 1;
+    from = i + 1;
+  }
+  const last = text.slice(from);
+  if (last.trim() !== "" || out.at(-1)?.join !== ";") out.push({ text: last, join: "" });
+  // Where errors go to nowhere, or with the rest: nothing is written.
+  return shell === "bash" ? out.map((p) => ({ ...p, text: p.text.replace(/\s2>(\/dev\/null|&1)\s*$/, "") })) : out;
+}
+
+/** Several joined only look when each one does, from where the one before left it. */
 export function onlyLooks(command: string, shell: ShellKind, at: Where): boolean {
-  const said = words(command, shell);
-  if (!said) return false;
+  const all = parts(command, shell);
+  if (!all) return false;
+  let here = at;
+  for (const [i, { text, join }] of all.entries()) {
+    const said = words(text, shell);
+    if (!said) return false;
+    if (goes(said[0]!, shell)) {
+      const next = said.length === 2 ? wentTo(said[1]!, here) : null;
+      if (next === null) return false;
+      // The ones behind may only run once it got there: a pipe leaves it where it was, and `;` or `||` go on without it.
+      const behind = all.slice(i, -1).map((p) => p.join);
+      const moves = next.toLowerCase() !== here.cwd.toLowerCase();
+      if (moves && (all[i - 1]?.join === "|" || join === "|" || behind.some((j) => j !== "&&" && j !== "|"))) return false;
+      here = { ...here, cwd: next };
+    } else if (!looks(said, shell, here, i > 0 && all[i - 1]!.join === "|")) return false;
+  }
+  return all.length > 0;
+}
+
+const goes = (name: string, shell: ShellKind) => name === "cd" || (shell === "powershell" && /^(set-location|sl|chdir|cd)$/i.test(name));
+
+/** The folder `cd` leaves it in: one that is there, inside, and not through a link, whose `..` would be another. */
+function wentTo(path: string, at: Where): string | null {
+  if (/^-|[*?[\]]/.test(path) || climbs(path) || process.env.CDPATH) return null;
+  const whole = absolute(path, at.cwd);
+  const real = placeOf(path, at);
+  if ("error" in whole || real === null || real.toLowerCase() !== whole.path.toLowerCase()) return null;
+  return isReadable(real, at) && lstatSync(real, { throwIfNoEntry: false })?.isDirectory() ? real : null;
+}
+
+/** One command. `piped`: it gets what the one before prints. */
+function looks(said: readonly string[], shell: ShellKind, at: Where, piped: boolean): boolean {
   const [name, ...args] = said as [string, ...string[]];
   const canRead = (path: string) => {
     if (climbs(path)) return false;
@@ -158,6 +218,7 @@ export function onlyLooks(command: string, shell: ShellKind, at: Where): boolean
     return real !== null && isReadable(real, at) && lstatSync(real, { throwIfNoEntry: false })?.isFile() === true;
   };
   if (name === "git") return gitLooks(args, at, canRead);
+  if (name === "echo") return true;
 
   if (shell === "powershell") {
     const does = PS_NAMES[name.toLowerCase()];
@@ -195,7 +256,7 @@ export function onlyLooks(command: string, shell: ShellKind, at: Where): boolean
     case "rg": {
       // Over a folder they would also show the files with keys: for that there is Grep, which doesn't.
       const files = plain.slice(1).filter((p) => !/^\d+$/.test(p));
-      return flags.every((f) => /^-[inclvwohHEFxsABCm0-9]+$/.test(f)) && files.length > 0 && files.every(isFile);
+      return flags.every((f) => /^-[inclvwohHEFxsABCm0-9]+$/.test(f)) && (files.length > 0 || (piped && name === "grep" && plain.length === 1)) && files.every(isFile);
     }
     case "find": {
       const first = args.findIndex((a) => a.startsWith("-"));
