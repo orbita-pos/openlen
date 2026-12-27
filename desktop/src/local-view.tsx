@@ -8,6 +8,7 @@ import { AccountsContext } from "./accounts-menu";
 import type { Row } from "./board";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
+import { Notice } from "./notice";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
 import { useChanges } from "./changes";
 import { ChangesPanel } from "./changes-panel";
@@ -46,13 +47,10 @@ const none = () => NONE;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One line over the chat, and what can be done about it. */
-function Note({ says, action, onAction }: { readonly says: string; readonly action?: string; readonly onAction?: () => Promise<void> }) {
+function Note({ face, says, action, onAction }: { readonly face: (typeof FACES)[keyof typeof FACES]; readonly says: string; readonly action?: string; readonly onAction?: () => Promise<void> }) {
   return (
     <div className="nc shrink-0 px-4 py-2" data-note="">
-      <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-xl border bd bg-elev px-3.5 py-2 text-[14px] fg" role="status">
-        <span className="min-w-[180px] flex-1">{says}</span>
-        {onAction && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onAction()}>{action}</button>}
-      </div>
+      <Notice face={face} actions={onAction && <button type="button" className="nc-btn nc-btn-sm nc-btn-primary" onClick={() => void onAction()}>{action}</button>}>{says}</Notice>
     </div>
   );
 }
@@ -205,19 +203,19 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       ...(trouble === "notInstalled" && agent.setup
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
         : trouble === "mayTrain" && agent.acceptModel
-        ? { notice: <Note says={own.ends.mayTrain} action={own.prepare.accept} onAction={agent.acceptModel} /> }
+        ? { notice: <Note face={Face} says={own.ends.mayTrain} action={own.prepare.accept} onAction={agent.acceptModel} /> }
         : trouble === "noneLeft" || trouble === "usualGone" || trouble === "lenOff" || trouble === "updateApp"
-        ? { notice: <Note says={own.ends[trouble]} /> }
+        ? { notice: <Note face={Face} says={own.ends[trouble]} /> }
         : waits !== false
-        ? { notice: <Note says={busyUntil(waits, own.prepare, locale)} /> }
+        ? { notice: <Note face={Face} says={busyUntil(waits, own.prepare, locale)} /> }
         : trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
         : folderLen && broke
-        ? { notice: <Note says={own.ends.spent} action={own.folderLen.plans} onAction={folderLen.plans} /> }
+        ? { notice: <Note face={Face} says={own.ends.spent} action={own.folderLen.plans} onAction={folderLen.plans} /> }
         : folderLen && untold
-        ? { notice: <Note says={own.folderLen.first} action={own.folderLen.understood} onAction={async () => { folderLen.understood(); setUntold(false); }} /> }
+        ? { notice: <Note face={Face} says={own.folderLen.first} action={own.folderLen.understood} onAction={async () => { folderLen.understood(); setUntold(false); }} /> }
         : aside && agent.accounts && agent.continueWith && agent.signInTo
-          ? { notice: <SpentNotice aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} /> }
+          ? { notice: <SpentNotice by={ENGINE_OF[kind]} aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} /> }
         : openlen && link !== "none" && !reviewing
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),

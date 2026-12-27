@@ -1,6 +1,8 @@
 import { ExternalLink } from "lucide-react";
 import type { Draft, LinkState, OpenLenWords } from "./openlen";
 import { useState } from "react";
+import { LenFace } from "@/components/workspace-v2/chat/len-face";
+import { Notice } from "./notice";
 
 function Out({ href, children }: { readonly href: string; readonly children: string }) {
   return (
@@ -58,11 +60,17 @@ export function ConnectOpenLen({ state, words, onConnect, onSkip }: {
   const waiting = state === "waiting";
   return (
     <div className="nc shrink-0 px-4 py-2" data-openlen={state}>
-      <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 text-[14px] fg" role="status">
-        <span className="min-w-0 flex-1">{failed ? words.failed : waiting ? words.waiting : words.signIn}</span>
-        {!waiting && <button type="button" className="nc-btn nc-btn-sm" onClick={() => onConnect().catch(() => setFailed(true))}>{words.connect}</button>}
-        <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onSkip()}>{words.skip}</button>
-      </div>
+      <Notice
+        face={LenFace}
+        {...(waiting || failed ? {} : { title: words.title })}
+        busy={waiting && !failed}
+        actions={<>
+          <button type="button" className="nc-btn nc-btn-sm notice-quiet" onClick={() => void onSkip()}>{words.skip}</button>
+          {!waiting && <button type="button" className="nc-btn nc-btn-sm nc-btn-primary" onClick={() => onConnect().catch(() => setFailed(true))}>{words.connect}</button>}
+        </>}
+      >
+        {failed ? words.failed : waiting ? words.waiting : words.signIn}
+      </Notice>
     </div>
   );
 }

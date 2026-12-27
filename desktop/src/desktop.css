@@ -290,6 +290,19 @@ body {
 .nc .nc-pop.review-pop { position: absolute; top: calc(100% - 2px); left: 16px; z-index: 30; width: min(240px, calc(100% - 32px)); }
 .review-back { display: flex; flex-wrap: wrap; margin: 0; align-items: center; gap: 10px; font-size: 13px; }
 .who-pop .engine-row:disabled { opacity: 0.55; }
+/* What is said over a chat. A card of its own: no line across the window under it. */
+[data-chat-notices]:not(:empty) { border-bottom: 0; padding-bottom: 0; }
+.notice { max-width: 760px; margin: 0 auto; border-radius: 16px; padding: 10px 12px; background: var(--bg-elev); color: var(--fg); box-shadow: 0 0 0 1px var(--nc-line), 0 1px 3px rgb(0 0 0 / 0.05); font-size: 14px; line-height: 1.45; }
+.notice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.notice-face { display: grid; flex: none; }
+.notice-says { display: grid; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.notice-says strong { font-weight: 600; }
+.notice-says strong + span { font-size: 13.5px; color: var(--fg-muted); }
+.notice-do { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.nc .notice-do .nc-btn { min-height: 32px; padding-inline: 14px; font-size: 13px; }
+.nc .notice-do .notice-quiet:not(:hover) { background: transparent; color: var(--fg-muted); }
+/* Beside the text there is no room for the face to stay at the middle of several lines. */
+@media (max-width: 620px) { .notice-row { align-items: flex-start; } .notice-says { flex-basis: calc(100% - 60px); } .notice-do { width: 100%; } }
 /* The other accounts, inside the notice that one is spent: a menu over it would be cut. */
 .spent-list { margin-top: 8px; border-top: 1px solid var(--nc-line); padding-top: 6px; }
 .spent-list p { padding: 6px 10px 0; font-size: 12.5px; color: var(--fg-muted); }

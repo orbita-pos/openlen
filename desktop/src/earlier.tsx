@@ -5,6 +5,7 @@ import type { StoredChatTurn } from "@/lib/projects/types";
 import type { LocalEngine } from "./board";
 import type { Kept } from "./claude-runtime";
 import { ENGINE_OF, FACES, NAMES } from "./engine";
+import { Notice } from "./notice";
 import type { DesktopText } from "./text";
 
 type Kind = LocalRuntime["kind"];
@@ -54,7 +55,7 @@ export const paint = (parts: readonly Part[], by: Kind, words: Words, restore: (
 export function EarlierNote({ by, words }: { readonly by: LocalEngine; readonly words: Words }) {
   return (
     <div className="nc shrink-0 px-4 py-2" data-earlier-note="">
-      <div className="mx-auto max-w-[760px] rounded-xl border bd bg-elev px-3.5 py-2 text-[14px] fg" role="status">{words.goes[by]}</div>
+      <Notice face={FACES[by]}>{words.goes[by]}</Notice>
     </div>
   );
 }

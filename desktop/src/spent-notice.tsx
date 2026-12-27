@@ -5,6 +5,7 @@ import { useAccounts, type Accounts } from "./accounts";
 import { AccountLine, nameOf } from "./accounts-menu";
 import type { LocalEngine } from "./board";
 import { FACES, NAMES, type Engines } from "./engine";
+import { Notice } from "./notice";
 import type { Aside } from "./spent";
 import type { DesktopText } from "./text";
 import { resetOf } from "./usage-menu";
@@ -12,7 +13,9 @@ import { resetOf } from "./usage-menu";
 const NOBODY: readonly LocalEngine[] = [];
 
 /** What there is to say of the account of this chat: it is spent, with the others to go on with, or it was given to it. */
-export function SpentNotice({ aside, accounts, own, onGo, onSignIn, others: agents = NOBODY, engines = null }: {
+export function SpentNotice({ by, aside, accounts, own, onGo, onSignIn, others: agents = NOBODY, engines = null }: {
+  /** Whose the account is. */
+  readonly by: LocalEngine;
   readonly aside: Aside;
   readonly accounts: Accounts;
   readonly own: DesktopText["own"];
@@ -37,7 +40,7 @@ export function SpentNotice({ aside, accounts, own, onGo, onSignIn, others: agen
   if (aside.kind === "given")
     return (
       <div className="nc shrink-0 px-4 py-2" data-spent="">
-        <p role="status" className="mx-auto max-w-[760px] text-[14px] fg-muted">{words.given.replace("{name}", () => name)}</p>
+        <Notice face={FACES[by]}>{words.given.replace("{name}", () => name)}</Notice>
       </div>
     );
   const others = all.filter((a) => a.id !== aside.account);
@@ -59,17 +62,16 @@ export function SpentNotice({ aside, accounts, own, onGo, onSignIn, others: agen
   };
   return (
     <div className="nc shrink-0 px-4 py-2" data-spent="">
-      <div ref={refContenedor} className="mx-auto max-w-[760px] text-[14px] fg" onKeyDown={alPulsarTecla}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span role="status" className="min-w-[180px] flex-1 break-words">
-            {(aside.of ? words.reachedOf : words.reached).replace("{name}", () => name).replace("{model}", () => aside.of ?? "")}
-            {when && ` ${words.back.replace("{when}", () => when)}`}
-          </span>
-          <button ref={refDisparador} type="button" className="nc-btn nc-btn-sm max-w-full" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+      <Notice
+        face={FACES[by]}
+        inner={refContenedor}
+        onKeyDown={alPulsarTecla}
+        actions={
+          <button ref={refDisparador} type="button" className="nc-btn nc-btn-sm nc-btn-primary max-w-full" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
             <span className="truncate">{only !== null ? words.one.replace("{name}", () => only) : other}</span>
           </button>
-        </div>
-        {open && (
+        }
+        below={open && (
           <div className="spent-list">
             <div role="menu" aria-label={other}>
               {others.map((a) => (
@@ -93,7 +95,10 @@ export function SpentNotice({ aside, accounts, own, onGo, onSignIn, others: agen
             {failed && <p role="alert" className="nc-bad">{failed}</p>}
           </div>
         )}
-      </div>
+      >
+        {(aside.of ? words.reachedOf : words.reached).replace("{name}", () => name).replace("{model}", () => aside.of ?? "")}
+        {when && ` ${words.back.replace("{when}", () => when)}`}
+      </Notice>
     </div>
   );
 }

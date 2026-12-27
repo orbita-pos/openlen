@@ -6,6 +6,7 @@ import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-despleg
 import type { Board, LocalEngine } from "./board";
 import { useChanges } from "./changes";
 import { EngineContext, FACES, NAMES } from "./engine";
+import { Notice } from "./notice";
 import { useReview, useWaits, type Reviews } from "./reviews";
 import type { DesktopText } from "./text";
 
@@ -73,7 +74,7 @@ export function ReviewNote({ reviews, chat, by, words }: { readonly reviews: Rev
   if (!useWaits(reviews, chat)) return null;
   return (
     <div className="nc shrink-0 px-4 py-2" data-review-note="">
-      <div className="mx-auto max-w-[760px] rounded-xl border bd bg-elev px-3.5 py-2 text-[14px] fg" role="status">{words.goes[by]}</div>
+      <Notice face={FACES[by]}>{words.goes[by]}</Notice>
     </div>
   );
 }

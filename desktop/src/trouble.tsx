@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import { ENGINE_OF, FACES } from "./engine";
+import { Notice } from "./notice";
 import type { DesktopText } from "./text";
 
 /** Where each agent tells how to install it. */
@@ -47,23 +49,26 @@ export function Trouble({
   const out = code === "signedOut";
   return (
     <div className="nc shrink-0 px-4 py-2" data-trouble={code}>
-      <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 text-[14px] fg" role="status">
-        <span className="min-w-0 flex-1">{waiting ? own.signIn.waiting : failed ?? (out ? own.signIn.title : words[code] ?? own.ends.unknown)}</span>
-        {waiting ? (
-          <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onCancel()}>{own.signIn.cancel}</button>
+      <Notice
+        face={FACES[ENGINE_OF[whose]]}
+        busy={waiting}
+        actions={waiting ? (
+          <button type="button" className="nc-btn nc-btn-sm notice-quiet" onClick={() => void onCancel()}>{own.signIn.cancel}</button>
         ) : out ? (
           <>
-            <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(false)}>{own.signIn.start}</button>
-            {api && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void signIn(true)}>{own.signIn.api}</button>}
+            {api && <button type="button" className="nc-btn nc-btn-sm notice-quiet" onClick={() => void signIn(true)}>{own.signIn.api}</button>}
+            <button type="button" className="nc-btn nc-btn-sm nc-btn-primary" onClick={() => void signIn(false)}>{own.signIn.start}</button>
           </>
         ) : (
           <>
-            {code === "notInstalled" && INSTALL[whose] && <a href={INSTALL[whose]} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm">{own.signIn.install}</a>}
-            {code === "paidApart" && onAccept && <button type="button" className="nc-btn nc-btn-sm" onClick={() => void onAccept().then(onSolved, onSolved)}>{own.signIn.accept}</button>}
-            <button type="button" className="nc-btn nc-btn-sm" onClick={onSolved}>{own.signIn.retry}</button>
+            <button type="button" className="nc-btn nc-btn-sm notice-quiet" onClick={onSolved}>{own.signIn.retry}</button>
+            {code === "notInstalled" && INSTALL[whose] && <a href={INSTALL[whose]} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm nc-btn-primary">{own.signIn.install}</a>}
+            {code === "paidApart" && onAccept && <button type="button" className="nc-btn nc-btn-sm nc-btn-primary" onClick={() => void onAccept().then(onSolved, onSolved)}>{own.signIn.accept}</button>}
           </>
         )}
-      </div>
+      >
+        {waiting ? own.signIn.waiting : failed ?? (out ? own.signIn.title : words[code] ?? own.ends.unknown)}
+      </Notice>
     </div>
   );
 }
