@@ -2,7 +2,7 @@
 
 [package]
 name = "len-desktop"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.95"
 publish = false
@@ -24,6 +24,7 @@ serde_json = "1"
 sha2 = "0.11"
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -32,6 +33,9 @@ webview2-com = "0.39"
 wry = { version = "0.58", default-features = false, features = ["os-webview"] }
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 
 # A window needs the first thread: it runs by itself.
 [[test]]

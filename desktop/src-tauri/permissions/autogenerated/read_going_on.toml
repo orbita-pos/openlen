@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-going-on"
+description = "Enables the read_going_on command without any pre-configured scope."
+commands.allow = ["read_going_on"]
+
+[[permission]]
+identifier = "deny-read-going-on"
+description = "Denies the read_going_on command without any pre-configured scope."
+commands.deny = ["read_going_on"]

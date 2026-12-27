@@ -39,7 +39,8 @@ copyFileSync(process.execPath, join(out, "node.exe"));
 copyFileSync(join(desktop, "node_modules", "@agentclientprotocol", "codex-acp", "dist", "index.js"), join(out, "codex.mjs"));
 
 // Len itself, in this computer: the web's own loop, without what only the server has.
-const len = await buildLen({ build, desktop, outfile: join(out, "len.mjs") });
+const { version } = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8"));
+const len = await buildLen({ build, desktop, outfile: join(out, "len.mjs"), version });
 const pdfjs = join(repo, "node_modules", "pdfjs-dist");
 for (const file of ["pdf", "pdf.worker"]) copyFileSync(join(pdfjs, "legacy", "build", `${file}.min.mjs`), join(out, `${file}.min.mjs`));
 

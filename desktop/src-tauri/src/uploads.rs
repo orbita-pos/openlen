@@ -588,6 +588,11 @@ impl Uploads {
         Ok(())
     }
 
+    pub fn is_sending(&self) -> bool {
+        let state = self.lock();
+        state.kept.cards.iter().any(|c| c.state == State::Sending)
+    }
+
     /// What can be tried again as it is waits; what can't, says so.
     fn trouble(&self, card: &mut Card, code: String) {
         let again = [

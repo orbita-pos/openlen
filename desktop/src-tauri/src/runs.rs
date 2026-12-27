@@ -1824,6 +1824,11 @@ impl Runs {
         thread.is_some_and(|t| t.is_working())
     }
 
+    pub fn any_working(&self) -> bool {
+        let threads: Vec<_> = self.0.threads.lock().unwrap().values().cloned().collect();
+        threads.iter().any(|t| t.is_working())
+    }
+
     /// Closes that conversation's agent once it is done. The conversation stays, and a message to it opens another.
     pub fn close(&self, id: &str) {
         let thread = self.0.threads.lock().unwrap().get(id).cloned();

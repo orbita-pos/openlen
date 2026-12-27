@@ -32,6 +32,7 @@ use crate::{
     snapshots::{Changes, Plan, Returned},
     team::{Order, Team, TeamState, TIME},
     terminal::Terminals,
+    updates::{self, Updates},
     uploads::{self, Act, Uploads},
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -168,6 +169,55 @@ pub fn watch_resumes(resumes: State<'_, Resumes>, news: Channel<Vec<resumes::Sho
     resumes.watch(move |all| {
         let _ = news.send(all);
     });
+}
+
+/// Hears of the app's new versions, now and from here on.
+#[tauri::command(async)]
+pub fn watch_updates(updates: State<'_, Updates>, news: Channel<updates::Shown>) {
+    updates.watch(move |now| {
+        let _ = news.send(now);
+    });
+}
+
+/// The person asks whether there is one.
+#[tauri::command(async)]
+pub fn look_for_update(updates: State<'_, Updates>) {
+    updates.look(true);
+}
+
+#[tauri::command(async)]
+pub fn turn_updates(updates: State<'_, Updates>, on: bool) -> Result<(), Code> {
+    updates.turn(on)
+}
+
+/// What closing the app now would cut short.
+#[derive(Serialize)]
+pub struct GoingOn {
+    working: bool,
+    terminal: bool,
+}
+
+#[tauri::command(async)]
+pub fn read_going_on(
+    agents: State<'_, Agents>,
+    uploads: State<'_, Arc<Uploads>>,
+    installer: State<'_, Installer>,
+    setup: State<'_, Setup>,
+    terminals: State<'_, Terminals>,
+) -> GoingOn {
+    GoingOn {
+        working: agents.any_working()
+            || uploads.is_sending()
+            || installer.is_working()
+            || setup.is_working(),
+        terminal: terminals.any(),
+    }
+}
+
+/// The person says so: the app closes and opens again as the version that is here. The page says none.
+#[tauri::command(async)]
+pub fn put_update(updates: State<'_, Updates>) -> Result<(), Code> {
+    updates.put()
 }
 
 /// Hears of the folders that agents ask to upload, now and from here on.
@@ -773,6 +823,9 @@ impl Agents {
         }
         // Its command went with the page.
         self.codex.runs.link().end(None);
+    }
+    pub fn any_working(&self) -> bool {
+        self.all().iter().any(|a| a.runs.any_working())
     }
     pub fn shutdown(&self) {
         std::thread::scope(|all| {

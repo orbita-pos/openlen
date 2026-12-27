@@ -94,6 +94,11 @@ fn main() {
         "bring_chat",
         "accept_model",
         "check_model",
+        "watch_updates",
+        "look_for_update",
+        "turn_updates",
+        "read_going_on",
+        "put_update",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

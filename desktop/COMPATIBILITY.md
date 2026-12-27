@@ -17,6 +17,29 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimotercera iteración: actualizaciones automáticas
+
+27 de diciembre de 2026, sobre `62f5b55fa`. Diseño local, `2026-12-27-firma-y-actualizaciones-len-desktop`, parte 1. La firma de Windows es aparte y no está hecha. Versión 0.2.0, la primera que se actualiza.
+
+| Pieza | Cómo |
+| --- | --- |
+| Buscar | `updates.rs`, con `tauri-plugin-updater` 2.14.1. Al abrirse y cada seis horas pide `latest.json` a GitHub y baja la versión nueva a la memoria. Se puede apagar |
+| Qué se acepta | Sólo una versión más alta, firmada con la clave de OpenLen y para ese número (`requireSignedVersion`): un instalador viejo no puede hacerse pasar por nuevo |
+| Aviso | `update-foot.tsx`, al pie de la barra lateral. Nada se instala sin pulsar, tampoco al cerrar |
+| Lo que se perdería | Antes de cerrar dice si hay algo trabajando, una terminal abierta o texto sin enviar, también en chats que no están delante |
+| Instalar | Se para todo como al cerrar la app, y el instalador la vuelve a abrir. Si no arranca, se reabre la versión de antes |
+| Publicar | `len-desktop-release.yml` y `scripts/release.mjs`. Los pasos, en [RELEASE.md](RELEASE.md) |
+
+🔴 Sin clave en `tauri.conf.json` no se busca nada, y la app dice que esa copia no se actualiza sola. La clave la crea una persona, no un agente.
+
+**Comprobado en Windows** con la app compilada, una clave de usar y tirar, una carpeta de usuario vacía y un instalador falso: encuentra la versión, la baja, avisa del texto sin enviar, se cierra en un segundo y llama al instalador con `/P /UPDATE /R`.
+
+**Límites.** La versión bajada se guarda en memoria: si se cierra la app sin instalarla, se baja otra vez. Los chats a los que se les acabó el plan siguen esperando después de reiniciar; un trabajo a medias, no.
+
+**Sin probar todavía:** el flujo de GitHub, que sólo se puede lanzar cuando esté en `master`, y una actualización con un instalador de verdad.
+
+**De paso:** la lista de ficheros con claves de Len en una carpeta (`agent/secrets.ts`) se había quedado corta frente a la de Rust desde `bd4a7d83a`. Vuelven a ser la misma.
+
 ## Trigesimosegunda iteración: la primera vez
 
 27 de diciembre de 2026, sobre `7bacaeacf`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-la-primera-vez`. Quinta y última entrega: instalar un agente con un botón y traer chats del terminal.

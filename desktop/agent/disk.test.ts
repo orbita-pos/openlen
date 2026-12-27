@@ -7,7 +7,7 @@ import { Disk } from "./disk";
 import { toPosix } from "./paths";
 import { pdfReader } from "./pdf";
 import { search } from "./search";
-import { ENDS, NAMES, STARTS, STEMS, CODE, isSecret } from "./secrets";
+import { ENDS, NAMES, PLACES, STARTS, STEMS, CODE, isSecret } from "./secrets";
 import { decode, encode } from "./text";
 
 let cwd = "";
@@ -152,9 +152,9 @@ describe("Glob and Grep", () => {
 it("🔴 the list of files with keys is the app's", () => {
   const rust = readFileSync(join(import.meta.dirname, "../src-tauri/src/review.rs"), "utf8");
   const body = rust.slice(rust.indexOf("pub fn is_secret"), rust.indexOf("\n}\n", rust.indexOf("pub fn is_secret")));
-  const words = [...body.matchAll(/"([^"\n]+)"/g)].map((m) => m[1]).filter((w) => w !== ".{e}").sort();
-  expect([...ENDS, ...STARTS, ...NAMES, ...STEMS, ...CODE].sort()).toEqual(words);
-  expect([".env.local", "a/prod.env", "B.PEM", "secrets.json", ".secrets"].every(isSecret)).toBe(true);
+  const words = [...body.matchAll(/"([^"\n]+)"/g)].map((m) => m[1]).filter((w) => w !== ".{e}" && w !== "/{p}").sort();
+  expect([...ENDS, ...STARTS, ...PLACES, ...NAMES, ...STEMS, ...CODE].sort()).toEqual(words);
+  expect([".env.local", "a/prod.env", "B.PEM", "secrets.json", ".secrets", "C:\\a\\.aws\\config", ".kube/config"].every(isSecret)).toBe(true);
   expect(["secrets.ts", "environment.ts", "keys.md"].some(isSecret)).toBe(false);
 });
 

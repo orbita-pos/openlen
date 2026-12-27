@@ -128,6 +128,10 @@ impl Installer {
         }
     }
 
+    pub fn is_working(&self) -> bool {
+        self.working.try_lock().is_err()
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
     }

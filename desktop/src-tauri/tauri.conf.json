@@ -15,5 +15,12 @@
       "capabilities": ["main"]
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "endpoints": ["https://github.com/orbita-pos/openlen/releases/download/len-desktop/latest.json"]
+    }
+  },
   "bundle": { "active": false, "icon": ["icons/icon.ico"] }
 }

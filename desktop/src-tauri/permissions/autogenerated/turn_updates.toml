@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-turn-updates"
+description = "Enables the turn_updates command without any pre-configured scope."
+commands.allow = ["turn_updates"]
+
+[[permission]]
+identifier = "deny-turn-updates"
+description = "Denies the turn_updates command without any pre-configured scope."
+commands.deny = ["turn_updates"]

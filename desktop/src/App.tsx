@@ -24,6 +24,7 @@ import { TeamButton, type TeamProject } from "./team-panel";
 import { aboutChatGPT, aboutGemini, aboutLen, aboutOpenCode, type DesktopText } from "./text";
 import { BarTools, ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
 import { useTheme } from "./themes";
+import { UpdatesContext, type Updates } from "./updates";
 
 const ENGINE = "len:engine";
 /** The chat that was on screen, to begin there the next time. */
@@ -41,7 +42,7 @@ const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers, uploads, resumes }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads; resumes?: Resumes }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers, uploads, resumes, updates }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads; resumes?: Resumes; updates?: Updates }) {
   const { own, locale, messages, lenMessages } = text;
   const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}), ...(lenLocal ? { lenLocal } : {}) }), [agent, chatgpt, gemini, opencode, lenLocal]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
@@ -354,6 +355,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
       <EngineContext.Provider value={engines}>
+      <UpdatesContext.Provider value={updates ?? null}>
         <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
           <TitleBar slot={setSlot} tools={setTools} words={own.window} locale={locale} native={native} />
           {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
@@ -370,6 +372,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
             )}
           </ToastProvider>
         </div>
+      </UpdatesContext.Provider>
       </EngineContext.Provider>
     </NextIntlClientProvider>
   );

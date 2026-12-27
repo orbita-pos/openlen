@@ -36,6 +36,7 @@ pub mod sites;
 pub mod snapshots;
 pub mod team;
 pub mod terminal;
+pub mod updates;
 pub mod uploads;
 #[cfg(windows)]
 pub mod webview;

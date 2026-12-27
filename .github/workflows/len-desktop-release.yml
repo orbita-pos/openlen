@@ -1,0 +1,100 @@
+name: len-desktop-release
+
+# Gives a new version of the window to everybody who has it: `desktop/RELEASE.md`. Until its last step nobody receives anything.
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What changes, for people who use it"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: len-desktop-release
+  cancel-in-progress: false
+
+env:
+  NODE: "24.14.1"
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+      - name: It is a new version, and everything says the same one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view len-desktop --json assets --jq '.assets[].name' | grep -qx latest.json; then
+            gh release download len-desktop --pattern latest.json --output published.json
+          fi
+          node desktop/scripts/release.mjs check published.json
+
+  build:
+    needs: check
+    uses: ./.github/workflows/len-desktop.yml
+
+  # Apart from the build, so what npm brings and what is tested never run where the key is.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # Has the key, only from master, and waits for a person's yes.
+    environment: len-desktop-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+      - run: npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: len-desktop-unsigned
+          path: made
+      - name: Its name and version
+        id: own
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view len-desktop --json assets --jq '.assets[].name' | grep -qx latest.json; then
+            gh release download len-desktop --pattern latest.json --output published.json
+          fi
+          version=$(node desktop/scripts/release.mjs check published.json)
+          mv made/*.exe "made/Len-Desktop-${version}-setup.exe"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "file=made/Len-Desktop-${version}-setup.exe" >> "$GITHUB_OUTPUT"
+      - name: Sign it
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ steps.own.outputs.version }}
+          FILE: ${{ steps.own.outputs.file }}
+        run: desktop/node_modules/.bin/tauri signer sign --app-version "$VERSION" "$FILE" > /dev/null
+      - name: The list, if the app would take it
+        env:
+          FILE: ${{ steps.own.outputs.file }}
+        run: node desktop/scripts/release.mjs list "$FILE" "$FILE.sig" latest.json
+      # Never GitHub's «latest»: that is the server's Rust pieces.
+      - name: Publish the version, and then the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.own.outputs.version }}
+          FILE: ${{ steps.own.outputs.file }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          tag="len-desktop-v${VERSION}"
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "Len Desktop ${VERSION}" --notes "$NOTES" --latest=false
+          gh release upload "$tag" "$FILE" --clobber
+          gh release view len-desktop > /dev/null 2>&1 || gh release create len-desktop --target "$GITHUB_SHA" --title "Len Desktop: updates" --notes "What the app reads to know of its new versions." --prerelease --latest=false
+          gh release upload len-desktop latest.json --clobber

@@ -6,6 +6,7 @@ import { BackToChats, ToLen } from "./engine";
 import { byFolder, useGrouping } from "./grouping";
 import { ProjectPicker } from "./len-projects";
 import type { Words } from "./title-bar";
+import { UpdateFoot } from "./update-foot";
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -123,6 +124,7 @@ function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerO
         {found?.length === 0 && search?.trim() ? <p className="m-0 px-[18px] pt-3 text-[13px] fg-muted" role="status">{words.nothing}</p> : <ChatRows {...rows} sessions={found} ownerOf={ownerOf} byDay {...(groups ? { groups } : {})} />}
       </div>
       <ToLen />
+      <UpdateFoot />
     </nav>
   );
 }

@@ -172,6 +172,10 @@ impl Terminals {
         }
     }
 
+    pub fn any(&self) -> bool {
+        !self.all.lock().unwrap().is_empty()
+    }
+
     pub fn close_all(&self) {
         let all = std::mem::take(&mut *self.all.lock().unwrap());
         for terminal in all.values() {

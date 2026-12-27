@@ -1023,6 +1023,8 @@ function AgentChatView({
             onClose={sideQuestion.closePanel}
           />
         )}
+        {/* For the host: closing its window would lose it. */}
+        {host && boxFilled && <span hidden data-box-filled="" />}
         {local?.later && chat.waiting && (
           <div role="status" data-waiting="" className="nc-soft mb-2 flex items-center gap-2 px-3.5 py-2 text-[13.5px]">
             <span className="min-w-0 flex-1">

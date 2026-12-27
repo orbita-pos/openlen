@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-watch-updates"
+description = "Enables the watch_updates command without any pre-configured scope."
+commands.allow = ["watch_updates"]
+
+[[permission]]
+identifier = "deny-watch-updates"
+description = "Denies the watch_updates command without any pre-configured scope."
+commands.deny = ["watch_updates"]

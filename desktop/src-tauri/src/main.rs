@@ -27,6 +27,7 @@ use len_desktop::{
     snapshots::Snapshots,
     team::Team,
     terminal::{shell, Terminals},
+    updates::{self, Updates},
     uploads::{self, Uploads},
     webview::WebViews,
 };
@@ -39,6 +40,8 @@ use tauri::{
 
 /// How long an agent has to stop when asked before its process is closed.
 const GRACE: Duration = Duration::from_secs(8);
+/// For all of it, before the installer of a new version starts: it closes what is left.
+const CLOSES: Duration = Duration::from_secs(20);
 
 /// In development, apart: those conversations belong to another folder of the agents', and couldn't be gone on with here.
 fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
@@ -192,6 +195,34 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     })
 }
 
+/// What the app has going on, before it closes. In the window's thread.
+fn close(app: &AppHandle) {
+    app.state::<Notices>().clear();
+    app.state::<Terminals>().close_all();
+    WebViews::shut();
+    app.state::<Setup>().cancel();
+    app.state::<Installer>().cancel();
+    app.state::<Agents>().shutdown();
+}
+
+fn updates(app: &AppHandle) -> Result<Updates, Box<dyn Error>> {
+    let own = app.clone();
+    let ask = updates::published(app.clone(), move || {
+        let (done, closed) = std::sync::mpsc::channel();
+        let app = own.clone();
+        let goes = own.run_on_main_thread(move || {
+            close(&app);
+            let _ = done.send(());
+        });
+        if goes.is_ok() {
+            let _ = closed.recv_timeout(CLOSES);
+        }
+    });
+    let version = app.package_info().version.to_string();
+    let off = app.path().app_local_data_dir()?.join("updates-off");
+    Ok(Updates::new(version, off, ask))
+}
+
 fn main() {
     let mut builder = tauri::Builder::default();
     if !cfg!(debug_assertions) {
@@ -207,6 +238,7 @@ fn main() {
     }
     let (shell, args) = shell();
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Terminals::new(shell, args))
         .manage(Drags::default())
         .manage(Pressed::default())
@@ -303,13 +335,21 @@ fn main() {
             commands::list_outside,
             commands::bring_chat,
             commands::accept_model,
-            commands::check_model
+            commands::check_model,
+            commands::watch_updates,
+            commands::look_for_update,
+            commands::turn_updates,
+            commands::read_going_on,
+            commands::put_update
         ])
         .setup(|app| {
             let vault = Credential::new(&format!("OpenLen/{}", app.config().identifier));
             let signed = Arc::new(Len::new(len::home(), Box::new(vault)));
             app.manage(signed.clone());
             app.manage(agents(app.handle(), signed)?);
+            let updates = updates(app.handle())?;
+            updates.run();
+            app.manage(updates);
             let on_press = app.handle().clone();
             let notices = Notices::new(&app.config().identifier, move |id| {
                 bring(&on_press);
@@ -379,12 +419,7 @@ fn main() {
         .expect("Len Desktop could not start")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                app.state::<Notices>().clear();
-                app.state::<Terminals>().close_all();
-                WebViews::shut();
-                app.state::<Setup>().cancel();
-                app.state::<Installer>().cancel();
-                app.state::<Agents>().shutdown();
+                close(app);
             }
         });
 }
