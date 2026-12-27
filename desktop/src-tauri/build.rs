@@ -71,6 +71,7 @@ fn main() {
         "read_earlier",
         "review_chat",
         "read_review",
+        "read_changes",
         "choose_account",
         "rename_account",
         "add_account",

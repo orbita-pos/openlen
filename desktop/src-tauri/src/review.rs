@@ -138,6 +138,19 @@ fn start(said: &str, most: usize) -> String {
     format!("{}{CUT}", &said[..at])
 }
 
+/// One of those that says which keys there are and holds none, as `.env.example`.
+pub fn is_example(path: &str) -> bool {
+    let name = plain(path).to_lowercase();
+    let name = name.rsplit('/').next().unwrap_or_default();
+    let kinds = [
+        "example", "sample", "template", "defaults", "dist", "schema",
+    ];
+    let rest = name
+        .strip_prefix(".env")
+        .map(|r| r.trim_start_matches(['.', '-', '_']));
+    rest.is_some_and(|r| kinds.contains(&r))
+}
+
 /// By its name, one that holds keys: it never leaves for somebody else.
 pub fn is_secret(path: &str) -> bool {
     let path = plain(path).to_lowercase();
@@ -154,6 +167,8 @@ pub fn is_secret(path: &str) -> bool {
         ".ppk",
         ".kdbx",
         ".tfvars",
+        ".tfvars.json",
+        ".asc",
     ];
     let starts = [
         ".env",
@@ -162,9 +177,14 @@ pub fn is_secret(path: &str) -> bool {
         "id_ed25519",
         "id_ecdsa",
         "id_dsa",
+        "kubeconfig",
+        "terraform.tfstate",
     ];
+    let places = [".ssh/", ".aws/", ".gnupg/", ".docker/", ".kube/"];
+    let within = |p: &str| path.starts_with(p) || path.contains(&format!("/{p}"));
     let stem = name.trim_start_matches('.').split('.').next();
     ends.iter().any(|e| name.ends_with(e))
+        || places.into_iter().any(within)
         || starts.iter().any(|s| name.starts_with(s))
         || [
             ".npmrc",
@@ -173,6 +193,9 @@ pub fn is_secret(path: &str) -> bool {
             ".pypirc",
             ".pgpass",
             ".git-credentials",
+            ".htpasswd",
+            ".s3cfg",
+            ".boto",
         ]
         .contains(&name)
         || matches!(stem, Some("credentials" | "secrets"))

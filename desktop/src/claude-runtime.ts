@@ -49,7 +49,8 @@ export interface Ears {
   /** Why each turn ended badly, or null. */
   readonly onEnd?: (code: string | null, threadId: string, reason: End["reason"]) => void;
   readonly onProject?: (threadId: string, draft: Draft) => void;
-  readonly onChange?: (threadId: string, changes: readonly Change[]) => void;
+  /** `run`: the turn at work; without it, of turns that were over. */
+  readonly onChange?: (threadId: string, changes: readonly Change[], run?: string) => void;
   readonly onMode?: (threadId: string, mode: Mode) => void;
   readonly onContext?: (threadId: string, context: Context) => void;
   /** What that turn has cost so far, in hundredths of a credit, and what is left. */
@@ -100,7 +101,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         next = seq + 1;
         if (seq === 0 && event.kind !== "end") onHeard?.(key.threadId);
         if (event.kind === "project") return onProject?.(key.threadId, event.draft);
-        if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }]);
+        if (event.kind === "change") return onChange?.(key.threadId, [{ id: event.id, edits: event.edits }], key.runId);
         if (event.kind === "mode") return onMode?.(key.threadId, event.mode);
         if (event.kind === "retry") return onRetry?.(key.threadId, event.waiting && event.at);
         if (event.kind === "spent") return onSpent?.(key.threadId, key.runId, event.spent, event.balance);

@@ -1,6 +1,8 @@
 // An ACP agent for the tests: what it does is in the prompt. No account, no network.
 import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
 const session = process.env.FAKE_SESSION ?? "s1";
@@ -57,6 +59,11 @@ turns.servers = () => { say(JSON.stringify({ servers, client })); end(); };
 turns.signin = () => { send({ id: 77, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server openlen", url: "https://openlen.com/api/oauth/authorize?x=1", elicitationId: "mcp-oauth-1" } }); send({ id: 78, method: "elicitation/create", params: { mode: "url", sessionId: session, message: "Authenticate with MCP server other", url: "https://evil.example/", elicitationId: "mcp-oauth-2" } }); };
 const chosen = [];
 let place, words;
+// A command that writes in its folder, without a word of which files.
+const commanded = (said) => writeFileSync(join(place.cwd, "made.txt"), said);
+turns["a command writes"] = () => { commanded("1\n"); end(); };
+turns["a command writes and waits"] = () => { commanded("2\n"); say("written"); };
+turns["a command writes and it dies"] = () => { commanded("3\n"); process.exit(1); };
 turns.place = () => { say(JSON.stringify(place)); end(); };
 turns.commands = () => { update({ sessionUpdate: "available_commands_update", availableCommands: [{ name: "new", description: "Just made" }] }); end(); };
 turns.usage = () => { for (const [used, size] of [[0, 1000], [250, 1000], [250, 1000], [300, 1000]]) update({ sessionUpdate: "usage_update", used, size }); end(); };

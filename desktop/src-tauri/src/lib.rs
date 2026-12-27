@@ -31,6 +31,7 @@ pub mod review;
 pub mod runs;
 pub mod sign_in;
 pub mod sites;
+pub mod snapshots;
 pub mod team;
 pub mod terminal;
 pub mod uploads;

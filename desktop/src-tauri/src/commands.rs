@@ -14,7 +14,7 @@ use crate::{
     files::{Files, Shown},
     gemini::Gemini,
     handover::{self, Part},
-    history::{ChildState, Earlier, Review, Turn},
+    history::{Change, ChildState, Earlier, Review, Turn},
     len::{writes_to_len, Ask, Len, Piece},
     len_local::Local,
     limits::Limits,
@@ -27,6 +27,7 @@ use crate::{
     review,
     runs::{Key, Message, Runs, Update, Where},
     sign_in::SignIn,
+    snapshots::Changes,
     team::{Order, Team, TeamState, TIME},
     terminal::Terminals,
     uploads::{self, Act, Uploads},
@@ -34,6 +35,8 @@ use crate::{
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
+    cell::RefCell,
+    collections::HashMap,
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Mutex},
@@ -367,6 +370,9 @@ pub fn remove_account(
     })?;
     for id in runs.forget_home(&home) {
         held.forget(&id);
+        if let Some(snapshots) = runs.snapshots() {
+            snapshots.forget(&id);
+        }
         terminals.close_of(&id);
         let of = agent.unwrap_or(Who::Claude);
         let chat = ChatRef { of, id };
@@ -489,6 +495,9 @@ pub fn delete_thread(
     }
     let session = runs.history().session(&account, &id).ok().flatten();
     runs.delete(&account, &id)?;
+    if let Some(snapshots) = runs.snapshots() {
+        snapshots.forget(&id);
+    }
     if let (Some(Who::Len), Some(session)) = (agent, session) {
         agents.asks_len.forget(&session);
     }
@@ -664,19 +673,32 @@ impl Agents {
     }
     /// What was said up to there, the oldest first: with which of them doesn't matter.
     fn told(&self, last: Option<Earlier>) -> Vec<Part> {
+        self.told_in(last, |_, _| {})
+    }
+    /// `hears`: each turn as it is read, and the conversation it is of.
+    fn told_in(&self, last: Option<Earlier>, hears: impl Fn(&str, &mut Turn)) -> Vec<Part> {
         let who = |of: &str| {
             serde_json::from_value(of.into())
                 .ok()
                 .map(|w| self.of(Some(w)))
         };
-        handover::chain(|of, id| who(of)?.runs.told(id), last)
+        let read = |of: &str, id: &str| {
+            let mut told = who(of)?.runs.told(id)?;
+            told.0.iter_mut().for_each(|t| hears(id, t));
+            Some(told)
+        };
+        handover::chain(read, last)
     }
     /// All that was changed there, also before another agent went on.
     fn changed(&self, of: Who, id: &str) -> Result<String, Code> {
         let runs = &self.of(Some(of)).runs;
         let last = runs.history().leave_off(of.name(), id).ok_or("stale")?;
         let known = last.secret.clone();
-        let parts = self.told(Some(last));
+        let parts = self.told_in(Some(last), |of, turn| {
+            if let Some(snapshots) = runs.snapshots() {
+                snapshots.complete(of, turn);
+            }
+        });
         if parts.last().is_none_or(|p| p.gone) {
             return Err("stale");
         }
@@ -1067,6 +1089,46 @@ pub fn review_chat(
     runs.begin_review(&id, theirs, review)?;
     let file = held.write(&id, "changes.md", said.as_bytes());
     file.inspect_err(|_| runs.leave(&id))
+}
+
+/// What a conversation changed, once its turns are over, and what the one at work says it has.
+#[derive(Default, Serialize)]
+pub struct Changed {
+    #[serde(flatten)]
+    done: Changes,
+    working: Option<Working>,
+}
+#[derive(Serialize)]
+pub struct Working {
+    id: String,
+    changes: Vec<Change>,
+}
+
+/// Also what was changed before another agent, or another account, went on.
+#[tauri::command(async)]
+pub fn read_changes(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> Changed {
+    let runs = &agents.of(agent).runs;
+    let Some(snapshots) = runs.snapshots() else {
+        return Changed::default();
+    };
+    let whose = RefCell::new(HashMap::new());
+    let hears = |of: &str, turn: &mut Turn| {
+        whose.borrow_mut().insert(turn.id.clone(), of.to_owned());
+    };
+    let parts = agents.told_in(runs.earlier_of(&id), hears);
+    let before = parts.into_iter().flat_map(|p| p.turns);
+    let mut mine = runs.told(&id).map(|(turns, _)| turns).unwrap_or_default();
+    // One that the app died with has no end either, but nobody works on it.
+    let last = mine.pop_if(|t| t.ended.is_none() && runs.is_working(&id));
+    let whose = |t: &Turn| whose.borrow().get(&t.id).cloned().unwrap_or(id.clone());
+    let turns: Vec<_> = before.chain(mine).map(|t| (whose(&t), t)).collect();
+    Changed {
+        done: snapshots.changes(&turns),
+        working: last.map(|t| Working {
+            id: t.id,
+            changes: t.changes,
+        }),
+    }
 }
 
 /// What that conversation reviews, or will.

@@ -116,7 +116,7 @@ it("what changed and the way of asking go to the window, not to the conversation
   update(1, { kind: "mode", mode: "acceptEdits" });
   update(2, ok);
   expect(await all(run)).toEqual([{ kind: "end", reason: "ok" }]);
-  expect(onChange).toHaveBeenCalledWith("a", [{ id: "t", edits }]);
+  expect(onChange).toHaveBeenCalledWith("a", [{ id: "t", edits }], key.runId);
   expect(onMode).toHaveBeenCalledWith("a", "acceptEdits");
 });
 

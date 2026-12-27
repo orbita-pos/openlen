@@ -3,7 +3,7 @@
 //! that had anything in it, and nothing here asks the person for a password nor runs what a repository brings as hooks.
 
 use crate::{
-    acp::{hidden, say_all, Code},
+    acp::{hidden, say_all, say_to, Code},
     branch,
 };
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::{Component, Path, PathBuf},
-    process::Output,
+    process::{Command, Output},
     sync::{Condvar, Mutex},
     time::Duration,
 };
@@ -101,6 +101,10 @@ impl Git {
     }
 
     fn ask<S: AsRef<OsStr>>(&self, at: &Path, args: &[S], limit: Duration) -> Option<Output> {
+        say_all(&mut self.command(at, args), limit).ok()
+    }
+
+    fn command<S: AsRef<OsStr>>(&self, at: &Path, args: &[S]) -> Command {
         let mut git = hidden(&self.0);
         for inherited in [
             "GIT_DIR",
@@ -123,7 +127,7 @@ impl Git {
             .args(["core.longpaths=true", "-c", "submodule.recurse=false", "-C"])
             .arg(at)
             .args(args);
-        say_all(&mut git, limit).ok()
+        git
     }
 
     /// What it says, when it goes well.
@@ -202,6 +206,99 @@ pub(crate) fn files_in(folder: &Path) -> Option<Vec<String>> {
         *above.entry(parent).or_insert_with_key(|p| inside(p)) && (!link || inside(&path))
     });
     Some(kept.chain(new).collect())
+}
+
+/// What git knows of a folder's files, by their names in it.
+pub(crate) struct Listing {
+    /// The ones it keeps, and which of its objects each one is.
+    pub kept: Vec<(String, String)>,
+    /// Of those, the ones that aren't as it has them, or may not be.
+    pub dirty: HashSet<String>,
+    /// The ones it neither keeps nor ignores.
+    pub new: Vec<String>,
+}
+
+/// It only looks: nothing that the repository brings is run, and nothing is written. None: it is of no repository, or
+/// git can't say in time.
+pub(crate) fn listing(folder: &Path, limit: Duration) -> Option<Listing> {
+    root(folder)?;
+    let git = Git::find().ok()?;
+    let split = |said: Output| {
+        let names = said.stdout.split(|b| *b == 0).filter(|n| !n.is_empty());
+        // One that isn't text couldn't be found again by its name.
+        let names = names.filter_map(|n| String::from_utf8(n.to_vec()).ok());
+        said.status.success().then(|| names.collect::<Vec<_>>())
+    };
+    let names = |args: &[&str]| split(git.ask(folder, args, limit)?);
+    let changed = || {
+        let filters = ["config", "--name-only", "-z", "--get-regexp", r"^filter\."];
+        // It fails when there are none.
+        let filters = git.ask(folder, &filters, limit)?.stdout;
+        let filters = String::from_utf8_lossy(&filters);
+        let filters: HashSet<_> = filters
+            .split('\0')
+            .filter_map(|f| Some(f.rsplit_once('.')?.0))
+            .collect();
+        let args = ["diff-files", "--name-only", "--relative", "-z"];
+        let mut diff = git.command(folder, &args);
+        let off = [("clean", ""), ("process", ""), ("required", "false")];
+        let off = filters.iter().flat_map(|f| off.map(|(k, v)| (f, k, v)));
+        let mut count = 0;
+        for (filter, key, value) in off {
+            diff.env(format!("GIT_CONFIG_KEY_{count}"), format!("{filter}.{key}"));
+            diff.env(format!("GIT_CONFIG_VALUE_{count}"), value);
+            count += 1;
+        }
+        diff.env("GIT_CONFIG_COUNT", count.to_string());
+        split(say_all(&mut diff, limit).ok()?)
+    };
+    let (kept, new, dirty) = std::thread::scope(|all| {
+        let new = all.spawn(|| names(&["ls-files", "-z", "--others", "--exclude-standard"]));
+        let dirty = all.spawn(changed);
+        let kept = names(&["ls-files", "-z", "--stage"]);
+        (kept, new.join().ok().flatten(), dirty.join().ok().flatten())
+    });
+    let mut dirty: HashSet<_> = dirty?.into_iter().collect();
+    let mut seen = HashSet::new();
+    let kept = kept?.into_iter().filter_map(|row| {
+        let (about, name) = row.split_once('\t')?;
+        let mut about = about.split(' ').skip(1);
+        let (id, stage) = (about.next()?, about.next()?);
+        if stage != "0" {
+            dirty.insert(name.to_owned());
+        }
+        // One in the middle of a merge comes up to three times.
+        let first = seen.insert(name.to_owned());
+        first.then(|| (name.to_owned(), id.to_owned()))
+    });
+    let kept = kept.collect();
+    // Another repository in it ends in a bar.
+    let new = new?.into_iter().filter(|n| !n.ends_with('/')).collect();
+    Some(Listing { kept, dirty, new })
+}
+
+/// Those objects of git's, in their order; none for the ones it doesn't have.
+pub(crate) fn blobs(folder: &Path, ids: &[&str], limit: Duration) -> Vec<Option<Vec<u8>>> {
+    let ask = || {
+        let mut git = Git::find().ok()?.command(folder, &["cat-file", "--batch"]);
+        // It isn't fetched from anywhere.
+        git.env("GIT_NO_LAZY_FETCH", "1");
+        let told = ids.iter().map(|id| format!("{id}\n")).collect::<String>();
+        Some(say_to(&mut git, told.into_bytes(), limit).ok()?.stdout)
+    };
+    let said = ask().unwrap_or_default();
+    let mut rest = &said[..];
+    let mut next = || {
+        let end = rest.iter().position(|b| *b == b'\n')?;
+        let head = std::str::from_utf8(&rest[..end]).ok()?;
+        let size = head.split_once(" blob ").map(|(_, n)| n.parse::<usize>());
+        rest = &rest[end + 1..];
+        let size = size?.ok()?;
+        let blob = rest.get(..size)?.to_vec();
+        rest = rest.get(size + 1..)?;
+        Some(blob)
+    };
+    ids.iter().map(|_| next()).collect()
 }
 
 /// The top of the repository a folder is in. Read from its files: no program is run.

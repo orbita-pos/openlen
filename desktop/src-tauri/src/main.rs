@@ -22,6 +22,7 @@ use len_desktop::{
     opencode::{self, OpenCode},
     opencode_setup::{Package, Setup},
     runs::Runs,
+    snapshots::Snapshots,
     team::Team,
     terminal::{shell, Terminals},
     uploads::{self, Uploads},
@@ -122,6 +123,7 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
         all.iter().any(|a| a.runs.history().has(t))
     });
     app.manage(files);
+    let snapshots = Arc::new(Snapshots::new(kept("snapshots")));
     let each = [
         (Who::Claude, &claude),
         (Who::Codex, &codex),
@@ -161,7 +163,12 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
         };
         Ok(vec![json!({"type": "text", "text": said})])
     }));
+    let chats: Vec<_> = each.iter().map(|(_, runs)| runs.clone()).collect();
+    let its = snapshots.clone();
+    // It reads all there is: nobody waits for it.
+    std::thread::spawn(move || its.tidy(|t| chats.iter().any(|r| r.history().has(t))));
     for (who, runs) in each {
+        runs.photograph(snapshots.clone());
         runs.join(who, family.clone(), doorway.clone());
     }
     Ok(Agents {
@@ -267,6 +274,7 @@ fn main() {
             commands::read_earlier,
             commands::review_chat,
             commands::read_review,
+            commands::read_changes,
             commands::choose_account,
             commands::rename_account,
             commands::add_account,

@@ -1,6 +1,6 @@
 use len_desktop::{
     history::{Change, Edit, Turn},
-    review::{self, is_secret, MOST},
+    review::{self, is_example, is_secret, MOST},
 };
 use std::path::Path;
 
@@ -91,6 +91,11 @@ fn a_secret_only_says_that_it_changed() {
         ".dev.vars.staging",
         ".git-credentials",
         "AuthKey.p8",
+        "C:\\w\\.aws\\config",
+        ".kube/config",
+        "kubeconfig.yaml",
+        "infra/terraform.tfstate.backup",
+        "me.asc",
     ] {
         assert!(is_secret(path), "{path}");
         let edits = vec![edit(path, Some("OLDVALUE"), "NEWVALUE")];
@@ -98,8 +103,21 @@ fn a_secret_only_says_that_it_changed() {
         assert!(!said.contains("VALUE"), "{path}");
         assert!(said.contains(&path.replace('\\', "/")), "{path}");
     }
-    for path in ["src/keyboard.ts", "environment.ts", "src/monkey.ts"] {
+    for path in [
+        "src/keyboard.ts",
+        "environment.ts",
+        "src/monkey.ts",
+        "docs/aws/a.md",
+    ] {
         assert!(!is_secret(path), "{path}");
+    }
+    for (path, holds_none) in [
+        ("a/.env.example", true),
+        (".env-sample", true),
+        (".env.local", false),
+        ("example.pem", false),
+    ] {
+        assert_eq!(is_example(path), holds_none, "{path}");
     }
 }
 

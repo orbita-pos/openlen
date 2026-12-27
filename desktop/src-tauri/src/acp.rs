@@ -84,15 +84,31 @@ pub fn say(command: &mut Command, limit: Duration) -> io::Result<Output> {
     ask(command.stderr(Stdio::null()), limit)
 }
 
+/// The same, once it has been told all of that.
+pub fn say_to(command: &mut Command, told: Vec<u8>, limit: Duration) -> io::Result<Output> {
+    ask_with(command.stderr(Stdio::null()), Some(told), limit)
+}
+
 /// Also what it complains of.
 pub fn say_all(command: &mut Command, limit: Duration) -> io::Result<Output> {
     ask(command.stderr(Stdio::piped()), limit)
 }
 
 fn ask(command: &mut Command, limit: Duration) -> io::Result<Output> {
+    ask_with(command, None, limit)
+}
+
+fn ask_with(command: &mut Command, told: Option<Vec<u8>>, limit: Duration) -> io::Result<Output> {
     let until = Instant::now() + limit;
-    let command = command.stdin(Stdio::null());
+    let command = command.stdin(match told {
+        Some(_) => Stdio::piped(),
+        None => Stdio::null(),
+    });
     let mut child = command.stdout(Stdio::piped()).spawn()?;
+    if let (Some(mut input), Some(told)) = (child.stdin.take(), told) {
+        // It may answer before it has heard it all.
+        std::thread::spawn(move || drop(input.write_all(&told)));
+    }
     fn read(mut from: impl io::Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {

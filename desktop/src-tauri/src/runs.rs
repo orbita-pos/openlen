@@ -20,7 +20,9 @@ use crate::{
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
-    review, uploads,
+    review,
+    snapshots::Snapshots,
+    uploads,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -241,6 +243,15 @@ struct Run {
     kin: Arc<OnceLock<Kin>>,
     /// What it is answered with, as it is now.
     pick: Arc<Mutex<Pick>>,
+    snapshots: Option<Arc<Snapshots>>,
+}
+
+/// While it is held, a turn is changing its folder: how that is left is looked at when it goes.
+struct Watched(Arc<Snapshots>, String);
+impl Drop for Watched {
+    fn drop(&mut self) {
+        self.0.finish(&self.1);
+    }
 }
 
 impl Run {
@@ -374,6 +385,10 @@ impl Run {
         self.show(&mut state, Tracker::finish);
         state.over = true;
         let told = self.told(&state, reason, code);
+        // Before the window hears of it: it asks at once for what changed.
+        if let Some(snapshots) = &self.snapshots {
+            snapshots.closing(&self.key.thread_id);
+        }
         // The family asks how the chats are: nothing of this one can be held meanwhile. It is over, so nothing follows.
         drop(state);
         let kin = self.kin.get().map(|k| (k, k.chat(&self.key.thread_id)));
@@ -1076,6 +1091,8 @@ struct Shared {
     closing: AtomicBool,
     /// The same one for every agent.
     desk: Arc<Desk>,
+    /// The same for every agent too: how the folders were before and after each turn.
+    snapshots: OnceLock<Arc<Snapshots>>,
     kin: Arc<OnceLock<Kin>>,
 }
 
@@ -1140,8 +1157,18 @@ impl Runs {
             conns: Mutex::default(),
             link: Link::default(),
             closing: AtomicBool::new(false),
+            snapshots: OnceLock::new(),
             kin: Arc::default(),
         }))
+    }
+
+    /// From here on it is kept what each turn changes, whoever does it.
+    pub fn photograph(&self, snapshots: Arc<Snapshots>) {
+        let _ = self.0.snapshots.set(snapshots);
+    }
+
+    pub fn snapshots(&self) -> Option<&Arc<Snapshots>> {
+        self.0.snapshots.get()
     }
 
     /// From here on its conversations can open others.
@@ -1290,6 +1317,7 @@ impl Runs {
             origin,
             kin: self.0.kin.clone(),
             pick: thread.pick.clone(),
+            snapshots: self.0.snapshots.get().cloned(),
             key,
         });
         {
@@ -1993,6 +2021,12 @@ impl Shared {
         if let Err((code, detail)) = agent.choose(message.pick) {
             return run.end("failed", Some(code), detail);
         }
+        // Just before it is asked: what the person did until now is theirs. A review changes nothing.
+        let watches = run.snapshots.as_ref().zip(folders.cwd.as_deref());
+        let watches = watches.filter(|_| run.origin.review.is_none());
+        let _watched = watches
+            .filter(|(snapshots, cwd)| snapshots.begin(id, &run.key.run_id, cwd))
+            .map(|(snapshots, _)| Watched(snapshots.clone(), id.clone()));
         {
             let mut state = run.state.lock().unwrap();
             if state.over {

@@ -74,6 +74,7 @@
     "allow-read-earlier",
     "allow-review-chat",
     "allow-read-review",
+    "allow-read-changes",
     "allow-choose-account",
     "allow-rename-account",
     "allow-add-account",

@@ -214,7 +214,7 @@ fn fetch(url: &str, most: u64, to: &mpsc::SyncSender<Vec<u8>>) -> Option<()> {
 
 /// How much fits there.
 #[cfg(windows)]
-fn free(place: &Path) -> Option<u64> {
+pub(crate) fn free(place: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let name: Vec<u16> = place.as_os_str().encode_wide().chain([0]).collect();
@@ -231,6 +231,6 @@ fn free(place: &Path) -> Option<u64> {
     (good != 0).then_some(free)
 }
 #[cfg(not(windows))]
-fn free(_place: &Path) -> Option<u64> {
+pub(crate) fn free(_place: &Path) -> Option<u64> {
     None
 }

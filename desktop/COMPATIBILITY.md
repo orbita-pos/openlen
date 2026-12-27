@@ -17,6 +17,24 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Vigesimoctava iteración: ver todos los cambios y comentar
+
+27 de diciembre de 2026, sobre `dddd88490`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-ver-todos-los-cambios`. Primera de cinco entregas.
+
+| Pieza | Cómo |
+| --- | --- |
+| La foto de la carpeta | `snapshots.rs`. Justo antes de cada mensaje y al acabar, también si se para o falla. A git sólo se le pregunta (`branches::listing`), sin ejecutar los filtros del repositorio, y en su carpeta no se escribe nada |
+| Qué se copia | Sólo lo que git no tiene igual, con sus bytes exactos, en los datos de la app. De cada turno queda lo que cambió |
+| Qué no | Lo que ignora git, las claves (`is_secret`, ampliada), lo que pasa de 10 MB y las imágenes, vídeos y similares que pasen entre todos de 100 MB. De eso se dice que cambió y por qué no se ve |
+| Topes | 1 GB en total, 2 GB libres en el disco, 20.000 archivos fuera de git y 10 segundos. Una foto que no se puede hacer nunca para el mensaje |
+| El panel | `read_changes`: «Este chat» o «Último mensaje», también con lo de antes de seguir con otro agente. Mientras trabaja se ven sus pasos; al acabar, lo que dice la carpeta. Si de algún turno no hay foto, lo dice |
+| Comentar | `notes.ts`. Un comentario por línea, de cada chat, en memoria. «Llevar a la caja» pone archivo, línea y código en la caja y no envía nada |
+| Que lo revise otro | Recibe también lo que cambió un comando |
+
+**Lo que no hace:** sin git, y en las carpetas añadidas, sigue como antes. Lo que la persona u otro chat cambien mientras trabaja el agente también sale, y el panel lo dice.
+
+**Sin probar todavía:** con un agente de verdad y en la ventana instalada.
+
 ## Vigesimoséptima iteración: de tu carpeta a OpenLen
 
 26 de diciembre de 2026, sobre `a6641f97a`. Diseño y plan locales, `2026-12-26-carpeta-a-openlen`. Fase 2 de Len en local, para los cinco agentes: piden subir una carpeta y sale una tarjeta. Nada sube sin «Subir», y publicar es otro clic.

@@ -4,7 +4,8 @@ import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-se
 import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
-import { createChanges, type Changes } from "./changes";
+import { createChanges, type Changed, type Changes } from "./changes";
+import { createNotes, type Notes } from "./notes";
 import { keepOff, signInToOpenLen, understood, untold, wasOff, type FolderLen } from "./folder-len";
 import { createEarlier, paint, type Earlier, type Part } from "./earlier";
 import { createFiles, shownAs, type Shown } from "./files";
@@ -82,6 +83,7 @@ export interface LocalAgent {
   /** Of the usual account, whichever is chosen: it is the one that Len's team works in. */
   readonly usualUsage?: Usage;
   readonly changes?: Changes;
+  readonly notes?: Notes;
   readonly files?: LocalFiles;
   readonly folders?: Folders;
   /** The copies its chats work in, for when one is deleted. */
@@ -251,7 +253,8 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     if (limits?.credits) broke.tell(limits.credits.balance <= 0);
     return limits;
   }, claude || len, whose);
-  const changes = createChanges();
+  const changes = createChanges((id) => call<Changed | null | undefined>("read_changes", { id }));
+  const notes = createNotes();
   const folders = createFolders(own.plus.trust, call);
   folders.listen(() => {
     const where = open === null ? undefined : folders.of(open);
@@ -310,6 +313,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
   const forget = (id: string) => {
     models.forget(id);
     changes.forget(id);
+    notes.forget(id);
     usage.forget(id);
     folders.forget(id);
     copies.forget(id);
@@ -410,6 +414,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     usage,
     usualUsage,
     changes,
+    notes,
     files,
     folders,
     menus,
@@ -426,6 +431,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
       site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse } }),
       onEnd(code, threadId, reason) {
         stops.delete(threadId);
+        changes.ended(threadId);
         wait(threadId, false);
         folders.went(threadId, code !== null && PLACE_CODES.has(code));
         // What was stopped was stopped by them.

@@ -10,7 +10,8 @@ import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { Notice } from "./notice";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
-import { useChanges } from "./changes";
+import { useChanges, useKnown, useScope, within } from "./changes";
+import { textOf, useNotes } from "./notes";
 import { ChangesPanel } from "./changes-panel";
 import { BelowBox } from "./below-box";
 import { EarlierNote, useEarlier } from "./earlier";
@@ -107,6 +108,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   useEffect(() => openlen?.onProject(setDraft), [openlen]);
   useEffect(() => openlen?.onLink(setLink), [openlen]);
   const files = useChanges(agent.changes);
+  const scope = useScope(agent.changes);
+  const known = useKnown(agent.changes);
   const { terminals } = agent;
   const terminal = useTerminals(terminals);
   useEffect(() => {
@@ -132,6 +135,14 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
   /** The chat on screen, for what is said over it. */
   const [chat, setChat] = useState<string | null>(null);
   const tab = useBrowser(browsers, kind, chat);
+  const said = useNotes(agent.notes, chat);
+  const place = agent.folders?.of(chat);
+  const at = place && !place.own ? place.folder : null;
+  const toBox = () => {
+    if (chat === null || !engines) return;
+    engines.toBox(chat, { text: textOf(said, own.changes.note, (path) => within(path, at)), files: [], images: [] });
+    agent.notes?.forget(chat);
+  };
   const surfs = !terminal && tab.shown;
   const surf = (on: boolean) => { if (chat !== null) browsers?.show(kind, chat, on); };
   const turn = (to: "project" | "changes") => {
@@ -249,7 +260,18 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       <ChatHostProvider value={whole}>
         <div data-view="" hidden={!shown} className={!shown ? "hidden" : "flex min-h-0 flex-1 flex-col min-[900px]:flex-row"}>
           {!terminal && !surfs && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
-          {!terminal && !surfs && side === "changes" && <ChangesPanel files={files} words={own.changes} onClose={() => setSide(null)} />}
+          {!terminal && !surfs && side === "changes" && (
+            <ChangesPanel
+              key={chat}
+              files={files}
+              words={own.changes}
+              onClose={() => setSide(null)}
+              folder={at}
+              known={known}
+              {...(agent.changes ? { scope: { now: scope, see: agent.changes.see } } : {})}
+              {...(agent.notes && chat !== null && engines ? { notes: { all: said, write: (note) => agent.notes!.write(chat, note), take: toBox } } : {})}
+            />
+          )}
           {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onClose={() => surf(false)} />}
           <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="local">
             {theme && <Scene key={theme.id} theme={theme} />}
