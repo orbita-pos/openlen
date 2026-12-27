@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bring-chat"
+description = "Enables the bring_chat command without any pre-configured scope."
+commands.allow = ["bring_chat"]
+
+[[permission]]
+identifier = "deny-bring-chat"
+description = "Denies the bring_chat command without any pre-configured scope."
+commands.deny = ["bring_chat"]

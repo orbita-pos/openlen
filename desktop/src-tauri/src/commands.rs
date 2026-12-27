@@ -15,6 +15,7 @@ use crate::{
     gemini::Gemini,
     handover::{self, Part},
     history::{Change, ChildState, Earlier, Review, Turn},
+    install::{Installer, Recipe},
     len::{writes_to_len, Ask, Len, Piece},
     len_local::Local,
     limits::Limits,
@@ -26,7 +27,7 @@ use crate::{
     openlen::Project,
     resumes::{self, Resumes},
     review,
-    runs::{Key, Message, Runs, Update, Where},
+    runs::{Key, Message, Outside, Runs, Update, Where},
     sign_in::SignIn,
     snapshots::{Changes, Plan, Returned},
     team::{Order, Team, TeamState, TIME},
@@ -1509,6 +1510,34 @@ pub fn prepare_opencode(
 #[tauri::command(async)]
 pub fn cancel_opencode(setup: State<'_, Setup>) {
     setup.cancel();
+}
+
+/// Installs that agent of the person's, because they asked, with its makers' installer. From where isn't for the page to say.
+#[tauri::command(async)]
+pub fn install_agent(installer: State<'_, Installer>, agent: Who) -> Result<(), Code> {
+    installer.run(Recipe::of(agent).ok_or("stale")?)
+}
+
+#[tauri::command(async)]
+pub fn cancel_install(installer: State<'_, Installer>) {
+    installer.cancel();
+}
+
+/// The chats that the person has with that agent out of this app. Nothing is sent.
+#[tauri::command(async)]
+pub fn list_outside(agents: State<'_, Agents>, agent: Who) -> Result<Vec<Outside>, Code> {
+    agents.of(Some(agent)).runs.outside()
+}
+
+/// Makes `id` a copy of one of those. Nothing is sent.
+#[tauri::command(async)]
+pub fn bring_chat(
+    agents: State<'_, Agents>,
+    agent: Who,
+    session: String,
+    id: String,
+) -> Result<(), Code> {
+    agents.of(Some(agent)).runs.bring_chat(&session, &id)
 }
 
 /// The person's yes to one of OpenCode's that may learn from what they write.

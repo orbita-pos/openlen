@@ -10,6 +10,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -282,6 +283,9 @@ struct Thread {
     parent: Option<Parent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     child: Option<ChildState>,
+    /// The agent's session, out of this app, that this one is a copy of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    brought: Option<String>,
     turns: Vec<Turn>,
 }
 
@@ -441,6 +445,7 @@ impl History {
                 earlier: origin.earlier.clone(),
                 parent: origin.parent.clone(),
                 child: None,
+                brought: None,
                 turns: Vec::new(),
             },
         };
@@ -455,6 +460,55 @@ impl History {
             None => thread.turns.push(turn.clone()),
         }
         self.store(&thread)
+    }
+
+    /// Writes down one that was had out of this app. `of`: that session, and the copy this one goes on with.
+    #[allow(clippy::too_many_arguments)]
+    pub fn bring(
+        &self,
+        (account, home): (&str, &Home),
+        id: &str,
+        (source, copy): (&str, &str),
+        title: &str,
+        folders: Folders,
+        active: u64,
+        turns: Vec<Turn>,
+    ) -> io::Result<()> {
+        let _turn = self.turn.lock().unwrap();
+        if !is_name(id) || self.file(id).exists() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        let first = turns.first().map_or("", |t| &t.text);
+        self.store(&Thread {
+            version: VERSION,
+            id: id.to_owned(),
+            account: account.to_owned(),
+            home: home.clone(),
+            title: short(if title.is_empty() { first } else { title }),
+            session: Some(copy.to_owned()),
+            active,
+            project: None,
+            folders,
+            review: None,
+            earlier: None,
+            parent: None,
+            child: None,
+            brought: Some(source.to_owned()),
+            turns,
+        })
+    }
+
+    /// The agent's sessions that are of this app, and those that it has a copy of.
+    pub fn sessions(&self) -> (HashSet<String>, HashSet<String>) {
+        let _turn = self.turn.lock().unwrap();
+        let (mut own, mut brought) = (HashSet::new(), HashSet::new());
+        for thread in self.all() {
+            own.extend(thread.session);
+            let marks = thread.turns.into_iter().filter_map(|t| t.mark);
+            own.extend(marks.map(|m| m.session));
+            brought.extend(thread.brought);
+        }
+        (own, brought)
     }
 
     /// Where that conversation works, once it has begun.

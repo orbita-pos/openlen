@@ -88,6 +88,10 @@ fn main() {
         "read_account_limits",
         "prepare_opencode",
         "cancel_opencode",
+        "install_agent",
+        "cancel_install",
+        "list_outside",
+        "bring_chat",
         "accept_model",
         "check_model",
     ]);

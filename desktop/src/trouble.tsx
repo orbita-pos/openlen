@@ -4,9 +4,6 @@ import { ENGINE_OF, FACES } from "./engine";
 import { Notice } from "./notice";
 import type { DesktopText } from "./text";
 
-/** Where each agent tells how to install it. */
-const INSTALL: Partial<Record<LocalRuntime["kind"], string>> = { claude: "https://code.claude.com/docs/en/setup", codex: "https://developers.openai.com/codex", gemini: "https://antigravity.google/docs/getting-started?tab=cli" };
-
 /** Why the agent can't work yet, and what to do about it without leaving the window. */
 export function Trouble({
   whose = "claude",
@@ -62,7 +59,6 @@ export function Trouble({
         ) : (
           <>
             <button type="button" className="nc-btn nc-btn-sm notice-quiet" onClick={onSolved}>{own.signIn.retry}</button>
-            {code === "notInstalled" && INSTALL[whose] && <a href={INSTALL[whose]} target="_blank" rel="noopener noreferrer" className="nc-btn nc-btn-sm nc-btn-primary">{own.signIn.install}</a>}
             {code === "paidApart" && onAccept && <button type="button" className="nc-btn nc-btn-sm nc-btn-primary" onClick={() => void onAccept().then(onSolved, onSolved)}>{own.signIn.accept}</button>}
           </>
         )}

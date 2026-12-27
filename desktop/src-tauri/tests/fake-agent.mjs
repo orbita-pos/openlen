@@ -156,7 +156,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     place = { cwd, additionalDirectories, _meta };
   }
   if (m.method === "initialize") client = m.params.clientCapabilities;
-  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true }, ...(process.env.FAKE_CURSORS ? { sessionCapabilities: { fork: {} } } : {}) }, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
+  if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true }, ...(process.env.FAKE_CURSORS ? { sessionCapabilities: { fork: {} } } : {}), ...(process.env.FAKE_OUTSIDE ? { loadSession: true, sessionCapabilities: { fork: {}, list: {} } } : {}) }, ...(process.env.FAKE_STEERS ? { _meta: { steering: { supported: true } } } : {}) } });
   if (m.method === "_session/steering") {
     if (prompt === null || m.params.prompt[0].text === "too late") return send({ id: m.id, result: { outcome: m.params._meta?.steering?.idleBehavior === "promptRequired" ? "promptRequired" : "startedNewTurn" } });
     added.push(m.params);
@@ -178,6 +178,30 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     if (told === "helper") setTimeout(() => give("another"), 80);
     if (process.env.FAKE_SIGNED_OUT) return send({ id: m.id, error: { code: -32000, message: "Authentication required" } });
     return setTimeout(() => send({ id: m.id, result: { sessionId: session } }), Number(process.env.FAKE_SLOW ?? 0));
+  }
+  // The chats that the person has with it out of the app, two in each page.
+  if (m.method === "session/list") {
+    const all = JSON.parse(process.env.FAKE_OUTSIDE), from = Number(m.params.cursor ?? 0);
+    return send({ id: m.id, result: { sessions: all.slice(from, from + 2), nextCursor: from + 2 < all.length ? String(from + 2) : null } });
+  }
+  if (m.method === "session/delete" && process.env.FAKE_DELETED) { writeFileSync(process.env.FAKE_DELETED, m.params.sessionId); return send({ id: m.id, result: {} }); }
+  if (m.method === "session/load") {
+    if (process.env.FAKE_NO_LOAD) return send({ id: m.id, error: { code: -32603, message: "Internal error" } });
+    const mark = (cursorId) => update({ sessionUpdate: "cursor_update", cursorId, capabilities: { fork: {} } });
+    const user = (messageId, text) => update({ sessionUpdate: "user_message_chunk", messageId, content: { type: "text", text } });
+    const answer = (messageId, text) => update({ sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text } });
+    update({ sessionUpdate: "user_message_chunk", messageId: "x", content: { type: "text", text: "another's" } }, "another");
+    if (!process.env.FAKE_EMPTY) {
+      user("u1", "Make a list"); update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } });
+      answer("a1", "I look"); answer("a1", " at it.");
+      update({ sessionUpdate: "tool_call", toolCallId: "w1", title: "Write list.md", status: "pending", content: [{ type: "diff", path: "C:/w/list.md", oldText: null, newText: "- bread\n" }] });
+      update({ sessionUpdate: "tool_call_update", toolCallId: "w1", status: "completed" });
+      update({ sessionUpdate: "tool_call", toolCallId: "r1", title: "Run it", status: "pending" });
+      update({ sessionUpdate: "agent_message_chunk", messageId: "h", content: { type: "text", text: "a helper's" }, _meta: { claudeCode: { parentToolUseId: "w1" } } });
+      send({ id: 900, method: "session/request_permission", params: { sessionId: session, options, toolCall: { toolCallId: "r1" } } });
+      answer("a2", "Done."); user("u2", "Add milk"); mark("before:u2"); answer("a3", "Added."); mark("after:a3");
+    }
+    return send({ id: m.id, result: {} });
   }
   if (m.method === "session/fork") {
     if (process.env.FAKE_NO_FORK) return send({ id: m.id, error: { code: -32602, message: "Unknown cursor" } });

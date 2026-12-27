@@ -38,6 +38,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod bring;
+use bring::Listed;
+pub use bring::Outside;
+
 const START: Duration = Duration::from_secs(60);
 /// For the agent to take in what is added while it works.
 const ADD: Duration = Duration::from_secs(20);
@@ -1124,6 +1128,7 @@ struct Shared {
     /// The same for every agent too: how the folders were before and after each turn.
     snapshots: OnceLock<Arc<Snapshots>>,
     kin: Arc<OnceLock<Kin>>,
+    outside: Listed,
 }
 
 /// Where a conversation works, as the window shows it.
@@ -1190,6 +1195,7 @@ impl Runs {
             closing: AtomicBool::new(false),
             snapshots: OnceLock::new(),
             kin: Arc::default(),
+            outside: Listed::default(),
         }))
     }
 

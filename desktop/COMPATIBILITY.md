@@ -17,6 +17,25 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimosegunda iteración: la primera vez
+
+27 de diciembre de 2026, sobre `7bacaeacf`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-la-primera-vez`. Quinta y última entrega: instalar un agente con un botón y traer chats del terminal.
+
+| Pieza | Cómo |
+| --- | --- |
+| Instalar | `install.rs`. Donde había un enlace, un botón que antes dice de dónde viene. Corre el instalador oficial de cada casa (`claude.ai`, `chatgpt.com`, `antigravity.google`), sin permisos de administrador; la dirección está escrita en Rust y la página sólo dice cuál |
+| Cuándo vale | Cuando el programa aparece y contesta a `--version`. Si no, lo dice, quita lo que quedó a medias y ofrece el enlace para hacerlo a mano. Si ya estaba, no corre nada |
+| Uno cada vez | Con «Cancelar», que para el instalador y todo lo que abrió. Hace falta 1 GB libre |
+| Traer chats | `runs/bring.rs`, `bring.tsx`. Un botón en la cabecera de la lista enseña los de los últimos 30 días, con su carpeta y su fecha y ninguno marcado. La lista la da el agente (`session/list`): la app no abre sus archivos |
+| Qué se trae | Una copia (`session/fork`) con lo dicho, los pasos y los archivos cambiados (`session/load`). El original queda como estaba. No se envía nada ni corre nada de la persona (servidores, hooks) |
+| Después | Es un chat como los demás: sigue en su copia y en su carpeta, y se puede volver atrás en la conversación |
+
+**Límites.** Sólo se traen de Claude y de ChatGPT: los demás guardan aparte lo de esta app y lo del terminal. Se miran los de la cuenta elegida. La copia aparece también en la lista del terminal, y si se borra aquí, sigue allí. Un chat cuya carpeta ya no está se ve, pero no se puede traer. Las fechas de cada mensaje no llegan: se usa la del chat. De lo hecho antes de traerlo no hay foto de la carpeta, así que esos archivos no se pueden devolver.
+
+**Comprobado con los adaptadores de verdad** (0.119.0 y 2.16.1), con chats inventados en carpetas aparte, sin cuenta y sin enviar nada: los dos listan, copian y dan el chat entero.
+
+**Sin probar todavía:** ningún instalador se ha corrido de verdad, ni nada de esto en la ventana instalada o con los chats de una persona.
+
 ## Trigesimoprimera iteración: cerrar una copia aparte
 
 27 de diciembre de 2026, sobre `e34308544`. Diseño y plan locales, `2026-12-27-cinco-mejoras-len-desktop` y `2026-12-27-len-desktop-cerrar-una-copia`. Cuarta de cinco entregas: al pie del panel de cambios de un chat que trabaja en una copia, «Traer a main», «Pedir propuesta en GitHub» y «Borrar la copia».

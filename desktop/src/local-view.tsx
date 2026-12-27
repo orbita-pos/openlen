@@ -9,6 +9,7 @@ import type { Row } from "./board";
 import type { LocalAgent } from "./claude";
 import type { Draft, LinkState } from "./openlen";
 import { Notice } from "./notice";
+import { canInstall, InstallNotice } from "./installs";
 import { ConnectOpenLen, ProjectPreview } from "./project-preview";
 import { useChanges, useKnown, useScope, within } from "./changes";
 import { textOf, useNotes } from "./notes";
@@ -231,6 +232,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
       ...(trouble === "notInstalled" && agent.setup
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
+        : trouble === "notInstalled" && agent.install && canInstall(kind)
+        ? { notice: <InstallNotice whose={kind} install={agent.install} own={own} onSolved={() => setAsked((n) => n + 1)} /> }
         : trouble === "mayTrain" && agent.acceptModel
         ? { notice: <Note face={Face} says={own.ends.mayTrain} action={own.prepare.accept} onAction={agent.acceptModel} /> }
         : trouble === "noneLeft" || trouble === "usualGone" || trouble === "lenOff" || trouble === "updateApp"

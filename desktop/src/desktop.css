@@ -355,3 +355,28 @@ body {
 .upload-list { max-height: 180px; margin-top: 6px; overflow-y: auto; font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.6; color: var(--fg-muted); overflow-wrap: anywhere; }
 .upload-address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .nc .upload-address .nc-input { width: auto; min-width: 0; flex: 1 1 160px; }
+/* The chats that aren't of this app, to bring them. */
+.dark .bring, [data-scene="dark"] .bring { color-scheme: dark; }
+.bring { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.35); }
+.bring-card { display: flex; width: min(560px, 100%); max-height: min(640px, 100%); flex-direction: column; gap: 10px; border-radius: 18px; padding: 18px; background: var(--bg-elev); color: var(--fg); box-shadow: 0 0 0 1px var(--nc-line), 0 18px 50px rgb(0 0 0 / 0.25); font-size: 14px; line-height: 1.45; outline: none; }
+.bring-card p { margin: 0; font-size: 13px; }
+.bring-card header { display: flex; align-items: center; justify-content: space-between; }
+.bring-card h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.bring-x { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: var(--fg-muted); }
+.bring-x:hover:not(:disabled) { background: var(--nc-soft); color: var(--fg); }
+.bring-search { flex: none; width: 100%; height: 34px; border-radius: 9px; padding: 0 11px; background: var(--nc-soft); font-size: 13.5px; outline: none; }
+.bring-search:focus-visible, .bring-x:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.bring-card ul { min-height: 0; margin: 0 -8px; overflow-y: auto; list-style: none; padding: 0; }
+.bring-row { display: flex; align-items: center; gap: 11px; border-radius: 9px; padding: 7px 8px; cursor: pointer; }
+.bring-row:hover:not([data-off]), .bring-row:focus-within { background: var(--nc-soft); }
+.bring-row[data-off] { opacity: 0.55; cursor: default; }
+.bring-row input { width: 16px; height: 16px; flex: none; accent-color: var(--fg); }
+.bring-row > span:last-child { display: grid; flex: none; }
+.bring-what { display: grid; min-width: 0; flex: 1; }
+.bring-title, .bring-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bring-where, .bring-when { font-size: 12.5px; color: var(--fg-muted); }
+.bring-when { flex: none; }
+.bring-wait { display: flex; align-items: center; gap: 8px; }
+.bring-card .bring-bad { color: var(--nc-bad); }
+.bring-card footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.bring-card footer .bring-wait { margin-right: auto; font-size: 13px; }

@@ -51,7 +51,7 @@ impl Parts {
 }
 
 /// Claude Code's own program, wherever its installers leave it. Looked up every time: it may arrive while the app is open.
-fn program() -> Option<PathBuf> {
+pub fn program() -> Option<PathBuf> {
     let under = |var, rest| env::var_os(var).map(|d| PathBuf::from(d).join(rest));
     find([
         under("USERPROFILE", ".local/bin/claude.exe"),

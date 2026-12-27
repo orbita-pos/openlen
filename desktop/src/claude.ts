@@ -12,6 +12,8 @@ import { createFiles, shownAs, type Shown } from "./files";
 import { createClosings, type Closings } from "./closings";
 import { createCopies, type Copies } from "./copies";
 import { createFolders, type Call, type Folders } from "./folders";
+import { canInstall, type Install, type InstallStep } from "./installs";
+import { createOutside, type Outside } from "./outside";
 import { PLACE_CODES } from "./places";
 import { createMenus } from "./menus";
 import type { LenLink, SignedIn } from "./len";
@@ -73,6 +75,10 @@ export interface LocalAgent {
   onApart?(listener: (apart: boolean) => void): () => void;
   /** Leaves the agent's own program ready on this computer. */
   readonly setup?: Setup;
+  /** Puts the agent on this computer with its makers' installer. */
+  readonly install?: Install;
+  /** The chats that the person has with it out of this app. */
+  readonly outside?: Outside;
   /** The person's yes to the model of the chat on screen, which may learn from what they write (`mayTrain`). */
   acceptModel?(): Promise<void>;
   /** Hears that the model of the chat on screen is busy, and when it is asked again. */
@@ -251,6 +257,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
   const waits = new Map<string, Waits>();
   const waiting = told<Waits>(false);
   const setting = told<SetupStep>({ percent: null, failed: null });
+  const installing = told<InstallStep>({ on: false, failed: null });
   const wait = (chat: string, at: Waits) => {
     waits.set(chat, at);
     if (chat === open) waiting.tell(at);
@@ -569,6 +576,27 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     onTrouble: trouble.listen,
     onApart: apart.listen,
     shown: () => open,
+    ...(canInstall(kind) ? {
+      install: {
+        async start() {
+          installing.tell({ on: true, failed: null });
+          try {
+            await call("install_agent");
+          } catch (code) {
+            return installing.tell({ on: false, failed: code === "cancelled" ? null : String(code) });
+          }
+          installing.tell({ on: false, failed: null });
+          for (const [account, code] of troubles) if (code === "notInstalled") troubles.delete(account);
+          models.renew();
+          say();
+          for (const listener of again) listener();
+        },
+        cancel: () => call<void>("cancel_install"),
+        onStep: installing.listen,
+      },
+    } : {}),
+    // The others keep theirs of this app and those of the terminal apart.
+    ...(claude || kind === "codex" ? { outside: createOutside(call) } : {}),
     ...(free ? {
       onRetry: waiting.listen,
       setup: {

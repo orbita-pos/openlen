@@ -16,6 +16,7 @@ pub mod gemini;
 pub mod handover;
 pub mod history;
 pub mod homes;
+pub mod install;
 pub mod len;
 pub mod len_local;
 pub mod limits;

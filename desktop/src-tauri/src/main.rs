@@ -15,6 +15,7 @@ use len_desktop::{
     gemini::{self, Gemini},
     history::History,
     homes::Homes,
+    install::Installer,
     len::{self, Credential, Len},
     len_local::{self, Local},
     links,
@@ -99,6 +100,7 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let its = kept("opencode");
     let asks_opencode = Arc::new(OpenCode::new(its.clone()));
     app.manage(Setup::new(its, Package::pinned()));
+    app.manage(Installer::new(kept("installing")));
     let launch = opencode::launch(own, asks_opencode.clone());
     let history = History::new(kept("threads-opencode"));
     let theirs = Arc::new(Accounts::only(opencode::whose()));
@@ -296,6 +298,10 @@ fn main() {
             commands::read_account_limits,
             commands::prepare_opencode,
             commands::cancel_opencode,
+            commands::install_agent,
+            commands::cancel_install,
+            commands::list_outside,
+            commands::bring_chat,
             commands::accept_model,
             commands::check_model
         ])
@@ -342,6 +348,7 @@ fn main() {
                         window.state::<Arc<Browser>>().leave();
                         window.state::<Arc<Len>>().stop_all();
                         window.state::<Setup>().cancel();
+                        window.state::<Installer>().cancel();
                         window.state::<Agents>().leave(window.label());
                     }
                 })
@@ -376,6 +383,7 @@ fn main() {
                 app.state::<Terminals>().close_all();
                 WebViews::shut();
                 app.state::<Setup>().cancel();
+                app.state::<Installer>().cancel();
                 app.state::<Agents>().shutdown();
             }
         });
