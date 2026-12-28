@@ -1,7 +1,9 @@
 //! What an agent may do in the browser, with an engine that only remembers what it was asked for.
 
 use len_desktop::{
-    browser::{tools, Browser, Chats, Drive, Engine, News, Now, Page, SiteAsk, Spot, Told, NAMES},
+    browser::{
+        tools, At, Browser, Chats, Drive, Engine, News, Now, Page, SiteAsk, Spot, Told, NAMES,
+    },
     commands::Who,
     family::ChatRef,
 };
@@ -585,4 +587,61 @@ fn each_tool_is_told_whole() {
         }
     }
     assert!(set().call("start_chat", json!({})).is_err());
+}
+
+#[test]
+fn the_person_points_without_asking_and_never_where_an_agent_is() {
+    let s = set();
+    let at = At { x: 0.5, y: 0.25 };
+    assert_eq!(
+        s.browser.under(&chat("a"), at, None),
+        Err("browserFailed"),
+        "nothing is open"
+    );
+    let go = Drive::Go {
+        to: "https://example.com/".into(),
+    };
+    s.browser.drive(&chat("a"), go).unwrap();
+    s.eyes(json!({"box": [0.1, 0.2, 0.3, 0.4]}));
+    assert_eq!(
+        s.browser.under(&chat("a"), at, None),
+        Ok(Some([0.1, 0.2, 0.3, 0.4]))
+    );
+    s.eyes(json!({"box": null}));
+    assert_eq!(s.browser.under(&chat("a"), at, Some(50.0)), Ok(None));
+    let its = s.asked("Runtime.evaluate");
+    let last = its.last().unwrap()["expression"].as_str().unwrap();
+    assert!(last.contains(r#"("scroll", {"by":50.0"#), "{last}");
+    assert_eq!(s.turns.count(), 0);
+
+    // An agent at work there.
+    let (browser, seen) = (s.browser.clone(), Arc::new(Mutex::new(None)));
+    let tells = seen.clone();
+    s.let_in("https://example.com/");
+    s.world.0.lock().unwrap().then = Some(Box::new(move || {
+        *tells.lock().unwrap() = Some(browser.take(&chat("a"), at).unwrap_err());
+    }));
+    s.eyes(json!({"any": true}));
+    text(s.call("computer", json!({"action": "type", "text": "x"})));
+    assert_eq!(*seen.lock().unwrap(), Some("agentActs"));
+}
+
+#[test]
+fn what_holds_a_secret_goes_without_its_picture() {
+    let s = set();
+    s.open("localhost:3000");
+    let at = At { x: 0.5, y: 0.5 };
+    let clip = json!({"x": 10, "y": 900, "width": 2000, "height": 100});
+    s.eyes(json!({"kind": "button", "name": "Buy", "secret": false, "clip": clip}));
+    let (what, picture) = s.browser.take(&chat("a"), at).unwrap();
+    assert_eq!((what.kind.as_str(), what.name.as_str()), ("button", "Buy"));
+    assert_eq!(picture.unwrap(), b"PIC");
+    let asked = s.asked("Page.captureScreenshot");
+    // 4000 of the screen's points, in 1280.
+    assert_eq!(asked[0]["clip"]["scale"].as_f64(), Some(0.32));
+    s.eyes(json!({"kind": "textbox", "secret": true, "clip": clip}));
+    assert!(s.browser.take(&chat("a"), at).unwrap().1.is_none());
+    assert_eq!(s.asked("Page.captureScreenshot").len(), 1);
+    s.eyes(json!({"gone": true}));
+    assert_eq!(s.browser.take(&chat("a"), at), Err("nothingThere"));
 }

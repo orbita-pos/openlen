@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-point-browser"
+description = "Enables the point_browser command without any pre-configured scope."
+commands.allow = ["point_browser"]
+
+[[permission]]
+identifier = "deny-point-browser"
+description = "Denies the point_browser command without any pre-configured scope."
+commands.deny = ["point_browser"]

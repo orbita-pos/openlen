@@ -20,11 +20,12 @@ use std::{
 };
 use tauri::{AppHandle, Manager, Url};
 use webview2_com::{
-    CallDevToolsProtocolMethodCompletedHandler, ClearBrowsingDataCompletedHandler,
-    DevToolsProtocolEventReceivedEventHandler, DocumentTitleChangedEventHandler,
-    HistoryChangedEventHandler, LaunchingExternalUriSchemeEventHandler,
-    Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, ScriptDialogOpeningEventHandler, SourceChangedEventHandler,
+    AcceleratorKeyPressedEventHandler, CallDevToolsProtocolMethodCompletedHandler,
+    ClearBrowsingDataCompletedHandler, DevToolsProtocolEventReceivedEventHandler,
+    DocumentTitleChangedEventHandler, HistoryChangedEventHandler,
+    LaunchingExternalUriSchemeEventHandler, Microsoft::Web::WebView2::Win32::*,
+    NavigationCompletedEventHandler, NavigationStartingEventHandler,
+    ScriptDialogOpeningEventHandler, SourceChangedEventHandler,
 };
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
 use wry::{
@@ -243,6 +244,23 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
             args.map_or(Ok(()), |args| dialog(&its, args))
         }));
         web.add_ScriptDialogOpening(&on, &mut token)?;
+        // With the keyboard in the page, the window doesn't hear its own keys.
+        let its = ears.clone();
+        let on = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let (mut kind, mut key) = (COREWEBVIEW2_KEY_EVENT_KIND::default(), 0);
+            args.KeyEventKind(&mut kind)?;
+            args.VirtualKey(&mut key)?;
+            if kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && key == u32::from(b'S') && points() {
+                args.SetHandled(true)?;
+                if let Some(browser) = its.browser() {
+                    browser.wants_to_point(&its.chat);
+                }
+            }
+            Ok(())
+        }));
+        view.controller()
+            .add_AcceleratorKeyPressed(&on, &mut token)?;
         // A page doesn't start programs.
         let on = LaunchingExternalUriSchemeEventHandler::create(Box::new(|_, args| {
             args.map_or(Ok(()), |a| a.SetCancel(true))
@@ -251,6 +269,16 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
             .add_LaunchingExternalUriScheme(&on, &mut token)?;
     }
     Ok(())
+}
+
+/// Control and Shift are down, and Alt isn't.
+fn points() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
+    };
+    // SAFETY: it only asks.
+    let down = |key: u16| unsafe { GetKeyState(i32::from(key)) } < 0;
+    down(VK_CONTROL) && down(VK_SHIFT) && !down(VK_MENU)
 }
 
 /// What a page says or asks in a window of its own: the person answers it, or nobody if an agent is at it.

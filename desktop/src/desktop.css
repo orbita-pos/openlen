@@ -282,12 +282,16 @@ body {
 .browser-panel { order: -1; height: 55%; max-height: none; }
 @media (min-width: 900px) { .browser-panel { order: 9999; height: auto; } }
 .browser-panel .bar-btn:disabled { opacity: .4; cursor: default; }
-.browser-place { min-height: 0; flex: 1; overflow: hidden; background: #fff; }
+.browser-place { position: relative; min-height: 0; flex: 1; overflow: hidden; background: #fff; }
 .browser-place img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: left top; }
 .browser-address { width: 100%; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elev); font-size: 13.5px; color: var(--fg); text-overflow: ellipsis; }
 .browser-address:focus-visible { outline: 2px solid var(--fg-muted); outline-offset: -1px; }
 .browser-line { display: flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 5px 10px; border-top: 1px solid var(--border); font-size: 13.5px; }
 .browser-dot { display: block; flex: none; width: 7px; height: 7px; border-radius: 99px; background: #2f7fe0; }
+.browser-pointer { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; }
+.browser-pointer[aria-busy="true"] { cursor: progress; }
+.browser-says { position: absolute; inset: auto 0 0; background: var(--bg-elev); }
+.browser-mark { position: absolute; border-radius: 3px; background: rgb(47 127 224 / .16); box-shadow: 0 0 0 2px #2f7fe0; pointer-events: none; }
 .browser-empty { margin: auto; max-width: 300px; padding: 24px; font-size: 14px; text-align: center; color: var(--fg-muted); }
 /* Its lines count on a size: where there is no room beside the chat, under it. */
 .terminal-panel { order: 9999; height: 45%; border-width: 1px 0 0; }

@@ -13,6 +13,8 @@
     "allow-place-browser",
     "allow-drive-browser",
     "allow-picture-browser",
+    "allow-point-browser",
+    "allow-take-from-browser",
     "allow-clear-browser",
     "allow-open-outside",
     "allow-see-child",

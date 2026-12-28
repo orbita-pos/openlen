@@ -13,7 +13,7 @@ fn main() {
 mod real {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use len_desktop::{
-        browser::{Browser, Chats, Drive, News, Now, SiteAsk, Spot},
+        browser::{At, Browser, Chats, Drive, News, Now, SiteAsk, Spot},
         commands::Who,
         family::ChatRef,
         webview::WebViews,
@@ -116,13 +116,101 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
                 .call("computer", json!({"action": "screenshot"}))
                 .unwrap();
             let all = STANDARD.decode(said[0]["data"].as_str().unwrap()).unwrap();
-            let mut at = 2;
-            while !matches!(all[at + 1], 0xC0..=0xC2) {
-                at += 2 + usize::from(u16::from_be_bytes([all[at + 2], all[at + 3]]));
-            }
-            let n = |i: usize| u32::from(u16::from_be_bytes([all[at + i], all[at + i + 1]]));
-            (n(7), n(5), said[1]["text"].as_str().unwrap().to_owned())
+            let (w, h) = size_of(&all);
+            (w, h, said[1]["text"].as_str().unwrap().to_owned())
         }
+        /// How big the picture the person points on is.
+        fn picture(&self) -> (f64, f64) {
+            let said = self.browser.picture(&self.chat).unwrap();
+            let all = STANDARD.decode(said.split_once(',').unwrap().1).unwrap();
+            let (w, h) = size_of(&all);
+            (f64::from(w), f64::from(h))
+        }
+        /// The middle of that, as a part of what is seen.
+        fn at(&self, what: &str) -> At {
+            let said = self.js(&format!("(r=>JSON.stringify([(r.x+r.width/2)/innerWidth,(r.y+r.height/2)/innerHeight]))({what}.getBoundingClientRect())"));
+            let [x, y] = serde_json::from_str(&said).unwrap();
+            At { x, y }
+        }
+    }
+    fn size_of(all: &[u8]) -> (u32, u32) {
+        let mut at = 2;
+        while !matches!(all[at + 1], 0xC0..=0xC2) {
+            at += 2 + usize::from(u16::from_be_bytes([all[at + 2], all[at + 3]]));
+        }
+        let n = |i: usize| u32::from(u16::from_be_bytes([all[at + i], all[at + i + 1]]));
+        (n(7), n(5))
+    }
+    fn near(a: f64, b: f64) -> bool {
+        (a - b).abs() < 0.01
+    }
+
+    /// What the person points at, in whatever size the page has now.
+    fn pointing(test: &Test, port: u16) {
+        test.js("scrollTo(0,0);window.felt=[];for(const e of ['pointerdown','pointermove','click','focusin','blur'])addEventListener(e,()=>felt.push(e),true)");
+        let (w, h) = test.picture();
+        let seen: f64 = test.js("innerWidth/innerHeight").parse().unwrap();
+        assert!(near(w / h, seen), "{w}×{h} isn't {seen}");
+        let under = |at| test.browser.under(&test.chat, at, None).unwrap().unwrap();
+
+        let at = test.at("b");
+        let [x, y, wide, high] = under(at);
+        assert!(
+            near(x + wide / 2.0, at.x) && near(y + high / 2.0, at.y),
+            "{x} {y} {wide} {high} {at:?}"
+        );
+        let (what, picture) = test.browser.take(&test.chat, at).unwrap();
+        assert_eq!(
+            (what.kind.as_str(), what.path.as_str()),
+            ("button", "button#b")
+        );
+        assert!(what.open.starts_with("<button id=\"b\""), "{}", what.open);
+        let (w, h) = size_of(&picture.unwrap());
+        let its: f64 = test
+            .js("(r=>r.width/r.height)(b.getBoundingClientRect())")
+            .parse()
+            .unwrap();
+        assert!(
+            (f64::from(w) / f64::from(h) - its).abs() < 0.3,
+            "{w}×{h} isn't {its}"
+        );
+
+        // Inside a shadow, and inside a frame.
+        let at = test.at("host.shadowRoot.querySelector('button')");
+        let (what, _) = test.browser.take(&test.chat, at).unwrap();
+        assert!(what.name.to_lowercase().contains("shadow"), "{what:?}");
+        let (what, _) = test.browser.take(&test.chat, test.at("f")).unwrap();
+        assert_eq!(what.kind, "iframe", "there is nothing in the middle of it");
+        let inner = "({getBoundingClientRect(){const o=f.getBoundingClientRect(),i=f.contentDocument.querySelector('button').getBoundingClientRect();return{x:o.x+f.clientLeft+i.x,y:o.y+f.clientTop+i.y,width:i.width,height:i.height}}})";
+        let (what, _) = test.browser.take(&test.chat, test.at(inner)).unwrap();
+        assert_eq!(what.kind, "button");
+        assert!(what.name.to_lowercase().contains("inner"), "{what:?}");
+
+        // A password, by itself or in what holds it.
+        for kind in ["textbox", "form"] {
+            let (said, picture) = test.browser.take(&test.chat, test.at("p")).unwrap();
+            assert_eq!((said.kind.as_str(), said.secret), (kind, true));
+            assert!(picture.is_none());
+            assert!(!format!("{said:?}").contains("hunter2"), "{said:?}");
+            // Now what is there is the form.
+            test.js("p.style.pointerEvents='none'");
+        }
+        test.js("p.style.pointerEvents=''");
+
+        // Another site's is one thing, and doesn't feel it either.
+        test.js(&format!("(i=>{{i.id='other';i.src='http://127.0.0.1:{port}/';i.style='display:block;width:200px;height:80px';document.body.prepend(i)}})(document.createElement('iframe'))"));
+        test.text("computer", json!({"action": "wait", "duration": 0.5}));
+        let (what, picture) = test.browser.take(&test.chat, test.at("other")).unwrap();
+        assert_eq!(what.kind, "iframe");
+        assert!(picture.is_some());
+        test.js("other.remove()");
+
+        let before = test.at("b");
+        let moved = test.browser.under(&test.chat, before, Some(200.0)).unwrap();
+        assert_eq!(test.js("scrollY"), "200");
+        assert!(moved.is_some());
+        test.js("scrollTo(0,0)");
+        assert_eq!(test.js("felt.join()"), "", "the page felt it");
     }
 
     fn all(app: &AppHandle, test: &Test, port: u16) {
@@ -257,6 +345,8 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
         test.text("computer", json!({"action": "wait", "duration": 0.3}));
         assert_eq!(test.js("innerWidth"), "300");
         step("where the panel is");
+        pointing(test, port);
+        step("the person points, and the page doesn't know");
         test.text("resize_window", json!({"preset": "mobile"}));
         test.text("navigate", json!({"url": home}));
         assert_eq!(
@@ -283,6 +373,8 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
         test.press("Far");
         assert!(test.read().contains("far ok"));
         step("a phone, painted smaller than it is");
+        pointing(test, port);
+        step("and pointing at it");
         test.text("resize_window", json!({"preset": "desktop"}));
         assert_eq!(test.js("innerWidth"), "300");
 

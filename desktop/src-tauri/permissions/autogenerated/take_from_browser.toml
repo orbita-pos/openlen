@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-take-from-browser"
+description = "Enables the take_from_browser command without any pre-configured scope."
+commands.allow = ["take_from_browser"]
+
+[[permission]]
+identifier = "deny-take-from-browser"
+description = "Denies the take_from_browser command without any pre-configured scope."
+commands.deny = ["take_from_browser"]

@@ -10,6 +10,8 @@ fn main() {
         "place_browser",
         "drive_browser",
         "picture_browser",
+        "point_browser",
+        "take_from_browser",
         "clear_browser",
         "open_outside",
         "see_child",

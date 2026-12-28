@@ -17,6 +17,27 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimoséptima iteración: señalar en el navegador
+
+27 de diciembre de 2026, sobre `f3ff1e400` y la lista de copias, que sigue sin commit. La persona señala algo de la página y eso entra en el cuadro del chat; no se envía nada.
+
+| Pieza | Cómo |
+| --- | --- |
+| Señalar | Botón del panel o `Ctrl+Mayús+S`, también con el teclado dentro de la página (`webview.rs`). La página se aparta y en su sitio queda su imagen: el ratón, el clic y la rueda son de la ventana (`Pointer`, `browser-panel.tsx`) |
+| Qué hay ahí | Se pregunta a `page.js`, que corre aparte del código de la página: `under`, `scroll` y `take`. La posición va como parte de la imagen, de 0 a 1, así que vale también como teléfono |
+| Lo que entra en el cuadro | Un recorte (`Files::write`, como lo pegado) y unas líneas citadas: dirección, qué es y cómo se llama, su etiqueta, dónde está y su texto (`sayTaken`) |
+| Se acaba solo | Con `Esc`, si el agente empieza a usar la página, si la página cambia de dirección o si cambia el tamaño de la ventana |
+
+🔴 No se usa el modo de inspección del motor: en el marco de otro sitio el clic podía llegar a la página. 🔴 Lo escrito en un campo de contraseña o de tarjeta no sale nunca, y un recorte que lo tocaría no se hace. 🔴 Lo de la página va citado y dicho como suyo, para que el agente no lo tome por palabras de la persona. De las direcciones de enlaces e imágenes se quita lo que va tras `?`.
+
+**Límites.** No dice en qué archivo está. El marco de otro sitio se señala entero; si es de pago, va sin imagen, y se sabe por su nombre, su dirección o su permiso. Mientras se señala, la página se ve quieta. La dirección de la propia página va entera, con lo que lleve tras `?`. El recorte puede enseñar datos que se vean ahí: están en el cuadro y se pueden quitar.
+
+**Comprobado en Windows.** Con WebView2 de verdad (`tests/webview.rs`): la imagen mide lo que se ve, se señala dentro de sombras, de marcos y del marco de otro sitio, a tamaño normal y de teléfono, y la página no recibe ni un clic. En la app compilada: señalar, bajar con la rueda, `Esc`, el atajo desde la ventana y dos seguidos en el cuadro, en claro y en oscuro.
+
+**Con los agentes reales** (`examples/point_probe.rs`, un mensaje, en una copia aparte de un repositorio de usar y tirar cuya página tiene tres botones iguales): Claude (15 s), ChatGPT (43 s) y Gemini (34 s) cambiaron sólo el señalado. La carpeta de la persona quedó igual.
+
+**Sin probar todavía** con OpenCode ni con Len, el atajo con el teclado dentro de la página, una página de pago real y la app instalada.
+
 ## Trigesimosexta iteración: la lista de copias viejas
 
 27 de diciembre de 2026, sobre `f3ff1e400`. Diseño local, `2026-12-27-copias-viejas-len-desktop`. Hasta ahora una copia sólo se borraba desde su chat: sin él, se quedaba en el disco y nadie la veía.

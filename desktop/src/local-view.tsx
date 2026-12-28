@@ -21,7 +21,8 @@ import { RewindButton, RewindNote } from "./rewind";
 import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
 import { useReview } from "./reviews";
-import { useBrowser, type Browsers } from "./browser";
+import { sayTaken, useBrowser, type Browsers } from "./browser";
+import { shownAs } from "./files";
 import { BrowserPanel } from "./browser-panel";
 import type { Family } from "./family";
 import { Proposals } from "./proposals";
@@ -299,7 +300,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
               {...(agent.closings && folders && chat !== null && engines ? { foot: <CopyClose key={chat} chat={chat} closings={agent.closings} folders={folders} own={own} onBox={(says) => engines.toBox(chat, { text: says, files: [], images: [] })} /> } : {})}
             />
           )}
-          {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onClose={() => surf(false)} />}
+          {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onTake={engines ? (what) => engines.toBox(chat, { text: sayTaken(what, own.browser.point), files: [], images: what.image?.image ? [{ url: shownAs(what.image).url, alt: what.image.name }] : [] }) : undefined} onClose={() => surf(false)} />}
           <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="local">
             {theme && <Scene key={theme.id} theme={theme} />}
             <ChatPanelView

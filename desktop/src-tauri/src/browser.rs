@@ -6,6 +6,7 @@ use crate::{
     family::ChatRef,
     sites::{address, may_open, site_of, Site},
 };
+use base64::{prelude::BASE64_STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -129,6 +130,31 @@ pub enum News {
         chat: ChatRef,
         on: bool,
     },
+    /// The person pressed the keys for pointing while they were in the page.
+    Point {
+        chat: ChatRef,
+    },
+}
+
+/// A place in the picture of a page, from 0 to 1.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct At {
+    pub x: f64,
+    pub y: f64,
+}
+/// What the person pointed at. All of it comes from the page.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Pointed {
+    pub url: String,
+    /// A button, a heading… or its tag.
+    pub kind: String,
+    pub name: String,
+    pub text: String,
+    pub open: String,
+    pub path: String,
+    /// There is a password's or a card's in it: it goes without its picture.
+    pub secret: bool,
 }
 
 /// What the person does from the panel.
@@ -515,6 +541,68 @@ impl Browser {
         let how = json!({"format": "jpeg", "quality": 85});
         let shot = self.cdp(chat, "Page.captureScreenshot", how, QUICK).ok()?;
         Some(format!("data:image/jpeg;base64,{}", shot["data"].as_str()?))
+    }
+
+    /// The person points at it. No agent may be there: it would be moving what they look at.
+    fn pointing(&self, chat: &ChatRef, what: &str, given: Value) -> Result<Value, Code> {
+        let free = |b: &Browser| match b.lock().tabs.get(chat) {
+            Some(tab) if tab.acting > 0 => Err("agentActs"),
+            Some(tab) if tab.alive => Ok(()),
+            _ => Err("browserFailed"),
+        };
+        free(self)?;
+        let (frame, _) = self.here(chat).map_err(|_| "browserFailed")?;
+        let said = self.eyes(chat, &frame, what, given);
+        free(self)?;
+        said.map_err(|_| "browserFailed")
+    }
+
+    /// What is there, as the part of the picture it takes. `scroll`: once the page has moved that much under it.
+    pub fn under(
+        &self,
+        chat: &ChatRef,
+        at: At,
+        scroll: Option<f64>,
+    ) -> Result<Option<[f64; 4]>, Code> {
+        let said = match scroll {
+            Some(by) => self.pointing(chat, "scroll", json!({"x": at.x, "y": at.y, "by": by})),
+            None => self.pointing(chat, "under", json!({"x": at.x, "y": at.y})),
+        }?;
+        serde_json::from_value(said["box"].clone()).map_err(|_| "browserFailed")
+    }
+
+    /// What is there, and how it looks: a JPEG.
+    pub fn take(&self, chat: &ChatRef, at: At) -> Result<(Pointed, Option<Vec<u8>>), Code> {
+        let said = self.pointing(chat, "take", json!({"x": at.x, "y": at.y}))?;
+        if said["gone"] == true {
+            return Err("nothingThere");
+        }
+        let clip = &said["clip"];
+        let what: Pointed =
+            serde_json::from_value(said.clone()).map_err(|_| "browserFailed" as Code)?;
+        if what.secret {
+            return Ok((what, None));
+        }
+        let ask = json!({"expression": "devicePixelRatio", "returnByValue": true});
+        let ratio = self.cdp(chat, "Runtime.evaluate", ask, QUICK);
+        let ratio = ratio.ok().and_then(|r| r["result"]["value"].as_f64());
+        let ratio = ratio.filter(|r| *r > 0.0).unwrap_or(1.0);
+        let side = |k: &str| clip[k].as_f64().unwrap_or_default();
+        let long = side("width").max(side("height")) * ratio;
+        let how = json!({
+            "format": "jpeg",
+            "quality": 85,
+            "clip": {"x": clip["x"], "y": clip["y"], "width": clip["width"], "height": clip["height"], "scale": (SHOT / long).min(1.0)},
+        });
+        // Without its picture, the words are still worth having.
+        let shot = self.cdp(chat, "Page.captureScreenshot", how, QUICK).ok();
+        let shot = shot.and_then(|s| BASE64_STANDARD.decode(s["data"].as_str()?).ok());
+        Ok((what, shot))
+    }
+
+    /// The keys for it, pressed in the page.
+    pub fn wants_to_point(&self, chat: &ChatRef) {
+        self.tell(News::Point { chat: chat.clone() });
     }
 
     /// The chat is gone, or its page is closed. What the person said of its sites stays only with the chat.

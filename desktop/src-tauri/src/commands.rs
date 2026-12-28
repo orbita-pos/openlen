@@ -7,7 +7,7 @@ use crate::{
     billing::Billing,
     boxes::{self, Boxes},
     branches::{Closing, Copy, Desk, Left, Named, Old, Place, Used},
-    browser::{self, Browser, Drive, Spot},
+    browser::{self, At, Browser, Drive, Pointed, Spot},
     claude,
     codex::{self, Codex},
     commands_of::Given,
@@ -313,6 +313,39 @@ pub fn picture_browser(
     chat: String,
 ) -> Option<String> {
     browser.picture(&page_of(agent, chat))
+}
+
+/// What is at that place of the picture, for the person who is pointing.
+#[tauri::command(async)]
+pub fn point_browser(
+    browser: State<'_, Arc<Browser>>,
+    agent: Option<Who>,
+    chat: String,
+    at: At,
+    scroll: Option<f64>,
+) -> Result<Option<[f64; 4]>, Code> {
+    browser.under(&page_of(agent, chat), at, scroll)
+}
+
+#[derive(serde::Serialize)]
+pub struct Taken {
+    #[serde(flatten)]
+    what: Pointed,
+    image: Option<Shown>,
+}
+/// What they chose there, for the box of that chat. Nothing is sent.
+#[tauri::command(async)]
+pub fn take_from_browser(
+    browser: State<'_, Arc<Browser>>,
+    held: State<'_, Files>,
+    agent: Option<Who>,
+    chat: String,
+    at: At,
+    name: String,
+) -> Result<Taken, Code> {
+    let (what, picture) = browser.take(&page_of(agent, chat.clone()), at)?;
+    let image = picture.and_then(|p| held.write(&chat, &format!("{name}.jpg"), &p).ok());
+    Ok(Taken { what, image })
 }
 
 #[tauri::command(async)]

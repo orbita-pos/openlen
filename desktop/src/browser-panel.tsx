@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, Smartphone, Trash2, X } from "lucide-react";
-import { isBlank, type Browsers, type Drive, type Tab } from "./browser";
+import { ArrowLeft, ArrowRight, ExternalLink, MousePointerClick, RotateCw, Smartphone, Trash2, X } from "lucide-react";
+import { isBlank, type At, type Box, type Browsers, type Drive, type Tab, type Taken } from "./browser";
 import type { Kind } from "./family";
 import type { DesktopText } from "./text";
 
@@ -15,10 +15,84 @@ function isCovered(place: DOMRect) {
   });
 }
 
-/** Keeps the page where this is, and leaves a picture of it instead while something of the window's is over it. */
-function Place({ browsers, kind, chat }: { readonly browsers: Browsers; readonly kind: Kind; readonly chat: string }) {
+interface Of { readonly browsers: Browsers; readonly kind: Kind; readonly chat: string }
+
+/** Over the page's picture: the page itself is out of sight, so it can't tell that it is being pointed at, nor feel the click. */
+function Pointer({ browsers, kind, chat, name, onScroll, onTaken, onWrong }: Of & {
+  readonly name: string;
+  readonly onScroll: () => Promise<void>;
+  readonly onTaken: (what: Taken) => void;
+  readonly onWrong: (code: unknown) => void;
+}) {
+  const here = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box | null>(null);
+  const next = useRef<{ at: At; by: number } | null>(null);
+  const [busy, setBusy] = useState<"asking" | "taking" | null>(null);
+  const works = useRef(busy);
+  const gone = useRef(false);
+  const says = useRef(onWrong);
+  says.current = onWrong;
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
+  /** The picture is as wide as it can be without losing its shape, from the corner. */
+  const at = (e: { readonly clientX: number; readonly clientY: number }): At | null => {
+    const img = here.current!.parentElement!.querySelector("img")!;
+    const r = img.getBoundingClientRect();
+    const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const [x, y] = [(e.clientX - r.left) / (img.naturalWidth * k), (e.clientY - r.top) / (img.naturalHeight * k)];
+    return x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : null;
+  };
+  const work = async (what: "asking" | "taking", does: () => Promise<void>) => {
+    if (works.current) return;
+    setBusy(works.current = what);
+    try { await does(); } catch (code) { if (!gone.current) says.current(code); }
+    works.current = null;
+    if (!gone.current) setBusy(null);
+  };
+  // One at a time: of the places it went through meanwhile, only the last.
+  const ask = () => void work("asking", async () => {
+    while (next.current && !gone.current) {
+      const { at, by } = next.current;
+      next.current = null;
+      const found = await browsers.under(kind, chat, at, by || undefined);
+      if (by) await onScroll();
+      if (!gone.current) setBox(found);
+    }
+  });
+  const go = (e: React.MouseEvent, by = 0) => {
+    const to = at(e);
+    if (!to) return void (next.current = null, setBox(null));
+    next.current = { at: to, by: (next.current?.by ?? 0) + by };
+    ask();
+  };
+  const take = async (e: React.MouseEvent) => {
+    const to = at(e);
+    if (!to) return;
+    next.current = null;
+    // The one on its way ends first.
+    while (works.current === "asking") await new Promise((r) => setTimeout(r, 10));
+    void work("taking", async () => {
+      const what = await browsers.take(kind, chat, to, name);
+      if (!gone.current) onTaken(what);
+    });
+  };
+  const img = here.current?.parentElement?.querySelector("img");
+  const [w, h] = img ? [img.naturalWidth, img.naturalHeight] : [1, 1];
+  const k = img ? Math.min(img.clientWidth / w, img.clientHeight / h) : 0;
+  return (
+    <div ref={here} className="browser-pointer" data-pointer="" aria-busy={busy === "taking"} onMouseMove={(e) => go(e)} onMouseLeave={() => { next.current = null; setBox(null); }} onClick={(e) => void take(e)} onWheel={(e) => go(e, e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY)}>
+      {box && <div className="browser-mark" style={{ left: box[0] * w * k, top: box[1] * h * k, width: box[2] * w * k, height: box[3] * h * k }} />}
+    </div>
+  );
+}
+
+/** Keeps the page where this is, and leaves a picture of it instead while something of the window's is over it, or it is pointed at. */
+function Place({ browsers, kind, chat, pointing, words, onTaken, onWrong }: Of & { readonly pointing: boolean; readonly words: DesktopText["own"]["browser"]; readonly onTaken: (what: Taken) => void; readonly onWrong: (code: unknown) => void }) {
   const here = useRef<HTMLDivElement>(null);
   const [picture, setPicture] = useState<string | null>(null);
+  const points = useRef(pointing);
+  const again = useRef(() => {});
+  points.current = pointing;
+  useEffect(() => again.current(), [pointing]);
   useEffect(() => {
     const el = here.current!;
     let covered = false;
@@ -31,7 +105,7 @@ function Place({ browsers, kind, chat }: { readonly browsers: Browsers; readonly
     };
     const look = () => {
       frame = 0;
-      const now = isCovered(el.getBoundingClientRect());
+      const now = points.current || isCovered(el.getBoundingClientRect());
       if (now === covered) return void (!now && put());
       covered = now;
       if (!now) {
@@ -40,12 +114,17 @@ function Place({ browsers, kind, chat }: { readonly browsers: Browsers; readonly
       }
       void browsers.picture(kind, chat).then((shot) => {
         if (over || !covered) return;
+        if (!shot && points.current) return browsers.point(kind, chat, false);
         setPicture(shot);
         browsers.place(kind, chat, null);
       });
     };
     const soon = () => { frame ||= requestAnimationFrame(look); };
     look();
+    again.current = soon;
+    // The picture would be of another size.
+    const end = () => browsers.point(kind, chat, false);
+    window.addEventListener("resize", end);
     const size = new ResizeObserver(soon);
     size.observe(el);
     const tree = new MutationObserver(soon);
@@ -57,14 +136,29 @@ function Place({ browsers, kind, chat }: { readonly browsers: Browsers; readonly
       size.disconnect();
       tree.disconnect();
       window.removeEventListener("resize", soon);
+      window.removeEventListener("resize", end);
       browsers.place(kind, chat, null);
     };
   }, [browsers, kind, chat]);
-  return <div ref={here} className="browser-place" data-browser-place="">{picture && <img src={picture} alt="" />}</div>;
+  return (
+    <div ref={here} className="browser-place" data-browser-place="">
+      {picture && <img src={picture} alt="" />}
+      {picture && pointing && (
+        <>
+          <Pointer browsers={browsers} kind={kind} chat={chat} name={words.point.file} onTaken={onTaken} onWrong={onWrong} onScroll={async () => { const shot = await browsers.picture(kind, chat); if (shot && points.current) setPicture(shot); }} />
+          {/* Over it, so that the page keeps its size. */}
+          <div className="browser-line browser-says" role="status">
+            <span className="min-w-0 flex-1">{words.point.says}</span>
+            <button type="button" className="nc-btn nc-btn-sm" onClick={() => browsers.point(kind, chat, false)}>{words.no}</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** The chat's browser: its agent's and the person's. */
-export function BrowserPanel({ browsers, kind, chat, tab: { page, acting }, words, onStop, onClose }: {
+export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointing }, words, onStop, onTake, onClose }: {
   readonly browsers: Browsers;
   readonly kind: Kind;
   readonly chat: string;
@@ -72,6 +166,8 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting }, word
   readonly words: DesktopText["own"]["browser"];
   /** Ends its agent's turn. */
   readonly onStop?: (() => void) | undefined;
+  /** What the person pointed at. */
+  readonly onTake?: ((what: Taken) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const blank = isBlank(page);
@@ -82,8 +178,34 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting }, word
   const [clearing, setClearing] = useState<"ask" | "doing" | null>(null);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => { if (blank) field.current?.focus(); }, [blank]);
+  const canPoint = Boolean(onTake) && !blank && !acting;
+  const point = (on: boolean) => { setWrong(null); browsers.point(kind, chat, on); };
+  const toPoint = useRef(() => {});
+  toPoint.current = () => { if (canPoint) point(!pointing); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "KeyS" || !e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      if (!e.repeat) toPoint.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!pointing) return;
+    // Before the chat, where it would stop the turn.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      browsers.point(kind, chat, false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [pointing, browsers, kind, chat]);
   const drive = (what: Drive) => {
     setWrong(null);
+    browsers.point(kind, chat, false);
     return browsers.drive(kind, chat, what).then(() => true, (code: unknown) => { setWrong(code === "noAddress" ? words.noAddress : words.failed); return false; });
   };
   const button = (name: string, icon: ReactNode, onClick: () => void, more: { readonly disabled?: boolean; readonly "aria-pressed"?: boolean } = {}) => (
@@ -125,6 +247,7 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting }, word
             onKeyDown={(e) => { if (e.key === "Escape") { setTo(null); setWrong(null); } }}
           />
         </form>
+        {onTake && button(words.point.title, <MousePointerClick size={16} />, () => point(!pointing), { "aria-pressed": pointing, disabled: !canPoint })}
         {button(words.phone, <Smartphone size={16} />, () => void drive({ do: "size", size: small ? null : PHONE }), { "aria-pressed": small, disabled: blank })}
         {button(words.outside, <ExternalLink size={16} />, () => void browsers.outside(url), { disabled: !/^https?:/.test(url) })}
         {button(words.clear, <Trash2 size={16} />, () => setClearing((now) => (now ? null : "ask")), { disabled: clearing === "doing" })}
@@ -145,7 +268,11 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting }, word
           {onStop && <button type="button" className="nc-btn nc-btn-sm" onClick={onStop}>{words.stop}</button>}
         </div>
       )}
-      {blank ? <p className="browser-empty">{words.empty}</p> : <Place key={chat} browsers={browsers} kind={kind} chat={chat} />}
+      {blank ? <p className="browser-empty">{words.empty}</p> : <Place
+        key={chat} browsers={browsers} kind={kind} chat={chat} pointing={pointing} words={words}
+        onTaken={(what) => { point(false); onTake?.(what); }}
+        onWrong={(code) => { point(false); setWrong(code === "agentActs" ? words.acting : code === "nothingThere" ? words.point.nothing : words.failed); }}
+      />}
     </aside>
   );
 }
