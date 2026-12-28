@@ -17,6 +17,28 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimocuarta iteración: lo que no se envió sigue en su caja
+
+27 de diciembre de 2026, sobre `924a51436`.
+
+| Pieza | Cómo |
+| --- | --- |
+| Qué se guarda | De cada chat de los cinco agentes: lo escrito, lo adjunto, el mensaje que espera a que acabe el turno y las notas sobre líneas cambiadas. En `boxes.json`, en la carpeta de la app (`boxes.rs`, `src/boxes.ts`) |
+| Cuándo | 0,3 s después de dejar de escribir, y enseguida cuando la caja se vacía. Las escrituras van de una en una: lo ya enviado no puede volver porque llegue tarde una más vieja |
+| Al abrir | Se abre el chat que estaba delante, con su caja como estaba. Los demás la recuperan al abrirlos. Nada se envía |
+| Chats sin empezar | Salen en la lista con su primera línea. Vuelven con su carpeta, su rama o copia elegida, su cuenta y, si eran una revisión, con su límite de sólo leer |
+| «Reiniciar» | Ya no avisa de lo que queda guardado. Sí de lo escrito a Len en sus páginas, que no se guarda, y de una caja que no se pudo escribir en el disco |
+
+🔴 La página nombra los archivos por su número, nunca por su ruta. 🔴 Un chat sin empezar se guarda con su origen: sin él, una revisión volvería como un chat que puede editar. 🔴 La cuenta habitual elegida a mano no es lo mismo que ninguna elegida.
+
+**Comprobado en Windows** con la app compilada y una carpeta de usuario vacía: se escribe, se pega un archivo, se cierra y al volver a abrir están los dos en la caja; cambiado el texto, vuelve el nuevo. No se envió nada.
+
+**Arreglado de paso.** Los archivos que prepara la app se llamaban `1-conversation.md` y `1-changes.md`, y el código los buscaba sin el número: si el agente no llegaba a arrancar, el segundo intento iba sin ellos, y el aviso de volver atrás podía decir que el agente recordaba lo que en realidad iba adjunto. Ahora llevan su nombre.
+
+**Límites.** Se pierde lo tecleado en los últimos 0,3 s si la app se cierra en ese momento. Un archivo que se movió o se borró ya no sale. Un `@archivo` vuelve como texto, sin su enlace. Un texto que escribió la app («Revisa…», «Sigue…») y la persona no tocó no se guarda: se prepara otra vez con un clic. Un primer mensaje que se cierra mientras se hace su copia no vuelve.
+
+**Sin probar todavía** con un agente de verdad trabajando y un mensaje en espera.
+
 ## Trigesimotercera iteración: actualizaciones automáticas
 
 27 de diciembre de 2026, sobre `62f5b55fa`. Diseño local, `2026-12-27-firma-y-actualizaciones-len-desktop`, parte 1. La firma de Windows es aparte y no está hecha. Versión 0.2.0, la primera que se actualiza.

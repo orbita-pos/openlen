@@ -3,6 +3,7 @@
 use len_desktop::{
     accounts::{Accounts, Home},
     billing::Billing,
+    boxes::Boxes,
     branches::Desk,
     bring,
     browser::{self, Browser},
@@ -123,12 +124,20 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let runs = Runs::beside(desk.clone(), launch, GRACE, history, theirs);
     let billing = Arc::new(Billing::new(data.join("billing-len.json")));
     let len = Agent::new(runs, billing);
+    let boxes = Boxes::new(kept("boxes").with_extension("json"), |c| match c.of {
+        Who::Claude => &claude.runs,
+        Who::Codex => &codex.runs,
+        Who::Gemini => &gemini.runs,
+        Who::OpenCode => &opencode.runs,
+        Who::Len => &len.runs,
+    });
     let files = Files::new(kept("pasted"));
     files.sweep(|t| {
         let all = [&claude, &codex, &gemini, &opencode, &len];
-        all.iter().any(|a| a.runs.history().has(t))
+        all.iter().any(|a| a.runs.history().has(t)) || boxes.has(t)
     });
     app.manage(files);
+    app.manage(boxes);
     let snapshots = Arc::new(Snapshots::new(kept("snapshots")));
     let each = [
         (Who::Claude, &claude),
@@ -278,6 +287,8 @@ fn main() {
             commands::watch_notices,
             commands::show_notice,
             commands::drop_notice,
+            commands::keep_box,
+            commands::read_boxes,
             commands::read_folders,
             commands::read_limits,
             commands::pick_folder,

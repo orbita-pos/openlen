@@ -20,11 +20,12 @@ export interface Update {
 export type Loss = "working" | "terminal" | "unsent";
 export type UpdateWords = DesktopText["own"]["updates"];
 
-/** Something written or attached in a chat, also in those out of sight, that hasn't been sent. */
+/** Something written or attached and not sent in a chat, also in those out of sight, whose box nobody keeps. */
 export const isUnsent = () => document.querySelector("[data-box-filled]") !== null;
 
 /** It is Rust that looks, brings and puts them: this says how it stands and what the person pressed. */
-export function createUpdates(words: UpdateWords, call: Call = invoke) {
+/** `settle`: writes down what is in the boxes that are kept. Whether it could. */
+export function createUpdates(words: UpdateWords, call: Call = invoke, settle: () => Promise<boolean> = async () => true) {
   let now: Update | null = null;
   const listeners = new Set<() => void>();
   const news = new Channel<Update>();
@@ -43,7 +44,7 @@ export function createUpdates(words: UpdateWords, call: Call = invoke) {
     turn: (on: boolean) => call<void>("turn_updates", { on }),
     async losses(): Promise<readonly Loss[]> {
       const { working, terminal } = await call<{ working: boolean; terminal: boolean }>("read_going_on");
-      return [...(working ? ["working" as const] : []), ...(terminal ? ["terminal" as const] : []), ...(isUnsent() ? ["unsent" as const] : [])];
+      return [...(working ? ["working" as const] : []), ...(terminal ? ["terminal" as const] : []), ...(!(await settle()) || isUnsent() ? ["unsent" as const] : [])];
     },
     /** The app closes and opens again. Rejects with a code. */
     put: () => call<void>("put_update"),

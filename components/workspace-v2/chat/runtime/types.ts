@@ -1,3 +1,4 @@
+import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { StoredChatTurn } from "@/lib/projects/types";
 import type { TodoItem } from "@/lib/agent/todo-list";
 import type { EarlierPart } from "../chat-host";
@@ -47,6 +48,13 @@ export interface Run {
   decide(id: string, optionId: string): Promise<void>;
 }
 
+/** What is written and attached, and hasn't been sent. */
+export interface LocalBox {
+  readonly draft: string;
+  readonly files: readonly AttachedFile[];
+  readonly images: readonly { readonly url: string; readonly alt?: string }[];
+}
+
 /** The conversations a local host keeps by itself. */
 export interface LocalHistory {
   /** The latest first. */
@@ -58,6 +66,10 @@ export interface LocalHistory {
   remove(id: string): Promise<"ok" | "busy" | "error">;
   /** The conversation on screen is this one now. */
   onOpen?(id: string): void;
+  /** What was left in its box when the host closed. Null: nothing, or it has been on screen since. */
+  box?(id: string): Promise<LocalBox | null>;
+  /** What its box holds now and hasn't been sent, for the host to keep. Null: nothing. */
+  keepBox?(id: string, box: LocalBox | null): void;
 }
 
 /** A file the person attached, still on their computer. */

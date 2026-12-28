@@ -1131,6 +1131,17 @@ struct Shared {
     outside: Listed,
 }
 
+/// What there is of a conversation that hasn't begun, to be kept until it does.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Unbegun {
+    folders: Option<Folders>,
+    /// Absent: the account that is chosen when it begins. In brackets: the usual one is a null, and it isn't the same.
+    pub home: Option<(Home,)>,
+    /// A review only reads because of this.
+    origin: Option<Origin>,
+    spare: Option<Vec<Attached>>,
+}
+
 /// Where a conversation works, as the window shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Where {
@@ -1699,6 +1710,34 @@ impl Runs {
     /// `new` will begin with a copy of what its agent keeps of another; if it can't be made, with these.
     pub fn spare(&self, new: &str, files: Vec<Attached>) {
         self.0.spare.lock().unwrap().insert(new.into(), files);
+    }
+
+    /// None: it has begun, and all of it is written down.
+    pub fn unbegun(&self, id: &str) -> Result<Option<Unbegun>, Code> {
+        if !is_name(id) {
+            return Err("stale");
+        }
+        let shared = &self.0;
+        Ok((!shared.history.has(id)).then(|| Unbegun {
+            folders: shared.chosen.lock().unwrap().get(id).cloned(),
+            home: shared.given.lock().unwrap().get(id).cloned().map(|h| (h,)),
+            origin: shared.origins.lock().unwrap().get(id).cloned(),
+            spare: shared.spare.lock().unwrap().get(id).cloned(),
+        }))
+    }
+
+    /// The app opened again.
+    pub fn put_back(&self, id: &str, was: Unbegun) {
+        fn put<T>(all: &Mutex<HashMap<String, T>>, id: &str, its: Option<T>) {
+            if let Some(its) = its {
+                all.lock().unwrap().insert(id.to_owned(), its);
+            }
+        }
+        let shared = &self.0;
+        put(&shared.chosen, id, was.folders);
+        put(&shared.given, id, was.home.map(|(h,)| h));
+        put(&shared.origins, id, was.origin);
+        put(&shared.spare, id, was.spare);
     }
 
     /// `id`, if it hasn't begun, goes in that account whichever is chosen.

@@ -44,7 +44,7 @@ import { ChatHeader } from "./chat-header";
 import { CHATS_SIDEBAR_WIDTH, ChatSessionsList } from "./chat-sessions-list";
 import { useChatSessions, type ChatSessions } from "./use-chat-sessions";
 import { useLocalChats } from "./use-local-chats";
-import type { LocalHistory } from "./runtime/types";
+import type { LocalBox, LocalHistory } from "./runtime/types";
 import { useSubagentWake } from "./use-subagent-wake";
 import { ScheduledTasksMenu } from "./scheduled-tasks-menu";
 import { inicialDe, LenTurn, UserMessage } from "./chat-turn";
@@ -126,6 +126,8 @@ export interface NewChatPanelProps {
   delivery?: string | undefined;
   /** Hears whether there is something in the box that hasn't been sent. */
   onBox?: ((filled: boolean) => void) | undefined;
+  /** The host keeps what isn't sent. Null: the box is empty. */
+  onKeep?: ((box: LocalBox | null) => void) | undefined;
   /** El proyecto es una app: la caja vacía habla de la app. */
   esApp?: boolean;
   /** The app is a game (`data.game`, with games on): the empty chat and the composer talk about the game. */
@@ -265,7 +267,7 @@ function LocalChats({
       {views.map((v) => (
         <div key={v.slot} hidden={v.id !== chats.open.id} className="h-full">
           <ChatHostProvider value={v.id === chats.open.id ? inner : unseen}>
-          <AgentChatView {...props} earlier={v.earlier} delivery={v.delivery} onBox={(filled) => box(v.id, filled)} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, ...(v.start.adds ? { pendingDraftAdds: true, pendingDraftInstead: v.start.instead } : {}), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
+          <AgentChatView {...props} earlier={v.earlier} delivery={v.delivery} onBox={(filled) => box(v.id, filled)} onKeep={history.keepBox && ((its) => { if (!v.start) history.keepBox!(v.id, its); })} {...(v.id !== chats.open.id ? { pendingDraft: null } : v.start ? { pendingDraft: v.start.draft, pendingFiles: v.start.files, pendingImages: v.start.images, ...(v.start.adds ? { pendingDraftAdds: true, pendingDraftInstead: v.start.instead } : {}), onPendingDraftConsumed: () => started(v.id) } : {})} flatProjectChat={v.turns} chats={v.id === chats.open.id ? chats : { ...chats, open: { ...chats.open, id: v.id } }} />
           </ChatHostProvider>
         </div>
       ))}
@@ -327,6 +329,7 @@ function AgentChatView({
   pendingImages,
   delivery,
   onBox,
+  onKeep,
   esApp = false,
   esJuego = false,
   onClose,
@@ -647,6 +650,15 @@ function AgentChatView({
   const tellBox = useRef(onBox);
   tellBox.current = onBox;
   useEffect(() => tellBox.current?.(boxFilled), [boxFilled]);
+  const tellKeep = useRef(onKeep);
+  tellKeep.current = onKeep;
+  const { draft: written, attachedFiles: withFiles, attachedImages: withImages, waiting: waits } = chat;
+  // What waits for the turn goes first, as it does when it comes back.
+  useEffect(() => tellKeep.current?.(boxFilled ? {
+    draft: [waits?.text, written].filter((t) => t?.trim()).join("\n\n"),
+    files: [...(waits?.files ?? []), ...withFiles],
+    images: [...(waits?.images ?? []), ...withImages],
+  } : null), [boxFilled, waits, written, withFiles, withImages]);
   const listed = !local || local.history !== undefined;
   const sidebarShown = !plegado && listed && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
   const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
@@ -1024,7 +1036,7 @@ function AgentChatView({
           />
         )}
         {/* For the host: closing its window would lose it. */}
-        {host && boxFilled && <span hidden data-box-filled="" />}
+        {host && boxFilled && !onKeep && <span hidden data-box-filled="" />}
         {local?.later && chat.waiting && (
           <div role="status" data-waiting="" className="nc-soft mb-2 flex items-center gap-2 px-3.5 py-2 text-[13.5px]">
             <span className="min-w-0 flex-1">

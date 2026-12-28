@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-boxes"
+description = "Enables the read_boxes command without any pre-configured scope."
+commands.allow = ["read_boxes"]
+
+[[permission]]
+identifier = "deny-read-boxes"
+description = "Denies the read_boxes command without any pre-configured scope."
+commands.deny = ["read_boxes"]

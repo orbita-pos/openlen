@@ -1098,7 +1098,7 @@ fn what_is_pasted_is_kept_with_its_conversation() {
     assert_eq!(paste("../b", "x"), Err("notAttached"));
     assert_eq!(files.paste("a", "x", "not base64"), Err("notAttached"));
     let ours = files.write("a", "talk.md", b"hi").unwrap();
-    assert_eq!((&*ours.name, ours.size), ("1-talk.md", 2));
+    assert_eq!((&*ours.name, ours.size), ("talk.md", 2));
     assert_eq!(files.write("../b", "x", b"hi"), Err("notAttached"));
     files.sweep(|thread| thread == "b");
     assert!(!here.0.join("a").exists() && here.0.join("b").exists());

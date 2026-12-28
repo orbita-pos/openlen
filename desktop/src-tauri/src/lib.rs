@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod acp;
 pub mod billing;
+pub mod boxes;
 pub mod branch;
 pub mod branches;
 pub mod browser;

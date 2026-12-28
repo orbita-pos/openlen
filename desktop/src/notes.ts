@@ -35,6 +35,8 @@ export function createNotes() {
       const its = says ? [{ ...note, says }] : [];
       put(chat, at < 0 ? [...all, ...its] : [...all.slice(0, at), ...its, ...all.slice(at + 1)]);
     },
+    /** Those there were when the app closed. */
+    putBack: put,
     forget: (chat: string) => { if (chats.has(chat)) put(chat, NONE); },
   };
 }

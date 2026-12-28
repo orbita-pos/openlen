@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keep-box"
+description = "Enables the keep_box command without any pre-configured scope."
+commands.allow = ["keep_box"]
+
+[[permission]]
+identifier = "deny-keep-box"
+description = "Denies the keep_box command without any pre-configured scope."
+commands.deny = ["keep_box"]

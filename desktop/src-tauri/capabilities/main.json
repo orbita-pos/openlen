@@ -39,6 +39,8 @@
     "allow-watch-notices",
     "allow-show-notice",
     "allow-drop-notice",
+    "allow-keep-box",
+    "allow-read-boxes",
     "allow-read-folders",
     "allow-read-limits",
     "allow-pick-folder",

@@ -239,7 +239,7 @@ pub struct Peer {
 }
 
 /// Where a conversation comes from, if it wasn't from nothing.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origin {
     pub review: Option<Review>,
     pub earlier: Option<Earlier>,

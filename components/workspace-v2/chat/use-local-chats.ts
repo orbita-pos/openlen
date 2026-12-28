@@ -27,6 +27,14 @@ interface Open {
   readonly views: readonly View[];
 }
 
+/** A box that hasn't been filled in yet, with this too. */
+const after = (was: LocalStart, more: LocalStart): LocalStart => ({
+  ...was,
+  draft: !was.draft.trim() || was.draft === more.instead ? more.draft : `${was.draft.trimEnd()}\n\n${more.draft}`.trimEnd(),
+  files: [...was.files, ...more.files],
+  images: [...(was.images ?? []), ...(more.images ?? [])],
+});
+
 export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { begin = null, onBegun, go, onWent, onSessions, sends }: Asks = {}) {
   const [listed, setListed] = useState<Awaited<ReturnType<LocalHistory["list"]>>>([]);
   const [open, setOpen] = useState<Open>({ id: null, views: [] });
@@ -52,7 +60,11 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
   const arriving = useRef(new Map<string, Promise<void>>());
   const listedRef = useRef(listed);
   const kept = useCallback((id: string) => due.current.has(id) || workingRef.current.has(id) || id === held.current || filled.current.has(id) || waiting.current.has(id) || listedRef.current.some((c) => c.id === id && c.unsent), []);
-  const box = useCallback((id: string, on: boolean) => void (on ? filled.current.add(id) : filled.current.delete(id)), []);
+  const box = useCallback((id: string, on: boolean) => {
+    if (on) filled.current.add(id);
+    // What it is to be filled in with is still to come.
+    else if (!openRef.current.views.some((v) => v.id === id && v.start)) filled.current.delete(id);
+  }, []);
   const slots = useRef(0);
   const historyRef = useRef(history);
   historyRef.current = history;
@@ -61,6 +73,12 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
     const view = { id, turns, slot: ++slots.current, earlier, ...(start ? { start } : {}) };
     change({ id, views: [...openRef.current.views.filter((v) => v.id !== id && kept(v.id)), view] });
   }, [change, kept]);
+
+  /** What was in its box when the host closed. */
+  const left = useCallback(async (id: string): Promise<LocalStart | undefined> => {
+    const its = await historyRef.current.box?.(id).catch(() => null);
+    return its ? { id, ...its } : undefined;
+  }, []);
 
   /** Whether the list has been said once. */
   const known = useRef(false);
@@ -82,18 +100,20 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
         // Without it the chat is still its own.
         const earlier = await historyRef.current.earlier?.(id).catch(() => undefined);
         const turns = await historyRef.current.read(id);
+        const was = await left(id);
         // Not the host's any more, by the list that came meanwhile: it may be of somebody who is no longer signed in.
         if (mine !== clicks.current || (known.current && !listedRef.current.some((c) => c.id === id))) return;
         read.current.add(id);
         used.current.add(id);
         // Meanwhile the host started something in it: that view is following it.
         if (kept(id) && openRef.current.views.some((v) => v.id === id)) return change({ ...openRef.current, id });
-        show(id, turns, undefined, earlier);
+        if (was) filled.current.add(id);
+        show(id, turns, was, earlier);
       } catch {
         /* stays on the chat it had */
       }
     },
-    [show, change, kept],
+    [show, change, kept, left],
   );
 
   const create = useCallback(async () => {
@@ -129,13 +149,15 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
       const earlier = await historyRef.current.earlier?.(chat).catch(() => undefined);
       // A new one isn't written down yet.
       const turns = await historyRef.current.read(chat).catch(() => []);
-      view = { id: chat, turns, slot: ++slots.current, earlier };
+      const was = await left(chat);
+      if (was) filled.current.add(chat);
+      view = { id: chat, turns, slot: ++slots.current, earlier, ...(was ? { start: was } : {}) };
     }
     // Something newer came for it.
     if (due.current.get(chat) !== id) return;
     const views = view && !there() ? [...openRef.current.views, view] : openRef.current.views;
     change({ ...openRef.current, views: views.map((v) => (v.id === chat ? { ...v, delivery: id } : v)) });
-  }, [change]);
+  }, [change, left]);
   const delivered = useRef(new Set<string>());
   useEffect(() => {
     for (const send of sends ?? []) {
@@ -160,7 +182,7 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
         if (to.add !== undefined) {
           const start: LocalStart = { id: to.open, draft: to.add, files: to.files ?? [], images: to.images ?? [], adds: true, ...(to.instead === undefined ? {} : { instead: to.instead }) };
           filled.current.add(to.open);
-          change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === to.open ? { ...v, start } : v)) });
+          change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === to.open ? { ...v, start: v.start ? after(v.start, start) : start } : v)) });
         }
         went();
       });
@@ -173,7 +195,10 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
       const now = openRef.current.id;
       if (!start) {
         // The one there was is another's now, or no more: neither it nor what is in its box stays.
-        if (now !== null) filled.current.delete(now);
+        if (now !== null) {
+          filled.current.delete(now);
+          historyRef.current.keepBox?.(now, null);
+        }
         show(crypto.randomUUID(), []);
       } else if (filled.current.has(start.id) && openRef.current.views.some((v) => v.id === start.id)) {
         // Left without being sent: it is as they left it.

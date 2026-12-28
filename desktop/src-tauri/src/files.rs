@@ -2,7 +2,7 @@
 
 use crate::{acp::Code, history::is_name};
 use base64::{prelude::BASE64_STANDARD, Engine};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -21,7 +21,7 @@ const TEXT: u64 = 200_000;
 /// What is pasted has no place of its own, so a copy is kept.
 const PASTED: usize = 30_000_000;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attached {
     pub name: String,
     pub path: PathBuf,
@@ -56,12 +56,25 @@ impl Files {
 
     /// The person chose them. Folders and what can't be read are left out.
     pub fn admit(&self, paths: Vec<PathBuf>) -> Vec<Shown> {
-        paths.into_iter().filter_map(|p| self.hold(p)).collect()
+        paths
+            .into_iter()
+            .filter_map(|p| self.hold(p, None))
+            .collect()
     }
 
-    fn hold(&self, path: PathBuf) -> Option<Shown> {
+    /// Those that were held when the app closed, by the names they had. What isn't there any more is left out.
+    pub fn again(&self, files: Vec<Attached>) -> Vec<Shown> {
+        let files = files.into_iter();
+        files
+            .filter_map(|f| self.hold(f.path, Some(f.name)))
+            .collect()
+    }
+
+    /// `name`: a copy's is not the one of its place.
+    fn hold(&self, path: PathBuf, name: Option<String>) -> Option<Shown> {
         let about = fs::metadata(&path).ok().filter(fs::Metadata::is_file)?;
-        let name = path.file_name()?.to_string_lossy().into_owned();
+        let own = path.file_name()?.to_string_lossy().into_owned();
+        let name = name.unwrap_or(own);
         let (id, size) = (self.next.fetch_add(1, Ordering::Relaxed), about.len());
         let bytes = (size <= IMAGE).then(|| fs::read(&path).ok()).flatten();
         let image = bytes.and_then(|bytes| {
@@ -91,23 +104,32 @@ impl Files {
             return Err("notAttached");
         }
         let bytes = BASE64_STANDARD.decode(base64).map_err(|_| "notAttached")?;
-        self.write(thread, name, &bytes)
+        // With its number: two of them may be called the same.
+        self.hold(self.copy(thread, name, &bytes)?, None)
+            .ok_or("notAttached")
     }
 
     /// One the app makes: it is kept with the conversation, like what is pasted.
     pub fn write(&self, thread: &str, name: &str, bytes: &[u8]) -> Result<Shown, Code> {
+        // By its own name it is known later.
+        self.hold(self.copy(thread, name, bytes)?, Some(name.to_owned()))
+            .ok_or("notAttached")
+    }
+
+    fn copy(&self, thread: &str, name: &str, bytes: &[u8]) -> Result<PathBuf, Code> {
         if !is_name(thread) {
             return Err("notAttached");
         }
         let folder = self.pasted.join(thread);
-        let path = (0..)
-            .map(|n| folder.join(plain(name, n)))
+        let name = plain(name);
+        let path = (1..)
+            .map(|n| folder.join(format!("{n}-{name}")))
             .find(|p| !p.exists())
             .expect("endless");
         fs::create_dir_all(&folder)
             .and_then(|()| fs::write(&path, bytes))
             .map_err(|_| "notAttached")?;
-        self.hold(path).ok_or("notAttached")
+        Ok(path)
     }
 
     pub fn find(&self, ids: &[String]) -> Result<Vec<Attached>, Code> {
@@ -135,7 +157,7 @@ impl Files {
 }
 
 /// A name for a copy: nothing that Windows reads as a place or a device.
-fn plain(name: &str, n: u32) -> String {
+fn plain(name: &str) -> String {
     let good = |c: char| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ');
     let clean: String = name
         .chars()
@@ -144,7 +166,7 @@ fn plain(name: &str, n: u32) -> String {
     let start = clean.chars().count().saturating_sub(80);
     let short: String = clean.chars().skip(start).collect();
     let short = short.trim_matches(['.', ' ']);
-    format!("{}-{short}", n + 1)
+    short.to_owned()
 }
 
 fn mime(bytes: &[u8]) -> Option<&'static str> {

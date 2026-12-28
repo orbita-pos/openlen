@@ -38,4 +38,8 @@ export function choosePlace(chat: string, where: Where, { branch, copy }: Place)
   keep(COPIES, copy ? [where.folder, ...others].slice(0, MOST) : others);
 }
 
+/** To be kept while the app is closed. */
+export const chosenOf = (chat: string) => chosen.get(chat);
+export const putPlace = (chat: string, place: NonNullable<ReturnType<typeof chosenOf>>) => void chosen.set(chat, place);
+
 export const forgetPlace = (chat: string) => void chosen.delete(chat);

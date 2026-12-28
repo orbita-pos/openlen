@@ -36,6 +36,8 @@ fn main() {
         "watch_notices",
         "show_notice",
         "drop_notice",
+        "keep_box",
+        "read_boxes",
         "read_folders",
         "read_limits",
         "pick_folder",

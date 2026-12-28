@@ -5,6 +5,7 @@ use crate::{
     accounts::{Account, Home},
     acp::Code,
     billing::Billing,
+    boxes::{self, Boxes},
     branches::{Closing, Copy, Left, Named, Place},
     browser::{self, Browser, Drive, Spot},
     claude,
@@ -37,6 +38,7 @@ use crate::{
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -447,6 +449,7 @@ pub fn remove_account(
     held: State<'_, Files>,
     terminals: State<'_, Terminals>,
     uploads: State<'_, Arc<Uploads>>,
+    boxes: State<'_, Boxes>,
     account: String,
 ) -> Result<(), Code> {
     let mine = agents.of(agent);
@@ -471,6 +474,7 @@ pub fn remove_account(
         let of = agent.unwrap_or(Who::Claude);
         let chat = ChatRef { of, id };
         uploads.forget(&chat);
+        let _ = boxes.forget(&chat);
         agents.family.gone(&chat);
     }
     Ok(())
@@ -573,6 +577,7 @@ pub fn delete_thread(
     terminals: State<'_, Terminals>,
     browser: State<'_, Arc<Browser>>,
     uploads: State<'_, Arc<Uploads>>,
+    boxes: State<'_, Boxes>,
     id: String,
     copy: Option<bool>,
 ) -> Result<(), Code> {
@@ -601,6 +606,7 @@ pub fn delete_thread(
     let chat = ChatRef { of, id };
     browser.gone(&chat);
     uploads.forget(&chat);
+    let _ = boxes.forget(&chat);
     agents.family.gone(&chat);
     Ok(())
 }
@@ -855,6 +861,36 @@ pub fn paste_file(
     data: String,
 ) -> Result<Shown, Code> {
     held.paste(&id, &name, &data)
+}
+
+/// What the box of that conversation holds and hasn't been sent. Without anything, it is forgotten.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)] // Half are what Tauri hands over, not what the page sends.
+pub fn keep_box(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    held: State<'_, Files>,
+    boxes: State<'_, Boxes>,
+    id: String,
+    text: String,
+    files: Vec<String>,
+    more: Value,
+) -> Result<(), Code> {
+    let of = agent.unwrap_or(Who::Claude);
+    let runs = &agents.of(agent).runs;
+    boxes.keep(runs, &held, ChatRef { of, id }, text, &files, more)
+}
+
+/// Those that were left, to be filled in again.
+#[tauri::command(async)]
+pub fn read_boxes(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    held: State<'_, Files>,
+    boxes: State<'_, Boxes>,
+) -> Vec<boxes::Left> {
+    let of = agent.unwrap_or(Who::Claude);
+    boxes.read(|c| c.of == of, &agents.of(agent).runs, &held)
 }
 
 /// What the person drags over the window.

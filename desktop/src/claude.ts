@@ -4,6 +4,7 @@ import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-se
 import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
+import { createBoxes } from "./boxes";
 import { createChanges, type Changed, type Changes } from "./changes";
 import { createNotes, type Notes } from "./notes";
 import { keepOff, signInToOpenLen, understood, untold, wasOff, type FolderLen } from "./folder-len";
@@ -14,7 +15,7 @@ import { createCopies, type Copies } from "./copies";
 import { createFolders, type Call, type Folders } from "./folders";
 import { canInstall, type Install, type InstallStep } from "./installs";
 import { createOutside, type Outside } from "./outside";
-import { PLACE_CODES } from "./places";
+import { chosenOf, PLACE_CODES, putPlace } from "./places";
 import { createMenus } from "./menus";
 import type { LenLink, SignedIn } from "./len";
 import { createModels, type Models, type Offer } from "./models";
@@ -53,6 +54,8 @@ export interface LocalAgent {
   shown?(): string | null;
   /** The chats it keeps, without starting it nor asking whether it can work. */
   kept?(): Promise<readonly ChatSessionView[]>;
+  /** Writes down what is in the boxes of its chats. Whether it could. */
+  settle?(): Promise<boolean>;
   /** The person has seen what came of that chat. */
   seen?(chat: string): Promise<void>;
   /** A chat that hasn't begun is this one's now, with the folders it had with that other. */
@@ -287,6 +290,30 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
   const reviews = createReviews(call);
   const earlier = createEarlier();
   const rewinds = createRewinds(call);
+  const boxes = createBoxes(call, (id) => {
+    const [its, source, rewound, place] = [notes.of(id), earlier.of(id), rewinds.of(id), folders.of(id)?.begun ? undefined : chosenOf(id)];
+    return {
+      more: {
+        ...(its.length > 0 ? { notes: its } : {}),
+        ...(place ? { place } : {}),
+        ...(source ? { source: { of: source.of, id: source.id, draft: source.draft, ...(source.before ? { before: source.before } : {}) } } : {}),
+        ...(rewound ? { rewound } : {}),
+      },
+      at: folders.of(id)?.begun ? null : folders.of(id) ?? null,
+    };
+  }, ({ id, more, review, home, begun }, files) => {
+    if (more?.notes) notes.putBack(id, more.notes);
+    if (begun) return;
+    if (more?.place) putPlace(id, more.place);
+    if (home) accounts.give(id, home[0]);
+    if (review) reviews.prepared(id, review);
+    if (more?.source) earlier.prepared(id, { ...more.source, files: files.filter((f) => GIVEN.has(f.name)).map((f) => f.url) });
+    if (more?.rewound) rewinds.prepared(id, more.rewound);
+  }, (name) => GIVEN.has(name));
+  // Rust keeps where it works with it.
+  const aboutOpen = () => { if (open !== null) boxes.look(open); };
+  folders.listen(aboutOpen);
+  notes.listen(aboutOpen);
   /** How to stop each turn there is. */
   const stops = new Map<string, () => Promise<void>>();
   /** Written to since the app opened. */
@@ -345,6 +372,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     rewinds.forget(id);
     terminals.forget(id);
     menus.forget(id);
+    boxes.forget(id);
   };
   /** What was said before that chat; what was changed then counts too. */
   const before = async (id: string) => {
@@ -362,6 +390,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     const review = await call<Review | null | undefined>("read_review", { id });
     if (review) reviews.prepared(id, review);
     earlier.prepared(id, { of, id: from, draft: look?.was ?? draft, files: files.map((f) => f.url), ...(back ? { before: back } : {}) });
+    if (!look) boxes.filled(id, draft);
     // That message may have carried its own.
     const isGiven = (name: string) => back !== undefined && GIVEN.has(name);
     if (back) rewinds.prepared(id, { kind: of, knows: files.some((f) => f.name === GIVEN_WORDS) ? "reads" : parts.length > 0 ? "itself" : "nothing", lost: back.lost.filter((n) => !isGiven(n)) });
@@ -515,14 +544,25 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     }, call, kind),
     history: {
       ...kept,
-      list: async () => unsent.with(await kept.list()),
+      list: async () => {
+        const list = await kept.list();
+        await boxes.ready;
+        return unsent.with(boxes.with(list));
+      },
+      async read(id) {
+        await boxes.ready;
+        return boxes.fresh(id) ? [] : kept.read(id);
+      },
+      box: boxes.of,
+      keepBox: boxes.keep,
       earlier: async (id) => painted(await before(id)),
       async rename(id, title) {
-        if (unsent.has(id)) unsent.rename(id, title);
+        if (boxes.fresh(id)) boxes.rename(id, title);
+        else if (unsent.has(id)) unsent.rename(id, title);
         else await kept.rename(id, title);
       },
       async remove(id) {
-        const result = unsent.has(id) ? "ok" : await kept.remove(id);
+        const result = unsent.has(id) || boxes.fresh(id) ? "ok" : await kept.remove(id);
         if (result === "ok") forget(id);
         return result;
       },
@@ -562,13 +602,17 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
       const list = await call<readonly Listed[]>("list_kept_threads");
       await accounts.ready;
       const noteOf = whoseOf();
-      return list.map((t) => { const note = noteOf(t); return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), working: false, ...familyOf(t), ...(note === undefined ? {} : { note }) }; });
+      const chats = list.map((t) => { const note = noteOf(t); return { id: t.id, title: t.title, lastActiveAt: new Date(t.active).toISOString(), working: false, ...familyOf(t), ...(note === undefined ? {} : { note }) }; });
+      await boxes.ready;
+      return boxes.with(chats).map((c) => ({ ...c, working: false }));
     },
+    settle: boxes.settle,
     reviews,
     async review(of, from, title, draft) {
       const id = crypto.randomUUID();
       const { url, name, size } = shownAs(await call<Shown>("review_chat", { of, from, id, title }));
       reviews.prepared(id, { of, id: from, title });
+      if (draft === own.review.draft) boxes.filled(id, draft);
       return { id, draft, files: [{ url, name, size }], apart: true };
     },
     seen: (id) => call("see_child", { id }),

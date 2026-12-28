@@ -137,6 +137,15 @@ it("looks when asked, and can stop looking by itself", async () => {
   expect(call).toHaveBeenLastCalledWith("turn_updates", { on: false });
 });
 
+it("what is kept in its box isn't lost, unless it couldn't be kept", async () => {
+  const words = (await loadText("en")).own.updates;
+  const settle = vi.fn(async () => true);
+  await mount();
+  expect(await createUpdates(words, call as never, settle).losses()).toEqual([]);
+  settle.mockResolvedValue(false);
+  expect(await createUpdates(words, call as never, settle).losses()).toEqual(["unsent"]);
+});
+
 it("a copy that isn't published says so, and offers nothing", async () => {
   await mount({ able: false }, "es");
   await click(foot().querySelector("button"));
