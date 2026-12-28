@@ -17,6 +17,24 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimoquinta iteración: seguir cuando un trabajo se corta
+
+27 de diciembre de 2026, sobre `ea7c0067c`.
+
+| Pieza | Cómo |
+| --- | --- |
+| Cuándo sale «Seguir» | Bajo la última respuesta, si no llegó a su final y el agente ya había hecho o escrito algo: la app se cerró, el agente se cayó, falló la conexión o llegó a su tope de pasos (`was_cut`, en `history.rs`) |
+| Cuándo no | Si la persona lo paró, si se acabó el plan (eso tiene su propio aviso), si el modelo se negó, si el chat ya no cabe, o si no llegó a hacer nada: entonces se reintenta |
+| Qué hace | Un turno nuevo en el mismo chat y con la misma sesión, contestado como el chat está ahora. El agente lee que se cortó y que mire primero lo que ya está hecho (`GoOn::Cut`, en `family.rs`). Es el mismo camino que «seguir cuando vuelva el plan» |
+
+🔴 No se envía nada sin pulsar, tampoco al volver a abrir la app. 🔴 La página sólo dice qué chat: si se puede seguir y lo que lee el agente lo pone Rust. Una revisión sigue sin poder editar.
+
+**Comprobado** con las pruebas y mirando la página en claro y en oscuro con un chat cortado de mentira.
+
+**Límites.** «Reintentar» sigue al lado y es otra cosa: manda el mensaje entero otra vez. Si el agente ya no conserva la sesión, el turno falla diciéndolo y «Seguir» no vuelve a salir.
+
+**Sin probar todavía** con un agente de verdad cortado a mitad.
+
 ## Trigesimocuarta iteración: lo que no se envió sigue en su caja
 
 27 de diciembre de 2026, sobre `924a51436`.

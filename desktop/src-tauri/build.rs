@@ -82,6 +82,8 @@ fn main() {
         "undo_return",
         "wait_for_plan",
         "resume_now",
+        "was_cut",
+        "go_on",
         "watch_resumes",
         "choose_account",
         "rename_account",

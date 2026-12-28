@@ -38,8 +38,8 @@ interface Update { readonly key: Key; readonly seq: number; readonly event: Nati
 export type Words = Readonly<Record<string, string>> & { readonly unknown: string };
 const sayer = (words: Words) => (code: unknown) => (typeof code === "string" && Object.hasOwn(words, code) ? words[code]! : words.unknown);
 
-/** What this app says to an agent is told to the person in their language: `family.rs`'s PLAN. */
-const heard = (words: Words, peers: readonly LocalPeer[]) => peers.map((p) => (p.kind === "app" && p.id === "plan" ? { ...p, text: words.planBack ?? p.text } : p));
+/** What this app says to an agent is told to the person in their language: `family.rs`'s GoOn. */
+const heard = (words: Words, peers: readonly LocalPeer[]) => peers.map((p) => (p.kind === "app" && (p.id === "plan" || p.id === "cut") ? { ...p, text: words[`${p.id}Back`] ?? p.text } : p));
 
 export type Waits = number | null | false;
 /** The agent's own words and, where there is something else to try, what. */

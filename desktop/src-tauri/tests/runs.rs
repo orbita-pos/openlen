@@ -4,7 +4,9 @@ use len_desktop::{
     browser::SiteAsk,
     dialect::Dialect,
     files::Files,
-    history::{Change, Edit, Folders, History, Origin, Review},
+    history::{
+        Change, Edit, Ending, Folders, History, Origin, Peer, PeerKind, Review, Turn as Kept,
+    },
     models::Pick,
     runs::{Event, Key, Message, Runs, Update},
 };
@@ -457,6 +459,7 @@ fn crash_mid_turn() {
     };
     assert_eq!(turns[0].text, "hang");
     assert!(turns[0].end.is_none());
+    assert!(first.folder.history().was_cut("a"));
     let again = reopened(&first, "me", &[]);
     let mut t = Turn::start(&again, "a", "2", "seen");
     t.end();
@@ -464,6 +467,74 @@ fn crash_mid_turn() {
     assert!(t.text().contains("session/resume"));
     assert_eq!(t.text().matches("session/prompt").count(), 1);
     assert_eq!(again.history().read("me", "a").unwrap().len(), 2);
+}
+
+#[test]
+fn only_what_was_cut_with_something_done_can_go_on() {
+    let folder = Folder::new();
+    let history = History::new(folder.0.join("threads"));
+    let ended = |reason: &str, code: Option<&str>| {
+        Some(Ending {
+            reason: reason.into(),
+            code: code.map(Into::into),
+            detail: None,
+        })
+    };
+    let save = |session: Option<&str>, turn: &Kept| {
+        let (none, folders) = (Origin::default(), Folders::default());
+        history
+            .save("me", &None, "a", session, None, &folders, &none, turn)
+            .unwrap();
+    };
+    let half = |end| Kept {
+        id: "1".into(),
+        text: "do it".into(),
+        answer: "half".into(),
+        end,
+        ..Kept::default()
+    };
+    for (end, can) in [
+        (None, true),
+        (ended("failed", Some("exited")), true),
+        (ended("limit", Some("limit")), true),
+        (ended("ok", None), false),
+        // The person stopped it.
+        (ended("cancelled", None), false),
+        (ended("failed", Some("spent")), false),
+        (ended("failed", Some("refused")), false),
+    ] {
+        save(Some("s"), &half(end.clone()));
+        assert_eq!(history.was_cut("a"), can, "{end:?}");
+    }
+    save(Some("s"), &half(None));
+    // Told to go on, and it couldn't: it can be tried again.
+    let told = Kept {
+        id: "2".into(),
+        from: vec![Peer {
+            of: "claude".into(),
+            id: "cut".into(),
+            title: "Len Desktop".into(),
+            kind: PeerKind::App,
+            text: "go on".into(),
+        }],
+        end: ended("failed", Some("offline")),
+        ..Kept::default()
+    };
+    save(Some("s"), &told);
+    assert!(history.was_cut("a"));
+    // Its agent has lost it.
+    save(None, &told);
+    assert!(!history.was_cut("a"));
+    // The person's own message that nothing was done with is sent again, not gone on from.
+    let asked = Kept {
+        id: "3".into(),
+        text: "and this".into(),
+        end: ended("failed", Some("offline")),
+        ..Kept::default()
+    };
+    save(Some("s"), &asked);
+    assert!(!history.was_cut("a"));
+    assert!(!history.was_cut("b") && !history.was_cut("../a"));
 }
 
 #[test]

@@ -141,3 +141,49 @@ it("what the app sends is said in the person's language", async () => {
   await settle();
   expect(host.textContent).toContain("Volvió el plan. Continúa donde lo dejaste.");
 });
+
+const goOn = () => seen("[data-cut]")?.querySelector("button") ?? null;
+const cut = (more: object = {}) => ({ id: "1", text: "fix the menu", answer: "I had just", tools: [], started: 1, ended: null, end: null, ...more });
+
+it("a turn that was cut short goes on with a click, as the chat is now", async () => {
+  says.read_thread = () => [cut()];
+  says.was_cut = () => true;
+  const claude = await open("es", false);
+  await act(async () => claude.models!.setMode("a", "plan"));
+  expect(host.textContent).toContain("Lo que llevaba escrito está aquí.");
+  expect(goOn()!.textContent).toBe("Seguir");
+  // Nothing goes until it is pressed.
+  expect(asked("go_on")).toEqual([]);
+  says.go_on = () => { throw "busy"; };
+  await click(goOn()!);
+  await settle();
+  expect(seen("[data-cut]")!.textContent).toContain("No se pudo hacer");
+  says.go_on = () => null;
+  says.start_run = (args) => { turn = args; };
+  await click(goOn()!);
+  expect(asked("go_on").at(-1)).toEqual({ id: "a", choice: expect.objectContaining({ mode: "plan" }) });
+  await act(async () => send({ kind: "send", id: "d1", chat: { of: "claude", id: "a" } }));
+  await settle();
+  expect(asked("start_run")).toEqual([expect.objectContaining({ delivery: "d1", text: "" })]);
+  await act(async () => turn.updates!.onmessage({ key: turn.key, seq: 0, event: { kind: "from", peers: [{ of: "claude", id: "cut", title: "Len Desktop", kind: "app", text: "Continue where you left off." }], pick: {} } }));
+  await settle();
+  expect(host.textContent).toContain("Continúa desde donde se cortó.");
+  // It is at work.
+  expect(goOn()).toBeNull();
+});
+
+it("going on isn't offered when it can't, nor asked about a turn that ended well", async () => {
+  says.read_thread = () => [cut()];
+  says.was_cut = () => false;
+  await open("en", false);
+  expect(asked("was_cut")).toHaveLength(1);
+  expect(goOn()).toBeNull();
+  act(() => root.unmount());
+  document.body.innerHTML = "";
+  native.invoke.mockClear();
+  says.read_thread = () => [cut({ ended: 2, end: { reason: "ok", code: null, detail: null } })];
+  says.was_cut = () => true;
+  await open("en", false);
+  expect(asked("was_cut")).toEqual([]);
+  expect(goOn()).toBeNull();
+});

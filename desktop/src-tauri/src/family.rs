@@ -44,6 +44,34 @@ pub const START: &str = "start_chat";
 pub const MESSAGE: &str = "message_chat";
 /// Who says that the plan is back.
 pub const PLAN: &str = "plan";
+pub const CUT: &str = "cut";
+/// Why a chat goes on without a message of the person's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoOn {
+    /// The plan is back, and they had asked for it to go on then.
+    Plan,
+    /// Its turn was cut short, and they press for it to go on.
+    Cut,
+}
+impl GoOn {
+    /// What the window calls it, and what the agent reads.
+    fn says(self) -> (&'static str, &'static str) {
+        match self {
+            GoOn::Plan => (
+                PLAN,
+                "Your user's plan ran out while you were working and it is back now. They asked for this chat to go on \
+                 by itself when it was. Continue where you left off: look first at what is already done, and don't do it \
+                 again. If nothing was left, say so in a sentence.",
+            ),
+            GoOn::Cut => (
+                CUT,
+                "Your last turn was cut short before you finished it, and your user asks you to go on. Continue where you \
+                 left off: look first at what is already done, because what you were doing at that moment may be half \
+                 done or not done at all, and don't do again what is. If nothing was left, say so in a sentence.",
+            ),
+        }
+    }
+}
 
 /// A conversation of one of the agents.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -876,8 +904,9 @@ impl Family {
         Ok(())
     }
 
-    /// The plan is back, and the person had asked for that chat to go on then: with `pick`, as it was.
-    pub fn go_on(&self, to: &ChatRef, pick: Pick) -> Result<(), Code> {
+    /// That chat goes on from where it was, answered with `pick`.
+    pub fn go_on(&self, to: &ChatRef, pick: Pick, why: GoOn) -> Result<(), Code> {
+        let (id, block) = why.says();
         self.house.about(to).ok_or("stale")?;
         let mut state = self.lock();
         let notes = &mut state.kept.notes;
@@ -889,15 +918,12 @@ impl Family {
             peer: Peer {
                 of: to.of.name().into(),
                 // The window says it in the person's language.
-                id: PLAN.into(),
+                id: id.into(),
                 title: "Len Desktop".into(),
                 kind: PeerKind::App,
                 text: "Continue where you left off.".into(),
             },
-            block: "Your user's plan ran out while you were working and it is back now. They asked for this chat to go on \
-                    by itself when it was. Continue where you left off: look first at what is already done, and don't do it \
-                    again. If nothing was left, say so in a sentence."
-                .into(),
+            block: block.into(),
             wakes: true,
             down: true,
             pick: Some(pick),

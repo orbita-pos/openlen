@@ -985,6 +985,7 @@ function AgentChatView({
                 {...(speaker ? { speaker } : {})}
               />
               {local?.After && i === chat.turns.length - 1 && turn.status === "applied" && !chat.busy && turn.assistantReasoning.trim() && <local.After chat={chats.open.id} answer={turn.assistantReasoning} />}
+              {local?.Cut && i === chat.turns.length - 1 && turn.status === "error" && !chat.busy && <local.Cut chat={chats.open.id} turn={turn.id} />}
             </div>
             ),
           )

@@ -67,6 +67,8 @@ export interface LocalAgent {
   /** With `before`, only what was said before that message. */
   goOn?(of: LocalRuntime["kind"], from: string, look?: Held, before?: Before): Promise<LocalStart>;
   readonly rewinds?: Rewinds;
+  /** Chats whose last turn was cut short. `goOn` rejects with a code. */
+  readonly cuts?: { is(chat: string): Promise<boolean>; goOn(chat: string): Promise<void> };
   readonly reviews?: Reviews;
   /** Prepares a chat that reviews what that one of another agent's changed. Sends nothing. Rejects with a code. */
   review?(of: LocalRuntime["kind"], from: string, title: string, draft: string): Promise<LocalStart>;
@@ -169,7 +171,7 @@ const OF_LEN = new Set([...SOLVABLE, ...STAYS]);
 export function createClaude({ own, messages, ends, locale }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices, link?: LenLink): LocalAgent {
   const claude = kind === "claude";
   /** What a chat says besides its agent's words. */
-  const inChat = { ...own.ends, planBack: own.resume.says };
+  const inChat = { ...own.ends, planBack: own.resume.says, cutBack: own.cut.says };
   const free = kind === "opencode";
   const len = kind === "len";
   const solvable = len ? OF_LEN : SOLVABLE;
@@ -381,7 +383,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     parts.forEach((p, i) => changes.add(id, p.turns.flatMap((t) => t.changes ?? []).map((c) => ({ ...c, id: `${i}:${c.id}` }))));
     return parts;
   };
-  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer({ ...ends[of], planBack: own.resume.says }, cancelled, label)(turn));
+  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer({ ...ends[of], planBack: own.resume.says, cutBack: own.cut.says }, cancelled, label)(turn));
   /** `id`, which Rust has just prepared to go on from that one, for its box to be filled in. */
   const start = async (id: string, of: LocalRuntime["kind"], from: string, given: readonly Shown[], look?: Held, back?: Before): Promise<LocalStart> => {
     const parts = await before(id);
@@ -479,6 +481,10 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
     earlier,
     stop: async (id) => stops.get(id)?.(),
     rewinds,
+    cuts: {
+      is: (id) => call<boolean>("was_cut", { id }),
+      goOn: (id) => call<void>("go_on", { id, choice: models.pickOf(id) }),
+    },
     async goOn(of, from, look, before) {
       const id = crypto.randomUUID();
       return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id, ...(before ? { before: before.turn } : {}) }), look, before);

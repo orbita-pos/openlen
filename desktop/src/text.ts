@@ -58,7 +58,7 @@ const OWN = {
       modelPlan: "Your OpenLen plan doesn't include that model. Choose another below the box.",
       offline: "OpenLen can't be reached. Check your connection and send your message again. What was done in the folder stays.",
       tooLong: "This chat has grown too much to be sent. Open a new one.",
-      interrupted: "Len Desktop closed before Claude finished. What it had written is here; send a message to go on.",
+      interrupted: "Len Desktop closed before Claude finished. What it had written is here.",
       unknown: "Claude couldn't finish. Send your message again to retry.",
     },
     /** Only of Len in a folder. By the names its agent gives what can be answered. */
@@ -547,6 +547,12 @@ const OWN = {
       note: { intro: "Comments on the changes:", at: "{file}, line {line}", went: "{file}, a line that was removed" },
     },
     /** A chat that goes on by itself when the plan is back. */
+    /** A turn that didn't get to its end. */
+    cut: {
+      says: "Continue from where you were cut short.",
+      go: "Go on",
+      wrong: "That couldn't be done. Try again.",
+    },
     resume: {
       /** What the app says to the agent then. */
       says: "The plan is back. Continue where you left off.",
@@ -791,7 +797,7 @@ const OWN = {
       modelPlan: "Tu plan de OpenLen no incluye ese modelo. Elige otro debajo de la caja.",
       offline: "No se puede conectar con OpenLen. Revisa tu conexión y vuelve a enviar tu mensaje. Lo hecho en la carpeta se queda.",
       tooLong: "Este chat ha crecido demasiado para enviarse. Abre uno nuevo.",
-      interrupted: "Len Desktop se cerró antes de que Claude terminara. Lo que llevaba escrito está aquí; envía un mensaje para seguir.",
+      interrupted: "Len Desktop se cerró antes de que Claude terminara. Lo que llevaba escrito está aquí.",
       unknown: "Claude no pudo terminar. Vuelve a enviar tu mensaje para reintentarlo.",
     },
     folderLen: {
@@ -1269,6 +1275,11 @@ const OWN = {
       manyNotes: "{n} comentarios",
       take: "Llevar a la caja",
       note: { intro: "Comentarios sobre los cambios:", at: "{file}, línea {line}", went: "{file}, una línea que se quitó" },
+    },
+    cut: {
+      says: "Continúa desde donde se cortó.",
+      go: "Seguir",
+      wrong: "No se pudo hacer. Inténtalo otra vez.",
     },
     resume: {
       says: "Volvió el plan. Continúa donde lo dejaste.",

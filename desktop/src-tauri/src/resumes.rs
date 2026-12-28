@@ -5,7 +5,7 @@
 use crate::{
     acp::Code,
     commands::Who,
-    family::{ChatRef, Ears, Family, Over},
+    family::{ChatRef, Ears, Family, GoOn, Over},
     history::now,
     limits::stopping,
     models::Pick,
@@ -248,7 +248,7 @@ impl Resumes {
         let mut state = self.0.state.lock().unwrap();
         state.going.insert(chat.clone(), wait);
         drop(state);
-        self.0.family.go_on(&chat, pick)
+        self.0.family.go_on(&chat, pick, GoOn::Plan)
     }
 
     /// Looks at the clock, and at the plans of those whose time has come.

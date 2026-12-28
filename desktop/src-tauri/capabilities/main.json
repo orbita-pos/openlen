@@ -85,6 +85,8 @@
     "allow-undo-return",
     "allow-wait-for-plan",
     "allow-resume-now",
+    "allow-was-cut",
+    "allow-go-on",
     "allow-watch-resumes",
     "allow-choose-account",
     "allow-rename-account",

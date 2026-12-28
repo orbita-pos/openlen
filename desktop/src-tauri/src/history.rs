@@ -615,6 +615,42 @@ impl History {
         turns.all(|t| t.answer.is_empty() && t.tools.is_empty() && t.mark.is_none())
     }
 
+    /// Its last turn didn't get to its end, with something done, and its agent can take it up again.
+    pub fn was_cut(&self, id: &str) -> bool {
+        // What going on wouldn't change.
+        const NOT: [&str; 3] = ["spent", "refused", "tooLong"];
+        let _turn = self.turn.lock().unwrap();
+        let thread = is_name(id).then(|| self.load(&self.file(id))).flatten();
+        let Some(thread) = thread.filter(|t| t.session.is_some()) else {
+            return false;
+        };
+        let cut = |t: &Turn| match &t.end {
+            None => true,
+            Some(e) => {
+                !["ok", "cancelled"].contains(&&*e.reason)
+                    && !e.code.as_deref().is_some_and(|c| NOT.contains(&c))
+            }
+        };
+        let done = |t: &Turn| !t.answer.is_empty() || !t.tools.is_empty();
+        // One that was told to go on and couldn't leaves things as they were.
+        let told = |t: &Turn| {
+            let by_app = t.from.iter().any(|p| p.kind == PeerKind::App);
+            by_app && t.text.is_empty() && t.files.is_empty()
+        };
+        for turn in thread.turns.iter().rev() {
+            if !cut(turn) {
+                return false;
+            }
+            if done(turn) {
+                return true;
+            }
+            if !told(turn) {
+                return false;
+            }
+        }
+        false
+    }
+
     pub fn has(&self, id: &str) -> bool {
         is_name(id) && self.file(id).exists()
     }

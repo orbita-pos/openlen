@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-was-cut"
+description = "Enables the was_cut command without any pre-configured scope."
+commands.allow = ["was_cut"]
+
+[[permission]]
+identifier = "deny-was-cut"
+description = "Denies the was_cut command without any pre-configured scope."
+commands.deny = ["was_cut"]

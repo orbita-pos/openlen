@@ -11,7 +11,7 @@ use crate::{
     claude,
     codex::{self, Codex},
     commands_of::Given,
-    family::{Card, ChatRef, Family, News},
+    family::{Card, ChatRef, Family, GoOn, News},
     files::{Files, Shown},
     gemini::Gemini,
     handover::{self, Part},
@@ -163,6 +163,34 @@ pub fn resume_now(
     let of = agent.unwrap_or(Who::Claude);
     let chat = ChatRef { of, id };
     resumes.now(chat, choice.unwrap_or_default(), names.unwrap_or_default())
+}
+
+/// Whether that chat's last turn was cut short and it can go on from there.
+#[tauri::command(async)]
+pub fn was_cut(agents: State<'_, Agents>, agent: Option<Who>, id: String) -> bool {
+    let runs = &agents.of(agent).runs;
+    !runs.is_working(&id) && runs.history().was_cut(&id)
+}
+
+/// The person presses for it to go on.
+#[tauri::command(async)]
+pub fn go_on(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    choice: Option<Pick>,
+) -> Result<(), Code> {
+    let of = agent.unwrap_or(Who::Claude);
+    let runs = &agents.of(agent).runs;
+    if runs.is_working(&id) {
+        return Err("busy");
+    }
+    if !runs.history().was_cut(&id) {
+        return Err("stale");
+    }
+    let chat = ChatRef { of, id };
+    let pick = choice.unwrap_or_default();
+    agents.family.go_on(&chat, pick, GoOn::Cut)
 }
 
 /// Hears of the chats that wait for their plan, all of them each time.

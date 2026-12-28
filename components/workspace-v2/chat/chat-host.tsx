@@ -83,6 +83,12 @@ export interface LocalAfterProps {
   readonly answer: string;
 }
 
+/** What goes under the last answer when it didn't get to its end. */
+export interface LocalCutProps {
+  readonly chat: string | null;
+  readonly turn: string;
+}
+
 /** What goes under a message of the person's. */
 export interface LocalRewindProps {
   readonly chat: string | null;
@@ -171,6 +177,7 @@ export type ChatHost = HostFrame & (
       /** Under the box to write in: how this conversation is answered. */
       readonly Below?: ComponentType<LocalBelowProps>;
       readonly After?: ComponentType<LocalAfterProps>;
+      readonly Cut?: ComponentType<LocalCutProps>;
       /** While nothing is being answered. */
       readonly Rewind?: ComponentType<LocalRewindProps>;
       /** What is written while the agent works. Without it, it stays in the box. */

@@ -1,7 +1,7 @@
 use len_desktop::{
     acp::Code,
     commands::Who,
-    family::{About, ChatRef, Family, House, News, Over, PLAN},
+    family::{About, ChatRef, Family, GoOn, House, News, Over, CUT, PLAN},
     history::{ChildState, Parent},
     limits::{Limit, Limits},
     models::Pick,
@@ -207,6 +207,17 @@ fn it_goes_on_when_the_plan_is_back_as_the_chat_was() {
 }
 
 #[test]
+fn one_that_was_cut_short_goes_on_when_it_is_told_to() {
+    let t = Test::new();
+    t.family.go_on(&chat(), pick(), GoOn::Cut).unwrap();
+    let sent = t.sends().remove(0);
+    let taken = t.family.take(&chat(), Some(&sent), false).unwrap();
+    assert_eq!((&*taken.peers[0].id, taken.pick), (CUT, Some(pick())));
+    let block = taken.before.unwrap();
+    assert!(block.contains("cut short") && !block.contains("plan"));
+}
+
+#[test]
 fn it_is_offered_only_with_a_time_to_wait_for() {
     let t = Test::new();
     for (limits, code) in [
@@ -329,7 +340,7 @@ fn what_was_sent_and_never_read_is_for_nobody_later() {
     assert_eq!(late.unwrap_err(), "stale");
     // It couldn't begin, or its agent never got it.
     for unread in [true, false] {
-        t.family.go_on(&chat(), pick()).unwrap();
+        t.family.go_on(&chat(), pick(), GoOn::Plan).unwrap();
         let sent = t.sends();
         let taken = t.family.take(&chat(), Some(&sent[0]), false).unwrap();
         if unread {

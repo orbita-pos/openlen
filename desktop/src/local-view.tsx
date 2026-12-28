@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalGo, type LocalPlusProps, type LocalRewindProps, type LocalSend, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalCutProps, type LocalGo, type LocalPlusProps, type LocalRewindProps, type LocalSend, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
@@ -31,6 +31,7 @@ import { PlusMenu } from "./plus-menu";
 import { Prepare } from "./prepare";
 import { Scene } from "./scene";
 import type { Aside } from "./spent";
+import { CutShort } from "./cut-short";
 import { ResumeNotice } from "./resume-notice";
 import { useResume, type Resumes } from "./resumes";
 import { SpentNotice } from "./spent-notice";
@@ -212,7 +213,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       {uploads && <UploadCards rowId={rowId} kind={kind} uploads={uploads} words={own.upload} />}
     </>
   )), [family, uploads, kind, own]);
-  const { rewinds } = agent;
+  const { rewinds, cuts } = agent;
+  const Cut = useMemo(() => cuts && ((its: LocalCutProps) => <CutShort {...its} cuts={cuts} words={own.cut} />), [cuts, own]);
   const toRewind = useRef(engines);
   toRewind.current = engines;
   const Rewind = useMemo(() => rewinds && ((its: LocalRewindProps) => toRewind.current && <RewindButton {...its} rewinds={rewinds} engines={toRewind.current} words={own.rewind} />), [rewinds, own]);
@@ -226,6 +228,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       ...(sends ? { sends } : {}),
       ...(Cards ? { Proposals: Cards } : {}),
       ...(Rewind ? { Rewind } : {}),
+      ...(Cut ? { Cut } : {}),
       openedFrom,
       onOpenChat: (id) => { const row = board?.rows().find((r) => r.id === id); if (row) engines?.openChat(row.engine, row.id); },
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
@@ -259,7 +262,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, openedFrom, board],
+    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);

@@ -333,6 +333,8 @@ fn main() {
             commands::undo_return,
             commands::wait_for_plan,
             commands::resume_now,
+            commands::was_cut,
+            commands::go_on,
             commands::watch_resumes,
             commands::choose_account,
             commands::rename_account,
