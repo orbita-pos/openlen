@@ -93,9 +93,15 @@ export interface ReplaceAssetModalProps {
    *  que allí no aparece. Es el mismo mecanismo que usaba el panel del rail,
    *  no una bandera nueva de «quién me abrió». */
   onInsertMotion?: (a: MotionAsset) => void;
+  /** Uploads the photo its own way, for a host whose requests don't leave from this page (Len Desktop). There the project's
+   *  own uploads aren't listed, nor what needs a model from outside or the web's session: cutting out and editing with AI. */
+  upload?: AssetUpload;
   onClose: () => void;
   onPick: (payload: ReplacePayload) => void;
 }
+
+/** The photo's address, or null when it couldn't be uploaded. */
+export type AssetUpload = (file: File, projectId: string) => Promise<string | null>;
 
 export function ReplaceAssetModal({
   open,
@@ -105,6 +111,7 @@ export function ReplaceAssetModal({
   projectId,
   initialTab,
   onInsertMotion,
+  upload,
   onClose,
   onPick,
 }: ReplaceAssetModalProps) {
@@ -141,6 +148,7 @@ export function ReplaceAssetModal({
           initialTab={initialTab}
           media={kind === "video" ? "video" : "image"}
           onInsertMotion={onInsertMotion}
+          upload={upload}
           onClose={onClose}
           onPick={onPick}
         />
@@ -281,6 +289,7 @@ function ImagePicker({
   initialTab,
   media = "image",
   onInsertMotion,
+  upload,
   onClose,
   onPick,
 }: {
@@ -289,6 +298,7 @@ function ImagePicker({
   initialTab?: ImageTab;
   media?: "image" | "video";
   onInsertMotion?: (a: MotionAsset) => void;
+  upload?: AssetUpload;
   onClose: () => void;
   onPick: (payload: ReplacePayload) => void;
 }) {
@@ -320,7 +330,7 @@ function ImagePicker({
     // algo) y el sustantivo después («Tus subidas», que lo lista). Separadas
     // por la pestaña de pegar URL se leerían como dos sitios sin relación.
     { value: "upload" as const, label: t("image.tabs.upload") },
-    ...(projectId
+    ...(projectId && !upload
       ? [{ value: "uploads" as const, label: t("image.tabs.uploads") }]
       : []),
     { value: "paste" as const, label: t("image.tabs.paste") },
@@ -368,7 +378,7 @@ function ImagePicker({
       {tab === "paste" && <PasteUrlTab currentSrc={currentSrc} media={media} onPick={onPick} />}
       {!isVideo && tab === "unsplash" && <UnsplashTab onPick={onPick} />}
       {tab === "upload" && (
-        <UploadTab projectId={projectId} media={media} onPick={onPick} />
+        <UploadTab projectId={projectId} media={media} upload={upload} onPick={onPick} />
       )}
       {tab === "uploads" && projectId && (
         <MyUploadsTab projectId={projectId} media={media} onPick={onPick} />
@@ -1226,6 +1236,7 @@ function UploadTab({
   projectId,
   initialSrc,
   media = "image",
+  upload,
   onPick,
 }: {
   projectId: string | null;
@@ -1234,6 +1245,7 @@ function UploadTab({
    *  "edit the image you clicked" flow. */
   initialSrc?: string | null;
   media?: "image" | "video";
+  upload?: AssetUpload;
   onPick: (payload: ReplacePayload) => void;
 }) {
   const t = useTranslations("modalsAsset");
@@ -1369,6 +1381,20 @@ function UploadTab({
     setError(null);
     setProgress(0);
 
+    if (upload) {
+      const url = await upload(file, projectId).catch(() => null);
+      if (url) {
+        setStatus("done");
+        onPick({ url, alt: alt.trim() || undefined });
+        toast.success(t("toast.imageUploaded"));
+      } else {
+        setError(t("upload.networkError"));
+        setStatus("error");
+        toast.error(t("toast.imageUploadError"));
+      }
+      return;
+    }
+
     // XHR rather than fetch so we can surface upload progress while large
     // files are streaming.
     const xhr = new XMLHttpRequest();
@@ -1416,7 +1442,7 @@ function UploadTab({
     const form = new FormData();
     form.append("file", file);
     xhr.send(form);
-  }, [file, projectId, alt, onPick, t, toast, isVideo]);
+  }, [file, projectId, alt, onPick, t, toast, isVideo, upload]);
 
   const handleRemoveBg = useCallback(async () => {
     if (!file) return;
@@ -1553,6 +1579,7 @@ function UploadTab({
                       <Crop size={13} aria-hidden />
                       {t("editor.open")}
                     </button>
+                    {!upload && (<>
                     <button
                       type="button"
                       disabled={busy}
@@ -1587,6 +1614,7 @@ function UploadTab({
                       <LenMark size={13} aria-hidden />
                       {t("editor.aiEdit")}
                     </button>
+                    </>)}
                   </div>
 
                   {aiOpen && (
@@ -1664,7 +1692,7 @@ function UploadTab({
           </div>
         )}
 
-        {status === "uploading" && (
+        {status === "uploading" && !upload && (
           <div>
             <div className="text-[11px] fg-faint mb-1">
               {t("upload.uploadingProgress", { percent: Math.round(progress * 100) })}

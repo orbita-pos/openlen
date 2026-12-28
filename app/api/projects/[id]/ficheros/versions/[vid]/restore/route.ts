@@ -1,7 +1,8 @@
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { restoreFileVersion } from "@/lib/projects/file-versions";
 import { exigirAcceso } from "@/lib/projects/acceso";
-import { conAutorDeLaPeticion, quienDeLaSesion } from "@/lib/projects/autor-del-cambio";
+import { conAutorDeLaPeticion } from "@/lib/projects/autor-del-cambio";
 
 export const runtime = "nodejs";
 
@@ -13,15 +14,15 @@ export const runtime = "nodejs";
 // `restoreFileVersion` archiva lo de ahora antes de escribir, así que el
 // propio Deshacer se deshace. La propiedad la comprueba esa función, que une
 // la versión con el dueño del proyecto: un id ajeno da 404.
-export const POST = conAutorDeLaPeticion(quienDeLaSesion, async function POST(
-  _req: Request,
+export const POST = paraLaApp(conAutorDeLaPeticion((req: Request, _ctx: { params: Promise<{ id: string; vid: string }> }) => usuarioDeLaPeticion(req), async function POST(
+  req: Request,
   ctx: { params: Promise<{ id: string; vid: string }> },
 ): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
 
   const { id, vid } = await ctx.params;
-  const acceso = await exigirAcceso(id, session.user.id, "editar");
+  const acceso = await exigirAcceso(id, userId, "editar");
   if (acceso instanceof Response) return acceso;
   const duenoId = acceso.duenoId;
   if (!id || !vid) return json({ error: "missing id" }, 400);
@@ -30,7 +31,9 @@ export const POST = conAutorDeLaPeticion(quienDeLaSesion, async function POST(
   if (!result) return json({ error: "not found" }, 404);
 
   return json(result, 200);
-});
+}));
+
+export const OPTIONS = respuestaPrevia;
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

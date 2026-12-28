@@ -3,19 +3,27 @@ import { ExternalLink } from "lucide-react";
 import { ChatHostProvider, type ChatHost, type HostFrame } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
-import { ReplaceAssetModal } from "@/components/workspace-v2/replace-asset-modal";
+import { ReplaceAssetModal, type AssetUpload, type ReplaceAssetModalProps } from "@/components/workspace-v2/replace-asset-modal";
 import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-del-lienzo";
 import { BackToChats } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
 import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
+import { uploadChatPhoto } from "@/lib/workspace-v2/upload-attachment";
 import { Scene } from "./scene";
 import type { TeamLink } from "./team";
 import { useLocalTeam, type TeamProject, type TeamWords } from "./team-panel";
 import type { useTheme } from "./themes";
 
+// As a pasted one: it answers with an address this window can show.
+const upload: AssetUpload = async (file, projectId) => {
+  const done = await uploadChatPhoto(file, projectId);
+  return done.ok ? done.image.url : null;
+};
+const Photos = (props: ReplaceAssetModalProps) => <ReplaceAssetModal {...props} upload={upload} />;
+
 // The project's notices and the «Crear» cards navigate the web's workspace: they stay there.
-const PARTS = { Notices: () => null, ToolCards: () => null, AssetPicker: ReplaceAssetModal };
+const PARTS = { Notices: () => null, ToolCards: () => null, AssetPicker: Photos };
 
 /** Whether that project has something to look at, for the window's bar. */
 export type PageOnBar = { readonly project: string } | null;
@@ -87,7 +95,7 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
     if (!turn || was === working.current) return;
     onTurn?.(working.current ? "began" : turn.status === "error" || turn.cut ? "failed" : "done", title);
   };
-  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, ...(localTeam ? { localTeam } : {}), ...frame }), [frame, localTeam]);
+  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, openOutside: (url) => void len.outside(url).catch(() => {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, localTeam]);
   return (
     <LenSide.Provider value={side}>
       <ChatHostProvider value={host}>

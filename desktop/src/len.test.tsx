@@ -236,3 +236,33 @@ it("the team is offered only in a project of the person's whose server has it", 
   expect(problems).toEqual([]);
 });
 const NONE: readonly never[] = [];
+
+it("the chat with Len offers what works here: OpenLen's photos, uploading one, and no side question", async () => {
+  localStorage.setItem("len:engine", "len");
+  web = {
+    "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] },
+    "GET /api/projects/p1": project("p1", "Bakery", ""),
+    "GET /api/projects/p1/skills": { skills: [{ name: "schedule", description: "Tasks", scope: "bundled" }] },
+    "GET /api/chats": { sessions: [] },
+  };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  const box = host.querySelector<HTMLTextAreaElement>('[data-stage="len"] textarea')!;
+  await act(async () => {
+    box.focus();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, "/");
+    box.setSelectionRange(1, 1);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => void box.dispatchEvent(new KeyboardEvent("keyup", { key: "/", bubbles: true })));
+  await settle();
+  expect(document.body.textContent).toContain("schedule");
+  expect(document.body.textContent).not.toContain("btw");
+
+  const { default: list } = await import("../../public/openlen-images/manifest.json");
+  const got = await (await fetch("/openlen-images/manifest.json")).json();
+  expect(got.images).toHaveLength(list.images.length);
+  // The window's policy only lets pictures of these hosts in.
+  expect(got.images.every((i: { src: Record<string, string> }) => Object.values(i.src).every((u) => u.startsWith("https://images.openlen.com/")))).toBe(true);
+});

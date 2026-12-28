@@ -11,6 +11,8 @@ export interface LenLink {
   signOut(): Promise<void>;
   /** A page of OpenLen's, in the person's browser. */
   open(path: string): Promise<void>;
+  /** Any web page, in the person's browser. */
+  outside(url: string): Promise<void>;
 }
 
 type Said = { kind: "head"; status: number; headers: [string, string][] } | { kind: "end"; ok: boolean };
@@ -65,9 +67,13 @@ export async function askLen(path: string, init?: RequestInit): Promise<Response
   });
 }
 
+/** The list of OpenLen's own photos: on the web a file of the site's, here one of the app's. */
+const PHOTOS = "/openlen-images/manifest.json";
+const photos = async () => Response.json((await import("../../public/openlen-images/manifest.json")).default);
+
 /** Only what the shared chat asks of its own server changes road. */
 export function bridgeFetch(real: typeof fetch): typeof fetch {
-  return (input, init) => (typeof input === "string" && input.startsWith("/api/") ? askLen(input, init) : real(input, init));
+  return (input, init) => (input === PHOTOS ? photos() : typeof input === "string" && input.startsWith("/api/") ? askLen(input, init) : real(input, init));
 }
 
 export function createLen(): LenLink {
@@ -91,5 +97,6 @@ export function createLen(): LenLink {
     cancel: () => invoke("cancel_len"),
     signOut: () => invoke("sign_out_len"),
     open: (path) => invoke("open_len", { path }),
+    outside: (url) => invoke("open_outside", { url }),
   };
 }

@@ -1,7 +1,10 @@
 // Lo común a las rutas de los hilos en el código (lib/projects/hilos.ts).
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { db, schema } from "@/lib/db";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { accesoAlProyecto, type AccesoAlProyecto } from "@/lib/projects/acceso";
 import { MAX_TEXTO_DEL_HILO, apuntarPedidoALen, contextoParaLen, listarHilos } from "@/lib/projects/hilos";
 import { fraseDeFalloDelHilo, idiomaDelCorreo } from "@/lib/projects/correos-del-proyecto";
@@ -28,6 +31,17 @@ export async function quienEnElProyecto(projectId: string): Promise<Quien> {
   const acceso = await accesoAlProyecto(projectId, userId);
   if (!acceso) return { ok: false, respuesta: json({ error: "not_found" }, 404) };
   return { ok: true, userId, nombre: session.user?.name?.trim() || session.user?.email || "", acceso };
+}
+
+/** The same, for the routes that also take the app's key (lib/movil/rutas-de-la-app.ts): the key brings no name. */
+export async function whoInProject(req: Request, projectId: string): Promise<Quien> {
+  if (req.headers.get("authorization") === null) return quienEnElProyecto(projectId);
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return { ok: false, respuesta: json({ error: "unauthorized" }, 401) };
+  const acceso = await accesoAlProyecto(projectId, userId);
+  if (!acceso) return { ok: false, respuesta: json({ error: "not_found" }, 404) };
+  const [person] = await db.select({ name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  return { ok: true, userId, nombre: person?.name?.trim() || person?.email || "", acceso };
 }
 
 export const CuerpoDelMensaje = z.object({

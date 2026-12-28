@@ -11,7 +11,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.openlen.com https://*.openlen.app; media-src blob: https://*.openlen.com; connect-src ipc: http://ipc.localhost data: blob:; base-uri 'none'; form-action 'none'; frame-src https://*.openlen.app; object-src 'none'",
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.openlen.com https://*.openlen.app https://images.unsplash.com; media-src blob: https://*.openlen.com; connect-src ipc: http://ipc.localhost data: blob:; base-uri 'none'; form-action 'none'; frame-src https://*.openlen.app; object-src 'none'",
       "capabilities": ["main"]
     }
   },

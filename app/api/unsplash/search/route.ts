@@ -1,4 +1,5 @@
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/unsplash/search — server-side proxy to Unsplash's photo search.
@@ -264,9 +265,9 @@ function normalize(p: RawUnsplashPhoto): UnsplashPhoto {
   };
 }
 
-export async function GET(req: Request): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) {
+export const GET = paraLaApp(async (req: Request): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) {
     return json({ error: "unauthorized" }, 401);
   }
 
@@ -349,7 +350,9 @@ export async function GET(req: Request): Promise<Response> {
       500,
     );
   }
-}
+});
+
+export const OPTIONS = respuestaPrevia;
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

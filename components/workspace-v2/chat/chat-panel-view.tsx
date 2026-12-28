@@ -384,13 +384,13 @@ function AgentChatView({
     };
   }, [serverProjectId]);
   const skillsWithCommands = useMemo<readonly MenuSkill[]>(() => {
-    if (soloLectura || local) return skills;
+    if (soloLectura || !asides) return skills;
     if (skills.some((s) => s.name === "btw")) return skills;
     return [
       ...skills,
       { name: "btw", description: t("composer.skillDescriptions.btw"), scope: "bundled" },
     ];
-  }, [skills, soloLectura, local, t]);
+  }, [skills, soloLectura, asides, t]);
   // `@Len` DESDE UN HILO DEL CÓDIGO: el servidor ya empezó el turno; aquí se
   // pinta en marcha y se sigue (lib/workspace-v2/turnos-del-hilo.ts).
   const turnoDelHilo = useSyncExternalStore(

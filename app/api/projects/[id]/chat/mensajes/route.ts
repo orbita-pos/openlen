@@ -18,7 +18,8 @@ import { scheduleNotification } from "@/lib/notifications/dispatch";
 import { MAX_PHOTOS_PER_MESSAGE } from "@/lib/projects/chat-photos";
 import { hayInvitacionesPendientes } from "@/lib/projects/miembros";
 import { mencionesDe } from "@/lib/workspace-v2/menciones";
-import { json, quienEnElProyecto } from "../../hilos/_comun";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { json, whoInProject } from "../../hilos/_comun";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,9 +44,9 @@ const Cuerpo = z.object({
     .default([]),
 });
 
-export async function GET(req: Request, ctx: Ctx): Promise<Response> {
+export const GET = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { id } = await ctx.params;
-  const q = await quienEnElProyecto(id);
+  const q = await whoInProject(req, id);
   if (!q.ok) return q.respuesta;
   const solo = new URL(req.url).searchParams.get("solo");
   if (solo === "sinVer") {
@@ -60,11 +61,11 @@ export async function GET(req: Request, ctx: Ctx): Promise<Response> {
     return json({ firma: chat ? await firmaDelChat(id, chat.id) : "0::0:0" });
   }
   return json({ error: "invalid_query" }, 400);
-}
+});
 
-export async function POST(req: Request, ctx: Ctx): Promise<Response> {
+export const POST = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { id } = await ctx.params;
-  const q = await quienEnElProyecto(id);
+  const q = await whoInProject(req, id);
   if (!q.ok) return q.respuesta;
   const body = Cuerpo.safeParse(await req.json().catch(() => null));
   if (!body.success) return json({ error: "invalid_body" }, 400);
@@ -94,4 +95,6 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
     ).catch((err) => console.error("[chat-equipo] no se pudo programar el aviso de mención", err));
   }
   return json({ id: escrito.id, mencionados: escrito.mencionados });
-}
+});
+
+export const OPTIONS = respuestaPrevia;

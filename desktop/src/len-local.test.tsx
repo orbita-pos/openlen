@@ -34,6 +34,7 @@ const link: LenLink = {
   async cancel() { await goes("out"); },
   async signOut() {},
   async open(path) { opened.push(path); },
+  async outside() {},
 };
 
 beforeEach(() => {

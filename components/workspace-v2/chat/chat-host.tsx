@@ -135,6 +135,8 @@ export type ChatHost = HostFrame & (
       readonly parts: WebParts;
       /** False where a side question can't be asked: it takes the web's own session. */
       readonly sideQuestions?: boolean;
+      /** Opens a page in the person's browser, where this window can't open one of its own (a connector's sign-in). */
+      readonly openOutside?: (url: string) => void;
       /** The person's own agents that Len can give work to, on the computer this window is on. The web has none. */
       readonly localTeam?: {
         /** Added to what is sent to Len. */

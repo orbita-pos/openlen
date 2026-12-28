@@ -1,4 +1,5 @@
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/unsplash/track-download — pings Unsplash's download_location
@@ -20,9 +21,9 @@ interface TrackBody {
   downloadLocation?: string;
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+export const POST = paraLaApp(async (req: Request): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
 
   const apiKey = process.env.UNSPLASH_ACCESS_KEY;
   if (!apiKey) {
@@ -64,7 +65,9 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   return new Response(null, { status: 204 });
-}
+});
+
+export const OPTIONS = respuestaPrevia;
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

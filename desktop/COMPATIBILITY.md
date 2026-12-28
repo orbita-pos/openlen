@@ -593,6 +593,7 @@ Claude y ChatGPT no están en el equipo: Claude espera la respuesta de Anthropic
 - Con Len la barra enseña la página y el tema. Carpeta, terminal y archivos cambiados son de Claude, que trabaja en este ordenador.
 - Un enlace del chat a la web («/new?…», «/api/billing/…») se abre en el navegador (`of_openlen`).
 - **Sólo en la web:** las preguntas al margen, los avisos del proyecto (Len Watch, tareas que avisan, A/B), las tarjetas «Crear» y soltar archivos con Len (se eligen o se pegan). Los logos de las fuentes salen como inicial.
+- **Botones que fallaban (28/12).** Deshacer, conectar un servicio, guardar una clave, escribir al equipo, guardar una habilidad y el dominio de correo pedían rutas que sólo aceptaban la sesión de la web; ahora aceptan también la llave (`rutas-de-la-app.ts`). Borrar una clave, desconectar el dominio y gestionar miembros siguen sólo en la web. Un servicio con inicio de sesión se conecta en el navegador de la persona (`openOutside`) y la app pregunta al volver. El selector de fotos lleva dentro la lista de OpenLen y sube como una foto pegada; aquí no tiene «Tus subidas», recortar el fondo ni editar con IA. `/btw` ya no se ofrece. Sin probar en la ventana de verdad.
 - **Hasta desplegar el servidor** no hay página al lado, votos, esfuerzo guardado, menú de skills, `@` ni turnos más antiguos: esas rutas todavía no aceptan la llave. El chat, los proyectos y publicar sí.
 
 ## Novena iteración: el diseño, con los temas de OpenLen

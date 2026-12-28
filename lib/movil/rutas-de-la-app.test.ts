@@ -9,10 +9,10 @@ import { RUTAS_DE_LA_APP } from "./rutas-de-la-app";
 const leer = (f: string) => fs.readFileSync(path.join(process.cwd(), f), "utf8");
 
 // Who reads the phone's key. A route takes it by calling `usuarioDeLaPeticion` itself or through one of the helpers that
-// calls it for the route (`whoMay` — Len Watch's, `readDeliveredFile` — the deliveries'): a wrapper must not let a route
+// calls it for the route (`whoMay` — Len Watch's, `readDeliveredFile` — the deliveries', `whoInProject` — the team's chat): a wrapper must not let a route
 // escape the guard (G4+G5 review, minor 8). A NEW helper that wraps it joins this list.
-const TAKES_THE_KEY = /usuarioDeLaPeticion|\bwhoMay\b|\breadDeliveredFile\b/;
-const TAKES_THE_KEY_CALL = /usuarioDeLaPeticion\(req\)|\bwhoMay\(req\b|\breadDeliveredFile\(req\b/;
+const TAKES_THE_KEY = /usuarioDeLaPeticion|\bwhoMay\b|\breadDeliveredFile\b|\bwhoInProject\b/;
+const TAKES_THE_KEY_CALL = /usuarioDeLaPeticion\(req\)|\bwhoMay\(req\b|\breadDeliveredFile\(req\b|\bwhoInProject\(req\b/;
 
 describe("las rutas de la app", () => {
   for (const r of RUTAS_DE_LA_APP) {
@@ -123,6 +123,23 @@ describe("las rutas de la app", () => {
       expect(src, f).not.toContain("paraLaApp");
       expect(src, f).not.toMatch(/export const OPTIONS/);
       expect(src, f).toContain("await auth()");
+    }
+  });
+
+  // Len Desktop's panel saves, reads and writes with the key; what it has no button for stays the web's.
+  it("🔴 deleting a secret, disconnecting a domain and managing members take no app key", () => {
+    for (const [f, methods] of [
+      ["app/api/projects/[id]/function-secrets/route.ts", ["DELETE"]],
+      ["app/api/projects/[id]/email/route.ts", ["DELETE"]],
+      ["app/api/projects/[id]/miembros/route.ts", ["POST", "PATCH", "DELETE"]],
+    ] as const) {
+      const src = leer(f);
+      for (const m of methods) {
+        const body = src.split(`export async function ${m}(`)[1]?.split(/\nexport /)[0];
+        expect(body, `${f} ${m}`).toBeTruthy();
+        expect(body, `${f} ${m}`).not.toMatch(TAKES_THE_KEY);
+        expect(body, `${f} ${m}`).toMatch(/auth\(\)|await quien\(ctx\)/);
+      }
     }
   });
 

@@ -107,6 +107,23 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/projects/[id]/chat/feedback/route.ts", metodos: ["GET", "POST", "DELETE"] },
   { fichero: "app/api/projects/[id]/skills/route.ts", metodos: ["GET"] },
   { fichero: "app/api/projects/[id]/mention-index/route.ts", metodos: ["GET"] },
+  // The buttons of that same panel, pressed in Len Desktop: undoing a turn, saving a key, a skill or an email domain,
+  // approving a connector (the person's tap on the card), a 3D model for the message, photos, and the team's chat. What
+  // the panel never does stays web-only in the same files: deleting a secret, disconnecting a domain, managing members.
+  { fichero: "app/api/projects/[id]/turnos/[turnId]/deshacer/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/versions/[vid]/restore/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/ficheros/versions/[vid]/restore/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/ficheros/upload/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/function-secrets/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/projects/[id]/email/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/projects/[id]/miembros/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/chat/mensajes/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/projects/[id]/chat/mensajes/vistas/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/me/skills/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/me/skills/proposals/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/mcp-connectors/[name]/approve/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/unsplash/search/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/unsplash/track-download/route.ts", metodos: ["POST"] },
   // An agent's tool on the phone (spec local 2026-11-22-artifacts-de-len, §2–§4): the list of an agent's tools, its
   // page's data.* reaching the person's database through the app's bridge, the stream every open screen follows it with (the
   // phone reads it with a fetch reader and the key in a header), opening one on the phone's own label, and the person deleting it.
