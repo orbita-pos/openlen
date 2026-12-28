@@ -3,6 +3,7 @@ const ES: Readonly<Record<string, string>> = {
   "Yes": "Sí",
   "No": "No",
   "Allow": "Permitir",
+  "Allow once": "Permitir una vez",
   "Deny": "No permitir",
   "Reject": "No permitir",
   "Yes, proceed": "Sí, adelante",

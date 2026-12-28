@@ -67,6 +67,8 @@ pub fn config(folder: &Path) -> Value {
             rule("external_directory", "*", "ask"),
             rule("skill", "*", "deny"),
             rule("subagent", "*", "deny"),
+            // Its way of using a server's tools from code it writes. Without it they come one by one, by their names.
+            rule("execute", "*", "deny"),
             // It only writes its own list of things to do.
             rule("todowrite", "*", "allow"),
         ],

@@ -17,6 +17,21 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimonovena iteración: OpenCode de verdad
+
+28 de diciembre de 2026, sobre `2195c2956`. OpenCode 2.6.7 descargado desde la app en una copia con sus propios datos (unos 20 s, sin cuenta) y usado como una persona, con el modelo por defecto.
+
+| Fallo encontrado | Arreglo |
+| --- | --- |
+| Pedía permiso por cada paso del navegador y enseñaba código: envuelve las herramientas de un servidor en su `execute`, que ejecuta lo que él escribe | `execute` se niega en `config`: entonces las ofrece una a una. `of_opencode` las dice como los demás. Rellenar un campo pasó de cuatro permisos a ninguno |
+| «Allow once» salía en inglés | `replies.ts` |
+
+**Funcionó como se esperaba:** encontrar y arreglar dos fallos puestos, pidiendo permiso para cada cambio y comando (20 s); texto e imagen adjuntos; corregir a mitad; parar; cambios, modelos, uso, `/`, `@` y la ventana de volver atrás; revisar los cambios de ChatGPT sin tocar nada; seguir un chat de Gemini sabiendo lo anterior; la tarjeta de subida; cerrar a mitad sin dejar ningún proceso, y «Seguir» después.
+
+**Límites.** El modelo por defecto no lee PDF: lo dice, y el archivo no se pierde sin avisar. Pide permiso por cada comando, también los que sólo miran: una revisión pidió once.
+
+**Sin probar todavía:** subir de verdad desde él, sus comandos `/automation` y `/goal`, los modelos que pueden entrenar, y un modelo gratis agotado.
+
 ## Trigesimoctava iteración: usarla entera, con los agentes reales
 
 28 de diciembre de 2026, sobre `514deee60`. Una copia compilada como la del instalador, con sus propios datos, manejada como lo haría una persona, con Claude, ChatGPT y Gemini de verdad en una tienda de usar y tirar.
@@ -35,7 +50,7 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Comprobado otra vez con los arreglos**, en la copia recompilada: Gemini leyó el texto adjunto y rellenó un campo en el navegador en ocho pasos sin pedir permiso; sus botones salieron en español; al cerrar con dos trabajos a medias no quedó ningún proceso y cada chat dijo que se cerró Len Desktop.
 
-**Sin probar todavía:** OpenCode; Len y la subida a OpenLen con la sesión iniciada; los botones en español con Claude y ChatGPT, y que una revisión de Gemini niegue las herramientas de otros servidores (sólo en las pruebas).
+**Después, ese mismo día:** Jesús probó Len en una carpeta y la subida con su cuenta, y funcionan; OpenCode, en la iteración de arriba. **Sin probar todavía:** los botones en español con Claude y ChatGPT, y que una revisión de Gemini niegue las herramientas de otros servidores (sólo en las pruebas).
 
 ## Trigesimoséptima iteración: señalar en el navegador
 

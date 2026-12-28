@@ -194,6 +194,7 @@ fn it_asks_for_everything_but_looking_inside() {
             rule("external_directory", "*", "ask"),
             rule("skill", "*", "deny"),
             rule("subagent", "*", "deny"),
+            rule("execute", "*", "deny"),
             rule("todowrite", "*", "allow"),
         ])
     );

@@ -208,6 +208,14 @@ fn of_opencode(step: &mut Value) {
     let Some(name) = step["name"].as_str().or(step["title"].as_str()) else {
         return;
     };
+    if let Some(tool) = name.strip_prefix(SERVER).and_then(|t| t.strip_prefix('_')) {
+        let name = format!("mcp__{SERVER}__{tool}");
+        if !step["title"].is_null() {
+            step["title"] = json!(name);
+        }
+        step["_meta"] = json!({"claudeCode": {"toolName": name}});
+        return;
+    }
     if step["title"].is_null() {
         return;
     }
@@ -345,9 +353,15 @@ mod tests {
                 "dir",
             ),
             (json!({"title": "read"}), "read"),
+            (
+                json!({"name": "len_desktop_navigate", "title": "len_desktop_navigate", "rawInput": {"url": "x"}}),
+                "mcp__len_desktop__navigate",
+            ),
         ] {
             open.plain(&mut step);
             assert_eq!(step["title"], title);
+            let ours = title.starts_with("mcp__");
+            assert_eq!(step["_meta"]["claudeCode"]["toolName"] == title, ours);
         }
         let mut words = json!({"content": {"type": "text", "text": "x"}});
         open.plain(&mut words);
