@@ -190,7 +190,7 @@ Lo que quedó sin probar está en la iteración de arriba.
 | Instalar | Se para todo como al cerrar la app, y el instalador la vuelve a abrir. Si no arranca, se reabre la versión de antes |
 | Publicar | `len-desktop-release.yml` y `scripts/release.mjs`. Los pasos, en [RELEASE.md](RELEASE.md) |
 
-🔴 Sin clave en `tauri.conf.json` no se busca nada, y la app dice que esa copia no se actualiza sola. La clave la crea una persona, no un agente.
+🔴 Sin clave en `tauri.conf.json` no se busca nada, y la app dice que esa copia no se actualiza sola. La clave la crea una persona, no un agente. **Creada por Jesús el 28 de diciembre de 2026:** aquí sólo está la parte pública; la secreta, en su gestor de contraseñas y en el entorno `len-desktop-release` de GitHub, que pide su aprobación y sólo admite `master`. Falta publicar la primera versión: sin ella no hay nada que encontrar.
 
 **Comprobado en Windows** con la app compilada, una clave de usar y tirar, una carpeta de usuario vacía y un instalador falso: encuentra la versión, la baja, avisa del texto sin enviar, se cierra en un segundo y llama al instalador con `/P /UPDATE /R`.
 
