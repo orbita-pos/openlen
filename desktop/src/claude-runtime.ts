@@ -60,6 +60,8 @@ export interface Ears {
   readonly onSpent?: (threadId: string, runId: string, spent: number, balance: number) => void;
   /** How to say what a permission can be answered with, by the agent's own names. */
   readonly answers?: Readonly<Record<string, string>>;
+  /** What the agent wrote on a button, in the reader's words. */
+  readonly reply?: (label: string) => string;
   /** How to ask for the yes to a plan. */
   readonly planned?: string;
   /** The model is busy and is asked again at that time, or at one that isn't known. False once it goes on. */
@@ -82,7 +84,7 @@ export interface Ears {
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onSpent, answers, planned, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onSpent, answers, planned, reply, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -119,9 +121,9 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           const its = site && siteOf?.(site);
           const shown = its
             ? { ...asked, title: its.title, detail: its.detail, options: asked.options.map((o) => ({ ...o, label: its.options[o.id] ?? o.label })) }
-            : openlen && about ? { ...asked, ...about(openlen) }
+            : openlen && about ? { ...asked, ...about(openlen), options: asked.options.map((o) => ({ ...o, label: reply?.(o.label) ?? o.label })) }
             : answers ? { ...asked, ...(planned && asked.options.some((o) => o.id === "plan_edits") ? { title: planned } : {}), options: asked.options.map((o) => ({ ...o, label: answers[o.id] ?? o.label })) }
-            : asked;
+            : reply ? { ...asked, options: asked.options.map((o) => ({ ...o, label: reply(o.label) })) } : asked;
           notices?.asked(key.threadId, shown.id, shown.title ?? "");
           return push(shown);
         }

@@ -855,6 +855,7 @@ fn is_foreign(step: &Value) -> bool {
     tool.is_some_and(|t| t.starts_with("mcp__"))
         || input["server"].is_string()
         || input["serverName"].is_string()
+        || input["ServerName"].is_string()
 }
 
 /// Whether it uses one of this app's tools.
@@ -1122,7 +1123,7 @@ struct Shared {
     given_in: Arc<Mutex<GivenIn>>,
     conns: Mutex<Vec<Weak<Conn>>>,
     link: Link,
-    closing: AtomicBool,
+    closing: Arc<AtomicBool>,
     /// The same one for every agent.
     desk: Arc<Desk>,
     /// The same for every agent too: how the folders were before and after each turn.
@@ -1203,7 +1204,7 @@ impl Runs {
             given_in: Arc::default(),
             conns: Mutex::default(),
             link: Link::default(),
-            closing: AtomicBool::new(false),
+            closing: Arc::default(),
             snapshots: OnceLock::new(),
             kin: Arc::default(),
             outside: Listed::default(),
@@ -1978,7 +1979,8 @@ impl Runs {
         };
         let mut prompt = vec![json!({"type": "text", "text": text})];
         for file in files {
-            prompt.push(files::block(file).map_err(|_| "fileGone" as Code)?);
+            let block = files::block(file, self.0.launch.dialect);
+            prompt.push(block.map_err(|_| "fileGone" as Code)?);
         }
         let at = self.0.folders(&key.thread_id);
         prompt.extend(mentions::blocks(mentions, at.cwd.as_deref(), &at.more));
@@ -2263,7 +2265,7 @@ impl Shared {
         let (cwd, more) = (folders.cwd.as_deref(), &folders.more);
         prompt.extend(mentions::blocks(&message.mentions, cwd, more));
         for file in &message.files {
-            match files::block(file) {
+            match files::block(file, self.launch.dialect) {
                 Ok(block) => prompt.push(block),
                 Err(_) => return run.end("failed", Some("fileGone"), None),
             }
@@ -2291,6 +2293,7 @@ impl Shared {
         *agent.turn.lock().unwrap() = Some(run.clone());
         let (tx, rx) = mpsc::channel();
         let (slot, mine) = (agent.turn.clone(), run.clone());
+        let closing = self.closing.clone();
         agent.conn.request(
             "session/prompt",
             json!({"sessionId": agent.session, "prompt": prompt}),
@@ -2298,6 +2301,10 @@ impl Shared {
                 // On the reader's thread, before it reads what came after.
                 slot.lock().unwrap().take();
                 let failed = result.is_err();
+                if matches!(result, Err(Fail::Exited)) && closing.load(Ordering::SeqCst) {
+                    // It was the app that closed it.
+                    mine.end("failed", Some("interrupted"), None);
+                }
                 mine.ended_by_agent(result);
                 let _ = tx.send(failed);
             }),

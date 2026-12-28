@@ -17,6 +17,25 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimoctava iteración: usarla entera, con los agentes reales
+
+28 de diciembre de 2026, sobre `514deee60`. Una copia compilada como la del instalador, con sus propios datos, manejada como lo haría una persona, con Claude, ChatGPT y Gemini de verdad en una tienda de usar y tirar.
+
+| Fallo encontrado | Arreglo |
+| --- | --- |
+| 🔴 **Gemini no recibía los archivos de texto adjuntos**, ni `conversation.md` ni `changes.md`: seguía un chat o revisaba sin ellos, y nada avisaba | Medido con Antigravity 1.6.4: un `resource` de texto en `blob` se pierde; en `text` llega. Las imágenes y los PDF llegan en `blob`. `files::block` manda el texto como `text`, sólo a Gemini |
+| Gemini pedía permiso por cada paso del navegador de la app y enseñaba su JSON. Además, una revisión suya no negaba por sí sola las herramientas de otros servidores: preguntaba | Llama con `call_mcp_tool` y `ServerName`/`ToolName`. `of_gemini` lo dice como los demás, y `is_foreign` conoce las ajenas |
+| Los botones de los permisos salían en inglés | `replies.ts`. Lo que no conoce se queda como vino |
+| Al cerrar la app con un trabajo a medias, el chat decía que se había cerrado el agente | Ese turno acaba como `interrupted` |
+
+**Funcionó como se esperaba:** preguntar, editar y permitir con los tres; corregir a mitad (ChatGPT); comentar una línea; `/` y `@`; modelo y uso; volver atrás y deshacerlo; copia aparte, no traerla con cambios sin commit y traerla después; terminal; navegador, señalar y tamaño de teléfono; seguir con otro agente; revisar y devolverlo; un chat que abre otro y sigue con su resultado; texto sin enviar tras cerrar; «Seguir» tras un corte; buscar, agrupar y la lista de chats del terminal.
+
+**Límites.** Un chat abierto por otro no sale en la lista hasta que su agente contesta, unos segundos; mientras, se abre desde su tarjeta. Si a Gemini se le niega un paso, puede acabar sin decir nada.
+
+**Comprobado otra vez con los arreglos**, en la copia recompilada: Gemini leyó el texto adjunto y rellenó un campo en el navegador en ocho pasos sin pedir permiso; sus botones salieron en español; al cerrar con dos trabajos a medias no quedó ningún proceso y cada chat dijo que se cerró Len Desktop.
+
+**Sin probar todavía:** OpenCode; Len y la subida a OpenLen con la sesión iniciada; los botones en español con Claude y ChatGPT, y que una revisión de Gemini niegue las herramientas de otros servidores (sólo en las pruebas).
+
 ## Trigesimoséptima iteración: señalar en el navegador
 
 27 de diciembre de 2026, sobre `f3ff1e400` y la lista de copias, que sigue sin commit. La persona señala algo de la página y eso entra en el cuadro del chat; no se envía nada.

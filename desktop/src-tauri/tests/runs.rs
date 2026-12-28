@@ -369,6 +369,8 @@ fn closing_leaves_no_process() {
     std::thread::sleep(Duration::from_millis(500));
     assert!(pids.iter().all(|p| !alive(p)), "{pids:?}");
     assert!(runs.start("main", key("a", "2"), hello(), |_| {}).is_err());
+    // It was the app that closed, not the agent.
+    assert_eq!(t.end(), ended("failed", Some("interrupted")));
 }
 
 #[test]

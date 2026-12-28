@@ -1,6 +1,6 @@
 //! What the person attaches to a message. The page only knows each file by a name given here, never by its path.
 
-use crate::{acp::Code, history::is_name};
+use crate::{acp::Code, dialect::Dialect, history::is_name};
 use base64::{prelude::BASE64_STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -188,8 +188,8 @@ fn mime(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// The file in the message: what it holds when Claude can read it there, and where it is.
-pub fn block(file: &Attached) -> io::Result<Value> {
+/// The file in the message: what it holds when the agent can read it there, and where it is.
+pub fn block(file: &Attached, dialect: Dialect) -> io::Result<Value> {
     let uri = uri(&file.path);
     let size = fs::metadata(&file.path)?.len();
     if size <= PDF {
@@ -199,6 +199,13 @@ pub fn block(file: &Attached) -> io::Result<Value> {
             "text/plain" => size <= TEXT,
             _ => size <= IMAGE,
         });
+        // Antigravity says nothing of a text that comes as bytes, and its model never hears of it.
+        if let (Some("text/plain"), Dialect::Gemini) = (mime, dialect) {
+            let text = String::from_utf8_lossy(&bytes);
+            return Ok(
+                json!({"type": "resource", "resource": {"uri": uri, "mimeType": "text/plain", "text": text}}),
+            );
+        }
         if let Some(mime) = mime {
             let blob = BASE64_STANDARD.encode(bytes);
             return Ok(
@@ -212,4 +219,32 @@ pub fn block(file: &Attached) -> io::Result<Value> {
 /// As it is written, spaces included: the agent opens it by what it reads here.
 pub(crate) fn uri(path: &Path) -> String {
     format!("file:///{}", path.to_string_lossy().replace('\\', "/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_goes_as_each_one_reads_it() {
+        let path = std::env::temp_dir().join(format!("len-block-{}.md", std::process::id()));
+        fs::write(&path, "La señal").unwrap();
+        let file = Attached {
+            name: "a.md".into(),
+            path: path.clone(),
+            size: 9,
+        };
+        let gemini = block(&file, Dialect::Gemini).unwrap();
+        let claude = block(&file, Dialect::Claude).unwrap();
+        fs::write(&path, b"%PDF-1.4").unwrap();
+        let pdf = block(&file, Dialect::Gemini).unwrap();
+        fs::remove_file(&path).unwrap();
+        assert_eq!(gemini["resource"]["text"], "La señal");
+        assert!(gemini["resource"]["blob"].is_null());
+        assert_eq!(
+            claude["resource"]["blob"],
+            BASE64_STANDARD.encode("La señal")
+        );
+        assert!(pdf["resource"]["blob"].is_string());
+    }
 }

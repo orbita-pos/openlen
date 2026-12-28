@@ -333,7 +333,7 @@ fn report(chat: &ChatRef, title: &str, over: &Over) -> String {
         let why = match (over.reason, over.code) {
             (_, Some("spent")) => " (its plan is used up)".into(),
             ("cancelled", _) => " (it was stopped)".into(),
-            (_, Some("exited" | "closing")) => " (the app closed)".into(),
+            (_, Some("exited" | "closing" | "interrupted")) => " (the app closed)".into(),
             (_, Some(code)) => format!(" ({code})"),
             _ => String::new(),
         };

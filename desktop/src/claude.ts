@@ -23,6 +23,7 @@ import type { Notices } from "./notices";
 import { createRewinds, type Rewinds } from "./rewinds";
 import { createReviews, type Review, type Reviews } from "./reviews";
 import { sayAbout, sayStep, type Draft, type LinkState } from "./openlen";
+import { sayReply } from "./replies";
 import { createSpent, GEMINIS, type Aside } from "./spent";
 import { createUnsent } from "./unsent";
 import { createTerminals, type Terminals } from "./terminals";
@@ -540,6 +541,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
       onMode: models.setMode,
       onContext: usage.set,
       ...(len ? { answers: own.folderLen.answers, planned: own.folderLen.plan } : {}),
+      reply: (label) => sayReply(locale, label),
       onSpent(threadId, runId, cost, balance) {
         usage.spend(threadId, runId, cost, balance);
         broke.tell(balance <= 0);

@@ -170,6 +170,18 @@ fn of_gemini(step: &mut Value) {
         }
     }
     let input = step["rawInput"].take();
+    let server = input["ServerName"].as_str().unwrap_or_default();
+    if let (Some("call_mcp_tool"), true, Some(tool)) = (
+        step["name"].as_str(),
+        [crate::openlen::SERVER, SERVER].contains(&server),
+        input["ToolName"].as_str(),
+    ) {
+        let name = format!("mcp__{server}__{tool}");
+        step["title"] = json!(name);
+        step["_meta"] = json!({"claudeCode": {"toolName": name}});
+        step["rawInput"] = input["Arguments"].clone();
+        return;
+    }
     step["rawInput"] = match step["name"].as_str() {
         Some("run_command") => json!({"command": input["CommandLine"]}),
         Some("write_file") if input["Content"].is_string() => {
@@ -278,6 +290,23 @@ mod tests {
         let mut run = json!({"name": "run_command", "rawInput": {"CommandLine": "dir", "WaitMsBeforeAsync": 5}});
         Dialect::Gemini.plain(&mut run);
         assert_eq!(run["rawInput"], json!({"command": "dir"}));
+        let used = |server: &str| {
+            let mut step = json!({"name": "call_mcp_tool", "kind": "execute", "title": "MCP Tool navigate",
+                "rawInput": {"Arguments": {"url": "http://localhost:1/"}, "ServerName": server, "ToolName": "navigate"}});
+            Dialect::Gemini.plain(&mut step);
+            step
+        };
+        let ours = used("len_desktop");
+        assert_eq!(ours["title"], "mcp__len_desktop__navigate");
+        assert_eq!(
+            ours["_meta"]["claudeCode"]["toolName"],
+            "mcp__len_desktop__navigate"
+        );
+        assert_eq!(ours["rawInput"], json!({"url": "http://localhost:1/"}));
+        // Anybody else's stays as it came, and is known for what it is.
+        let theirs = used("mail");
+        assert!(theirs["_meta"].is_null());
+        assert_eq!(theirs["rawInput"]["ServerName"], "mail");
         let mut words = json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "x"}});
         Dialect::Gemini.plain(&mut words);
         assert_eq!(words["content"]["text"], "x");
