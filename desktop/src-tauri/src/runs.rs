@@ -1335,6 +1335,9 @@ impl Runs {
         if commands_of::is_account(&message.text) {
             return Err("accountCommand");
         }
+        if commands_of::is_unseen(self.0.launch.dialect, &message.text) {
+            return Err("unseenCommand");
+        }
         let thread = self
             .0
             .threads
@@ -2373,7 +2376,7 @@ impl Shared {
             }
             let params = &message["params"];
             let mine = ours.get().map(String::as_str) == params["sessionId"].as_str();
-            if let Some(given) = commands_of::read(&params["update"]) {
+            if let Some(given) = commands_of::read(dialect, &params["update"]) {
                 // They come before the session is known here, or between turns. A helper's own aren't the person's.
                 if mine || ours.get().is_none() {
                     given_in.lock().unwrap().insert(here.clone(), given);

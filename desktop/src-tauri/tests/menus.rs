@@ -2,12 +2,13 @@
 
 use len_desktop::{
     acp::{Launch, Ready},
-    commands_of::is_account,
+    commands_of::{is_account, is_unseen, read},
     dialect::Dialect,
     history::History,
     mentions::{blocks, list},
     runs::{Event, Key, Message, Runs},
 };
+use serde_json::json;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -304,6 +305,27 @@ fn the_account_is_not_changed_with_a_command() {
     for text in ["/logs", "say /logout", "logout", "/login-page"] {
         assert!(!is_account(text), "{text}");
     }
+}
+
+#[test]
+fn one_that_goes_on_unseen_is_not_sent() {
+    let update = json!({"sessionUpdate": "available_commands_update",
+        "availableCommands": [{"name": "goal"}, {"name": "init"}, {"name": "browser"}]});
+    let names = |dialect| {
+        let given = read(dialect, &update).unwrap();
+        given.into_iter().map(|g| g.name).collect::<Vec<_>>()
+    };
+    assert_eq!(names(Dialect::OpenCode), ["browser"]);
+    assert_eq!(names(Dialect::Claude), ["goal", "init", "browser"]);
+    let Test(runs, _place) = agent(Dialect::OpenCode, "");
+    let message = Message {
+        text: "/goal all of it".into(),
+        ..Message::default()
+    };
+    assert_eq!(send(&runs, "1", message).unwrap_err(), "unseenCommand");
+    assert!(!runs.history().has("a"));
+    assert!(!is_unseen(Dialect::OpenCode, "my /goal"));
+    assert!(!is_unseen(Dialect::Claude, "/goal all of it"));
 }
 
 #[test]

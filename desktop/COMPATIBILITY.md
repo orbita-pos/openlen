@@ -17,6 +17,21 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Cuadragésima iteración: lo que OpenCode hace cuando nadie mira
+
+28 de diciembre de 2026, sobre `fc40712ea`. Lo que quedaba por probar de OpenCode 2.6.7, en la copia de prueba y hablando directamente con él por ACP.
+
+| Fallo encontrado | Arreglo |
+| --- | --- |
+| Sus automatizaciones se ejecutan solas más tarde, con el turno ya acabado. Medido: un comando cada minuto, con un solo permiso, el de crearla | `"automations": false` en `config`: deja de tener la herramienta |
+| `/init`, `/review`, `/goal` y `/compact` dan el turno por acabado y trabajan después: la app enseñaba una respuesta vacía y no veía sus permisos | `commands_of.rs` (`UNSEEN`): sólo en OpenCode, no se ofrecen, y escritos dan `unseenCommand` sin enviar nada. No dice cuándo termina, así que no se le puede esperar |
+
+**Funcionó como se esperaba:** el otro modelo que no aprende de lo escrito (Hy4); con uno que puede aprender, el aviso sale y no se envía nada antes del sí. Las habilidades (`/opencode`) trabajan dentro del turno.
+
+**Límites.** `/review` y `/compact` se piden con palabras, o con «Que lo revise…». Al subir de versión de OpenCode hay que volver a mirar los cuatro comandos.
+
+**Sin probar todavía:** contestar con un modelo que puede aprender (el sí es de la persona), un modelo gratis agotado de verdad (sólo con el de mentira), subir de verdad desde él, `/report` (publica en GitHub) y `/browser`.
+
 ## Trigesimonovena iteración: OpenCode de verdad
 
 28 de diciembre de 2026, sobre `2195c2956`. OpenCode 2.6.7 descargado desde la app en una copia con sus propios datos (unos 20 s, sin cuenta) y usado como una persona, con el modelo por defecto.
@@ -30,7 +45,7 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Límites.** El modelo por defecto no lee PDF: lo dice, y el archivo no se pierde sin avisar. Pide permiso por cada comando, también los que sólo miran: una revisión pidió once.
 
-**Sin probar todavía:** subir de verdad desde él, sus comandos `/automation` y `/goal`, los modelos que pueden entrenar, y un modelo gratis agotado.
+Lo que quedó sin probar está en la iteración de arriba.
 
 ## Trigesimoctava iteración: usarla entera, con los agentes reales
 

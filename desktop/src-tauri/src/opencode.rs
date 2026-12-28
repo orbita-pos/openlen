@@ -73,6 +73,8 @@ pub fn config(folder: &Path) -> Value {
             rule("todowrite", "*", "allow"),
         ],
         "instructions": instructions(folder),
+        // They run later by themselves, even commands, with nobody there.
+        "automations": false,
         "share": "disabled",
         "update": "disable",
         "snapshots": false,

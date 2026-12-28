@@ -199,6 +199,7 @@ fn it_asks_for_everything_but_looking_inside() {
         ])
     );
     assert_eq!(c["share"], "disabled");
+    assert_eq!(c["automations"], false);
     assert_eq!(c["update"], "disable");
     assert_eq!(c["snapshots"], false);
     assert_eq!(c["model"], QUIET);

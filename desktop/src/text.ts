@@ -14,6 +14,7 @@ const OWN = {
     /** Why a turn ended badly: one line per code of `src-tauri/src/runs.rs`, `claude.rs` and `billing.rs`. */
     ends: {
       accountCommand: "The account is changed in the app's own menu, not with a command. Nothing was sent.",
+      unseenCommand: "That command goes on working after it answers, where you couldn't see it or stop it. Nothing was sent. Ask for it in your own words.",
       notInstalled: "Claude Code wasn't found on this computer. Install it, then send your message again.",
       signedOut: "Claude Code isn't signed in. Sign in above, then send your message again.",
       unknownAccount: "Couldn't check which account Claude Code uses, so nothing was sent. Updating Claude Code may fix it.",
@@ -804,6 +805,7 @@ const OWN = {
     subtitle: "Sigue tus permisos de Claude Code y te pregunta lo demás.",
     ends: {
       accountCommand: "La cuenta se cambia en el menú de la app, no con un comando. No se envió nada.",
+      unseenCommand: "Ese comando sigue trabajando después de contestar, sin que puedas verlo ni pararlo. No se envió nada. Pídelo con tus palabras.",
       notInstalled: "No se encontró Claude Code en este ordenador. Instálalo y vuelve a enviar tu mensaje.",
       signedOut: "Claude Code no tiene la sesión iniciada. Iníciala arriba y vuelve a enviar tu mensaje.",
       unknownAccount: "No se pudo comprobar qué cuenta usa Claude Code, así que no se envió nada. Quizá haya que actualizar Claude Code.",
