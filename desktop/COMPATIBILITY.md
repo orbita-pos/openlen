@@ -27,6 +27,7 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 | Gemini pedía permiso por cada paso del navegador de la app y enseñaba su JSON. Además, una revisión suya no negaba por sí sola las herramientas de otros servidores: preguntaba | Llama con `call_mcp_tool` y `ServerName`/`ToolName`. `of_gemini` lo dice como los demás, y `is_foreign` conoce las ajenas |
 | Los botones de los permisos salían en inglés | `replies.ts`. Lo que no conoce se queda como vino |
 | Al cerrar la app con un trabajo a medias, el chat decía que se había cerrado el agente | Ese turno acaba como `interrupted` |
+| Con la web ya subida, el agente mandaba a la persona a pulsar otra vez la tarjeta vieja, que ya no tiene botón (visto por Jesús con Len) | La herramienta y su respuesta dicen que cada tarjeta sube una vez (`uploads.rs`). Gemini, con un cambio después de subir, puso una nueva sin que se lo pidieran; con Len no se ha repetido |
 
 **Funcionó como se esperaba:** preguntar, editar y permitir con los tres; corregir a mitad (ChatGPT); comentar una línea; `/` y `@`; modelo y uso; volver atrás y deshacerlo; copia aparte, no traerla con cambios sin commit y traerla después; terminal; navegador, señalar y tamaño de teléfono; seguir con otro agente; revisar y devolverlo; un chat que abre otro y sigue con su resultado; texto sin enviar tras cerrar; «Seguir» tras un corte; buscar, agrupar y la lista de chats del terminal.
 

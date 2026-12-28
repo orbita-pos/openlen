@@ -259,6 +259,8 @@ fn nothing_goes_up_until_it_is_pressed_and_pressed_twice_it_goes_once() {
     let t = Test::new("press");
     let said = t.ask("").unwrap();
     assert!(said.contains("clientes.xlsx"), "{said}");
+    // Or it sends the person back to a card that has no button any more.
+    assert!(said.contains("its button is gone"), "{said}");
     assert_eq!(t.server.sent().len(), 0);
     let card = t.card();
     assert_eq!((&*card.folder, card.count, &*card.run), ("shop", 1, "r1"));

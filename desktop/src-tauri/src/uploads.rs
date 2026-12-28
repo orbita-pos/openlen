@@ -544,7 +544,7 @@ impl Uploads {
             card.state = State::Clash;
         }
         self.show(card.clone())?;
-        let mut words = vec!["Your user has a card under your answer to upload it to their OpenLen account as a draft. Nothing leaves this computer until they press it, and publishing it is another press of theirs. Don't wait for it and don't say it is uploaded or published.".to_owned()];
+        let mut words = vec!["Your user has a card under your answer to upload it to their OpenLen account as a draft. Nothing leaves this computer until they press it, and publishing it is another press of theirs. Don't wait for it and don't say it is uploaded or published. This card is for this one upload: once pressed, its button is gone.".to_owned()];
         let unused = card.left.iter().filter(|l| l.why == Why::Unused);
         let unused: Vec<_> = unused.take(20).map(|l| l.path.clone()).collect();
         if !unused.is_empty() {
@@ -919,7 +919,7 @@ fn put_file(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
 pub fn tool() -> Value {
     json!({
         "name": NAME,
-        "description": "Proposes putting a site or app of this computer in your user's OpenLen account, where they can publish it at an address of its own. Use it when they ask to publish or upload what you made here, or to update what was uploaded. They get a card under your answer and press it; nothing leaves this computer before. It takes a folder with an index.html (plain HTML), a React app as OpenLen writes them, or any site already compiled to dist, build or out: compile it first. Calling it again for the same folder updates the same project. The app chooses the files: keys, and documents that no page links to, stay here. The site must be whole and tried before you call it.",
+        "description": "Proposes putting a site or app of this computer in your user's OpenLen account, where they can publish it at an address of its own. Use it when they ask to publish or upload what you made here, or to update what was uploaded. They get a card under your answer and press it; nothing leaves this computer before. It takes a folder with an index.html (plain HTML), a React app as OpenLen writes them, or any site already compiled to dist, build or out: compile it first. Calling it again for the same folder updates the same project. Each card uploads once, and then its button is gone: if you change the site afterwards and it should go up again, call this again in that answer, and never send your user back to an earlier card. The app chooses the files: keys, and documents that no page links to, stay here. The site must be whole and tried before you call it.",
         "inputSchema": {
             "type": "object",
             "properties": {
