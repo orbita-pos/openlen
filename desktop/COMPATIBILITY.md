@@ -34,7 +34,11 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 | ChatGPT | No. `codex-acp` 2.16.1 sabe mandarlas, con otra forma. También manda otras mientras trabaja, y contestarlas empieza un turno que la app no ha pedido y no vería. Hay que resolver eso antes de decirle que sí |
 | Gemini y OpenCode | Sin comprobar: sus programas llevan piezas para preguntar, pero no se sabe si las usan por ACP. Hay que hablar con ellos |
 
-**Sin probar todavía:** con un Claude de verdad y en la ventana. Las pruebas usan un agente de mentira que manda lo mismo que el adaptador.
+**Probado de verdad** el 28 de diciembre, en la ventana de una copia aparte y con el Claude de la persona (Opus 5.6, tres mensajes): una pregunta de un toque, dos juntas (varias opciones en una y una respuesta escrita en la otra), «Saltar», y «Detener» con una pregunta abierta. Claude recibió justo eso, y el chat siguió.
+
+**Límites.** Al contestar, la tarjeta se va y no queda escrito qué se eligió, como con los permisos.
+
+**Sin probar todavía:** el aviso de Windows de una pregunta.
 
 ## Cuadragésima iteración: lo que OpenCode hace cuando nadie mira
 
