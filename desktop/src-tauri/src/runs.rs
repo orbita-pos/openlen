@@ -1512,6 +1512,40 @@ impl Runs {
         chosen.any(|(id, f)| id != but && f.uses(folder)) || self.0.history.uses(folder, but)
     }
 
+    /// Where each conversation works, and when it was last active. Of those that haven't begun, the ones that already have
+    /// a copy.
+    pub fn places(&self) -> Vec<(String, Folders, u64)> {
+        let mut all = self.0.history.places();
+        let chosen = self.0.chosen.lock().unwrap().clone();
+        for (id, folders) in chosen {
+            if folders.copy.is_some() && !all.iter().any(|(known, ..)| *known == id) {
+                all.push((id, folders, 0));
+            }
+        }
+        all
+    }
+
+    /// Closes the agents that have that folder open, if none is at work.
+    pub fn let_go(&self, folder: &Path) -> Result<(), Code> {
+        let threads = self.0.threads.lock().unwrap().clone();
+        for (id, thread) in threads {
+            if !self.0.folders(&id).uses(folder) {
+                continue;
+            }
+            // One that is beginning holds it, and may be waiting for this to end.
+            let live = thread.live.try_lock().map_err(|_| "busy" as Code)?.take();
+            if let Some(live) = live {
+                live.conn.close(CLOSE);
+            }
+        }
+        Ok(())
+    }
+
+    /// The same one for every agent.
+    pub fn desk(&self) -> &Desk {
+        &self.0.desk
+    }
+
     /// Deletes the copy that conversation works in: its agent is closed first. Its branch stays.
     pub fn remove_copy(&self, id: &str, used: impl Fn(&Path) -> bool) -> Result<(), Code> {
         let Some(copy) = self.0.folders(id).copy else {

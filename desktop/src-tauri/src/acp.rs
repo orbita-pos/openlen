@@ -295,6 +295,10 @@ impl Conn {
     }
 }
 
+/// How long what an agent started has to end once it is killed.
+#[cfg(windows)]
+const GOING: Duration = Duration::from_secs(2);
+
 /// The agent and everything it starts. On Windows a job object: the system ends all of it when our handle goes, even
 /// if this app is killed.
 pub struct Tree {
@@ -362,6 +366,8 @@ impl Tree {
 
     pub fn kill(&self) {
         #[cfg(windows)]
+        let started = self.running();
+        #[cfg(windows)]
         {
             use std::os::windows::io::AsRawHandle;
             // SAFETY: the job's handle is ours and still open.
@@ -372,9 +378,56 @@ impl Tree {
                 )
             };
         }
-        let mut child = self.child.lock().unwrap();
-        let _ = child.kill();
-        let _ = child.wait();
+        {
+            let mut child = self.child.lock().unwrap();
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        // The system ends what it started a little later, and until then that still holds its folder.
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            let until = Instant::now() + GOING;
+            for one in started {
+                let left = until.saturating_duration_since(Instant::now());
+                // SAFETY: the handle is ours and still open.
+                unsafe {
+                    windows_sys::Win32::System::Threading::WaitForSingleObject(
+                        one.as_raw_handle(),
+                        left.as_millis() as u32,
+                    )
+                };
+            }
+        }
+    }
+
+    /// Everything of it that is running.
+    #[cfg(windows)]
+    fn running(&self) -> Vec<std::os::windows::io::OwnedHandle> {
+        use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+        use windows_sys::Win32::System::{JobObjects::*, Threading::*};
+        // Two numbers of four bytes, and then the processes: those that don't fit aren't waited for.
+        let mut said = [0usize; 257];
+        // SAFETY: the job's handle is ours and still open, and `said` is as long as it is told, and aligned for it.
+        let read = unsafe {
+            QueryInformationJobObject(
+                self.job.as_raw_handle(),
+                JobObjectBasicProcessIdList,
+                said.as_mut_ptr().cast(),
+                std::mem::size_of_val(&said) as u32,
+                std::ptr::null_mut(),
+            )
+        };
+        if read == 0 {
+            return vec![];
+        }
+        let ids = said[1..].iter().take_while(|id| **id != 0);
+        // SAFETY: the handle that is given, if any, is only ours.
+        let open = |id: &usize| unsafe {
+            let raw = OpenProcess(PROCESS_SYNCHRONIZE, 0, *id as u32);
+            (!raw.is_null()).then(|| OwnedHandle::from_raw_handle(raw))
+        };
+        ids.filter_map(open).collect()
     }
 }
 

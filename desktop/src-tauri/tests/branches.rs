@@ -636,3 +636,21 @@ fn conversations_from_before_read_the_same() {
     assert_eq!(said, r#"{"cwd":"C:\\x","more":[]}"#);
     assert_eq!(Origin::default().review, None);
 }
+
+#[test]
+fn the_agents_in_a_copy_leave_it_before_it_goes() {
+    let (repo, desk) = (Repo::new(), Arc::default());
+    let runs = agent(&desk, &repo, "one", Box::new(|_, _| Ok(ready())));
+    runs.move_to("a", repo.at());
+    send(&runs, "a", "place", apart(None), || {});
+    let folder = runs.folders("a").folder;
+    let places = runs.places();
+    assert_eq!((&*places[0].0, places[0].1.uses(&folder)), ("a", true));
+    let old = desk.shelf.list(&desk, &[]).remove(0);
+    let which = (&*old.id, &*old.seen, false);
+    let done = desk.shelf.clear(&desk, &[], which, |f| runs.let_go(f));
+    assert_eq!(done, Ok(()));
+    assert!(!folder.exists());
+    let (end, _) = send(&runs, "a", "place", Place::default(), || {});
+    assert_eq!(end, "copyGone");
+}

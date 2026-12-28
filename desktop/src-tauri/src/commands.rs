@@ -6,7 +6,7 @@ use crate::{
     acp::Code,
     billing::Billing,
     boxes::{self, Boxes},
-    branches::{Closing, Copy, Left, Named, Place},
+    branches::{Closing, Copy, Desk, Left, Named, Old, Place, Used},
     browser::{self, Browser, Drive, Spot},
     claude,
     codex::{self, Codex},
@@ -759,6 +759,27 @@ impl Agents {
             &self.len,
         ]
     }
+    fn desk(&self) -> &Desk {
+        self.claude.runs.desk()
+    }
+    fn used(&self) -> Vec<Used> {
+        let each = [
+            Who::Claude,
+            Who::Codex,
+            Who::Gemini,
+            Who::OpenCode,
+            Who::Len,
+        ];
+        let of = |who: Who| {
+            let places = self.of(Some(who)).runs.places().into_iter();
+            places.map(move |(id, folders, active)| Used {
+                chat: ChatRef { of: who, id },
+                folders,
+                active,
+            })
+        };
+        each.into_iter().flat_map(of).collect()
+    }
     /// A conversation other than that one works in that folder, whoever answers there.
     fn use_it(&self, folder: &Path, but: &str) -> bool {
         self.all().iter().any(|a| a.runs.uses(folder, but))
@@ -1047,6 +1068,36 @@ pub fn delete_copy(
     }
     terminals.close_of(&id);
     runs.remove_copy(&id, |folder| agents.use_it(folder, &id))
+}
+
+/// There is some copy that the app made, whoever works in it.
+#[tauri::command(async)]
+pub fn any_copies(agents: State<'_, Agents>) -> bool {
+    let shelf = &agents.desk().shelf;
+    shelf.learn(|| agents.used().into_iter().map(|u| u.folders).collect());
+    shelf.any()
+}
+
+/// All the copies there are, also those that no conversation works in any more, and what deleting each would lose.
+#[tauri::command(async)]
+pub fn list_copies(agents: State<'_, Agents>) -> Vec<Old> {
+    let desk = agents.desk();
+    desk.shelf.list(desk, &agents.used())
+}
+
+/// Deletes one of them, if it is as the person was shown. `lose`: they said yes to losing what isn't committed. Its
+/// conversations and its branch stay.
+#[tauri::command(async)]
+pub fn clear_copy(
+    agents: State<'_, Agents>,
+    id: String,
+    seen: String,
+    lose: bool,
+) -> Result<(), Code> {
+    let desk = agents.desk();
+    let leave = |folder: &Path| agents.all().iter().try_for_each(|a| a.runs.let_go(folder));
+    let which = (&*id, &*seen, lose);
+    desk.shelf.clear(desk, &agents.used(), which, leave)
 }
 
 /// The system's window to choose a folder for that conversation: one more or, `instead`, the one it works in. `title` is

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-any-copies"
+description = "Enables the any_copies command without any pre-configured scope."
+commands.allow = ["any_copies"]
+
+[[permission]]
+identifier = "deny-any-copies"
+description = "Denies the any_copies command without any pre-configured scope."
+commands.deny = ["any_copies"]

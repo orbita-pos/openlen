@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, Folder, Import, Search, SquarePen, X } from "lucide-react";
+import { CalendarDays, Folder, FolderGit2, Import, Search, SquarePen, X } from "lucide-react";
 import { ChatRows, type ChatSessionsListProps, type RowOwner } from "@/components/workspace-v2/chat/chat-sessions-list";
 import type { Board, LocalEngine, Row } from "./board";
 import { BackToChats, ToLen } from "./engine";
@@ -17,6 +17,8 @@ export interface AllChats {
   open(row: Row): void;
   /** Shows those that aren't of this app, to bring them. Absent: no agent can. */
   bring?(): void;
+  /** Shows the copies of folders that are still there. Absent: there are none. */
+  copies?(): void;
   /** Whatever was being opened, no longer. */
   stay(): void;
   rename(row: Row, title: string): Promise<void>;
@@ -37,6 +39,7 @@ export function Sidebar({ all, onOpen, onCreate, onRename: _r, onDelete: _d, ses
       sessions={rows}
       place={all.place}
       {...(all.bring ? { onBring: all.bring } : {})}
+      {...(all.copies ? { onCopies: all.copies } : {})}
       ownerOf={(s) => all.owners[(s as Row).engine]}
       onOpen={(id) => {
         const row = of(id);
@@ -56,8 +59,9 @@ export function Sidebar({ all, onOpen, onCreate, onRename: _r, onDelete: _d, ses
 /** Len's: the page, and the chats of that page. */
 export const LenSidebar = (props: Props) => <Side {...props} len />;
 
-function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerOf, onBring, ...rows }: Props & {
+function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerOf, onBring, onCopies, ...rows }: Props & {
   readonly onBring?: () => void;
+  readonly onCopies?: () => void;
   readonly len?: boolean;
   readonly place?: AllChats["place"];
   readonly ownerOf?: (session: NonNullable<ChatSessionsListProps["sessions"]>[number]) => RowOwner | undefined;
@@ -115,11 +119,13 @@ function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerO
         <div className="side-by">
           <span className="flex-1">{words.chats}</span>
           {onBring && <button type="button" data-chats-bring="" aria-label={words.bring} title={words.bring} onClick={onBring}><Import size={15} /></button>}
+          {onCopies && <button type="button" data-copies="" aria-label={words.copies} title={words.copies} onClick={onCopies}><FolderGit2 size={15} /></button>}
           <button type="button" data-chats-by={grouping.by} aria-label={folders ? words.byDay : words.byFolder} title={folders ? words.byDay : words.byFolder} onClick={() => grouping.choose(folders ? "day" : "folder")}><Other size={15} /></button>
         </div>
       )}
       {/* With no chats yet, it is worth its words. */}
       {onBring && sessions?.length === 0 && <div className="mt-2 shrink-0 px-2"><button type="button" className="side-row" data-chats-bring="" onClick={onBring}><Import size={17} /><span>{words.bring}</span></button></div>}
+      {onCopies && sessions?.length === 0 && <div className="mt-0.5 shrink-0 px-2"><button type="button" className="side-row" data-copies="" onClick={onCopies}><FolderGit2 size={17} /><span>{words.copies}</span></button></div>}
       <div ref={list} className="mt-2 flex min-h-0 flex-1 flex-col" onScrollCapture={(e) => { if (place && !search) place.top = (e.target as HTMLElement).scrollTop; }}>
         {found?.length === 0 && search?.trim() ? <p className="m-0 px-[18px] pt-3 text-[13px] fg-muted" role="status">{words.nothing}</p> : <ChatRows {...rows} sessions={found} ownerOf={ownerOf} byDay {...(groups ? { groups } : {})} />}
       </div>

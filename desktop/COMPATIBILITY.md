@@ -17,6 +17,32 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Trigesimosexta iteración: la lista de copias viejas
+
+27 de diciembre de 2026, sobre `f3ff1e400`. Diseño local, `2026-12-27-copias-viejas-len-desktop`. Hasta ahora una copia sólo se borraba desde su chat: sin él, se quedaba en el disco y nadie la veía.
+
+| Pieza | Cómo |
+| --- | --- |
+| Dónde | «Copias de carpetas», en la cabecera de la lista de chats, sólo si hay alguna (`src/shelf.ts`, `shelf-panel.tsx`) |
+| Qué enseña | De cada copia: proyecto, chats, último uso, tamaño, lo que git no guarda y se borraría, y los commits que sólo están en su rama. Primero las que no tienen chat. Ninguna marcada |
+| Cómo las encuentra | `branches/shelf.rs`. Mira `.len/worktrees` en los proyectos donde la app hizo copias, apuntados en `copies.json`, y en los de los chats que hay |
+| Borrar | Se mira otra vez y se borra sólo si está como se enseñó (`seen`). Antes se cierran los agentes que la tienen abierta. La carpeta la borra `take_away`; la rama y los chats se quedan |
+| Con cambios sin commit | De una en una, con sus nombres delante y una segunda confirmación |
+| Nunca | La de un chat que está trabajando, una con commits que no están en ninguna rama, o una que git tiene bloqueada, no reconoce o lleva submódulos |
+| Restos | Lo que quedó de una borrada a medias (`<nombre>.gone`) se quita al abrir la lista |
+
+🔴 La página dice un nombre, nunca una ruta. 🔴 Una copia con submódulos tampoco se borra ya desde su chat: sus commits están dentro de la copia y se irían con ella.
+
+**Límites.** De un proyecto cuyos chats se borraron todos antes de esta versión no se sabe nada. El tamaño se cuenta durante 4 segundos entre todas; si no da tiempo, dice «más de». Una terminal abierta en la copia no se cierra sola: se avisa. Las copias de otros programas no salen.
+
+**Comprobado en Windows** con la app compilada, una carpeta de usuario vacía y un repositorio de usar y tirar: se ven las copias sin chat, se borran una limpia y otra con cambios, la bloqueada no se puede marcar y las ramas siguen. Mirado en claro y en oscuro.
+
+**Con los agentes reales** (la misma prueba): mientras Claude, ChatGPT o Gemini trabajan, su copia no se borra; con cambios pide el sí, y al darlo se cierra el agente y se borra.
+
+🔴 Con Claude falló la primera vez: `copyOpen`. Windows termina lo que un agente abrió un poco después de decir que ya está, y hasta entonces eso retiene la carpeta. `Tree::kill` (`acp.rs`) espera ahora a cada proceso, hasta 2 segundos. No sirve contar los que quedan: el número baja antes de que suelten la carpeta (`tests/tree.rs`).
+
+**Sin probar todavía** con OpenCode ni con Len, con copias grandes de un proyecto real y en la app instalada.
+
 ## Trigesimoquinta iteración: seguir cuando un trabajo se corta
 
 27 de diciembre de 2026, sobre `ea7c0067c`.

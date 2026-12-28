@@ -391,6 +391,14 @@ body {
 .bring-title, .bring-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bring-where, .bring-when { font-size: 12.5px; color: var(--fg-muted); }
 .bring-when { flex: none; }
+/* Its lines are read whole: they say what would be lost. */
+.shelf-row { align-items: flex-start; }
+.shelf-row input { margin-top: 3px; }
+.shelf-row[data-off] { opacity: 1; }
+.bring-row.shelf-row > .bring-what { flex: 1; grid-template-columns: minmax(0, 1fr); }
+.shelf-says { font-size: 12.5px; color: var(--fg-muted); overflow-wrap: anywhere; }
+.shelf-row .shelf-loses, .bring-card .shelf-does .shelf-lose { color: var(--nc-bad); }
+.shelf-does { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 8px 35px; font-size: 12.5px; }
 .bring-wait { display: flex; align-items: center; gap: 8px; }
 .bring-card .bring-bad { color: var(--nc-bad); }
 .bring-card footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }

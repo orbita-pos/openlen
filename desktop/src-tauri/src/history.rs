@@ -525,6 +525,12 @@ impl History {
         all.any(|t| t.id != but && t.folders.uses(folder))
     }
 
+    /// Where each one works, and when it was last active.
+    pub fn places(&self) -> Vec<(String, Folders, u64)> {
+        let _turn = self.turn.lock().unwrap();
+        self.all().map(|t| (t.id, t.folders, t.active)).collect()
+    }
+
     /// The copy that folder is in, if one of them began in it.
     pub fn copy_with(&self, folder: &Path) -> Option<Copy> {
         let _turn = self.turn.lock().unwrap();

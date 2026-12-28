@@ -69,6 +69,7 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let billing = Arc::new(Billing::new(data.join("billing.json")));
     let launch = claude::launch(for_claude, billing.clone());
     let desk = Arc::new(Desk::default());
+    desk.shelf.keep_in(kept("copies").with_extension("json"));
     let more = if dev { "accounts-dev" } else { "accounts" };
     let accounts = |file: &str, whose: &str| {
         let file = kept(file).with_extension("json");
@@ -299,6 +300,9 @@ fn main() {
             commands::read_closing,
             commands::bring_copy,
             commands::delete_copy,
+            commands::any_copies,
+            commands::list_copies,
+            commands::clear_copy,
             commands::leave_folder,
             commands::carry_folders,
             commands::open_terminal,

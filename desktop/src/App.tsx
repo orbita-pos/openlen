@@ -13,6 +13,8 @@ import type { Browsers } from "./browser";
 import type { Family } from "./family";
 import type { Resumes } from "./resumes";
 import type { Uploads } from "./uploads";
+import type { Shelf } from "./shelf";
+import { ShelfPanel } from "./shelf-panel";
 import type { LenLink, SignedIn } from "./len";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
@@ -42,7 +44,7 @@ const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers, uploads, resumes, updates }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads; resumes?: Resumes; updates?: Updates }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers, uploads, shelf, resumes, updates }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads; shelf?: Shelf; resumes?: Resumes; updates?: Updates }) {
   const { own, locale, messages, lenMessages } = text;
   const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}), ...(lenLocal ? { lenLocal } : {}) }), [agent, chatgpt, gemini, opencode, lenLocal]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
@@ -159,6 +161,20 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
     if (asks.current === mine) wish(engine, { open: id });
   }, [board, stay, wish]);
 
+  const [shelved, setShelved] = useState(false);
+  const [shelfOpen, setShelfOpen] = useState(false);
+  useEffect(() => {
+    if (!shelf) return;
+    let [here, late] = [true, 0];
+    const look = () => void shelf.any().then((any) => { if (here) setShelved(any); });
+    // A chat may have made one, or gone with its own.
+    const soon = () => { clearTimeout(late); late = window.setTimeout(look, 1_000); };
+    look();
+    const off = board.listen(soon);
+    window.addEventListener("focus", soon);
+    return () => { here = false; clearTimeout(late); off(); window.removeEventListener("focus", soon); };
+  }, [board, shelf]);
+
   const chats = useMemo<AllChats>(() => {
     const chatsOf = (e: LocalEngine) => ((e === "claude" ? text : e === "chatgpt" ? aboutChatGPT(text) : e === "gemini" ? aboutGemini(text) : e === "lenLocal" ? aboutLen(text) : aboutOpenCode(text)).messages.panelsChat as { chats: { deleteConfirm: string; busy: string } }).chats;
     const again = (e: LocalEngine) => { setAsked((n) => ({ ...n, [e]: (n[e] ?? 0) + 1 })); void board.look(e); };
@@ -168,6 +184,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
       place: { top: 0, focus: false },
       open: (row) => wish(row.engine, { open: row.id }),
       ...(EVERY.some((e) => agents[e]?.outside) ? { bring: () => setBringing(true) } : {}),
+      ...(shelved ? { copies: () => setShelfOpen(true) } : {}),
       stay,
       async rename(row, title) {
         await agents[row.engine]?.history?.rename(row.id, title).catch(() => {});
@@ -189,7 +206,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
         return "ok";
       },
     };
-  }, [agents, board, locals, notices, own, stay, text, wish]);
+  }, [agents, board, locals, notices, own, shelved, stay, text, wish]);
   const askingOpen = useCallback(() => {
     const id = open.current[localRef.current];
     return id === undefined ? null : chats.owners[localRef.current]?.asking?.(id);
@@ -363,6 +380,14 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked.claude ?? 0} {...views.claude} />
             {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
             {bringing && <BringPanel agents={agents} words={own.bring} locale={locale} onBrought={(came) => void brought(came)} onClose={() => setBringing(false)} />}
+            {shelf && shelfOpen && (
+              <ShelfPanel
+                shelf={shelf} words={own.shelf} more={own.place.andMore} locale={locale}
+                titleOf={({ of, id }) => board.rows().find((r) => r.id === id && agents[r.engine]?.runtime.kind === of)?.title}
+                onCleared={() => { for (const e of locals) agents[e]?.folders?.look(); }}
+                onClose={() => { setShelfOpen(false); void shelf.any().then(setShelved); }}
+              />
+            )}
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>

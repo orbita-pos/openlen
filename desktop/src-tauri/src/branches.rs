@@ -20,7 +20,9 @@ use std::{
 };
 
 mod joins;
+mod shelf;
 pub use joins::{closing, join, Closing};
+pub use shelf::{Old, Shelf, Used};
 
 /// To look at something.
 const LOOK: Duration = Duration::from_secs(20);
@@ -355,6 +357,8 @@ pub struct Desk {
     /// The folders of git that somebody is about to begin in, or is changing.
     held: Mutex<HashSet<PathBuf>>,
     free: Condvar,
+    /// The copies that are made, to find them later.
+    pub shelf: Shelf,
 }
 
 /// While it lasts, nobody else goes to a branch, makes a copy nor begins in that folder of git.
@@ -449,7 +453,9 @@ pub fn go(
     if place.copy {
         let on = || git.line(folder, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
         let of = chosen.map(|b| b.name.clone()).or_else(on);
-        return copy(&git, folder, within, &start, of).map(Some);
+        let made = copy(&git, folder, within, &start, of)?;
+        desk.shelf.remember(&made.0.repo);
+        return Ok(Some(made));
     }
     let Some(to) = chosen.filter(|b| branch::of(folder).as_ref() != Some(&b.name)) else {
         return Ok(None);
@@ -662,6 +668,23 @@ fn is_ours(copy: &Copy) -> bool {
         && ![&first, &all, &copy.folder].iter().any(|p| is_link(p))
 }
 
+/// It can't go, whatever it has in it: it isn't one of ours, git was told to keep it, or it has other repositories inside,
+/// whose commits would go with it.
+fn is_held(git: &Git, copy: &Copy) -> bool {
+    // It answers for itself, and not for the repository it is inside of.
+    let top = git.line(&copy.folder, &["rev-parse", "--show-toplevel"]);
+    let same = |a: &Path, b: &Path| fs::canonicalize(a).ok() == fs::canonicalize(b).ok();
+    if !is_ours(copy) || !top.is_some_and(|t| same(Path::new(&t), &copy.folder)) {
+        return true;
+    }
+    let own = git.line(&copy.folder, &["rev-parse", "--absolute-git-dir"]);
+    own.is_none_or(|own| {
+        ["locked", "modules"]
+            .iter()
+            .any(|n| Path::new(&own).join(n).exists())
+    })
+}
+
 /// What deleting it would come to. None: it is no longer there. `used`: another conversation works in it.
 pub fn left(copy: &Copy, used: bool) -> Option<Left> {
     if !copy.folder.is_dir() {
@@ -681,22 +704,7 @@ pub fn left(copy: &Copy, used: bool) -> Option<Left> {
     let Ok(git) = Git::find() else {
         return Some(left);
     };
-    // It answers for itself, and not for the repository it is inside of.
-    let top = git.line(&copy.folder, &["rev-parse", "--show-toplevel"]);
-    let same = |a: &Path, b: &Path| fs::canonicalize(a).ok() == fs::canonicalize(b).ok();
-    if !is_ours(copy) || !top.is_some_and(|t| same(Path::new(&t), &copy.folder)) {
-        return Some(left);
-    }
-    let lock = [
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-path",
-        "locked",
-    ];
-    if git
-        .line(&copy.folder, &lock)
-        .is_none_or(|l| Path::new(&l).exists())
-    {
+    if is_held(&git, copy) {
         return Some(left);
     }
     let changes = ["status", "--porcelain", "--untracked-files=normal"];
