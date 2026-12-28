@@ -327,6 +327,7 @@
       "answered": "You answered: {answer}",
       "cancelled": "Cancelled before answers were submitted",
       "send": "Answer",
+      "skip": "Skip",
       "other": "Something else",
       "otherPlaceholder": "Write your answer",
       "pickMany": "You can pick more than one",

@@ -54,7 +54,7 @@ import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
 import { createWebRuntime, stopWebTurn } from "./runtime/web";
 import { consumeTurn, singleStop } from "./runtime/turn";
 import { taskCard } from "./task-card";
-import type { LocalPeer, LocalRuntime, PermissionAsked, Run } from "./runtime/types";
+import type { Decide, LocalPeer, LocalRuntime, PermissionAsked, Run } from "./runtime/types";
 import type { AgentErrorCode, AgentStreamEvent } from "@/lib/agent/loop";
 import { accionesAlRecargar, historialParaElAgente, type HistoryEntry } from "@/lib/chat/historial-del-agente";
 import { todosFrom, type TodoItem } from "@/lib/agent/todo-list";
@@ -2732,9 +2732,9 @@ export function useAgentChat({
   }, [projectId]);
 
   /** The person's answer to a local agent's permission. Rejects when it no longer waits for one. */
-  const decidePermission = useCallback(async (id: string, optionId: string) => {
+  const decidePermission = useCallback<Decide>(async (...said) => {
     if (!localRun.current) throw new Error("No local run");
-    await localRun.current.decide(id, optionId);
+    await localRun.current.decide(...said);
   }, []);
 
   const handleCancel = useCallback(() => {

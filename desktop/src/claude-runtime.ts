@@ -119,12 +119,12 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "permission") {
           const { openlen, site, ...asked } = event;
           const its = site && siteOf?.(site);
-          const shown = its
+          const shown = asked.questions ? asked : its
             ? { ...asked, title: its.title, detail: its.detail, options: asked.options.map((o) => ({ ...o, label: its.options[o.id] ?? o.label })) }
             : openlen && about ? { ...asked, ...about(openlen), options: asked.options.map((o) => ({ ...o, label: reply?.(o.label) ?? o.label })) }
             : answers ? { ...asked, ...(planned && asked.options.some((o) => o.id === "plan_edits") ? { title: planned } : {}), options: asked.options.map((o) => ({ ...o, label: answers[o.id] ?? o.label })) }
             : reply ? { ...asked, options: asked.options.map((o) => ({ ...o, label: reply(o.label) })) } : asked;
-          notices?.asked(key.threadId, shown.id, shown.title ?? "");
+          notices?.asked(key.threadId, shown.id, shown.title ?? "", !!shown.questions);
           return push(shown);
         }
         if (event.kind === "settled") notices?.settled(key.threadId, event.id);
@@ -165,7 +165,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           await started;
           return over ? false : call<boolean>("add_to_run", { key, text: more, files: attached.map(idOf), ...(said.length > 0 ? { mentions: said } : {}) });
         },
-        decide: (id, option) => call("decide_permission", { key, id, option }),
+        decide: (id, option, answers) => call("decide_permission", { key, id, option, ...(answers ? { answers } : {}) }),
       };
     },
   };

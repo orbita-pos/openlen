@@ -8,6 +8,7 @@ use len_desktop::{
         Change, Edit, Ending, Folders, History, Origin, Peer, PeerKind, Review, Turn as Kept,
     },
     models::Pick,
+    questions::Said,
     runs::{Event, Key, Message, Runs, Update},
 };
 use std::{
@@ -288,6 +289,72 @@ fn a_withdrawn_permission_closes() {
     t.until(|e| matches!(e, Event::Settled { id: x, .. } if *x == id));
     assert!(runs.decide("main", &t.0, &id, "once").is_err());
     assert_eq!(t.end(), ended("ok", None));
+}
+
+fn question(t: &mut Turn) -> String {
+    match t.until(|e| matches!(e, Event::Permission { .. })) {
+        Event::Permission { id, questions, .. } => {
+            assert_eq!(questions.unwrap()[0].question, "Which colour?");
+            id
+        }
+        _ => unreachable!(),
+    }
+}
+fn said(selected: &[&str], custom: Option<&str>) -> [Said; 1] {
+    let selected = selected.iter().map(|s| s.to_string()).collect();
+    let (id, custom) = ("question_0".into(), custom.map(Into::into));
+    [Said {
+        id,
+        selected,
+        custom,
+    }]
+}
+
+#[test]
+fn a_question_is_answered_skipped_or_goes_with_the_turn() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "question");
+    let id = question(&mut t);
+    let answer = |said: &[Said]| runs.answer("main", &t.0, &id, "answer", said);
+    // What wasn't offered, or nothing, leaves it there to be answered.
+    assert!(answer(&said(&["Green"], None)).is_err());
+    assert!(answer(&[]).is_err());
+    assert!(runs.decide("other", &t.0, &id, "skip").is_err());
+    answer(&said(&["Blue"], None)).unwrap();
+    assert!(answer(&said(&["Red"], None)).is_err());
+    assert_eq!(t.end(), ended("ok", None));
+    assert_eq!(
+        t.text(),
+        r#"{"action":"accept","content":{"question_0":"Blue"}}"#
+    );
+
+    let mut t = Turn::start(&runs, "a", "2", "question");
+    let id = question(&mut t);
+    runs.decide("main", &t.0, &id, "skip").unwrap();
+    t.end();
+    assert_eq!(t.text(), r#"{"action":"decline"}"#);
+
+    let mut t = Turn::start(&runs, "a", "3", "unquestion");
+    let id = question(&mut t);
+    t.until(|e| matches!(e, Event::Settled { id: x, allowed: None } if *x == id));
+    assert_eq!(t.end(), ended("ok", None));
+
+    let mut t = Turn::start(&runs, "a", "4", "question");
+    question(&mut t);
+    runs.cancel("main", &t.0);
+    assert_eq!(t.end(), ended("cancelled", None));
+}
+
+#[test]
+fn a_form_of_a_servers_is_never_shown() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "password");
+    t.end();
+    assert_eq!(t.text(), r#"{"action":"cancel"}"#);
+    assert!(!t
+        .2
+        .iter()
+        .any(|u| matches!(u.event, Event::Permission { .. })));
 }
 
 #[test]
@@ -668,6 +735,7 @@ fn openlen_is_there_without_touching_anybodys_settings() {
     assert_eq!(said["servers"][0]["name"], "openlen");
     assert_eq!(said["servers"][0]["headers"], serde_json::json!([]));
     assert!(said["client"]["elicitation"]["url"].is_object());
+    assert!(said["client"]["elicitation"]["form"].is_object());
 }
 
 #[test]

@@ -278,6 +278,8 @@ export function liveStatus(
         ...(intent ? { intent } : {}),
       };
     }
+    const asked = latest.permissions?.find((p) => p.questions?.length)?.questions;
+    if (asked) return { kind: "waiting", face: "preguntando", reason: "question", question: questionText(asked), live: true };
     if (latest.permissions?.length) return { kind: "waiting", face: "preguntando", reason: "permission", question: null, live: true };
     const startedAt = latest.startedAt ?? null;
     const running = [...(latest.actions ?? [])].reverse().find((a) => a.status === "running");

@@ -27,7 +27,8 @@ import { McpApprovalCardView } from "./mcp-approval-card";
 import { SkillProposalsCard } from "./skill-proposals-card";
 import { useChatHost } from "./chat-host";
 import { ChatProposalCards } from "./chat-proposal-card";
-import { PermissionCard } from "./runtime/permission-card";
+import { AskedCard } from "./runtime/asked-card";
+import type { Decide } from "./runtime/types";
 import { AgentReplyCard, type EtiquetasDeRespuesta } from "../agent-reply-card";
 import { mismaPagina } from "../panels/undo-turn";
 import { cambiosEnVivo, type CambiosDeUnTurno } from "@/lib/workspace-v2/cambios-en-vivo";
@@ -532,7 +533,7 @@ export function LenTurn({
    *  2026-11-22-visuales-de-verdad). */
   onVisualState?: (widgetId: string, state: string) => void;
   /** The answer to a local agent's permission (Len Desktop). */
-  onDecide?: (id: string, optionId: string) => Promise<void>;
+  onDecide?: Decide;
 }) {
   const t = useTranslations("panelsChat");
   const host = useChatHost();
@@ -673,7 +674,7 @@ export function LenTurn({
         />
       )}
       {host?.kind === "local" && onDecide && turn.permissions?.map((asked) => (
-        <PermissionCard key={asked.id} asked={asked} heading={host.agent.asks} onDecide={onDecide} />
+        <AskedCard key={asked.id} asked={asked} heading={host.agent.asks} asks={host.agent.wonders} onDecide={onDecide} />
       ))}
       {/* «CONECTAR» (spec local 2026-11-06-conectores-mcp, §5.3): a server Len added to ~/.len/mcp.json waits for you. */}
       {turn.mcpApproval && <McpApprovalCardView card={turn.mcpApproval} />}

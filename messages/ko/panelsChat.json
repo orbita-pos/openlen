@@ -327,6 +327,7 @@
       "answered": "답변: {answer}",
       "cancelled": "답변을 보내지 않고 취소했습니다",
       "send": "답하기",
+      "skip": "건너뛰기",
       "other": "다른 답",
       "otherPlaceholder": "답을 입력하세요",
       "pickMany": "여러 개를 고를 수 있어요",

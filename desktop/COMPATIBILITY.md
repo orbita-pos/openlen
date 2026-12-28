@@ -17,6 +17,25 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Cuadragesimoprimera iteración: Claude pregunta con botones
+
+28 de diciembre de 2026, sobre `ae9003c19`.
+
+**Qué hay.** Claude puede preguntar con respuestas para elegir (su `AskUserQuestion`): una o varias, escribir otra o «Saltar». Sale la misma tarjeta que usa Len en la web, y el aviso de Windows dice qué pregunta.
+
+**Cómo** (`questions.rs`, `runs.rs`, `runtime/asked-card.tsx`).
+- El adaptador le quita esa herramienta a Claude si la ventana no dice que sabe enseñar formularios (`elicitation.form`). Ahora lo dice, sólo a Claude y sólo en un chat: en el equipo de Len nadie las vería.
+- 🔴 Decirlo abre también los formularios de cualquier servidor MCP, que podrían pedir una contraseña. Sólo se enseña el que tiene, entero, la forma de las preguntas de Claude; los demás se cancelan sin enseñarse.
+- Rust sólo deja pasar respuestas que se ofrecieron. Una que no encaja deja la pregunta donde estaba. Parar el turno la cancela; «Saltar» se lo dice a Claude, que sigue.
+
+| Agente | Preguntas con botones |
+| --- | --- |
+| Claude | Sí |
+| ChatGPT | No. `codex-acp` 2.16.1 sabe mandarlas, con otra forma. También manda otras mientras trabaja, y contestarlas empieza un turno que la app no ha pedido y no vería. Hay que resolver eso antes de decirle que sí |
+| Gemini y OpenCode | Sin comprobar: sus programas llevan piezas para preguntar, pero no se sabe si las usan por ACP. Hay que hablar con ellos |
+
+**Sin probar todavía:** con un Claude de verdad y en la ventana. Las pruebas usan un agente de mentira que manda lo mismo que el adaptador.
+
 ## Cuadragésima iteración: lo que OpenCode hace cuando nadie mira
 
 28 de diciembre de 2026, sobre `fc40712ea`. Lo que quedaba por probar de OpenCode 2.6.7, en la copia de prueba y hablando directamente con él por ACP.

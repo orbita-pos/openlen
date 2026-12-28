@@ -35,6 +35,10 @@ export interface QuestionCardProps {
   /** LOTE 7-8 · «Pedir cambios» de la revisión del plan: el dueño toma la
    *  palabra (descarta la espera y escribe en el compositor). */
   onDismiss?: () => void;
+  /** Who asks, for the screen reader. Len, without it. */
+  label?: string;
+  /** A local agent's question can be left without an answer, and it goes on (Len Desktop). */
+  onSkip?: () => void;
   /** Alinear con DeepSeek: el dueño la DESCARTÓ. Se pinta asentada, «Cancelada
    *  sin enviar respuesta» (su `ASK_CANCELLED`), con el plan a la vista y sin
    *  nada que pulsar. */
@@ -60,7 +64,7 @@ function shownAnswer(answer: string, conIntencion: boolean, t: Translate): strin
     .join(" · ");
 }
 
-export function QuestionCardView({ question, questions, answer, onAnswer, onDismiss, cancelled, projectId, t }: QuestionCardProps & { t: Translate }) {
+export function QuestionCardView({ question, questions, answer, onAnswer, onDismiss, onSkip, label, cancelled, projectId, t }: QuestionCardProps & { t: Translate }) {
   const [elegidas, setElegidas] = useState<Record<string, string[]>>({});
   const [libres, setLibres] = useState<Record<string, string>>({});
   const [otraAbierta, setOtraAbierta] = useState<Record<string, boolean>>({});
@@ -171,7 +175,7 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
   return (
     <div className="nc-need nc-card-in">
       <div className="sr-only">
-        {t(intent ? "newChat.plan.consentLabel" : "newChat.question.label")}
+        {label ?? t(intent ? "newChat.plan.consentLabel" : "newChat.question.label")}
       </div>
       <div className="flex flex-col gap-3">
         {lista.map((q) => {
@@ -246,16 +250,23 @@ export function QuestionCardView({ question, questions, answer, onAnswer, onDism
           );
         })}
       </div>
-      {conBoton ? (
+      {conBoton || (onSkip && contestable) ? (
         <div className="nc-need-actions">
-          <button
-            type="button"
-            disabled={!completa}
-            onClick={() => mandar(respuestas())}
-            className="nc-btn nc-btn-primary"
-          >
-            {t("newChat.question.send")}
-          </button>
+          {onSkip && contestable ? (
+            <button type="button" onClick={() => { setEnviada(true); onSkip(); }} className="nc-btn">
+              {t("newChat.question.skip")}
+            </button>
+          ) : null}
+          {conBoton ? (
+            <button
+              type="button"
+              disabled={!completa}
+              onClick={() => mandar(respuestas())}
+              className="nc-btn nc-btn-primary"
+            >
+              {t("newChat.question.send")}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {!onAnswer ? <p className="mt-2 text-[13px] fg-muted">{t("newChat.question.hint")}</p> : null}

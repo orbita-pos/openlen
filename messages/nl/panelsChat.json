@@ -327,6 +327,7 @@
       "answered": "Je antwoordde: {answer}",
       "cancelled": "Geannuleerd zonder een antwoord te versturen",
       "send": "Antwoorden",
+      "skip": "Overslaan",
       "other": "Iets anders",
       "otherPlaceholder": "Schrijf je antwoord",
       "pickMany": "Je kunt er meer kiezen",

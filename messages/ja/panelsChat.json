@@ -327,6 +327,7 @@
       "answered": "あなたの答え: {answer}",
       "cancelled": "回答を送信せずにキャンセルしました",
       "send": "回答する",
+      "skip": "スキップ",
       "other": "その他",
       "otherPlaceholder": "回答を入力",
       "pickMany": "複数選べます",

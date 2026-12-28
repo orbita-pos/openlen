@@ -53,6 +53,11 @@ const turns = {
   began() { say(JSON.stringify({ forked, seen, files: words.slice(1).map((p) => p.resource?.uri ?? p.uri) })); end(); },
   seen() { say(JSON.stringify({ seen, mode })); end(); },
 };
+// Claude's questions, as its adapter sends them; and a form of a server's.
+const form = (id, properties, more) => send({ id, method: "elicitation/create", params: { mode: "form", sessionId: session, message: "Which colour?", requestedSchema: { type: "object", properties }, ...more } });
+turns.question = () => form("q1", { question_0: { type: "string", title: "Colour", oneOf: [{ const: "Red", title: "Red" }, { const: "Blue", title: "Blue" }] }, question_0_custom: { type: "string", title: "Other" } }, { toolCallId: "ask" });
+turns.unquestion = () => { turns.question(); setTimeout(() => { send({ method: "$/cancel_request", params: { requestId: "q1" } }); end(); }, 100); };
+turns.password = () => form("q1", { password: { type: "string" } });
 // OpenLen's tools, as Claude Code's adapter reports them.
 const openlen = (tool, id, more) => update({ sessionUpdate: "tool_call_update", _meta: { claudeCode: { toolName: `mcp__openlen__${tool}` } }, toolCallId: id, title: `openlen: ${tool}`, ...more });
 const edit = { project_id: "p1", path: "/index.html", old_string: "a", new_string: "b" };
@@ -223,6 +228,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     end("cancelled");
     return say("LATE");
   }
+  if (m.id === "q1" && prompt !== null) { say(JSON.stringify(m.result)); return end(); }
   if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
   if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
   if (m.id === "gemini" && prompt !== null && m.result.outcome.optionId === "allow") return written();

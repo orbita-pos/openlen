@@ -327,6 +327,7 @@
       "answered": "Você respondeu: {answer}",
       "cancelled": "Cancelada sem enviar resposta",
       "send": "Responder",
+      "skip": "Pular",
       "other": "Outra resposta",
       "otherPlaceholder": "Escreva sua resposta",
       "pickMany": "Você pode escolher mais de uma",

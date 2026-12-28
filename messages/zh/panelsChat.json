@@ -327,6 +327,7 @@
       "answered": "你的回答：{answer}",
       "cancelled": "已取消，未提交回答",
       "send": "回答",
+      "skip": "跳过",
       "other": "其他回答",
       "otherPlaceholder": "输入你的回答",
       "pickMany": "可以选多个",

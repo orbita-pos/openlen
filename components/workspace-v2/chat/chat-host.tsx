@@ -195,6 +195,8 @@ export type ChatHost = HostFrame & (
         readonly face: ReactNode;
         /** The heading over a permission it asks for. */
         readonly asks: string;
+        /** The same, over a question. */
+        readonly wonders?: string;
       };
     }
 );

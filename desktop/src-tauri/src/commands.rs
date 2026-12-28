@@ -26,6 +26,7 @@ use crate::{
     opencode::OpenCode,
     opencode_setup::Setup,
     openlen::Project,
+    questions::Said,
     resumes::{self, Resumes},
     review,
     runs::{Key, Message, Outside, Runs, Update, Where},
@@ -382,9 +383,11 @@ pub fn decide_permission(
     key: Key,
     id: String,
     option: String,
+    answers: Option<Vec<Said>>,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
-    runs.decide(window.label(), &key, &id, &option)
+    let said = answers.unwrap_or_default();
+    runs.answer(window.label(), &key, &id, &option, &said)
 }
 
 /// The models of the person's agent, once their account is one that serves.

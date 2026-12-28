@@ -6,6 +6,7 @@ const OWN = {
   en: {
     agent: "Claude",
     asks: "Claude asks for your permission",
+    wonders: "Claude is asking you",
     placeholder: "Write to Claude…",
     disclaimer: "Your Claude Code, on this computer. It can make mistakes. The chats are kept on this computer.",
     disclaimerApart: "Your Claude Code, on this computer. What you use may be charged apart from your Claude plan. It can make mistakes.",
@@ -422,6 +423,7 @@ const OWN = {
     notices: {
       asks: "Claude wants permission: {what}",
       asksSome: "Claude wants your permission",
+      wonders: "Claude asks: {what}",
       done: "Claude finished",
       failed: "Claude stopped: {why}",
       len: "Len needs your permission",
@@ -798,6 +800,7 @@ const OWN = {
   es: {
     agent: "Claude",
     asks: "Claude te pide permiso",
+    wonders: "Claude te pregunta",
     placeholder: "Escribe a Claude…",
     disclaimer: "Tu Claude Code, en este ordenador. Puede equivocarse. Los chats se guardan en este ordenador.",
     disclaimerApart: "Tu Claude Code, en este ordenador. Lo que uses puede cobrarse aparte de tu plan de Claude. Puede equivocarse.",
@@ -1203,6 +1206,7 @@ const OWN = {
     notices: {
       asks: "Claude quiere permiso: {what}",
       asksSome: "Claude quiere tu permiso",
+      wonders: "Claude pregunta: {what}",
       done: "Claude terminó",
       failed: "Claude se paró: {why}",
       len: "Len necesita tu permiso",

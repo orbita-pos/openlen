@@ -87,6 +87,19 @@ it("stops after the start has arrived, and decides with the exact option", async
   expect(native.invoke).toHaveBeenLastCalledWith("decide_permission", { key, id: "p1", option: "allow_once" });
 });
 
+it("a question goes to the panel as it came, and its answer with what was said", async () => {
+  const asked = vi.fn();
+  const run = createClaudeRuntime(words, { notices: { began() {}, asked, settled() {}, ended() {} }, reply: () => "other" }).start(key, "hi");
+  const questions = [{ id: "question_0", question: "Which colour?", options: [{ label: "Red" }], multiSelect: false }];
+  update(0, { kind: "permission", id: "p1", title: "Which colour?", detail: null, options: [], openlen: null, site: null, questions });
+  update(1, ok);
+  expect((await all(run))[0]).toMatchObject({ kind: "permission", id: "p1", questions });
+  expect(asked).toHaveBeenCalledWith("a", "p1", "Which colour?", true);
+  const answers = [{ id: "question_0", selected: ["Red"] }];
+  await run.decide("p1", "answer", answers);
+  expect(native.invoke).toHaveBeenLastCalledWith("decide_permission", { key, id: "p1", option: "answer", answers });
+});
+
 it("paints what was kept: whole, stopped, failed or cut by a sudden close", async () => {
   const kept = (id: string, end: unknown) => ({ id, text: `q${id}`, answer: `a${id}`, tools: [{ id: "t", label: "Read a", state: "running" }], started: 1000, ended: end ? 3000 : null, end });
   native.invoke.mockImplementation(async (command: string) =>

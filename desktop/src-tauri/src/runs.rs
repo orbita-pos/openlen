@@ -20,6 +20,7 @@ use crate::{
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
+    questions::{self, Question, Said},
     review,
     snapshots::{Plan, Returned, Snapshots},
     uploads,
@@ -96,6 +97,9 @@ pub enum Event {
         openlen: Option<About>,
         /// When it is for the browser to be at a site.
         site: Option<SiteAsk>,
+        /// When it isn't a permission: what the agent asks, to be answered with `ANSWER` or `SKIP`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        questions: Option<Vec<Question>>,
     },
     /// How the draft of the OpenLen project is now.
     Project {
@@ -178,10 +182,16 @@ impl Kin {
     }
 }
 
+/// What a question is answered with, instead of a permission's options.
+pub const ANSWER: &str = "answer";
+pub const SKIP: &str = "skip";
+
 /// Who waits for the person's answer.
 enum Waits {
     /// The agent, with that request.
     Agent(Value),
+    /// The agent, with that request, for the answer to these.
+    Answers(Value, Vec<Question>),
     /// The browser. It hears nothing if the turn ends first.
     Browser(Sender<bool>),
 }
@@ -781,6 +791,36 @@ impl Run {
                 options,
                 openlen,
                 site: None,
+                questions: None,
+            },
+        );
+        true
+    }
+
+    /// Shows the person what the agent asks. False when nobody can answer it any more.
+    fn question(&self, request: &Value, questions: Vec<Question>) -> bool {
+        let mut state = self.state.lock().unwrap();
+        if state.over || state.stopping {
+            return false;
+        }
+        state.asks += 1;
+        let id = format!("p{}", state.asks);
+        let asked = Asked {
+            waits: Waits::Answers(request.clone(), questions.clone()),
+            options: vec![(ANSWER.into(), true), (SKIP.into(), false)],
+            call: None,
+        };
+        state.asked.insert(id.clone(), asked);
+        self.emit(
+            &mut state,
+            Event::Permission {
+                id,
+                title: questions[0].question.clone(),
+                detail: None,
+                options: vec![],
+                openlen: None,
+                site: None,
+                questions: Some(questions),
             },
         );
         true
@@ -814,6 +854,7 @@ impl Run {
                 options: vec![option("yes", "Yes"), option("no", "No")],
                 openlen: None,
                 site: Some(site),
+                questions: None,
             },
         );
         Some(hears)
@@ -824,7 +865,9 @@ impl Run {
         let found = state
             .asked
             .iter()
-            .find(|(_, a)| matches!(&a.waits, Waits::Agent(r) if r == request))
+            .find(
+                |(_, a)| matches!(&a.waits, Waits::Agent(r) | Waits::Answers(r, _) if r == request),
+            )
             .map(|(id, _)| id.clone());
         if let Some(id) = found {
             state.asked.remove(&id);
@@ -2005,8 +2048,20 @@ impl Runs {
     }
 
     pub fn decide(&self, window: &str, key: &Key, id: &str, option: &str) -> Result<(), Code> {
+        self.answer(window, key, id, option, &[])
+    }
+
+    /// The same, with what the person said when it is a question.
+    pub fn answer(
+        &self,
+        window: &str,
+        key: &Key,
+        id: &str,
+        option: &str,
+        said: &[Said],
+    ) -> Result<(), Code> {
         let run = self.find(window, key).ok_or("stale")?;
-        let asked = {
+        let (asked, filled) = {
             let mut state = run.state.lock().unwrap();
             let offered = state
                 .asked
@@ -2015,6 +2070,14 @@ impl Runs {
             if !offered {
                 return Err("stale");
             }
+            // Looked at before it goes: one that doesn't fit leaves the question there.
+            let filled = match &state.asked[id].waits {
+                Waits::Answers(_, questions) if option == ANSWER => {
+                    Some(questions::fill(questions, said).ok_or("stale")?)
+                }
+                Waits::Answers(..) => Some(questions::skipped()),
+                _ => None,
+            };
             let asked = state.asked.remove(id).expect("just seen");
             let allowed = asked.options.iter().any(|(o, yes)| o == option && *yes);
             let settled = Event::Settled {
@@ -2025,12 +2088,16 @@ impl Runs {
             if let Some(call) = &asked.call {
                 run.show(&mut state, |t| t.answered(call, allowed));
             }
-            asked
+            (asked, filled)
         };
         match asked.waits {
             Waits::Agent(request) => {
                 let (conn, _) = run.agent.get().ok_or("stale")?;
                 conn.send(outcome(&request, Some(option)));
+            }
+            Waits::Answers(request, _) => {
+                let (conn, _) = run.agent.get().ok_or("stale")?;
+                conn.send(json!({"id": request, "result": filled}));
             }
             Waits::Browser(tells) => {
                 let _ = tells.send(option == "yes");
@@ -2411,9 +2478,20 @@ impl Shared {
                     }
                 }
                 (Some("elicitation/create"), Some(id)) => {
-                    let shown = link.ask(conn, id, params);
+                    let form = params["mode"] == "form";
+                    let asks = questions::read(params).filter(|_| dialect == Dialect::Claude);
+                    let shown = match (asks, run) {
+                        (Some(asks), Some(run)) => run.question(id, asks),
+                        _ => !form && link.ask(conn, id, params),
+                    };
                     if !shown {
-                        conn.send(json!({"id": id, "result": {"action": "decline"}}));
+                        // A form nobody saw wasn't refused by anybody.
+                        let said = if form {
+                            questions::gone()
+                        } else {
+                            questions::skipped()
+                        };
+                        conn.send(json!({"id": id, "result": said}));
                     }
                 }
                 (Some("elicitation/complete"), None) => link.over(conn, params),
@@ -2466,12 +2544,17 @@ impl Shared {
             conn.call(method, params, START)
                 .map_err(|fail| explain(fail, code))
         };
+        // Only who says it can show questions is asked them. Of Len's team nobody would see them.
+        let mut elicitation = json!({"url": {}});
+        if dialect == Dialect::Claude && why == For::Chat {
+            elicitation["form"] = json!({});
+        }
         let hello = call(
             "initialize",
             json!({
                 "protocolVersion": 1,
                 // With `cursors`, it says where each message ends in what it keeps.
-                "clientCapabilities": {"elicitation": {"url": {}}, "session": {"cursors": {}}},
+                "clientCapabilities": {"elicitation": elicitation, "session": {"cursors": {}}},
                 "clientInfo": {"name": "len-desktop", "version": env!("CARGO_PKG_VERSION")},
             }),
             "startFailed",
@@ -2587,8 +2670,12 @@ impl Shared {
             conn.send(json!({"method": "session/cancel", "params": {"sessionId": session}}));
         }
         for a in asked.values() {
-            if let Waits::Agent(request) = &a.waits {
-                conn.send(outcome(request, None));
+            match &a.waits {
+                Waits::Agent(request) => conn.send(outcome(request, None)),
+                Waits::Answers(request, _) => {
+                    conn.send(json!({"id": request, "result": questions::gone()}))
+                }
+                Waits::Browser(_) => {}
             }
         }
     }

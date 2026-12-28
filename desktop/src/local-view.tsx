@@ -260,6 +260,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       agent: {
         name: own.agent,
         asks: own.asks,
+        wonders: own.wonders,
         face: <Face size={44} />,
       },
     }),
