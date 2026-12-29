@@ -1,0 +1,50 @@
+name: len-desktop-window
+
+# The window's own page and Len in a folder are built from the web's source, so a change there can break the desktop app
+# without touching `desktop/`. Everything goes to master without a pull request: it runs when it is pushed.
+on:
+  push:
+    branches: [master]
+    paths: &web
+      - "components/**"
+      - "lib/**"
+      - "messages/**"
+      - "i18n/**"
+      - "brand/**"
+      - "app/api/**"
+      - "app/globals.css"
+      - "app/*/new/tokens.css"
+      - "public/openlen-images/manifest.json"
+      - "tailwind.config.ts"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/len-desktop-window.yml"
+  pull_request:
+    paths: *web
+  # `len-desktop.yml`, when it is the app itself that changes.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    name: window
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Without the 300 MB copy of Claude Code: the person's own is the one used.
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-audit --no-fund
+      - run: npx tsc --noEmit
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop

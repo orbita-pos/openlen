@@ -1,15 +1,15 @@
 name: len-desktop
 
-# The chat is the web's own source, so a change there can break the desktop window too.
+# The app itself: its window, its agent in Rust and, by hand, its installer. The web's source it is built from is looked
+# at by `len-desktop-window.yml`.
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [master]
+    paths: &app
       - "desktop/**"
-      - "components/workspace-v2/chat/**"
-      - "lib/projects/**"
-      - "lib/workspace-v2/**"
-      - "lib/themes/**"
       - ".github/workflows/len-desktop.yml"
+  pull_request:
+    paths: *app
   # The installer, only when somebody asks for it. It is an artifact of the run: nothing here publishes it.
   workflow_dispatch:
   # `len-desktop-release.yml`, which is started the same way and so gets its installer too.
@@ -25,24 +25,7 @@ env:
 
 jobs:
   window:
-    name: window
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE }}
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            desktop/package-lock.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      # Without the 300 MB copy of Claude Code: the person's own is the one used.
-      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-audit --no-fund
-      - run: npx tsc --noEmit
-        working-directory: desktop
-      - run: npm test
-        working-directory: desktop
+    uses: ./.github/workflows/len-desktop-window.yml
 
   agent:
     name: agent and installer
