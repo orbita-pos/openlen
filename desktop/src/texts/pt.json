@@ -205,7 +205,6 @@
         "reachedOf": "{name} chegou ao limite de {model}.",
         "back": "Volta: {when}.",
         "one": "Continuar com {name}",
-        "other": "Continuar com outra conta",
         "says": "Este chat fica como está e outro continua a partir dele, com o que foi dito em anexo; dos seus arquivos, só os nomes. Quem você escolher poderá ler, e isso usa um pouco do plano dele. Nada é enviado até você clicar em Enviar.",
         "failed": "Não foi possível preparar o chat. Tente de novo.",
         "given": "Este chat continua com {name}.",

@@ -81,7 +81,6 @@ beforeEach(() => {
     list_kept_threads: (a) => threads[of(a)],
     read_thread: (a) => { const t = threads[of(a)].find((c) => c.id === a.id); if (!t) throw "stale"; return turnsOf(of(a), a.id!); },
     go_on_chat: (a) => pass(a, a.of!),
-    continue_with: (a) => pass(a, of(a)),
     read_earlier: (a) => parts(a.id!),
     rename_thread: (a) => { threads[of(a)] = threads[of(a)].map((t) => (t.id === a.id ? { ...t, title: a.title! } : t)); },
     delete_thread: (a) => { threads[of(a)] = threads[of(a)].filter((t) => t.id !== a.id); },
@@ -380,25 +379,30 @@ it("with one other agent the button says which; with nobody else there is none",
   expect(notice()).toBeUndefined();
 });
 
-it("another account goes on under what was said, also what another agent had said", async () => {
+it("with other accounts it still says when it is back, and offers none of them", async () => {
+  says.list_accounts = () => [{ id: null, name: "Personal", chosen: true }, { id: "w", name: "Work", chosen: false }];
+  await mount();
+  await outOfPlan();
+  expect(notice()!.textContent).toContain("Personal reached its limit");
+  await click(notice()!.querySelector("button"));
+  expect([...notice()!.querySelectorAll("[role=menuitem]")].map((b) => b.textContent)).toEqual(["ChatGPT", "Gemini", "OpenCode"]);
+  expect(notice()!.textContent).not.toContain("Work");
+});
+
+it("a chat that already went on in another account is still painted under what was said", async () => {
   await mount();
   await goOn("chatgpt", "ChatGPT");
   await send("faster");
   await finish();
-  const all = [{ id: null, name: "Personal", chosen: true }, { id: "w", name: "Work", chosen: false }];
-  says.list_accounts = () => all;
   const its = current()[0]!;
+  pass({ agent: "codex", from: its, id: "x1" }, "codex");
+  threads.codex = [chat("x1", "In Work", 0), ...threads.codex];
+  told.set("x1", [said("and smaller", "r9")]);
   close();
   await mount();
-  await open(its);
-  await isWith("ChatGPT");
-  await outOfPlan();
-  await click(notice()!.querySelector("button"));
-  await click(notice()!.querySelector('[data-account="w"] [role=menuitem]'));
+  await open("x1");
   expect(lines()).toEqual(["From here on, ChatGPT answers", "From here on, with another account"]);
-  inOrder("re: Fix the menu", "re: faster", "the footer too");
-  expect(seen("[data-earlier-note]")).toEqual([]);
-  expect(notice()!.textContent).toBe("This chat goes on with Work.");
+  inOrder("re: Fix the menu", "re: faster", "re: and smaller");
 });
 
 /** Nobody is signed in there: the message doesn't get to be kept. */

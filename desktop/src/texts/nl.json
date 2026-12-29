@@ -205,7 +205,6 @@
         "reachedOf": "{name} heeft de limiet voor {model} bereikt.",
         "back": "Weer vanaf {when}.",
         "one": "Verder met {name}",
-        "other": "Verder met een ander account",
         "says": "Deze chat blijft zoals hij is en een nieuwe gaat vanaf hier verder, met wat er gezegd is als bijlage; van je bestanden alleen de namen. Wie je kiest, kan het lezen, en het kost iets van dat abonnement. Er wordt niets verstuurd tot je op Versturen drukt.",
         "failed": "De chat kon niet worden voorbereid. Probeer het opnieuw.",
         "given": "Deze chat gaat verder met {name}.",

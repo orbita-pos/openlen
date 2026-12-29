@@ -9,7 +9,7 @@ import type { ChatHost, EarlierPart, LocalSend, LocalStart } from "./chat-host";
 import type { LocalHistory, LocalRuntime } from "./runtime/types";
 import type { ChatSessions } from "./use-chat-sessions";
 
-type Asks = Pick<Extract<ChatHost, { kind: "local" }>, "begin" | "onBegun" | "go" | "onWent" | "onSessions" | "sends">;
+type Asks = Pick<Extract<ChatHost, { kind: "local" }>, "go" | "onWent" | "onSessions" | "sends">;
 
 interface View {
   readonly id: string;
@@ -35,7 +35,7 @@ const after = (was: LocalStart, more: LocalStart): LocalStart => ({
   images: [...(was.images ?? []), ...(more.images ?? [])],
 });
 
-export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { begin = null, onBegun, go, onWent, onSessions, sends }: Asks = {}) {
+export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { go, onWent, onSessions, sends }: Asks = {}) {
   const [listed, setListed] = useState<Awaited<ReturnType<LocalHistory["list"]>>>([]);
   const [open, setOpen] = useState<Open>({ id: null, views: [] });
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
@@ -126,16 +126,6 @@ export function useLocalChats(history: LocalHistory, runtime: LocalRuntime, { be
     else show(crypto.randomUUID(), []);
     return null;
   }, [show, change]);
-
-  useEffect(() => {
-    if (!begin || openRef.current.id === begin.id) return;
-    clicks.current += 1;
-    held.current = openRef.current.id;
-    // It isn't empty: a new one can be opened over it.
-    used.current.add(begin.id);
-    show(begin.id, [], begin);
-    onBegun?.();
-  }, [begin, onBegun, show]);
   /** Its box has been filled in: it is the person's from now on. */
   const started = useCallback((id: string) => {
     change({ ...openRef.current, views: openRef.current.views.map((v) => (v.id === id ? { id, turns: v.turns, slot: v.slot, earlier: v.earlier } : v)) });

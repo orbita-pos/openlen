@@ -35,7 +35,6 @@ beforeEach(() => {
     read_thread: () => [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }],
     choose_account: (a) => { all[of(a)] = all[of(a)].map((k) => ({ ...k, chosen: k.id === a.account })); },
     read_account_limits: (a) => ({ plan: "plus", limits: [{ minutes: 300, of: null, used: a.account === null ? 100 : 3, resets: Date.now() / 1000 + 2400 }] }),
-    continue_with: () => [{ id: "9", name: "conversation.md", size: 12, image: null }],
     read_earlier: ({ id }) => (id === "a" ? [] : [{ of: "codex", turns: [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }], gone: false }]),
     start_run: ({ key, updates }) => updates!.onmessage({ key, seq: 0, event: { kind: "end", reason: "failed", code: "spent", detail: "You've hit your usage limit." } }),
   };
@@ -111,16 +110,15 @@ it("adds one of ChatGPT, and speaks of its own program", async () => {
   expect(side()!.textContent).not.toContain("Claude");
 });
 
-it("a spent ChatGPT goes on in another, and nothing is sent", async () => {
+it("a spent ChatGPT says when it is back, and never offers another account", async () => {
   await mount("chatgpt");
   await send();
   const notice = () => seen("[data-spent]")[0]!;
   expect(notice().textContent).toMatch(/Home reached its limit\. Back \d/);
   expect(asked("start_run")).toHaveLength(1);
   await click(button("Go on with another"));
-  await click(notice().querySelector('[data-account="x"] [role=menuitem]'));
-  expect(asked("continue_with")).toMatchObject([{ agent: "codex", account: "x" }]);
-  expect(box().value).toContain("fix the menu");
+  expect(notice().querySelectorAll("[data-go-on]")).not.toHaveLength(0);
+  expect(notice().querySelector("[data-account]")).toBeNull();
   expect(asked("start_run")).toHaveLength(1);
   expect(asked("choose_account")).toEqual([]);
 });

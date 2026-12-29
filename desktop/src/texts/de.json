@@ -205,7 +205,6 @@
         "reachedOf": "{name} hat das Limit für {model} erreicht.",
         "back": "Wieder ab {when}.",
         "one": "Mit {name} weitermachen",
-        "other": "Mit einem anderen Konto weitermachen",
         "says": "Dieser Chat bleibt, wie er ist, und ein neuer macht von hier aus weiter, mit dem bisherigen Gespräch im Anhang; von deinen Dateien nur die Namen. Wen du auswählst, der kann es lesen, und es verbraucht etwas von dessen Plan. Es wird nichts gesendet, bis du auf Senden drückst.",
         "failed": "Der Chat konnte nicht vorbereitet werden. Versuch es noch einmal.",
         "given": "Dieser Chat geht mit {name} weiter.",

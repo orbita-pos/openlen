@@ -336,7 +336,6 @@ fn main() {
             commands::list_kept_threads,
             commands::check_account,
             commands::count_chats,
-            commands::continue_with,
             commands::go_on_chat,
             commands::read_earlier,
             commands::review_chat,

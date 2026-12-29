@@ -17,6 +17,37 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Condiciones de OpenAI y de Google para repartir la aplicación
+
+Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen legal.
+
+**Google: permitido por escrito.** Las [condiciones de Antigravity](https://antigravity.google/terms/) admiten su programa sin modificar con una interfaz de terceros por ACP, y también llamarlo como herramienta o subagente de otro (el equipo de Len). Prohíben usar sus credenciales fuera de él, modificarlo, tratarlo como un simple proxy del modelo y compartir o revender un plan entre varias personas. Len Desktop cumple: arranca el programa de la persona y no lee sus credenciales. Google puede usar las conversaciones para mejorar sus productos, salvo que la persona lo apague en sus ajustes.
+
+**OpenAI: permitido hoy, con dos dudas.** Fuentes: [app-server](https://learn.chatgpt.com/docs/app-server), [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source), sus [condiciones](https://openai.com/policies/sign-in-with-chatgpt-terms/) (4 de noviembre de 2026) y los [términos de uso](https://openai.com/policies/row-terms-of-use/).
+
+| Punto | Qué dicen | Len Desktop hoy |
+| --- | --- | --- |
+| Entrar con la cuenta de Codex | Una aplicación local o de código abierto ya hecha puede seguir; recomiendan pasar a «Sign in with ChatGPT» (SIWC). Nunca se ha permitido para servicios comerciales o alojados | Es local, gratis y AGPL. **Duda:** OpenLen vende créditos y Len está en la misma ventana |
+| SIWC en código abierto | Abierto a aplicaciones de código abierto y locales, también con app-server. De pago o alojadas: hay que pedirlo con un formulario | No se usa todavía |
+| Varias cuentas | SIWC prohíbe permitir o fomentar crear varias cuentas, dividir el uso, **rotar cuentas** o eludir los límites. Los términos de uso prohíben eludir límites | Desde la cuadragesimonovena iteración no se ofrece pasar a otra cuenta al agotarse el plan. **Duda:** siguen cabiendo hasta cinco, que la persona elige a mano |
+| Cobrar por ello | Con SIWC, usar el plan propio no puede costar nada en la aplicación | Cumple |
+| Nombre y logo | Sólo como autorizan, sin aparentar respaldo | Cumple: el dibujo no es su logo, y la app se presenta como `len-desktop` |
+
+**Las cuentas de Claude y de Google.** No se encontró una regla tan expresa: las dos prohíben saltarse sus medidas de protección, en general.
+
+**OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
+
+## Cuadragesimonovena iteración: al agotarse el plan no se ofrece otra cuenta
+
+Decisión de Jesús (29 de diciembre de 2026) tras leer las condiciones de OpenAI, que prohíben fomentar que se rote entre cuentas para saltarse los límites. Vale para Claude, ChatGPT y Gemini.
+
+- **El aviso** dice qué cuenta llegó a su límite y cuándo vuelve, y sigue ofreciendo esperar («Seguir cuando vuelva») o pasar a otro agente. No nombra las otras cuentas ni consulta lo que les queda. Con varias cuentas sale aunque no haya nada que ofrecer.
+- **Se quitó también por dentro:** la orden `continue_with` de Rust ya no existe, ni su permiso.
+- **Sigue igual:** añadir cuentas y elegir a mano la de los chats nuevos. Un chat que ya había seguido en otra cuenta se abre y se ve como antes.
+- **Límite:** nada impide a la persona elegir a mano otra cuenta para un chat nuevo con la primera agotada.
+
+**Probado** con agentes de mentira y en pantalla, en español. **Sin probar:** la aplicación instalada y un límite agotado de verdad.
+
 ## Cuadragesimoctava iteración: «Conecta tu cuenta de OpenCode», construido y sin ofrecer
 
 28 de diciembre de 2026, sobre `346787fa2`.
@@ -622,7 +653,7 @@ La persona añade hasta cinco cuentas suyas de Claude y otras cinco de ChatGPT, 
 - La cuenta añadida empieza sin los ajustes, skills ni servidores de la otra; los de cada proyecto sí valen. OpenLen se conecta otra vez en cada una.
 
 - **Cuando se agota** (fase 2, `spent.ts`, `spent-notice.tsx`): el adaptador contesta `-32003` cuando el plan no da más y Rust lo llama `spent`; el texto del error no se interpreta. Después se leen los límites de esa cuenta para saber de qué modelo es y cuándo vuelve. Si el turno falló con otro error del agente, sólo se avisa si algún límite está al 100 %. El aviso sale en los chats de esa cuenta que usan ese modelo, y se va a su hora o cuando un turno acaba bien.
-- **Seguir con otra** (`continue_with`, `handover.rs`): prepara un chat nuevo en esa cuenta y en las mismas carpetas, con lo hablado en `conversation.md` (100.000 bytes como mucho: el primer mensaje y los últimos; nunca lo que leyeron los pasos ni el contenido de los cambios) y la caja escrita. No envía nada, no cambia la cuenta elegida y no toca el chat viejo. Si esa cuenta se quita antes de enviar, el mensaje no sale con otra.
+- **Seguir con otra cuenta:** se quitó en la cuadragesimonovena iteración, por las condiciones de OpenAI.
 
 Probado con agentes de mentira (`tests/accounts.rs`, `tests/runs.rs`, `src/accounts*.test.*`). Con el Claude Code real y sin enviar ningún mensaje (`examples/accounts_probe.rs`): una carpeta nueva está sin sesión, y cerrar la sesión en ella no toca la cuenta de siempre.
 

@@ -205,7 +205,6 @@
         "reachedOf": "{name} a atteint sa limite pour {model}.",
         "back": "De retour : {when}.",
         "one": "Continuer avec {name}",
-        "other": "Continuer avec un autre compte",
         "says": "Ce chat reste tel quel et un autre prend la suite, avec la conversation en pièce jointe ; de vos fichiers, seulement les noms. Le compte choisi pourra la lire, et cela utilise un peu de son forfait. Rien n’est envoyé tant que vous n’appuyez pas sur Envoyer.",
         "failed": "Impossible de préparer le chat. Réessayez.",
         "given": "Ce chat continue avec {name}.",

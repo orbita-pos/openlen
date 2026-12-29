@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
-import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalCutProps, type LocalGo, type LocalPlusProps, type LocalRewindProps, type LocalSend, type LocalStart } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type LocalAfterProps, type LocalBelowProps, type LocalCutProps, type LocalGo, type LocalPlusProps, type LocalRewindProps, type LocalSend } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { AccountsContext } from "./accounts-menu";
@@ -109,8 +109,6 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
   const [untold, setUntold] = useState(() => folderLen?.untold() === true);
   const [waits, setWaits] = useState<Waits>(false);
   useEffect(() => agent.onRetry?.(setWaits), [agent]);
-  /** The chat that was prepared and isn't open yet. */
-  const [begin, setBegin] = useState<LocalStart | null>(null);
   const { openlen } = agent;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [link, setLink] = useState<LinkState>("none");
@@ -238,7 +236,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
       openedFrom,
       onOpenChat: (id) => { const row = board?.rows().find((r) => r.id === id); if (row) engines?.openChat(row.engine, row.id); },
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
-      ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
+      ...(history ? { history, go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
       ...(withheld
         ? { notice: <Note face={Face} says={own.ends.notOffered} /> }
         : agent.setup && (trouble === "notInstalled" || trouble === "signedOut")
@@ -261,8 +259,8 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
         ? { notice: <Note face={Face} says={own.folderLen.first} action={own.folderLen.understood} onAction={async () => { folderLen.understood(); setUntold(false); }} /> }
         : resume && resumes && chat !== null
         ? { notice: <ResumeNotice key={`resume:${chat}`} by={ENGINE_OF[kind]} resume={resume} words={own.resume} onOff={() => resumes.off(kind, chat)} onNow={() => resumes.now(kind, chat, agent.models)} /> }
-        : aside && agent.accounts && agent.continueWith && agent.signInTo
-          ? { notice: <SpentNotice by={ENGINE_OF[kind]} aside={aside} accounts={agent.accounts} own={own} onGo={async (account) => { const from = agent.shown?.(); if (from) setBegin(await agent.continueWith!(from, account)); }} onSignIn={agent.signInTo} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} onWait={resumes && chat !== null && !apart ? () => resumes.on(kind, chat, agent.models) : undefined} /> }
+        : aside && agent.accounts
+          ? { notice: <SpentNotice by={ENGINE_OF[kind]} aside={aside} accounts={agent.accounts} own={own} engines={engines} others={engines?.others(ENGINE_OF[kind], chat) ?? []} onWait={resumes && chat !== null && !apart ? () => resumes.on(kind, chat, agent.models) : undefined} /> }
         : openlen && link !== "none" && !reviewing
           ? { notice: <ConnectOpenLen state={link} words={own.openlen} onConnect={openlen.connect} onSkip={openlen.skip} /> }
           : {}),
@@ -273,7 +271,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, withheld, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board],
+    [runtime, own, agent, withheld, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);

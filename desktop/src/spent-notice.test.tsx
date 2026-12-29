@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DesktopApp } from "./App";
 import { createClaude } from "./claude";
-import { loadText } from "./text";
+import { aboutChatGPT, aboutGemini, loadText } from "./text";
 
 const native = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -29,8 +29,7 @@ beforeEach(() => {
     list_accounts: () => all,
     list_threads: () => threads,
     read_thread: () => [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }],
-    read_account_limits: ({ account }: { account: string | null }) => (account === null ? plan(100, soon()) : plan(4)),
-    continue_with: () => [{ id: "9", name: "conversation.md", size: 12, image: null }],
+    read_account_limits: () => plan(100, soon()),
     read_earlier: ({ id }: { id: string }) => (id === "a" ? [] : [{ of: "claude", turns: [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }], gone: false }]),
     start_run: ({ key, updates }: { key: object; updates: { onmessage(u: unknown): void } }) =>
       updates.onmessage({ key, seq: 0, event: { kind: "end", reason: "failed", code: "spent", detail: "You've hit your limit" } }),
@@ -51,15 +50,18 @@ const seen = <T extends HTMLElement>(what: string) => [...host.querySelectorAll<
 const notice = () => seen("[data-spent]");
 const click = (e: Element | null | undefined) => act(async () => (e as HTMLElement).click());
 const button = (name: string) => [...(notice()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === name);
-const row = (id: string) => notice()!.querySelector<HTMLElement>(`[data-account="${id}"]`)!;
+const OTHER = "Go on with another";
+const choices = () => [...notice()!.querySelectorAll<HTMLElement>("[data-go-on]")];
 const box = () => seen<HTMLTextAreaElement>("textarea")!;
 const press = (key: string) => act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
 
-async function spent() {
+/** Claude, with no plan left. `more`: ChatGPT and Gemini are there too. */
+async function spent(more = false) {
   const text = await loadText("en");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () => root.render(<DesktopApp agent={createClaude(text)} text={text} />));
+  const others = more ? { chatgpt: createClaude(aboutChatGPT(text), undefined, "codex"), gemini: createClaude(aboutGemini(text), undefined, "gemini") } : {};
+  await act(async () => root.render(<DesktopApp agent={createClaude(text)} text={text} {...others} />));
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), "go");
     box().dispatchEvent(new Event("input", { bubbles: true }));
@@ -80,91 +82,39 @@ it("without a known hour says only that it is spent", async () => {
   expect(notice()!.textContent).not.toContain("Back");
 });
 
-it("the button only opens the list, and the figures are asked for then", async () => {
+it("with other accounts it offers none of them, nor asks for their figures", async () => {
   await spent();
+  expect(notice()!.querySelector("button")).toBeNull();
+  expect(notice()!.textContent).not.toContain("Work");
   expect(asked("read_account_limits")).toEqual([{ account: null }]);
-  await click(button("Go on with Work"));
-  expect(row("w").textContent).toContain("Pro 4 %");
-  expect(notice()!.querySelector('[data-account=""]')).toBeNull();
+});
+
+it("the button only opens the list of the other agents", async () => {
+  await spent(true);
+  await click(button(OTHER));
+  expect(choices().map((b) => b.textContent)).toEqual(["ChatGPT", "Gemini"]);
   expect(notice()!.textContent).toContain("will be able to read it");
   expect(notice()!.textContent).toContain("Nothing is sent until you press Send");
-  expect(asked("read_account_limits")).toContainEqual({ account: "w" });
-  expect(asked("continue_with")).toEqual([]);
-});
-
-it("one that is spent too says so and can still be chosen", async () => {
-  all = [...all, { id: "p", name: "Pro 2", chosen: false }];
-  says.read_account_limits = ({ account }: { account: string | null }) => plan(account === "w" ? 4 : 100, soon());
-  await spent();
-  await click(button("Go on with another account"));
-  expect(row("p").textContent).toMatch(/back .*100 %/);
-  await click(row("p").querySelector("[role=menuitem]"));
-  expect(asked("continue_with")).toEqual([{ from: "a", id: expect.any(String), account: "p" }]);
-});
-
-it("going on opens the chat and leaves the chosen one as it was", async () => {
-  await spent();
-  await click(button("Go on with Work"));
-  await click(row("w").querySelector("[role=menuitem]"));
-  expect(box().value).toBe("Go on from where we left off.\n\nfix the menu");
-  expect(host.textContent).toContain("conversation.md");
-  expect(notice()!.textContent).toBe("This chat goes on with Work.");
-  expect(asked("choose_account")).toEqual([]);
-  expect(asked("start_run")).toHaveLength(1);
-});
-
-it("a review that goes on takes the changes with it, while there are any", async () => {
-  says.read_review = () => ({ of: "codex", id: "x", title: "Review: the menu" });
-  says.continue_with = () => [{ id: "9", name: "conversation.md", size: 12, image: null }, { id: "10", name: "changes.md", size: 12, image: null }];
-  await spent();
-  await click(button("Go on with Work"));
-  await click(row("w").querySelector("[role=menuitem]"));
-  expect(host.textContent).toContain("conversation.md");
-  expect(host.textContent).toContain("changes.md");
-  // It says who will read them, as the first one did.
-  expect(host.querySelector("[data-review-note]")).not.toBeNull();
-  expect(asked("start_run")).toHaveLength(1);
-});
-
-it("a review whose chat is gone goes on without them", async () => {
-  says.read_review = () => ({ of: "codex", id: "x", title: "Review: the menu" });
-  await spent();
-  await click(button("Go on with Work"));
-  await click(row("w").querySelector("[role=menuitem]"));
-  expect(host.textContent).toContain("conversation.md");
-  expect(notice()!.textContent).toBe("This chat goes on with Work.");
+  expect(asked("go_on_chat")).toEqual([]);
 });
 
 it("two clicks begin one chat", async () => {
   let done = (_: unknown) => {};
-  says.continue_with = () => new Promise((r) => { done = r; });
-  await spent();
-  await click(button("Go on with Work"));
-  const go = row("w").querySelector<HTMLElement>("[role=menuitem]")!;
-  await act(async () => { go.click(); go.click(); });
-  expect(asked("continue_with")).toHaveLength(1);
+  says.go_on_chat = () => new Promise((r) => { done = r; });
+  await spent(true);
+  await click(button(OTHER));
+  await act(async () => { choices()[0]!.click(); choices()[0]!.click(); });
+  expect(asked("go_on_chat")).toHaveLength(1);
   await act(async () => done([{ id: "9", name: "conversation.md", size: 12, image: null }]));
 });
 
 it("if it can't be prepared it says so and stays", async () => {
-  says.continue_with = () => { throw "notAttached"; };
-  await spent();
-  await click(button("Go on with Work"));
-  await click(row("w").querySelector("[role=menuitem]"));
+  says.go_on_chat = () => { throw "notAttached"; };
+  await spent(true);
+  await click(button(OTHER));
+  await click(choices()[0]);
   expect(notice()!.textContent).toContain("couldn't be prepared");
   expect(box().value).toBe("");
-  says.continue_with = () => { throw "stale"; };
-  await click(row("w").querySelector("[role=menuitem]"));
-  expect(notice()!.textContent).toContain("no longer here");
-});
-
-it("one that is signed out offers to sign in", async () => {
-  says.read_account_limits = ({ account }: { account: string | null }) => { if (account) throw "signedOut"; return plan(100, soon()); };
-  await spent();
-  await click(button("Go on with Work"));
-  await click(button("Sign in"));
-  expect(asked("sign_in")).toEqual([{ api: false, account: "w" }]);
-  expect(asked("continue_with")).toEqual([]);
 });
 
 it("what there is to solve comes first", async () => {
@@ -184,13 +134,12 @@ it("what there is to solve comes first", async () => {
 });
 
 it("goes with the keyboard", async () => {
-  all = [...all, { id: "p", name: "Pro 2", chosen: false }];
-  await spent();
-  await click(button("Go on with another account"));
-  expect(document.activeElement!.textContent).toContain("Work");
+  await spent(true);
+  await click(button(OTHER));
+  expect(document.activeElement!.textContent).toContain("ChatGPT");
   await press("ArrowDown");
-  expect(document.activeElement!.textContent).toContain("Pro 2");
+  expect(document.activeElement!.textContent).toContain("Gemini");
   await press("Escape");
   expect(notice()!.querySelector("[role=menu]")).toBeNull();
-  expect(document.activeElement).toBe(button("Go on with another account"));
+  expect(document.activeElement).toBe(button(OTHER));
 });

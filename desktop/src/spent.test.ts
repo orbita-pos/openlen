@@ -159,26 +159,15 @@ it("with one account it is said too: another agent may go on", async () => {
   expect(asked("read_account_limits")).toHaveLength(1);
 });
 
-it("going on in another prepares a chat, and never chooses nor sends", async () => {
-  says.continue_with = () => [{ id: "9", name: "conversation.md", size: 12, image: null }];
-  const turn = (id: string, text: string) => ({ id, text, answer: "", tools: [], started: 1, ended: 2, end: null });
-  says.read_earlier = () => [{ of: "claude", turns: [turn("1", "first"), turn("2", "second")], gone: false }];
-  const { claude, now, send, open } = await begin();
-  open("a");
-  await send("a");
-  const start = await claude.continueWith!("a", "w");
-  expect(asked("continue_with")).toEqual([{ from: "a", id: start.id, account: "w" }]);
-  expect(start.draft).toBe("Go on from where we left off.\n\nsecond");
-  expect(start.files).toEqual([{ url: "len-file:#9", name: "conversation.md", size: 12 }]);
-  open(start.id);
+it("a chat kept in another account says which, also after the chats are listed again", async () => {
+  const { claude, now, open } = await begin();
+  claude.accounts!.give("n", "w");
+  open("n");
   expect(now.aside).toEqual({ kind: "given", account: "w" });
-  expect(claude.accounts!.of(start.id)).toBe("w");
-  // Also after the chats are listed again, where it isn't yet.
   await claude.history!.list();
-  expect(claude.accounts!.of(start.id)).toBe("w");
+  expect(claude.accounts!.of("n")).toBe("w");
   expect(claude.accounts!.of("another")).toBeNull();
   expect(asked("choose_account")).toEqual([]);
-  expect(asked("start_run")).toHaveLength(1);
 });
 
 it("a chat's notice goes when its own limit is back, though another model's isn't", async () => {

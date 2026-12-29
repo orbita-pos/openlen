@@ -77,7 +77,6 @@ fn main() {
         "list_kept_threads",
         "check_account",
         "count_chats",
-        "continue_with",
         "go_on_chat",
         "read_earlier",
         "review_chat",

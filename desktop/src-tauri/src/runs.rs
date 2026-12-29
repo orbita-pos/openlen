@@ -1925,14 +1925,6 @@ impl Runs {
         Ok(())
     }
 
-    /// `new`, which hasn't begun, will go on from `from` in that account.
-    pub fn begin_as(&self, of: &str, from: &str, new: &str, home: Home) -> Result<(), Code> {
-        self.0.accounts.folder(&home)?;
-        self.go_on(new, self, of, from)?;
-        self.0.given.lock().unwrap().insert(new.into(), home);
-        Ok(())
-    }
-
     /// The files of that conversation's folder while nobody is at work there, nor begins to be.
     fn at_rest<T>(
         &self,

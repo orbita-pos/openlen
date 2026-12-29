@@ -169,9 +169,6 @@ export type ChatHost = HostFrame & (
       };
       /** Without them the box has no `/` nor `@`. */
       readonly menus?: LocalMenus;
-      /** One to open, once; `onBegun` hears that it is. */
-      readonly begin?: LocalStart | null;
-      readonly onBegun?: () => void;
       readonly go?: LocalGo | undefined;
       /** Hears that it is on screen. One that can't be opened is never told. */
       readonly onWent?: (n: number) => void;

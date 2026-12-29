@@ -38,7 +38,6 @@ beforeEach(() => {
     choose_account: (a) => { all[of(a)] = all[of(a)].map((k) => ({ ...k, chosen: k.id === a.account })); },
     read_models: () => ({ models: [model("gemini-9", "Gemini 9"), model("claude-x", "Claude X")], model: "gemini-9", effort: null }),
     read_account_limits: (a) => ({ plan: "plus", limits: [{ minutes: 300, of: null, used: a.account === null ? 100 : 3, resets: Date.now() / 1000 + 2400 }] }),
-    continue_with: () => [{ id: "9", name: "conversation.md", size: 12, image: null }],
     read_earlier: ({ id }) => (id === "a" ? [] : [{ of: "gemini", turns: [{ id: "1", text: "fix the menu", answer: "", tools: [], started: 1, ended: 2, end: { reason: "failed", code: "spent", detail: null } }], gone: false }]),
     start_run: ({ key, updates }) => updates!.onmessage({ key, seq: 0, event: { kind: "end", reason: "ok", code: null, detail: null } }),
   };
@@ -105,14 +104,14 @@ it("has its own accounts, and speaks of its own program", async () => {
   expect(side()!.textContent).not.toMatch(/Claude|Codex/);
 });
 
-it("a turn that ends well with no plan left says it, and goes on in another without sending", async () => {
+it("a turn that ends well with no plan left says it, and never offers another account", async () => {
   await mount("gemini");
   expect(notice()).toBeUndefined();
   await send();
   expect(notice()!.textContent).toMatch(/Home reached its limit\. Back \d/);
   await click(button("Go on with another"));
-  await click(notice()!.querySelector('[data-account="x"] [role=menuitem]'));
-  expect(asked("continue_with")).toMatchObject([{ agent: "gemini", account: "x" }]);
+  expect(notice()!.querySelectorAll("[data-go-on]")).not.toHaveLength(0);
+  expect(notice()!.querySelector("[data-account]")).toBeNull();
   expect(asked("start_run")).toHaveLength(1);
   expect(asked("choose_account")).toEqual([]);
 });

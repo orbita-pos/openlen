@@ -1448,23 +1448,6 @@ pub fn read_earlier(agents: State<'_, Agents>, agent: Option<Who>, id: String) -
     agents.told(agents.of(agent).runs.earlier_of(&id))
 }
 
-/// The same with another account of that agent. Which one new conversations begin with stays as it was.
-#[tauri::command(async)]
-pub fn continue_with(
-    agents: State<'_, Agents>,
-    agent: Option<Who>,
-    held: State<'_, Files>,
-    from: String,
-    id: String,
-    account: Home,
-) -> Result<Vec<Shown>, Code> {
-    let who = agent.unwrap_or(Who::Claude);
-    let chats = (&*from, &*id);
-    pass_on(&agents, &held, (who, who), chats, None, |runs, _, _| {
-        runs.begin_as(who.name(), &from, &id, account)
-    })
-}
-
 /// Prepares `id`, which hasn't begun, to review what `from` changed: that comes as a file, and it will only read. Nothing
 /// is sent.
 #[tauri::command(async)]

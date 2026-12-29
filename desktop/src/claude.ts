@@ -49,8 +49,6 @@ export interface LocalAgent {
   isUsual?(): boolean;
   /** Hears what there is to say of the account of the chat on screen, or null. */
   onAside?(listener: (aside: Aside | null) => void): () => void;
-  /** Prepares a chat that goes on from that one in another account. Sends nothing. Rejects with a code. */
-  continueWith?(from: string, account: string | null): Promise<LocalStart>;
   /** The chat on screen. */
   shown?(): string | null;
   /** The chats it keeps, without starting it nor asking whether it can work. */
@@ -432,12 +430,6 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
   /** Only where there is somebody to be signed in as. */
   const signing = {
     onAside: aside.listen,
-    async continueWith(from: string, account: string | null) {
-      const id = crypto.randomUUID();
-      const files = await call<Shown[]>("continue_with", { from, id, account });
-      accounts.give(id, account);
-      return start(id, kind, from, files);
-    },
     acceptBilling: async () => {
       await call("accept_billing", { account: whose(open) });
       troubles.delete(whose(open));

@@ -1367,6 +1367,11 @@ impl Two {
             whose_w,
         }
     }
+    /// That one goes on in another chat, kept in `w` whichever is chosen.
+    fn begins_in_w(&self, from: &str, new: &str) {
+        self.test.go_on(new, &self.test, "claude", from).unwrap();
+        self.test.begin_in(new, w());
+    }
     /// Who answers there, and its process.
     fn answers(&self, thread: &str, run: &str) -> (String, String) {
         let mut t = Turn::start(&self.test, thread, run, "home");
@@ -1475,12 +1480,12 @@ fn a_spent_plan_has_its_own_code() {
 }
 
 #[test]
-fn it_goes_on_in_the_account_that_was_asked_for() {
+fn it_begins_in_the_account_it_was_given() {
     let two = Two::new();
     let place = std::env::temp_dir();
     two.test.move_to("a", place.clone());
     two.answers("a", "1");
-    two.test.begin_as("claude", "a", "b", w()).unwrap();
+    two.begins_in_w("a", "b");
     assert_eq!(two.test.home_of("b"), w());
     assert_eq!(two.test.folders("b").folder, place);
     assert_eq!(two.answers("b", "1").0, "w");
@@ -1493,7 +1498,7 @@ fn it_goes_on_in_the_account_that_was_asked_for() {
 fn one_that_is_gone_isnt_replaced() {
     let two = Two::new();
     two.answers("a", "1");
-    two.test.begin_as("claude", "a", "b", w()).unwrap();
+    two.begins_in_w("a", "b");
     two.accounts.remove("w", |_| Ok(())).unwrap();
     two.test.forget_home(&w());
     let mut t = Turn::start(&two.test, "b", "1", "home");
@@ -1506,23 +1511,19 @@ fn only_a_new_conversation_can_be_given_an_account() {
     let two = Two::new();
     two.answers("a", "1");
     two.answers("b", "1");
-    assert_eq!(two.test.begin_as("claude", "a", "b", w()), Err("stale"));
+    two.test.begin_in("b", w());
     assert_eq!(two.test.home_of("b"), None);
-    for (from, new, home) in [
-        ("a", "c", Some("nobody".into())),
-        ("a", "../c", w()),
-        ("never", "c", w()),
-    ] {
-        assert_eq!(two.test.begin_as("claude", from, new, home), Err("stale"));
+    assert_eq!(two.answers("b", "2").0, "usual");
+    for (from, new) in [("a", "b"), ("a", "../c"), ("never", "c")] {
+        assert_eq!(two.test.go_on(new, &two.test, "claude", from), Err("stale"));
     }
-    assert_eq!(two.test.home_of("c"), None);
 }
 
 #[test]
 fn one_removed_while_it_begins_isnt_replaced_either() {
     let two = Two::new();
     two.answers("a", "1");
-    two.test.begin_as("claude", "a", "b", w()).unwrap();
+    two.begins_in_w("a", "b");
     // Written down by its first turn, and gone with its account.
     two.answers("b", "1");
     two.accounts.remove("w", |_| Ok(())).unwrap();
@@ -1758,10 +1759,10 @@ fn a_chat_at_work_or_gone_is_not_reviewed() {
 }
 
 #[test]
-fn a_review_that_goes_on_in_another_account_is_still_one() {
+fn a_review_that_goes_on_in_another_chat_is_still_one() {
     let (_from, t) = reviewing();
     Turn::start(&t, "a", "1", "hello").end();
-    t.begin_as("claude", "a", "b", None).unwrap();
+    t.go_on("b", &t, "claude", "a").unwrap();
     assert_eq!(t.review_of("b"), Some(review()));
     let mut turn = Turn::start(&t, "b", "1", "wants edit");
     turn.end();
