@@ -1,4 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { HostDrop } from "@/components/workspace-v2/chat/chat-host";
+import type { LocalFiles } from "@/components/workspace-v2/chat/runtime/types";
+import { dropsOf } from "./files";
 
 /** `len.rs`'s other half: Len works on OpenLen's server, and this window's requests go there through the app. */
 
@@ -13,6 +16,8 @@ export interface LenLink {
   open(path: string): Promise<void>;
   /** Any web page, in the person's browser. */
   outside(url: string): Promise<void>;
+  /** Hears what is dropped on the window. */
+  onDrops?(hears: (now: HostDrop) => void): () => void;
 }
 
 type Said = { kind: "head"; status: number; headers: [string, string][] } | { kind: "end"; ok: boolean };
@@ -76,7 +81,7 @@ export function bridgeFetch(real: typeof fetch): typeof fetch {
   return (input, init) => (input === PHOTOS ? photos() : typeof input === "string" && input.startsWith("/api/") ? askLen(input, init) : real(input, init));
 }
 
-export function createLen(): LenLink {
+export function createLen(files?: Pick<LocalFiles, "onDrag">): LenLink {
   let state: SignedIn | null = null;
   const hears = new Set<(state: SignedIn) => void>();
   return {
@@ -98,5 +103,6 @@ export function createLen(): LenLink {
     signOut: () => invoke("sign_out_len"),
     open: (path) => invoke("open_len", { path }),
     outside: (url) => invoke("open_outside", { url }),
+    ...(files ? { onDrops: dropsOf(files) } : {}),
   };
 }

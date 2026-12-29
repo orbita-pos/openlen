@@ -200,6 +200,24 @@ fn first_event_before_ready() {
 }
 
 #[test]
+fn a_step_tells_why_it_failed_and_it_is_kept() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "runs");
+    t.end();
+    let told: Vec<_> =
+        t.2.iter()
+            .filter_map(|u| match &u.event {
+                Event::Tool { state, output, .. } => Some((*state, output.as_deref())),
+                _ => None,
+            })
+            .collect();
+    assert_eq!(
+        told,
+        [("running", None), ("failed", Some("Exit code 1\n2 failed"))]
+    );
+}
+
+#[test]
 fn asks_before_acting_and_keeps_the_session() {
     let runs = runs(&[]);
     Turn::start(&runs, "a", "1", "hello").end();
@@ -343,6 +361,62 @@ fn a_question_is_answered_skipped_or_goes_with_the_turn() {
     question(&mut t);
     runs.cancel("main", &t.0);
     assert_eq!(t.end(), ended("cancelled", None));
+}
+
+#[test]
+fn each_agent_is_answered_in_its_own_way() {
+    let of = |dialect| {
+        let mut l = launch(&[]);
+        l.dialect = dialect;
+        with(l, Duration::from_millis(400))
+    };
+    let said = |id: &str, selected: &[&str], custom: Option<&str>| {
+        [Said {
+            id: id.into(),
+            selected: selected.iter().map(|s| s.to_string()).collect(),
+            custom: custom.map(Into::into),
+        }]
+    };
+    let runs = of(Dialect::Codex);
+    let mut t = Turn::start(&runs, "a", "1", "codex question");
+    let id = question(&mut t);
+    let green = said("colour", &[], Some("Green"));
+    runs.answer("main", &t.0, &id, "answer", &green).unwrap();
+    t.end();
+    assert_eq!(
+        t.text(),
+        r#"{"action":"accept","content":{"colour":"None of the above","colour_note":"Green"}}"#
+    );
+    // The ones it asks while it goes on working.
+    let mut t = Turn::start(&runs, "a", "2", "codex aside");
+    let id = question(&mut t);
+    let red = said("question_0", &["Red"], None);
+    runs.answer("main", &t.0, &id, "answer", &red).unwrap();
+    t.end();
+    assert_eq!(
+        t.text(),
+        r#"{"action":"accept","content":{"question_0":"Red"}}"#
+    );
+    // It may be over before they answer: nothing is said in the person's name, then or when they stop it.
+    let mut t = Turn::start(&runs, "a", "3", "codex left");
+    let id = question(&mut t);
+    assert_eq!(t.end(), ended("ok", None));
+    assert!(runs.answer("main", &t.0, &id, "answer", &red).is_err());
+    let mut t = Turn::start(&runs, "a", "4", "codex aside");
+    question(&mut t);
+    runs.cancel("main", &t.0);
+    t.end();
+    let mut t = Turn::start(&runs, "a", "5", "late");
+    t.end();
+    assert_eq!(t.text(), r#"["error","error"]"#);
+
+    let runs = of(Dialect::Gemini);
+    let mut t = Turn::start(&runs, "a", "1", "gemini question");
+    let id = question(&mut t);
+    let blue = said("q1", &["Blue"], None);
+    runs.answer("main", &t.0, &id, "answer", &blue).unwrap();
+    t.end();
+    assert_eq!(t.text(), r#"{"action":"accept","content":{"q1":"2"}}"#);
 }
 
 #[test]

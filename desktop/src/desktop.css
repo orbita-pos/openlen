@@ -123,6 +123,9 @@ body {
 .below-note { padding: 2px 14px 0; font-size: 12.5px; line-height: 1.45; color: var(--fg-muted); }
 .below-note button { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
 .below-note button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+/* The home paints it over its own page; here it can be over any scene. */
+[data-under-len] button[aria-haspopup="menu"] { color: var(--fg-muted); }
+[data-under-len] button[aria-haspopup="menu"]:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 .model-btn { color: var(--fg); }
 .model-btn > svg, .model-effort { color: var(--fg-muted); }
 .nc .below-left { right: auto; left: 0; }
@@ -366,6 +369,8 @@ body {
 /* The other accounts, inside the notice that one is spent: a menu over it would be cut. */
 .spent-wait { display: flex; width: fit-content; align-items: center; gap: 8px; margin: 8px 0 0 38px; font-size: 13.5px; }
 .notice > p.nc-bad { margin: 6px 0 0 38px; font-size: 13px; color: var(--nc-bad); }
+.notice > [data-losses] { margin: 8px 0 0 38px; font-size: 13px; }
+.notice > [data-losses] ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
 .spent-list { margin-top: 8px; border-top: 1px solid var(--nc-line); padding-top: 6px; }
 .spent-list p { padding: 6px 10px 0; font-size: 12.5px; color: var(--fg-muted); }
 .spent-list p.nc-bad { color: var(--nc-bad); }

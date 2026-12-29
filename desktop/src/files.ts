@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { HostDrop } from "@/components/workspace-v2/chat/chat-host";
 import type { LocalFile, LocalFiles } from "@/components/workspace-v2/chat/runtime/types";
-import { LOCAL_FILE } from "@/lib/projects/chat-files";
+import { LOCAL_FILE, MAX_VIDEO_BYTES } from "@/lib/projects/chat-files";
 
 /** `files.rs`'s Shown. */
 export interface Shown { readonly id: string; readonly name: string; readonly size: number; readonly image: string | null }
@@ -34,5 +35,36 @@ export function createFiles(): LocalFiles {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+  };
+}
+
+/** Only a picture is known by what it is; the rest, by its name. */
+const PICTURES: Readonly<Record<string, string>> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+
+/** For the chat with Len, which uploads what is dropped: the files themselves. */
+export function dropsOf(files: Pick<LocalFiles, "onDrag">) {
+  return (hears: (now: HostDrop) => void): (() => void) => {
+    let gone = false;
+    const stop = files.onDrag((drag) => {
+      if (typeof drag === "string") return hears(drag);
+      hears("out");
+      const small = drag.filter((f) => f.size <= MAX_VIDEO_BYTES);
+      void Promise.all(
+        small.map((f) =>
+          invoke<ArrayBuffer>("read_file", { id: idOf(f.url) }).then(
+            (bytes) => new File([bytes], f.name, { type: PICTURES[f.name.slice(f.name.lastIndexOf(".") + 1).toLowerCase()] ?? "" }),
+            () => f.name,
+          ),
+        ),
+      ).then((read) => {
+        if (gone) return;
+        hears({
+          files: read.filter((r) => typeof r !== "string"),
+          failed: read.filter((r) => typeof r === "string"),
+          tooBig: drag.filter((f) => !small.includes(f)).map((f) => f.name),
+        });
+      });
+    });
+    return () => { gone = true; stop(); };
   };
 }

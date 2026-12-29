@@ -71,6 +71,8 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/projects/[id]/len-watch/fix/route.ts", metodos: ["POST"] },
   { fichero: "app/api/projects/[id]/len-watch/approve/route.ts", metodos: ["POST"] },
   { fichero: "app/api/projects/[id]/len-watch/bring/route.ts", metodos: ["POST"] },
+  // The credits that are left and what a new project can be, under the box of Len Desktop.
+  { fichero: "app/api/movil/account/route.ts", metodos: ["GET"] },
   { fichero: "app/api/movil/delivered/route.ts", metodos: ["GET"] },
   { fichero: "app/api/movil/tasks/route.ts", metodos: ["GET"] },
   // Las herramientas en el teléfono (spec local 2026-11-04-herramientas-hechas-por-len, §4.14): las usa, no las

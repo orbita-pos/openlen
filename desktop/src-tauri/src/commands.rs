@@ -48,7 +48,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tauri::{
-    ipc::{Channel, InvokeResponseBody},
+    ipc::{Channel, InvokeResponseBody, Response},
     AppHandle, Manager, State, WebviewWindow,
 };
 
@@ -946,6 +946,12 @@ pub fn paste_file(
     data: String,
 ) -> Result<Shown, Code> {
     held.paste(&id, &name, &data)
+}
+
+/// What one of them holds: Len works on OpenLen's server, so the chat with him uploads it.
+#[tauri::command(async)]
+pub fn read_file(held: State<'_, Files>, id: String) -> Result<Response, Code> {
+    held.read(&id).map(Response::new)
 }
 
 /// What the box of that conversation holds and hasn't been sent. Without anything, it is forgotten.

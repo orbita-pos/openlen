@@ -54,9 +54,22 @@ const turns = {
   seen() { say(JSON.stringify({ seen, mode })); end(); },
 };
 // Claude's questions, as its adapter sends them; and a form of a server's.
-const form = (id, properties, more) => send({ id, method: "elicitation/create", params: { mode: "form", sessionId: session, message: "Which colour?", requestedSchema: { type: "object", properties }, ...more } });
+const form = (id, properties, more) => send({ id, method: "elicitation/create", params: { mode: "form", sessionId: session, message: "Which colour?", requestedSchema: { type: "object", properties, required: Object.keys(properties).slice(0, 1) }, ...more } });
 turns.question = () => form("q1", { question_0: { type: "string", title: "Colour", oneOf: [{ const: "Red", title: "Red" }, { const: "Blue", title: "Blue" }] }, question_0_custom: { type: "string", title: "Other" } }, { toolCallId: "ask" });
+// The others' ways of filling it, and one that Codex asks while it goes on working.
+turns["codex question"] = () => form("q1", { colour: { type: "string", title: "Which colour?", _meta: { codex: { isOther: true, isSecret: false } }, oneOf: [{ const: "Red", title: "Red" }, { const: "None of the above", title: "None of the above" }] }, colour_note: { type: "string", title: "Additional answer or note", _meta: { codex: { questionId: "colour", role: "user_note", isSecret: false } } } }, { toolCallId: "ask" });
+turns["codex aside"] = () => form("q1", { question_0: { type: "string", title: "Which colour?", _meta: { codex: { isOther: true, isSecret: false } }, oneOf: [{ const: "Red", title: "Red" }, { const: "None of the above", title: "None of the above" }] }, question_0_note: { type: "string", _meta: { codex: { questionId: "question_0", role: "user_note", isSecret: false } } } }, { _meta: { codex: { delivery: "async" } } });
+turns["codex left"] = () => { turns["codex aside"](); end(); };
+// What its questions were told once the turn was over.
+const late = [];
+turns.late = () => { say(JSON.stringify(late)); end(); };
+turns["gemini question"] = () => form("q1", { q1: { type: "string", title: "Which colour?", oneOf: [{ const: "1", title: "Red" }, { const: "2", title: "Blue" }] }, q1_other: { type: "string", title: "Other" } });
 turns.unquestion = () => { turns.question(); setTimeout(() => { send({ method: "$/cancel_request", params: { requestId: "q1" } }); end(); }, 100); };
+turns.runs = () => {
+  update({ sessionUpdate: "tool_call", toolCallId: "c", title: "npm test", kind: "execute", status: "pending", rawInput: { command: "npm test" }, content: [{ type: "content", content: { type: "text", text: "Runs the tests" } }] });
+  update({ sessionUpdate: "tool_call_update", toolCallId: "c", status: "failed", content: [{ type: "content", content: { type: "text", text: "```console\nExit code 1\n2 failed\n```" } }] });
+  end();
+};
 turns.password = () => form("q1", { password: { type: "string" } });
 // OpenLen's tools, as Claude Code's adapter reports them.
 const openlen = (tool, id, more) => update({ sessionUpdate: "tool_call_update", _meta: { claudeCode: { toolName: `mcp__openlen__${tool}` } }, toolCallId: id, title: `openlen: ${tool}`, ...more });
@@ -228,7 +241,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     end("cancelled");
     return say("LATE");
   }
-  if (m.id === "q1" && prompt !== null) { say(JSON.stringify(m.result)); return end(); }
+  if (m.id === "q1" && prompt === null) return late.push(m.result ?? "error");
+  if (m.id === "q1") { say(JSON.stringify(m.result ?? "error")); return end(); }
   if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
   if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
   if (m.id === "gemini" && prompt !== null && m.result.outcome.optionId === "allow") return written();

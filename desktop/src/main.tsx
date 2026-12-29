@@ -34,7 +34,7 @@ const claude = createClaude(text, files, "claude", notices);
 const chatgpt = createClaude(aboutChatGPT(text), files, "codex", notices);
 const gemini = createClaude(aboutGemini(text), files, "gemini", notices);
 const opencode = createClaude(aboutOpenCode(text), files, "opencode", notices);
-const len = createLen();
+const len = createLen(files);
 const lenLocal = createClaude(aboutLen(text), files, "len", notices, len);
 const team = createTeam({ ask: askLen, now: Date.now, attention: (what) => notices.len(what, text.own.notices), onState: (told) => void len.onState(told) });
 createRoot(document.getElementById("root")!).render(<DesktopApp agent={claude} chatgpt={chatgpt} gemini={gemini} opencode={opencode} lenLocal={lenLocal} text={text} native={nativeWindow} len={len} team={team} notices={notices} family={createFamily()} browsers={createBrowsers()} uploads={createUploads()} shelf={createShelf()} resumes={createResumes(text.own.resume, notices)} updates={createUpdates(text.own.updates, undefined, async () => (await Promise.all([claude, chatgpt, gemini, opencode, lenLocal].map((a) => a.settle?.() ?? true))).every(Boolean))} />);

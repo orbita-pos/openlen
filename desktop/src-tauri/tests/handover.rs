@@ -40,6 +40,7 @@ fn says_who_said_what() {
         id: "t".into(),
         label: "Edit".into(),
         state: "done".into(),
+        output: Some("KEPT HERE".into()),
     }];
     first.changes = vec![Change {
         id: "t".into(),
@@ -70,7 +71,8 @@ fn says_who_said_what() {
     ] {
         at += said[at..].find(part).unwrap_or_else(|| panic!("{part}")) + part.len();
     }
-    assert!(!said.contains("secret"));
+    // What a step left written stays in this app.
+    assert!(!said.contains("secret") && !said.contains("KEPT HERE"));
 }
 
 #[test]
@@ -119,6 +121,7 @@ fn steps(turn: &mut Turn, n: usize) {
             id: i.to_string(),
             label: "y".repeat(250),
             state: "done".into(),
+            output: None,
         })
         .collect();
 }

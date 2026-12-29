@@ -74,6 +74,8 @@ import { destinoDe, permitido } from "@/lib/workspace-v2/destino-del-mensaje";
 import { colorDePersona } from "@/lib/workspace-v2/menciones";
 import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
 import { ChatHostProvider, useChatHost, type ChatHost, type EarlierPart, type LocalBelowProps } from "./chat-host";
+import type { PideNacer } from "./nace-como";
+import { useHostDrops } from "./use-host-drops";
 import { useChatProposals } from "./use-chat-proposals";
 import { useToolCards } from "../tools/use-tool-cards";
 import type { AssistantView } from "@/lib/assistants/view";
@@ -156,6 +158,10 @@ export interface NewChatPanelProps {
    *  (the person’s space: agents). An assistant’s place keeps hers. */
   placeholder?: string;
   emptyState?: EmptyContent;
+  /** Under the box, over its last line. */
+  underBox?: ReactNode;
+  /** Ver `AgentChatOptions.birth`. */
+  birth?: PideNacer | undefined;
   /** No page here (the person's space): an answer that changed nothing doesn't say «the page didn't change». An
    *  assistant's place is the same without it. */
   noPage?: boolean;
@@ -340,6 +346,8 @@ function AgentChatView({
   disclaimer,
   placeholder,
   emptyState,
+  underBox,
+  birth,
   noPage = false,
   chats,
   earlier = [],
@@ -420,6 +428,7 @@ function AgentChatView({
   const chat = useAgentChat({
     runtime: local?.runtime,
     teamBody: web?.localTeam?.body,
+    birth,
     page: flatProjectPage,
     projectId,
     projectHtml: flatProjectHtml,
@@ -516,6 +525,7 @@ function AgentChatView({
     messages: attachMessages,
   });
   const drop = useFileDrop({ enabled: !soloLectura && !local, onFiles: attach.addFiles });
+  const dragged = useHostDrops({ onDrops: soloLectura ? undefined : web?.onDrops, onFiles: attach.addFiles, notify: toast.error, messages: attachMessages });
   const Plus = local?.Plus;
   const localFiles = useLocalFiles({
     host: local?.files,
@@ -821,7 +831,7 @@ function AgentChatView({
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
     >
-      {(drop.dragging || localFiles.dragging) && <DropOverlay label={t("composer.dropHere")} />}
+      {(drop.dragging || localFiles.dragging || dragged) && <DropOverlay label={t("composer.dropHere")} />}
       {assistant ? (
         // Its place: its figure and its name; no conversations and no floating (they are Len's). Her clock is hers: it lists
         // only what she scheduled (spec local 2026-11-19-agentes-para-todos, §6.4), and shows only when there is something.
@@ -1074,6 +1084,7 @@ function AgentChatView({
             attachedImage={chat.attachedImage}
             {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
             {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} look={() => boxNow.current} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
+            {...(underBox ? { debajo: underBox } : {})}
             sideQuestions={asides}
             {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
@@ -1117,6 +1128,7 @@ function AgentChatView({
                   bloqueado: enviandoEquipo || !permitido(destino, equipo.puedeLen),
                   debajo: (
                     <>
+                      {underBox}
                       <LineaDeDestino destino={destino} puedeLen={equipo.puedeLen} colorDe={colorDe} />
                       {errorEquipo && <p className="px-3 pb-1 text-[11.5px] text-accent">{t("equipo.error")}</p>}
                     </>

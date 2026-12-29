@@ -318,6 +318,8 @@ export interface AgentChatOptions {
   runtime?: LocalRuntime;
   /** Added to what each message sends to Len (`ChatHost.localTeam`). */
   teamBody?: () => Readonly<Record<string, unknown>>;
+  /** What the project is born as while it is blank: it goes with each message, and the server only heeds it then. */
+  birth?: PideNacer | undefined;
   projectId: string;
   projectHtml: string;
   page?: string | null;
@@ -421,6 +423,7 @@ export function useAgentChat({
   onDesignSettled,
   assistantId,
   teamBody,
+  birth,
   conversationId = null,
   newChatDraft = false,
   onConversation,
@@ -434,6 +437,8 @@ export function useAgentChat({
   else if (newChatDraft) newChatDraftRef.current = true;
   const teamBodyRef = useRef(teamBody);
   teamBodyRef.current = teamBody;
+  const birthRef = useRef(birth);
+  birthRef.current = birth;
   const onConversationRef = useRef(onConversation);
   onConversationRef.current = onConversation;
   const t = useTranslations("panelsChat");
@@ -1467,6 +1472,7 @@ export function useAgentChat({
       },
     ) => {
       const delivery = opciones?.delivery;
+      const born = camposDeNacer(naceComoConEsqueleto(opciones?.naceComo) ? opciones : birthRef.current);
       const escrito = rawPrompt.trim();
       // What the visuals of this conversation shared, as they are now (spec local 2026-11-22-visuales-de-verdad).
       const estadosVisuales = visualStatesForBody();
@@ -1607,7 +1613,7 @@ export function useAgentChat({
           const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {
             if (event.kind === "tool") {
               // Its title is the agent's own, never one of Len's tools that happens to be called the same.
-              tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "" });
+              tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "", ...(event.output ? { output: event.output } : {}) });
               showTools();
             } else if (event.kind === "delta") appendReasoning(turnId, event.text);
             else if (event.kind === "from") updateTurn(turnId, { peerMessages: peersOf(event.peers) });
@@ -1833,7 +1839,7 @@ export function useAgentChat({
               // EL MODO DISEÑO: los cambios del panel (`lib/agent/design-request.ts`).
               ...(opciones?.design ? { design: opciones.design } : {}),
               // UNA APP NACE con este mensaje (la tarjeta App del estado vacío).
-              ...camposDeNacer(opciones),
+              ...born,
               // AN AGENT'S FIRST MESSAGE: the server lets it go once.
               ...(opciones?.opening ? { opening: true } : {}),
               // WHAT THE VISUALS SHARED (spec local 2026-11-22-visuales-de-verdad): data, in its own field.
@@ -1883,7 +1889,7 @@ export function useAgentChat({
               // ya, para que el turno entero se vea como app (sus pasos, el
               // lienzo, el pie) y no sólo al acabar, o nunca si falla.
               // A tool and a game are apps too: the same reload (spec local 2026-11-05-modo-juego-design, §8.6).
-              if (naceComoConEsqueleto(opciones?.naceComo)) onChatChangeRef.current?.();
+              if (born.naceComo) onChatChangeRef.current?.();
             } else if (evName === "direccion") {
               // LO QUE ESCRIBISTE A MEDIA FAENA, de vuelta por el stream. Se
               // pega al texto del turno para que quede EN LA CONVERSACION: si

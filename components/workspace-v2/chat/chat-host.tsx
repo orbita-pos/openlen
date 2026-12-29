@@ -45,6 +45,9 @@ export interface LocalBarProps {
   readonly extra?: ReactNode;
 }
 
+/** A drag over the window, or what was dropped: `tooBig` and `failed` are the names of those that didn't come. */
+export type HostDrop = "over" | "out" | { readonly files: readonly File[]; readonly tooBig: readonly string[]; readonly failed: readonly string[] };
+
 /** What a host whose window has a bar and a side of its own puts in the panel's place. The web has neither. */
 export interface HostFrame {
   /** Instead of the chat's header. */
@@ -137,6 +140,8 @@ export type ChatHost = HostFrame & (
       readonly sideQuestions?: boolean;
       /** Opens a page in the person's browser, where this window can't open one of its own (a connector's sign-in). */
       readonly openOutside?: (url: string) => void;
+      /** Where the page itself is never told of what is dropped on its window. */
+      readonly onDrops?: (hears: (now: HostDrop) => void) => () => void;
       /** The person's own agents that Len can give work to, on the computer this window is on. The web has none. */
       readonly localTeam?: {
         /** Added to what is sent to Len. */

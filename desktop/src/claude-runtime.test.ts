@@ -101,14 +101,14 @@ it("a question goes to the panel as it came, and its answer with what was said",
 });
 
 it("paints what was kept: whole, stopped, failed or cut by a sudden close", async () => {
-  const kept = (id: string, end: unknown) => ({ id, text: `q${id}`, answer: `a${id}`, tools: [{ id: "t", label: "Read a", state: "running" }], started: 1000, ended: end ? 3000 : null, end });
+  const kept = (id: string, end: unknown) => ({ id, text: `q${id}`, answer: `a${id}`, tools: [{ id: "t", label: "Read a", state: "running" }, { id: "u", label: "npm test", state: "failed", output: "Exit code 1" }], started: 1000, ended: end ? 3000 : null, end });
   native.invoke.mockImplementation(async (command: string) =>
     command === "read_thread"
       ? [kept("1", { reason: "ok", code: null, detail: null }), kept("2", { reason: "cancelled", code: null, detail: null }), kept("3", { reason: "failed", code: "exited", detail: null }), kept("4", null)]
       : undefined);
   const turns = await createClaudeHistory({ unknown: "?", exited: "Closed", interrupted: "Cut" }, "Stopped").read("a");
   expect(turns.map((t) => [t.status, t.errorText])).toEqual([["applied", undefined], ["error", "Stopped"], ["error", "Closed"], ["error", "Cut"]]);
-  expect(turns[0]).toMatchObject({ userText: "q1", assistantReasoning: "a1", durationMs: 2000, actions: [{ tool: "local", label: "Read a", status: "error" }] });
+  expect(turns[0]).toMatchObject({ userText: "q1", assistantReasoning: "a1", durationMs: 2000, actions: [{ tool: "local", label: "Read a", status: "error" }, { label: "npm test", output: "Exit code 1" }] });
 });
 
 it("says why the chats can't be listed, and that one at work isn't deleted", async () => {

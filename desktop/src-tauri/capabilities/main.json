@@ -37,6 +37,7 @@
     "allow-read-models",
     "allow-pick-files",
     "allow-paste-file",
+    "allow-read-file",
     "allow-watch-drags",
     "allow-watch-notices",
     "allow-show-notice",

@@ -20,6 +20,7 @@ use crate::{
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
+    outputs::Output,
     questions::{self, Question, Said},
     review,
     snapshots::{Plan, Returned, Snapshots},
@@ -86,6 +87,9 @@ pub enum Event {
         /// What it does, in ACP's words: `read`, `edit`, `execute`, `fetch`…
         #[serde(rename = "does")]
         kind: Option<String>,
+        /// What it left written, once it is over.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output: Option<String>,
     },
     Permission {
         id: String,
@@ -202,6 +206,9 @@ struct Asked {
     call: Option<String>,
 }
 
+/// A step as the window last heard of it: its name, how it goes, what it does and what it left written.
+type Told = (String, &'static str, Option<String>, Option<String>);
+
 #[derive(Default)]
 struct State {
     seq: u64,
@@ -215,7 +222,8 @@ struct State {
     steers: bool,
     asked: HashMap<String, Asked>,
     asks: u64,
-    tools: HashMap<String, (String, &'static str, Option<String>)>,
+    tools: HashMap<String, Told>,
+    outputs: HashMap<String, Output>,
     /// What each step was asked to do: a permission may name only the step.
     inputs: HashMap<String, Value>,
     /// What each step changes, and whether it has already done it.
@@ -248,6 +256,7 @@ struct Run {
     sink: Box<dyn Fn(Update) + Send + Sync>,
     state: Mutex<State>,
     agent: OnceLock<(Arc<Conn>, String)>,
+    dialect: Dialect,
     history: Arc<History>,
     place: OnceLock<Place>,
     /// Its conversation's. Taken after `state`, never before.
@@ -280,12 +289,14 @@ impl Run {
                 id,
                 label,
                 state: step,
+                output,
                 ..
             } => {
                 let step = Step {
                     id: id.clone(),
                     label: label.clone(),
                     state: (*step).to_owned(),
+                    output: output.clone(),
                 };
                 match state.kept.tools.iter_mut().find(|t| t.id == *id) {
                     Some(old) => *old = step,
@@ -402,7 +413,7 @@ impl Run {
         if state.over {
             return;
         }
-        state.asked.clear();
+        let asked = std::mem::take(&mut state.asked);
         self.show(&mut state, Tracker::finish);
         state.over = true;
         let told = self.told(&state, reason, code);
@@ -412,6 +423,14 @@ impl Run {
         }
         // The family asks how the chats are: nothing of this one can be held meanwhile. It is over, so nothing follows.
         drop(state);
+        // ChatGPT may end its turn with a question open: answered later, it would begin one that nobody follows.
+        if let Some((conn, _)) = self.agent.get() {
+            for a in asked.values() {
+                if let Waits::Answers(request, _) = &a.waits {
+                    conn.send(questions::unseen(self.dialect, request));
+                }
+            }
+        }
         let kin = self.kin.get().map(|k| (k, k.chat(&self.key.thread_id)));
         if let Some((kin, chat)) = &kin {
             // Before the window hears of it: it may send the next message at once.
@@ -587,6 +606,9 @@ impl Run {
                     let input = update["rawInput"].clone();
                     state.inputs.insert(id.to_owned(), input);
                 }
+                let output = state.outputs.entry(id.to_owned()).or_default();
+                output.hear(update);
+                let output = output.told();
                 let before = state.tools.get(id).cloned();
                 let label = match (update["title"].as_str(), &before) {
                     (Some(title), _) if !title.is_empty() => title.to_owned(),
@@ -601,7 +623,7 @@ impl Run {
                 };
                 let kind = update["kind"].as_str().map(str::to_owned);
                 let kind = kind.or_else(|| before.as_ref().and_then(|b| b.2.clone()));
-                let now = (label.clone(), step, kind.clone());
+                let now = (label.clone(), step, kind.clone(), output.clone());
                 if before.as_ref() == Some(&now) {
                     return;
                 }
@@ -614,6 +636,7 @@ impl Run {
                         label,
                         state: step,
                         kind,
+                        output,
                     },
                 );
             }
@@ -1406,6 +1429,7 @@ impl Runs {
                 ..State::default()
             }),
             agent: OnceLock::new(),
+            dialect: self.0.launch.dialect,
             history: self.0.history.clone(),
             place: OnceLock::new(),
             openlen: thread.openlen.clone(),
@@ -2073,7 +2097,7 @@ impl Runs {
             // Looked at before it goes: one that doesn't fit leaves the question there.
             let filled = match &state.asked[id].waits {
                 Waits::Answers(_, questions) if option == ANSWER => {
-                    Some(questions::fill(questions, said).ok_or("stale")?)
+                    Some(questions::fill(self.0.launch.dialect, questions, said).ok_or("stale")?)
                 }
                 Waits::Answers(..) => Some(questions::skipped()),
                 _ => None,
@@ -2479,19 +2503,18 @@ impl Shared {
                 }
                 (Some("elicitation/create"), Some(id)) => {
                     let form = params["mode"] == "form";
-                    let asks = questions::read(params).filter(|_| dialect == Dialect::Claude);
+                    let asks = questions::read(dialect, params);
                     let shown = match (asks, run) {
                         (Some(asks), Some(run)) => run.question(id, asks),
                         _ => !form && link.ask(conn, id, params),
                     };
                     if !shown {
                         // A form nobody saw wasn't refused by anybody.
-                        let said = if form {
-                            questions::gone()
+                        conn.send(if form {
+                            questions::unseen(dialect, id)
                         } else {
-                            questions::skipped()
-                        };
-                        conn.send(json!({"id": id, "result": said}));
+                            json!({"id": id, "result": questions::skipped()})
+                        });
                     }
                 }
                 (Some("elicitation/complete"), None) => link.over(conn, params),
@@ -2546,7 +2569,7 @@ impl Shared {
         };
         // Only who says it can show questions is asked them. Of Len's team nobody would see them.
         let mut elicitation = json!({"url": {}});
-        if dialect == Dialect::Claude && why == For::Chat {
+        if dialect != Dialect::Len && why == For::Chat {
             elicitation["form"] = json!({});
         }
         let hello = call(
@@ -2672,9 +2695,7 @@ impl Shared {
         for a in asked.values() {
             match &a.waits {
                 Waits::Agent(request) => conn.send(outcome(request, None)),
-                Waits::Answers(request, _) => {
-                    conn.send(json!({"id": request, "result": questions::gone()}))
-                }
+                Waits::Answers(request, _) => conn.send(questions::unseen(run.dialect, request)),
                 Waits::Browser(_) => {}
             }
         }

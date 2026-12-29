@@ -6,6 +6,7 @@ use crate::{
     accounts::Home,
     acp::{Code, Conn},
     history::{is_name, now, Change, Ending, Folders, Mark, Step, Turn},
+    outputs::Output,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -50,6 +51,7 @@ struct Told {
     /// A step came after what was last said.
     gap: bool,
     changing: HashMap<String, (Vec<crate::history::Edit>, bool)>,
+    outputs: HashMap<String, Output>,
 }
 
 impl Told {
@@ -140,6 +142,9 @@ impl Told {
             _ => None,
         };
         self.gap = true;
+        let output = self.outputs.entry(id.to_owned()).or_default();
+        output.hear(update);
+        let output = output.told();
         let tools = &mut self.now().tools;
         match (tools.iter_mut().find(|t| t.id == id), label) {
             (Some(step), label) => {
@@ -149,12 +154,14 @@ impl Told {
                 if let Some(state) = state {
                     state.clone_into(&mut step.state);
                 }
+                step.output = output;
             }
             (None, Some(label)) => tools.push(Step {
                 id: id.to_owned(),
                 label: label.to_owned(),
                 // One that never said how it ended was cut short.
                 state: state.unwrap_or("failed").to_owned(),
+                output,
             }),
             (None, None) => {}
         }

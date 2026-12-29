@@ -181,7 +181,7 @@ export interface Kept {
   readonly added?: readonly string[];
   readonly files?: readonly { readonly name: string; readonly size: number }[];
   readonly answer: string;
-  readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed" }[];
+  readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed"; readonly output?: string }[];
   readonly changes?: readonly Change[];
   readonly tasks?: readonly TodoItem[];
   readonly context?: Context | null;
@@ -213,7 +213,7 @@ export const restorer = (words: Words, cancelled: string, label: (label: string)
       ? {}
       : {
           actions: [
-            ...tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "" })),
+            ...tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "", ...(t.output ? { output: t.output } : {}) })),
             ...(tasks.length > 0 ? [taskCard(tasks)] : []),
           ],
         }),

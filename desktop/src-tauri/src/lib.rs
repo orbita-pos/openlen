@@ -28,6 +28,7 @@ pub mod notices;
 pub mod opencode;
 pub mod opencode_setup;
 pub mod openlen;
+pub mod outputs;
 pub mod packing;
 pub mod questions;
 pub mod resumes;

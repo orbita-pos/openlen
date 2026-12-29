@@ -21,7 +21,7 @@ export interface PermissionAsked {
 export type Decide = (id: string, optionId: string, answers?: readonly QuestionAnswer[]) => Promise<void>;
 
 export type Activity =
-  | { kind: "tool"; id: string; label: string; state: "running" | "done" | "failed" }
+  | { kind: "tool"; id: string; label: string; state: "running" | "done" | "failed"; /** What it left written, once it is over. */ output?: string }
   | ({ kind: "permission" } & PermissionAsked)
   /** That permission no longer waits for anybody. */
   | { kind: "settled"; id: string };

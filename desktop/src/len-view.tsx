@@ -8,8 +8,12 @@ import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-
 import { BackToChats } from "./engine";
 import type { LenLink, SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
+import type { NaceComo } from "@/components/workspace-v2/tarjetas-nace-como";
+import { camposDeNacer } from "@/components/workspace-v2/chat/nace-como";
 import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
 import { uploadChatPhoto } from "@/lib/workspace-v2/upload-attachment";
+import { UnderLen, useKindWords, useLenAccount } from "./len-start";
+import { OldContext, OldOverChat, OldVersion } from "./old-version";
 import { Scene } from "./scene";
 import type { TeamLink } from "./team";
 import { useLocalTeam, type TeamProject, type TeamWords } from "./team-panel";
@@ -22,14 +26,16 @@ const upload: AssetUpload = async (file, projectId) => {
 };
 const Photos = (props: ReplaceAssetModalProps) => <ReplaceAssetModal {...props} upload={upload} />;
 
-// The project's notices and the «Crear» cards navigate the web's workspace: they stay there.
-const PARTS = { Notices: () => null, ToolCards: () => null, AssetPicker: Photos };
+// The project's notices and the «Crear» cards navigate the web's workspace: they stay there. In their place, this app's.
+const PARTS = { Notices: OldOverChat, ToolCards: () => null, AssetPicker: Photos };
 
 /** Whether that project has something to look at, for the window's bar. */
 export type PageOnBar = { readonly project: string } | null;
 
 interface LenViewProps {
   readonly len: LenLink;
+  /** What is dropped on the window is for whoever is in it. */
+  readonly shown: boolean;
   readonly state: SignedIn;
   readonly words: LenWords;
   readonly locale: string;
@@ -66,7 +72,7 @@ function SignIn({ len, state, words, locale }: LenViewProps) {
   );
 }
 
-function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, teamWords, onTeam, onTurn }: LenViewProps) {
+function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage, team, teamWords, onTeam, onTurn }: LenViewProps) {
   const projects = useLenProjects();
   const { open, failed, reload, retry } = projects;
   // How many times the page may have changed: the picture beside is asked for again.
@@ -86,19 +92,31 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
     return () => onTeam(null);
   }, [ours, onTeam]);
   const localTeam = useLocalTeam(team, ours, teamWords);
+  const { account, old, look } = useLenAccount();
+  const tooOld = useMemo(() => (old ? { words, onOutside: (url: string) => void len.outside(url).catch(() => {}) } : null), [old, words, len]);
+  const [busy, setBusy] = useState(false);
+  // What was chosen is of the project it was chosen in.
+  const [chosen, setChosen] = useState<{ readonly of: string; readonly kind: NaceComo } | null>(null);
+  const blank = open !== null && open.rol === "dueno" && !open.data.app && !projects.list.some((p) => p.id === open.id);
+  const kind = blank && chosen?.of === open.id ? chosen.kind : "pagina";
+  const said = useKindWords(kind);
   const working = useRef(false);
   const title = open ? titleOf(open, projects.list, words) : "Len";
   const followTurn = (turn: LatestTurn | null) => {
     const was = working.current;
     working.current = turn?.status === "streaming";
+    setBusy(working.current);
     // With no turn, that project was closed: nobody follows it any more.
     if (!turn || was === working.current) return;
+    if (!working.current) look();
     onTurn?.(working.current ? "began" : turn.status === "error" || turn.cut ? "failed" : "done", title);
   };
-  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, openOutside: (url) => void len.outside(url).catch(() => {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, localTeam]);
+  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, openOutside: (url) => void len.outside(url).catch(() => {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam]);
   return (
     <LenSide.Provider value={side}>
+      <OldContext.Provider value={tooOld}>
       <ChatHostProvider value={host}>
+        {tooOld && !open && <OldVersion {...tooOld} />}
         {failed && (
           <div className="nc flex shrink-0 items-center justify-center gap-3 px-4 py-2 text-[14px] fg" role="alert">
             {words.unreachable}
@@ -124,6 +142,9 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
                 esApp={Boolean(open.data.app)}
                 esJuego={Boolean(open.data.game)}
                 soloLectura={open.rol === "lector"}
+                birth={camposDeNacer({ naceComo: kind, idioma: locale })}
+                {...said}
+                {...(account ? { underBox: <UnderLen account={account} kind={blank ? kind : null} onKind={(k) => setChosen({ of: open.id, kind: k })} busy={busy} credits={open.rol === "dueno"} words={words} onPlans={() => void len.open(`/${locale}/pricing`).catch(() => {})} /> } : {})}
               />
             </div>
             {page && pageShown && <PageBeside key={page} project={page} title={titleOf(open, projects.list, words)} version={version} words={words} onOpen={() => void len.open(`/${locale}/new?project=${encodeURIComponent(page)}`)} />}
@@ -132,6 +153,7 @@ function Workspace({ len, words, locale, theme, frame, pageShown, onPage, team, 
           !failed && <p className="m-auto text-[14px] fg-muted" role="status">{words.loading}</p>
         )}
       </ChatHostProvider>
+      </OldContext.Provider>
     </LenSide.Provider>
   );
 }

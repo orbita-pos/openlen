@@ -286,6 +286,7 @@ fn main() {
             commands::read_models,
             commands::pick_files,
             commands::paste_file,
+            commands::read_file,
             commands::watch_drags,
             commands::watch_notices,
             commands::show_notice,

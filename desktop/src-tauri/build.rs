@@ -34,6 +34,7 @@ fn main() {
         "read_models",
         "pick_files",
         "paste_file",
+        "read_file",
         "watch_drags",
         "watch_notices",
         "show_notice",

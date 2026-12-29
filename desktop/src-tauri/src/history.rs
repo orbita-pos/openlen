@@ -33,6 +33,9 @@ pub struct Step {
     pub id: String,
     pub label: String,
     pub state: String,
+    /// What it left written, for the person to read: what a command said, or why it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
 }
 
 /// One place of a file that a step changed.

@@ -17,6 +17,77 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Cuadragesimoquinta iteración: avisar de una versión vieja en «Len · tus páginas»
+
+28 de diciembre de 2026, sobre `29c55c465`.
+
+**Qué hay.** Si OpenLen ha seguido adelante sin esta versión de la app, el chat con Len de tus páginas lo dice encima, y desde ahí se busca, se descarga y se instala la nueva. Antes de reiniciar dice qué se perdería, como al pie de la ventana. Si la app no puede actualizarse sola, o ha buscado y no encuentra nada, lleva a la página de descargas.
+
+**Cómo.** Un número, `DESKTOP_CONTRACT` (`lib/movil/desktop-contract.ts`), que la web y la app llevan dentro. `GET /api/movil/account` dice el suyo, y si es mayor que el de la app sale el aviso (`old-version.tsx`). Cuándo se sube está en [RELEASE.md](RELEASE.md). Avisa y no bloquea: se puede seguir escribiendo.
+
+🔴 Las apps 0.2.0 ya instaladas no traen este aviso: sólo sirve desde la próxima versión. Y necesita que se despliegue la web.
+
+**La comprobación de GitHub.** `len-desktop.yml` no se había ejecutado nunca: sólo saltaba con un «pull request», y aquí se sube directo a `master`. Ahora salta también al subir:
+- si cambia `desktop/`, la ventana, Rust y todo lo demás (`len-desktop.yml`);
+- si cambia lo de la web de lo que está hecha (componentes, `lib/`, textos, estilos, rutas), sólo la ventana y Len en una carpeta (`len-desktop-window.yml`).
+
+**Sin probar:** el aviso se ha visto con datos inventados, no con un servidor que diga un número mayor. Los dos flujos no han corrido en GitHub: la primera vez será al subir `master`, y puede salir en rojo por algo de aquella máquina.
+
+## Cuadragesimocuarta iteración: ChatGPT, Gemini y OpenCode también preguntan con botones
+
+28 de diciembre de 2026, sobre `29c55c465`.
+
+**Qué hay.** La tarjeta de preguntas de Claude vale ahora para los otros tres: elegir una o varias, escribir otra o «Saltar».
+
+**Cómo** (`questions.rs`). La ventana dice que sabe enseñar formularios a todos menos a Len, y sólo en un chat. Cada uno rellena el suyo a su manera, y `read` y `fill` lo saben por su nombre:
+
+| Agente | Su formulario | Cuándo pregunta |
+| --- | --- | --- |
+| Claude | `question_0` y `question_0_custom` | Cuando quiere |
+| OpenCode 2.6.7 | `q0` y `q0_custom`. Antes pedía permiso para cada cosa: preguntar ya no (`question` en sus reglas). Si la pregunta habla de contraseñas o claves, él mismo no la manda | Cuando quiere |
+| Gemini (`agy`) | `q1` y `q1_other`; la pregunta va en `title` y cada respuesta lleva un número, que es lo que se le devuelve | Cuando quiere |
+| ChatGPT (`codex-acp` 2.16.1) | Dos. Planificando, el nombre que ponga el modelo, en el orden de `required`. Fuera de ahí, `question_0`…, sin `toolCallId` y con `_meta.codex.delivery: "async"`. En las dos lo propio va como «None of the above» más una nota | Cuando quiere |
+
+- 🔴 Las de fuera del plan (`async`) no paran a Codex: contestarlas le manda un mensaje. Con el turno en marcha entra en él, pero acabado empezaría otro que nadie sigue. Por eso, al acabar o detener un turno, la app cierra las que queden con un error, que es lo único que no le dice nada en nombre de la persona (`unseen`). Queda un instante sin cubrir: contestar justo cuando el turno acaba.
+- Con esas, ChatGPT escribe además las preguntas en el chat, encima de la tarjeta. Y no tiene «elegir varias»: ofrece la combinación como una opción más.
+- 🔴 Una pregunta que ChatGPT marca como secreta no se enseña: lo escrito quedaría en un chat.
+- Un formulario que no tenga, entero, la forma de las preguntas de ese agente sigue sin enseñarse.
+
+**De dónde salen las formas:** del código del adaptador de Codex, del programa de OpenCode y del de Antigravity (`buildQuestionElicitation`). Si uno cambia la suya, la pregunta no se enseña.
+
+**Con los agentes reales** (28/12/2026, en la copia de prueba, modelos por defecto): con OpenCode, Gemini y ChatGPT planificando, dos preguntas juntas con una respuesta escrita, «Saltar» y detener con la pregunta abierta; los tres repitieron lo elegido. ChatGPT sin planificar, sólo las dos preguntas juntas. La primera vez con ChatGPT salió por la vía `async`, que entonces se rechazaba: no hubo tarjeta y se quedó esperando. **Sin probar de verdad:** saltar, detener o dejar que acabe el turno con una `async` abierta; eso sólo lo cubren las pruebas automáticas.
+
+## Cuadragesimotercera iteración: «Len · tus páginas» se acerca a la web
+
+28 de diciembre de 2026, sobre `29c55c465`.
+
+**Qué hay.** En el chat con Len de tus páginas ya se pueden soltar archivos en la ventana, se ven los créditos que quedan (al pulsarlos se abren los planes en el navegador) y un proyecto nuevo elige qué va a ser: Web, Juego o Herramienta. Son las opciones de la portada de openlen.com: allí página y app son una sola, «Web».
+
+**Cómo.**
+- *Soltar* (`files.ts` `dropsOf`, `files.rs` `read`, `chat/use-host-drops.ts`): la página no se entera de lo que se suelta en la ventana, así que Rust le da el contenido y sube por el mismo camino que el «+». 🔴 Sólo se lee lo que la persona soltó o adjuntó, por el nombre que le puso la app y nunca por su ruta. Hasta 50 MB; lo que no cabe o Len no admite se dice con su nombre. Con otro chat delante, es para ese chat.
+- *Créditos y opciones* (`len-start.tsx`, `GET /api/movil/account`): una sola pregunta al servidor. Se vuelve a mirar al acabar cada turno y al volver a la ventana. En un proyecto de otra persona no se enseñan los créditos: allí se gastan los suyos.
+- *Qué va a ser* (`birth` en `use-agent-chat.ts`): viaja con cada mensaje mientras el proyecto está en blanco, también al reintentar. El servidor sólo hace caso si sigue en blanco.
+
+🔴 **Créditos y opciones necesitan que se despliegue la web**: la ruta es nueva y, mientras no conteste, la app no enseña ninguna de las dos. Soltar archivos no depende de eso.
+
+**Sin probar:** nada de esto se ha hecho con una cuenta de verdad ni arrastrando un archivo desde Windows. Hay pruebas automáticas y fotos de la pantalla con datos inventados.
+
+## Cuadragesimosegunda iteración: qué salió en cada paso
+
+28 de diciembre de 2026, sobre `29c55c465`.
+
+**Qué hay.** Un paso de un agente local se abre y enseña lo que dejó escrito: lo que dijo un comando o por qué falló. Si falló, el motivo va también en la propia línea. Se guarda con el chat y está al volver a abrir la app.
+
+**Cómo** (`outputs.rs`, `runs.rs`, `runs/bring.rs`, `chat/steps-card.tsx`). Cada agente lo cuenta a su manera: Claude y Len, un texto al final; Codex, a trozos mientras corre y el código de salida aparte; OpenCode, también en `rawOutput`. Llega a la ventana al acabar el paso, no mientras corre.
+- De un archivo leído o cambiado no se enseña nada si fue bien: lo que cambia ya está en «Ver cambios».
+- 🔴 De un paso que nombra un archivo de claves (`.env`, llaves, certificados) no se guarda lo que dijo, ni aunque falle. Se mira lo que se pidió, no el texto: una búsqueda en toda la carpeta que tope con una clave sí la enseñaría.
+- Hasta 4.000 letras por paso: el principio y el final.
+- No sale de la app: ni en `conversation.md` al seguir con otro agente ni en los pasos que el equipo manda al servidor.
+
+**Probado con el Claude real** (Opus 5.6, un mensaje, en una copia aparte): un comando que va bien, uno que acaba en 3 y la lectura de un archivo que no existe enseñan lo suyo; la lectura que va bien, nada. Al cerrar y reabrir la app sigue ahí. Lo que cambió al verlo: el texto va sobre fondo sólido, porque el dibujo de un tema se colaba detrás.
+
+**Sin probar** con ChatGPT, OpenCode ni Len en una carpeta reales: sus formas salen del código de sus adaptadores y de los agentes de mentira. La de Gemini no se ha visto.
+
 ## Cuadragesimoprimera iteración: Claude pregunta con botones
 
 28 de diciembre de 2026, sobre `ae9003c19`.
@@ -31,8 +102,7 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 | Agente | Preguntas con botones |
 | --- | --- |
 | Claude | Sí |
-| ChatGPT | No. `codex-acp` 2.16.1 sabe mandarlas, con otra forma. También manda otras mientras trabaja, y contestarlas empieza un turno que la app no ha pedido y no vería. Hay que resolver eso antes de decirle que sí |
-| Gemini y OpenCode | Sin comprobar: sus programas llevan piezas para preguntar, pero no se sabe si las usan por ACP. Hay que hablar con ellos |
+| ChatGPT, Gemini y OpenCode | Desde la cuadragesimocuarta iteración |
 
 **Probado de verdad** el 28 de diciembre, en la ventana de una copia aparte y con el Claude de la persona (Opus 5.6, tres mensajes): una pregunta de un toque, dos juntas (varias opciones en una y una respuesta escrita en la otra), «Saltar», y «Detener» con una pregunta abierta. Claude recibió justo eso, y el chat siguió.
 
