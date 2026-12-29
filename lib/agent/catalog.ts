@@ -862,7 +862,7 @@ Each page is a file: /index.html is the home page and /<slug>/index.html each of
 - Your context says which page the user has open in the editor. Their request may be about that one, or not.
 
 WHAT EXISTS AND WHAT DOESN'T:
-- If something ALREADY EXISTS as a module, turn it on instead of building it in the page: a support chat is toggle_module with "chat". Everything else that lives in the browser, YOU build.
+- If something ALREADY EXISTS as a module, turn it on instead of building it in the page: a support chat is toggle_module with "chat"${assistantsEnabled(env) ? `, and an assistant or chatbot that answers visitors is ${CREATE_ASSISTANT}` : ""}. Everything else that lives in the browser, YOU build.
 - What a page can do is not limited by your list of tools but by whether it needs a server. A cart (buttons that add, quantities, a total that recalculates and localStorage so it is still there when the visitor comes back), a filter, a price configurator, an in-page search, a calculator or a game are the page's JavaScript: you build them, even if what they save stays in the browser, and when you finish you say how far it goes given where you saved it.
 ${REGLA_DE_LOS_JUEGOS}
 - Photos: find_photo finds a NEW photo in the in-house catalog; edit_image edits with AI one that is ALREADY on the site, one per turn.

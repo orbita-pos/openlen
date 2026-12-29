@@ -806,6 +806,7 @@ export default defineConfig({
       "lib/tematicas/**/*.test.ts",
       "lib/site-assistant/**/*.test.ts",
       "lib/publish/assistant-widget.test.ts",
+      "lib/publish/app-with-assistant.browser.test.ts",
       // `lib/publish/**` entra fichero a fichero, no por directorio: es la
       // convención de arriba y hay pruebas ahí que necesitan el binding nativo.
       "lib/publish/form-identity.test.ts",

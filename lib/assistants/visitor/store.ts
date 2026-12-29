@@ -62,11 +62,16 @@ export async function setOnPage(projectId: string, assistantId: string, onPage: 
 
 /** What a publish of a project she serves saves: the site's text and what its data shows anyone; publicData null = it
  *  couldn't be read this time, so what she had stays. `baked`: that publish baked her bubble on the page. */
-export async function saveKnowledge(projectId: string, text: string, at: Date, publicData: PublicTable[] | null = [], o: { readonly baked: boolean } = { baked: false }): Promise<void> {
+export async function saveKnowledge(projectId: string, text: string, at: Date, publicData: PublicTable[] | null = [], o: { readonly baked: boolean; readonly keepText?: boolean } = { baked: false }): Promise<void> {
   await db
     .update(ap)
-    .set({ knowledge: text, knowledgeAt: at, ...(publicData ? { publicData } : {}), ...(o.baked ? { bakedAt: at } : {}) })
+    .set({ knowledge: o.keepText ? sql`coalesce(nullif(${ap.knowledge}, ''), ${text})` : text, knowledgeAt: at, ...(publicData ? { publicData } : {}), ...(o.baked ? { bakedAt: at } : {}) })
     .where(eq(ap.projectId, projectId));
+}
+
+/** What an app's screens say, read after the publish of `at`: a later publish, or an unpublish, meanwhile wins. */
+export async function saveScreens(projectId: string, text: string, at: Date): Promise<void> {
+  await db.update(ap).set({ knowledge: text }).where(and(eq(ap.projectId, projectId), eq(ap.knowledgeAt, at)));
 }
 
 /** A project she serves was unpublished (final review I1): what it published is gone, and so is her bubble there. She

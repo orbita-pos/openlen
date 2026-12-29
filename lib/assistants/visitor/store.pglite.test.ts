@@ -256,4 +256,22 @@ describe("today's assistant, for her memory (§6.4)", () => {
     expect(await switchOldAssistantOff("p2")).toBe(false);
     expect(await switchOldAssistantOff("p1")).toBe(false);
   });
+
+  // 29/12: an app's screens are read after the publish (app-screens.ts).
+  it("🔴 an app's text: the shell's only when she had none; its screens go in for that publish, never over a later one or an unpublish", async () => {
+    const text = async () => (await pg.query<{ knowledge: string | null }>(`select "knowledge" from "assistantProjects" where "projectId" = 'p1'`)).rows[0]!.knowledge;
+    const first = new Date("2026-12-29T10:00:00.123Z");
+    const second = new Date("2026-12-29T11:00:00.456Z");
+    await visitor.saveKnowledge("p1", "Agenda", first, [], { baked: true, keepText: true });
+    expect(await text()).toBe("Agenda");
+    await visitor.saveScreens("p1", "Cortes desde $120", first);
+    expect(await text()).toBe("Cortes desde $120");
+    await visitor.saveKnowledge("p1", "Agenda", second, [], { baked: true, keepText: true });
+    expect(await text()).toBe("Cortes desde $120");
+    await visitor.saveScreens("p1", "viejo", first);
+    expect(await text()).toBe("Cortes desde $120");
+    await visitor.forgetWhatWasPublished("p1");
+    await visitor.saveScreens("p1", "viejo", second);
+    expect(await text()).toBeNull();
+  });
 });

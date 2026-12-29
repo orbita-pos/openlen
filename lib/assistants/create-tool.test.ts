@@ -10,7 +10,7 @@ import { CREATE_ASSISTANT, CREATE_ASSISTANT_DECLARATION, SUGGESTABLE, runCreateA
 
 const LEN = { projectId: "p1", userId: "u1" } as unknown as AgentSession;
 const LUCIA = { id: "a1", name: "Lucía", slug: "lucia" };
-const none = { assistantOfProject: async () => null, assistantsOf: async () => [], accentOf: async () => null, agentTypeProblem: async () => null };
+const none = { assistantOfProject: async () => null, isOnPage: async () => true, assistantsOf: async () => [], accentOf: async () => null, agentTypeProblem: async () => null };
 
 describe("create_assistant", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -99,6 +99,27 @@ describe("create_assistant", () => {
     });
   });
 
+  // 29/12, Jesús's app: asked for one of his assistants answering in a widget, Len wrote an AI chat of his own. The
+  // description of 3/12 no longer said when to call it, and none had ever said that it answers visitors.
+  it("🔴 the declaration says it answers visitors in a bubble, and when to call it", () => {
+    const d = CREATE_ASSISTANT_DECLARATION.description;
+    expect(d).toMatch(/answers the visitors of this page or app, in a chat bubble/);
+    expect(d).toMatch(/Call it when they ask for an assistant, a chatbot or an AI that answers people/);
+    expect(d).toMatch(/use one they already have or create one/);
+  });
+
+  it("🔴 with the card, Len hears it answers on the published site and there is no chat to build; with no page, not", async () => {
+    const said = async (session: AgentSession) => String(((await runCreateAssistant(session, {}, none)).response as { tool_result?: string }).tool_result);
+    expect(await said(LEN)).toMatch(/published site.*There is no chat to build/);
+    expect(await said({ ...LEN, space: true } as AgentSession)).not.toMatch(/published site/);
+  });
+
+  it("🔴 a project that has it says whether it is on the page, so Len doesn't build another", async () => {
+    const said = async (on: boolean) => String(((await runCreateAssistant(LEN, {}, { ...none, assistantOfProject: async () => LUCIA as never, isOnPage: async () => on })).response as { message?: string }).message);
+    expect(await said(true)).toMatch(/if they don't see it, publish/);
+    expect(await said(false)).toMatch(/En mi página.*\/assistant\/lucia/);
+  });
+
   it("says which one it already has", async () => {
     const out = await runCreateAssistant(LEN, {}, { ...none, assistantOfProject: async () => LUCIA as never, assistantsOf: async () => [LUCIA as never] });
     expect(out.response).toMatchObject({ ok: false, error: "project_has_assistant", assistant: { name: "Lucía", slug: "lucia" } });
@@ -185,7 +206,7 @@ describe("create_assistant", () => {
       // And every one of them is still a figure that draws.
       for (const id of SUGGESTABLE[category]) expect(checkLook({ ...DEFAULT_LOOK, [category]: id }).ok, `${category}: ${id}`).toBe(true);
     }
-    expect(JSON.stringify(CREATE_ASSISTANT_DECLARATION)).toMatchInlineSnapshot(`"{"name":"create_assistant","description":"Shows the owner a card to create their own chat assistant (they pick its name and look on the card; this creates nothing). For a non-business personal agent (teacher, coach, helper), load the agent-creation skill first, write ~/.len/agents/<name>.md, and pass agent. Optional figure parts prefill the card (omitted parts stay plain); the result states the exact look shown.","parameters":{"type":"OBJECT","properties":{"shape":{"type":"STRING","enum":["drop","round","capsule","cube","ears","heart","flower","triangle","star","cloud","diamond","teardrop","clover","cat","bean"],"description":"Optional body: drop, round (ball), capsule, cube, ears (ball with round ears), heart, flower, triangle, star, cloud, diamond, teardrop (pointed droplet), clover, cat (pointed kitty ears), bean (peanut)."},"eyes":{"type":"STRING","enum":["oval","round","dot","smile","sleepy","wink","sparkle","cheerful","calm","lash"],"description":"Optional: oval, round, dot (small dots), smile (smiling arcs), sleepy (half-closed), wink (winking), sparkle (bright glints), cheerful (> < arcs), calm (horizontal lines), lash (eyelashes)."},"eyewear":{"type":"STRING","enum":["none","round","shades","square","heart","star","visor","catEye"],"description":"Optional: none, round (round glasses), shades (dark sunglasses), square (square glasses), heart (heart glasses), star (star glasses), visor (cyber visor), catEye (cat-eye glasses). Left out, none."},"accessory":{"type":"STRING","enum":["none","beret","beanie","bow","crown","hat","headphones","halo","cap","wizard","flower","sprout","horns","chef","antenna","party"],"description":"Optional headwear: none, beret, beanie (knit cap + pompom), bow, crown, hat (a short top hat with a brim), headphones, halo, cap (baseball cap), wizard (wizard hat), flower (blossom), sprout (leaf sprout), horns, chef (white toque), antenna (robot antenna), party (party cone). Left out, none."},"color":{"type":"STRING","description":"Optional #RRGGBB (defaults to page accent)."},"agent":{"type":"STRING","description":"Optional ~/.len/agents/<name>.md slug (write valid file first via agent-creation skill)."}}}}"`);
+    expect(JSON.stringify(CREATE_ASSISTANT_DECLARATION)).toMatchInlineSnapshot(`"{"name":"create_assistant","description":"Shows the owner a card for their own assistant: a chat assistant with a name and a figure that answers the visitors of this page or app, in a chat bubble OpenLen adds when it is published, and talks with the owner about their business. Call it when they ask for an assistant, a chatbot or an AI that answers people, one of theirs included: on the card they use one they already have or create one, and pick its name and look. This creates nothing by itself. For a non-business personal agent (teacher, coach, helper), load the agent-creation skill first, write ~/.len/agents/<name>.md, and pass agent. Optional figure parts prefill the card (omitted parts stay plain); the result states the exact look shown.","parameters":{"type":"OBJECT","properties":{"shape":{"type":"STRING","enum":["drop","round","capsule","cube","ears","heart","flower","triangle","star","cloud","diamond","teardrop","clover","cat","bean"],"description":"Optional body: drop, round (ball), capsule, cube, ears (ball with round ears), heart, flower, triangle, star, cloud, diamond, teardrop (pointed droplet), clover, cat (pointed kitty ears), bean (peanut)."},"eyes":{"type":"STRING","enum":["oval","round","dot","smile","sleepy","wink","sparkle","cheerful","calm","lash"],"description":"Optional: oval, round, dot (small dots), smile (smiling arcs), sleepy (half-closed), wink (winking), sparkle (bright glints), cheerful (> < arcs), calm (horizontal lines), lash (eyelashes)."},"eyewear":{"type":"STRING","enum":["none","round","shades","square","heart","star","visor","catEye"],"description":"Optional: none, round (round glasses), shades (dark sunglasses), square (square glasses), heart (heart glasses), star (star glasses), visor (cyber visor), catEye (cat-eye glasses). Left out, none."},"accessory":{"type":"STRING","enum":["none","beret","beanie","bow","crown","hat","headphones","halo","cap","wizard","flower","sprout","horns","chef","antenna","party"],"description":"Optional headwear: none, beret, beanie (knit cap + pompom), bow, crown, hat (a short top hat with a brim), headphones, halo, cap (baseball cap), wizard (wizard hat), flower (blossom), sprout (leaf sprout), horns, chef (white toque), antenna (robot antenna), party (party cone). Left out, none."},"color":{"type":"STRING","description":"Optional #RRGGBB (defaults to page accent)."},"agent":{"type":"STRING","description":"Optional ~/.len/agents/<name>.md slug (write valid file first via agent-creation skill)."}}}}"`);
   });
 
   it("is not the assistant's: an assistant doesn't make assistants", async () => {

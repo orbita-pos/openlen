@@ -108,7 +108,8 @@ export const CREATE_ASSISTANT = "create_assistant";
 export const CREATE_ASSISTANT_DECLARATION = {
   name: CREATE_ASSISTANT,
   description:
-    "Shows the owner a card to create their own chat assistant (they pick its name and look on the card; this creates nothing). " +
+    "Shows the owner a card for their own assistant: a chat assistant with a name and a figure that answers the visitors of this page or app, in a chat bubble OpenLen adds when it is published, and talks with the owner about their business. " +
+    "Call it when they ask for an assistant, a chatbot or an AI that answers people, one of theirs included: on the card they use one they already have or create one, and pick its name and look. This creates nothing by itself. " +
     "For a non-business personal agent (teacher, coach, helper), load the agent-creation skill first, write ~/.len/agents/<name>.md, and pass agent. " +
     "Optional figure parts prefill the card (omitted parts stay plain); the result states the exact look shown.",
   parameters: {
@@ -133,8 +134,15 @@ function lookInWords(look: FigureLook): string {
   return `${say("shape", look.shape)}, ${say("eyes", look.eyes)}, ${say("eyewear", look.eyewear)}, ${say("accessory", look.accessory)}, in ${look.color}`;
 }
 
+/** Where it answers visitors, said with every card that puts it on a page: without it Len built a chat of his own beside
+ *  it (29/12, Jesús's app), and the canvas never shows the bubble. */
+const ON_THE_PAGE =
+  "Once chosen on the card it answers visitors by itself, in the chat bubble OpenLen adds to the published site: it shows after the next publish, never on the canvas. There is no chat to build.";
+
 export interface CreateAssistantDeps {
   assistantOfProject(projectId: string): Promise<Pick<AssistantRow, "name" | "slug"> | null>;
+  /** Whether it is on that project's page («En mi página»). */
+  isOnPage(projectId: string): Promise<boolean>;
   /** The person's own, newest first. */
   assistantsOf(personId: string): Promise<Pick<AssistantRow, "name" | "slug">[]>;
   /** The accent of the project's page (#rrggbb), when it has one. */
@@ -147,6 +155,7 @@ async function storeDeps(): Promise<CreateAssistantDeps> {
   const store = await import("./store");
   return {
     assistantOfProject: store.assistantOfProject,
+    isOnPage: async (projectId) => (await (await import("./visitor/store")).assistantOnPage(projectId)) !== null,
     assistantsOf: store.assistantsOf,
     accentOf: async (projectId) => {
       const [{ pageHtmlOf }, { detectSiteAccent }] = await Promise.all([import("./projects"), import("@/lib/publish/site-accent")]);
@@ -189,7 +198,12 @@ export async function runCreateAssistant(session: AgentSession, args: Record<str
   }
   const existing = await d.assistantOfProject(session.projectId);
   if (existing && !agent) {
-    return { response: { ok: false, error: "project_has_assistant", assistant: { name: existing.name, slug: existing.slug }, message: `This project already has its assistant, ${existing.name}.` } };
+    const where = (await d.isOnPage(session.projectId))
+      ? "It answers visitors in the chat bubble of the published site, never on the canvas: if they don't see it, publish."
+      : `It is not on the site: the owner turns on «En mi página» in its place (/assistant/${existing.slug}) and publishes, and it answers visitors in a chat bubble.`;
+    return {
+      response: { ok: false, error: "project_has_assistant", assistant: { name: existing.name, slug: existing.slug }, message: `This project already has its assistant, ${existing.name}. ${where} There is no chat to build.` },
+    };
   }
   // The card creates it attending no page: asked in the person's space, which is no page, or — for an agent file — on a
   // page that keeps its own assistant; the person puts it there later, from its place.
@@ -204,8 +218,8 @@ export async function runCreateAssistant(session: AgentSession, args: Record<str
   const tool_result = existing
     ? `This page already has its assistant, ${existing.name}, so the card creates this agent in the owner's space without attending this page. To put it here instead, they open its place and use «Atender una página», which asks before replacing ${existing.name}. ${opens}`
     : theirs.length
-      ? `The owner already has ${theirs.map((a) => a.name).join(", ")}. Ask them whether to use ${theirs.length > 1 ? "one of them" : theirs[0]!.name} here too or create another: the card under your answer offers both. ${opens}`
-      : `The owner now sees the card to create their assistant: they pick its name and its look there. ${opens}`;
+      ? `The owner already has ${theirs.map((a) => a.name).join(", ")}. Ask them whether to use ${theirs.length > 1 ? "one of them" : theirs[0]!.name} here too or create another: the card under your answer offers both. ${ON_THE_PAGE} ${opens}`
+      : `The owner now sees the card to create their assistant: they pick its name and its look there. ${noPage ? "" : `${ON_THE_PAGE} `}${opens}`;
   return {
     response: { ok: true, card: "assistant_create", ...(theirs.length ? { existing: theirs } : {}), tool_result },
     action: { tool: CREATE_ASSISTANT, ok: true, summary: summaryWithLook(look, { agent, noPage }) },
