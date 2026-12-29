@@ -44,6 +44,10 @@ jobs:
       # npm 11 refuses the lockfile over the crates' per-platform packages, as in `app-build.yml`.
       - run: npm install -g npm@10.8.2
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The web's source asks for its native crates, which git doesn't have: their types, and on Linux what they do.
+      - run: node scripts/fetch-native-prebuilds.mjs --standalone-dir .
+        env:
+          GH_TOKEN: ${{ github.token }}
       # Without the 300 MB copy of Claude Code: the person's own is the one used.
       - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-audit --no-fund
       - run: npx tsc --noEmit

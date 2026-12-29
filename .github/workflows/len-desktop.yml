@@ -52,6 +52,10 @@ jobs:
       # npm 11 refuses the lockfile over the crates' per-platform packages, as in `app-build.yml`.
       - run: npm install -g npm@10.8.2
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The web's source asks for its native crates, which git doesn't have: their types, and on Linux what they do.
+      - run: node scripts/fetch-native-prebuilds.mjs --standalone-dir .
+        env:
+          GH_TOKEN: ${{ github.token }}
       # Tauri's own program is an optional package of its CLI, so these come with them; the installer leaves Claude Code out.
       - run: npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
       # Tauri asks for the built page at compile time.
