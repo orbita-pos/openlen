@@ -90,6 +90,8 @@ fn speaks_as_a_server_of_tools() {
     let at = at(&door);
     let hello = ask(&at, "initialize", json!({"protocolVersion": "2025-06-18"}));
     assert_eq!(hello["result"]["protocolVersion"], "2025-06-18");
+    let how = hello["result"]["instructions"].as_str().unwrap();
+    assert!(how.contains("present"), "{how}");
     let other = ask(&at, "initialize", json!({"protocolVersion": "1999-01-01"}));
     assert_eq!(other["result"]["protocolVersion"], "2025-11-25");
     let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});

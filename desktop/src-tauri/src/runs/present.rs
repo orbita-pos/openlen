@@ -111,7 +111,7 @@ impl Runs {
 pub fn tool() -> Value {
     json!({
         "name": PRESENT,
-        "description": "Gives your user finished files of this computer: each gets a card under your answer that opens it. Use it when they need a separate file, especially a PDF, an image, an Office document, a spreadsheet or a slide deck; prefer your final response when that suffices. Not for the code you changed: your user already sees every change. The files must exist inside the folder this chat works in. Call it once they are final.",
+        "description": "Gives your user finished files of this computer: each gets a card under your answer that opens it. A path or a link to a file in your answer opens nothing here. Use it when they need a separate file, especially a PDF, an image, an Office document, a spreadsheet or a slide deck; prefer your final response when that suffices. Not for the code you changed: your user already sees every change. The files must exist inside the folder this chat works in. Call it once they are final.",
         "inputSchema": {
             "type": "object",
             "properties": {

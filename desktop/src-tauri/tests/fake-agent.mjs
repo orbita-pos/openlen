@@ -144,6 +144,17 @@ turns["gemini edit"] = () => {
   send({ id: "gemini", method: "session/request_permission", params: { sessionId: session, options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Deny", kind: "reject_once" }], toolCall: { ...step, status: "pending" } } });
   written = () => { update({ sessionUpdate: "tool_call_update", ...step, status: "completed", locations: [{ path: "/C:/w/a.txt" }], content: [{ type: "diff", path: "/C:/w/a.txt", newText: "b" }] }); end(); };
 };
+turns["codex helpers"] = () => {
+  const tells = (id, activityKind, name, more) => codex(id, { kind: "other", title: `${activityKind} subagent ${name}`, status: "completed", rawInput: { agentThreadId: `t-${name}`, agentPath: `/root/${name}`, activityKind }, ...more });
+  for (const name of ["one", "two", "three"]) {
+    tells(`c-${name}`, "started", name, { status: "in_progress" });
+    update({ sessionUpdate: "tool_call_update", toolCallId: `c-${name}`, status: "completed" });
+  }
+  tells("e-one", "completed", "one");
+  tells("e-two", "interrupted", "two");
+  tells("e-other", "completed", "other");
+  end();
+};
 turns["codex openlen"] = () => { codex("w", { title: "openlen: edit_file", status: "in_progress", rawInput: { server: "openlen", tool: "edit_file", arguments: edit } }); byId("w"); };
 turns["codex edit"] = () => { codex("e", { title: "Editing files", status: "in_progress", content: [{ type: "diff", path: "C:/w/a.txt", oldText: "a", newText: "b" }] }); byId("e"); };
 turns["codex signed out"] = () => { codex("mcp_startup.openlen.1", { title: "mcp__openlen__startup", status: "failed", content: [{ type: "content", content: { type: "text", text: "The openlen MCP server is not logged in." } }] }); end(); };
