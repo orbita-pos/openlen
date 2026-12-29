@@ -73,6 +73,8 @@ pub struct Said {
 const LOCAL: &str = "/api/agent/local";
 /// Where a folder of the person's goes up.
 const FOLDER: &str = "/api/projects/from-folder";
+/// OpenLen's, the same as the window's.
+const LOCALES: [&str; 10] = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "nl"];
 const LOCAL_WEB: &str = "/api/agent/local/web";
 /// The server says something every ten seconds, even if it is nothing.
 const SILENCE: Duration = Duration::from_secs(45);
@@ -184,7 +186,11 @@ impl Len {
         let mut random = [0u8; 32];
         getrandom::fill(&mut random).map_err(|_| "unknown")?;
         let state = URL_SAFE_NO_PAD.encode(random);
-        let locale = if locale == "es" { "es" } else { "en" };
+        let locale = if LOCALES.contains(&locale) {
+            locale
+        } else {
+            "en"
+        };
         let mut url = self.home.clone();
         url.set_path(&format!("/{locale}/movil/entrar"));
         url.query_pairs_mut()

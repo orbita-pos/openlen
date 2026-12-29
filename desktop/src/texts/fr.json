@@ -1,0 +1,1006 @@
+{
+  "own": {
+    "agent": "Claude",
+    "asks": "Claude vous demande une autorisation",
+    "wonders": "Claude vous pose une question",
+    "placeholder": "Écrivez à Claude…",
+    "disclaimer": "Votre Claude Code, sur cet ordinateur. Il peut se tromper. Les chats sont conservés sur cet ordinateur.",
+    "disclaimerApart": "Votre Claude Code, sur cet ordinateur. Ce que vous utilisez peut être facturé en plus de votre forfait Claude. Il peut se tromper.",
+    "title": "Que faisons-nous aujourd’hui ?",
+    "subtitle": "Il suit vos autorisations de Claude Code et vous demande pour le reste.",
+    "ends": {
+      "accountCommand": "On change de compte dans le menu de l’app, pas avec une commande. Rien n’a été envoyé.",
+      "unseenCommand": "Cette commande continue de travailler après avoir répondu, sans que vous puissiez la voir ni l’arrêter. Rien n’a été envoyé. Demandez-le avec vos propres mots.",
+      "notInstalled": "Claude Code est introuvable sur cet ordinateur. Installez-le, puis renvoyez votre message.",
+      "signedOut": "Claude Code n’est pas connecté à un compte. Connectez-vous ci-dessus, puis renvoyez votre message.",
+      "unknownAccount": "Impossible de vérifier quel compte utilise Claude Code, donc rien n’a été envoyé. Mettre à jour Claude Code peut régler le problème.",
+      "paidApart": "Votre Claude Code utilise une clé d’API ou un autre compte qui peut être facturé en plus de votre forfait Claude. Rien n’a été envoyé.",
+      "noSandbox": "Impossible de limiter ce que Claude Code touche sur cet ordinateur, donc rien n’a été envoyé.",
+      "notApart": "Cette version du programme ne peut pas garder les comptes séparés, donc rien n’a été envoyé.",
+      "startFailed": "Claude Code n’a pas démarré. Renvoyez votre message pour réessayer.",
+      "resumeFailed": "Impossible de récupérer la conversation avec Claude. Votre prochain message en commence une nouvelle.",
+      "exited": "Claude Code s’est fermé avant d’avoir fini. Envoyez un autre message pour vous reconnecter et continuer.",
+      "refused": "Claude a refusé de poursuivre cette demande.",
+      "limit": "Claude a atteint la limite d’une réponse. Demandez-lui de continuer.",
+      "choiceRefused": "Claude n’a pas pu utiliser ce modèle, cet effort ou ce mode, donc rien n’a été envoyé. Votre compte ne l’inclut peut-être pas, ou il demande des crédits en plus. Choisissez-en un autre sous la zone de saisie.",
+      "folderGone": "Le dossier de ce chat n’est plus à sa place, donc rien n’a été envoyé. Remettez-le où il était ou ouvrez un nouveau chat.",
+      "copyGone": "La copie de ce chat a été supprimée, donc rien n’a été envoyé. Ses commits sont toujours dans sa branche. Ouvrez un nouveau chat pour continuer.",
+      "noGit": "Git est introuvable sur cet ordinateur, donc rien n’a été envoyé.",
+      "notChosen": "Impossible de choisir la branche de ce dossier pour l’instant, donc rien n’a été envoyé.",
+      "branchGone": "Cette branche n’existe plus, donc rien n’a été envoyé. Choisissez-en une autre sous la zone de saisie.",
+      "branchElsewhere": "Cette branche est ouverte dans un autre dossier, donc rien n’a été envoyé. Choisissez-en une autre ou activez « Copie à part ».",
+      "branchBusy": "Un autre chat travaille dans ce dossier, donc la branche n’a pas changé et rien n’a été envoyé. Attendez qu’il ait fini ou activez « Copie à part ».",
+      "looseCommits": "Ce dossier a des commits qui ne sont dans aucune branche, et vous les perdriez de vue. Rien n’a été envoyé. Créez-leur d’abord une branche ou activez « Copie à part ».",
+      "changesInTheWay": "Vous avez des modifications sans commit incompatibles avec cette branche, donc elle n’a pas changé et rien n’a été envoyé. Faites d’abord un commit ou activez « Copie à part ».",
+      "notSwitched": "Git n’a pas pu passer à cette branche, donc rien n’a été envoyé.",
+      "folderNotThere": "Ce dossier n’existe pas dans cette branche, donc rien n’a été envoyé. Choisissez une autre branche ou le dossier du projet entier.",
+      "copiesElsewhere": "Le dossier .len du projet mène ailleurs, donc aucune copie n’a été faite et rien n’a été envoyé.",
+      "notCopied": "Impossible de faire la copie, donc rien n’a été envoyé.",
+      "fileGone": "Un fichier joint n’est plus lisible, donc rien n’a été envoyé. Joignez-le à nouveau.",
+      "busy": "Claude termine encore le message précédent.",
+      "closing": "L’app est en train de se fermer.",
+      "otherAccount": "Ce chat appartient à un autre compte Claude. Ouvrez-en un nouveau.",
+      "mayTrain": "Ce modèle peut apprendre de ce que contient ce chat, y compris des fichiers qu’il lit. Rien ne lui est envoyé tant que vous n’acceptez pas.",
+      "noneLeft": "Aucun des modèles qui ne conservent pas ce que vous écrivez n’est disponible pour l’instant. Choisissez-en un autre sous la zone de saisie, si cela vous convient.",
+      "usualGone": "Le modèle habituel n’est pas disponible pour l’instant. Choisissez-en un autre sous la zone de saisie.",
+      "tryAnother": "",
+      "spent": "Ce compte Claude a atteint sa limite.",
+      "stale": "Le compte de ce chat n’est plus ici, donc rien n’a été envoyé. Ouvrez un nouveau chat.",
+      "unreadable": "Le fichier de ce chat est illisible. Ouvrez-en un nouveau.",
+      "updateApp": "Cette version de Len Desktop est trop ancienne pour Len. Mettez l’app à jour, puis renvoyez votre message.",
+      "lenOff": "Len ne peut pas encore travailler dans vos dossiers avec ce compte.",
+      "lenBusy": "Len a trop de travail en cours pour votre compte. Attendez un instant, puis renvoyez votre message.",
+      "modelPlan": "Votre forfait OpenLen n’inclut pas ce modèle. Choisissez-en un autre sous la zone de saisie.",
+      "offline": "Impossible de joindre OpenLen. Vérifiez votre connexion, puis renvoyez votre message. Ce qui a été fait dans le dossier y reste.",
+      "tooLong": "Ce chat est devenu trop long pour être envoyé. Ouvrez-en un nouveau.",
+      "interrupted": "Len Desktop s’est fermé avant que Claude ait fini. Ce qui était déjà écrit est ici.",
+      "unknown": "Claude n’a pas pu finir. Renvoyez votre message pour réessayer."
+    },
+    "folderLen": {
+      "first": "Ce que Len lit dans ce dossier passe par OpenLen et va chez DeepInfra ou Fireworks, où tourne son modèle. OpenLen ne conserve pas le texte.",
+      "understood": "Compris",
+      "plans": "Voir les forfaits",
+      "plan": "Suivre ce plan ?",
+      "answers": {
+        "once": "Autoriser",
+        "always": "Toujours dans ce chat",
+        "edits": "Autoriser toutes les modifications dans ce chat",
+        "no": "Ne pas autoriser",
+        "plan_edits": "Oui, et autoriser les modifications dans le dossier",
+        "plan_ask": "Oui, et me demander pour chaque modification",
+        "plan_no": "Continuer à planifier",
+        "other": "Autre chose"
+      }
+    },
+    "install": {
+      "title": "{name} n’est pas sur cet ordinateur",
+      "says": "Vous pouvez l’installer d’ici, avec le programme d’installation officiel ({maker}), téléchargé depuis {site}. Il faut 1 Go d’espace libre.",
+      "start": "Installer {name}",
+      "again": "Réessayer",
+      "working": "Installation de {name}",
+      "wait": "Cela peut prendre quelques minutes. Vous pouvez continuer avec d’autres chats.",
+      "cancel": "Annuler",
+      "guide": "Comment l’installer soi-même",
+      "why": {
+        "noSpace": "L’installation n’a pas eu lieu : il faut 1 Go d’espace libre sur cet ordinateur.",
+        "busy": "Une autre installation est en cours. Réessayez quand elle sera finie.",
+        "unknown": "L’installation a échoué. Vérifiez votre connexion ou faites-la vous-même."
+      }
+    },
+    "shelf": {
+      "title": "Copies de dossiers",
+      "says": "Les copies à part dans lesquelles des chats ont travaillé. En supprimer une libère de l’espace : son chat et sa branche, avec ses commits, restent. Ce chat ne pourra plus y travailler.",
+      "looking": "Vérification de chaque copie…",
+      "none": "Il ne reste aucune copie.",
+      "unread": "Impossible de lire les copies. Fermez cette fenêtre et réessayez.",
+      "noChat": "aucun chat",
+      "otherChat": "un chat qui n’est pas dans la liste",
+      "untitled": "Sans titre",
+      "atLeast": "plus de {size}",
+      "goesToo": "Serait supprimé aussi, car git ne le conserve pas : {names}",
+      "oneCommit": "1 commit n’est que dans sa branche, {branch}, qui reste",
+      "commits": "{n} commits ne sont que dans sa branche, {branch}, qui reste",
+      "loses": "Sans commit, serait perdu : {names}",
+      "losesMid": "Git a une opération en cours ici, et elle serait perdue.",
+      "stays": {
+        "working": "Un chat y travaille en ce moment.",
+        "loose": "Impossible de la supprimer : elle a des commits qui ne sont dans aucune branche. Demandez à son chat de les mettre dans une branche.",
+        "locked": "Impossible de la supprimer d’ici : git la verrouille, ne la reconnaît pas, ou elle contient d’autres dépôts."
+      },
+      "ask": "Supprimer avec ses modifications…",
+      "sure": "Ces modifications ne pourront pas être récupérées.",
+      "keep": "La garder",
+      "lose": "Supprimer et perdre les modifications",
+      "one": "Supprimer la copie",
+      "some": "Supprimer {n} copies",
+      "going": "Suppression…",
+      "oneDone": "1 copie supprimée.",
+      "done": "{n} copies supprimées.",
+      "close": "Fermer",
+      "failed": {
+        "moved": "{name} n’a pas été supprimée : elle a changé depuis son affichage. Voici son état actuel.",
+        "busy": "{name} n’a pas été supprimée : un chat y travaille.",
+        "copyOpen": "{name} n’a pas été supprimée : elle est ouverte quelque part. Fermez son terminal ou le programme qui l’utilise, puis réessayez.",
+        "copyStays": "{name} n’a pas été supprimée : elle a des modifications sans commit.",
+        "unknown": "Impossible de supprimer {name}. Réessayez."
+      }
+    },
+    "bring": {
+      "title": "Importer du terminal",
+      "says": "Ceux des 30 derniers jours. Une copie est faite ici et l’original reste tel quel. Rien n’est envoyé et votre forfait n’est pas utilisé.",
+      "search": "Rechercher par nom ou dossier",
+      "looking": "Recherche de vos chats…",
+      "none": "Il n’y a pas d’autres chats des 30 derniers jours.",
+      "nothing": "Aucun chat avec ce nom.",
+      "untitled": "Sans titre",
+      "gone": "son dossier n’existe plus",
+      "brought": "déjà ici",
+      "one": "Importer le chat",
+      "some": "Importer {n} chats",
+      "going": "Importation…",
+      "goingOf": "Importation {n} sur {of}…",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "failed": "Impossible d’importer « {title} ».",
+      "why": {
+        "signedOut": "{name} n’est pas connecté à un compte. Connectez-vous et réessayez.",
+        "folderGone": "Son dossier n’existe plus.",
+        "notSaved": "Impossible de l’enregistrer sur cet ordinateur.",
+        "bringFailed": "Son agent n’a pas fourni les chats.",
+        "stale": "La liste a changé : rouvrez-la.",
+        "unknown": "{name} : quelque chose n’a pas fonctionné. Réessayez."
+      }
+    },
+    "prepare": {
+      "title": "Un agent gratuit sur votre ordinateur",
+      "says": "Aucun compte nécessaire. Le téléchargement fait 125 Mo.",
+      "privacy": "Ce que vous écrivez, et les fichiers qu’il lit, vont au modèle que vous choisissez. Les deux proposés en premier déclarent ne pas le conserver ni s’en servir pour l’entraînement.",
+      "start": "Configurer OpenCode",
+      "again": "Réessayer",
+      "last": "Finalisation…",
+      "cancel": "Annuler",
+      "accept": "Utiliser ce modèle",
+      "busy": "Le modèle est occupé. Une nouvelle tentative se fera toute seule.",
+      "busyUntil": "Le modèle est occupé. Nouvelle tentative à {when}.",
+      "why": {
+        "noSpace": "Impossible de l’enregistrer. Vérifiez qu’il y a 600 Mo libres sur cet ordinateur.",
+        "downloadFailed": "Le téléchargement a été interrompu. Vérifiez votre connexion.",
+        "badDownload": "Le fichier reçu n’est pas celui attendu, il a donc été supprimé.",
+        "busy": "La configuration est déjà en cours.",
+        "unknown": "La configuration a échoué."
+      }
+    },
+    "accounts": {
+      "title": "Comptes",
+      "add": "Ajouter un compte",
+      "usual": "Mon compte habituel",
+      "name": "Donnez-lui un nom",
+      "browser": "Si un autre compte est déjà ouvert dans votre navigateur, changez-le d’abord là-bas.",
+      "clean": "Ce compte part de zéro : vos paramètres, skills et serveurs de l’autre ne sont pas ici. Ceux de chaque projet, si.",
+      "yours": "N’ajoutez que des comptes à vous.",
+      "go": "Continuer dans le navigateur",
+      "willUse": "Les nouveaux chats utiliseront {name}.",
+      "signIn": "Se connecter",
+      "more": "Options de {name}",
+      "back": "de retour : {when}",
+      "spent": {
+        "reached": "{name} a atteint sa limite.",
+        "reachedOf": "{name} a atteint sa limite pour {model}.",
+        "back": "De retour : {when}.",
+        "one": "Continuer avec {name}",
+        "other": "Continuer avec un autre compte",
+        "says": "Ce chat reste tel quel et un autre prend la suite, avec la conversation en pièce jointe ; de vos fichiers, seulement les noms. Le compte choisi pourra la lire, et cela utilise un peu de son forfait. Rien n’est envoyé tant que vous n’appuyez pas sur Envoyer.",
+        "failed": "Impossible de préparer le chat. Réessayez.",
+        "given": "Ce chat continue avec {name}.",
+        "draft": "Reprenez là où nous en étions."
+      },
+      "save": "Enregistrer",
+      "remove": "Retirer le compte",
+      "removeAsk": "Le compte est déconnecté et ses {n} chats sur cet ordinateur sont supprimés.",
+      "removeOne": "Le compte est déconnecté et son chat sur cet ordinateur est supprimé.",
+      "removeNone": "Le compte est déconnecté. Il n’a aucun chat sur cet ordinateur.",
+      "usualStays": "C’est celui de votre Claude Code, il ne se retire donc pas d’ici.",
+      "failed": "L’opération a échoué. Réessayez.",
+      "why": {
+        "sameAccount": "Ce compte est déjà ajouté.",
+        "anotherAccount": "Ce compte n’est pas celui qui était ici. Pour l’utiliser aussi, ajoutez-le comme nouveau compte.",
+        "tooMany": "Vous pouvez avoir jusqu’à 5 comptes.",
+        "badName": "Donnez-lui un nom de 40 lettres au maximum.",
+        "signInFailed": "Connexion impossible. Réessayez.",
+        "signOutFailed": "Déconnexion impossible, donc rien n’a été supprimé. Réessayez.",
+        "notSaved": "Impossible de l’enregistrer sur cet ordinateur. Réessayez.",
+        "stale": "Ce compte n’est plus ici.",
+        "apiAccount": "Cette connexion utilise une clé d’API. Connectez-vous avec le compte de votre forfait.",
+        "noSandbox": "Impossible de limiter ce que ce compte touche sur cet ordinateur, il n’est donc pas utilisable. Mettre à jour le programme peut régler le problème.",
+        "notApart": "Cette version du programme ne peut pas garder les comptes séparés, celui-ci n’est donc pas utilisable."
+      }
+    },
+    "signIn": {
+      "title": "Claude Code n’est pas connecté à un compte sur cet ordinateur.",
+      "start": "Se connecter à Claude Code",
+      "api": "Utiliser l’API d’Anthropic (payée à part)",
+      "accept": "L’utiliser",
+      "waiting": "Terminez la connexion dans votre navigateur.",
+      "cancel": "Annuler",
+      "failed": "Connexion impossible. Réessayez.",
+      "retry": "Vérifier à nouveau"
+    },
+    "family": {
+      "who": "Qui s’en charge",
+      "all": "Ouvrir les {n}",
+      "copy": "Il a sa propre copie du dossier. La copie part du dernier commit, elle n’a donc pas ce qui est sans commit, et ses modifications restent dans sa branche jusqu’à ce que quelqu’un les intègre.",
+      "after": "Quand il aura fini, ce chat continuera tout seul avec le résultat.",
+      "spends": {
+        "claude": "Utilise votre forfait Claude.",
+        "chatgpt": "Utilise votre forfait ChatGPT.",
+        "gemini": "Utilise votre forfait Gemini.",
+        "opencode": "Tourne dans OpenCode, avec le modèle que vous y avez choisi.",
+        "lenLocal": "Utilise vos crédits OpenLen."
+      },
+      "reads": {
+        "claude": "Anthropic lira cette mission.",
+        "chatgpt": "OpenAI lira cette mission.",
+        "gemini": "Google lira cette mission.",
+        "opencode": "Le fournisseur de ce modèle lira cette mission.",
+        "lenLocal": "OpenLen, et le fournisseur qui fait tourner son modèle, liront cette mission."
+      },
+      "why": {
+        "tooManyWorking": "Cinq chats travaillent déjà. Ouvrez celui-ci quand l’un d’eux aura fini.",
+        "tooManyOpened": "Ce chat en a déjà ouvert dix. Écrivez-y pour en ouvrir d’autres.",
+        "planLimit": "Ce forfait est presque épuisé. Choisissez-en un autre.",
+        "stale": "Cette carte n’est plus valable.",
+        "signedOut": "Connectez-vous d’abord à cet agent, puis rouvrez-le.",
+        "notInstalled": "Cet agent n’est pas sur cet ordinateur. Choisissez-en un autre.",
+        "paidApart": "Ce compte peut facturer en plus du forfait. Ouvrez d’abord un chat avec lui et donnez-y votre accord.",
+        "mayTrain": "Ce modèle peut apprendre de ce que vous écrivez. Acceptez-le d’abord dans un chat à lui.",
+        "unknown": "Impossible de commencer. Réessayez ou choisissez-en un autre."
+      }
+    },
+    "upload": {
+      "title": "Importer dans OpenLen",
+      "update": "Mettre à jour « {title} »",
+      "name": "Nom du nouveau projet",
+      "what": "Fichiers : {n} · {size} · du dossier {folder}",
+      "changed": "Modifiés : {n}",
+      "added": "Nouveaux : {n}",
+      "gone": "Supprimés : {n}",
+      "same": "Rien n’a changé depuis le dernier import.",
+      "stays": "Restent sur votre ordinateur :",
+      "open": "Le site a des liens vers ceux-ci : une fois publié, tout le monde pourra les télécharger :",
+      "kept": "Modifiés seulement dans OpenLen, et laissés tels qu’ils y sont :",
+      "clash": "Modifiés dans OpenLen depuis votre import, et aussi ici :",
+      "joined": "Votre agent les a modifiés après avoir vu la version d’OpenLen. La vôtre la remplacera :",
+      "more": "et {n} de plus",
+      "all": "Voir la liste",
+      "less": "Voir moins",
+      "left": {
+        "secret": "contient des clés",
+        "unused": "le site ne le mentionne pas",
+        "link": "un lien vers un autre emplacement",
+        "ignored": "exclu par .gitignore",
+        "made": "les programmes le recréent"
+      },
+      "draft": "Importé comme brouillon : personne d’autre ne le voit tant que vous ne le publiez pas.",
+      "draftToo": "Ce qui est publié ne change pas tant que vous ne publiez pas à nouveau.",
+      "notNow": "Pas maintenant",
+      "upload": "Importer",
+      "updateIt": "Mettre à jour",
+      "sending": "Importation…",
+      "replace": "Utiliser ceux du dossier",
+      "join": "Demander de les fusionner",
+      "fix": "Demander de corriger",
+      "another": "Importer comme nouveau projet",
+      "signIn": "Se connecter à OpenLen",
+      "up": "« {title} » est dans votre OpenLen, comme brouillon.",
+      "see": "Voir le brouillon",
+      "notYet": "À corriger avant de publier",
+      "address": "Adresse",
+      "published": "« {title} » est en ligne :",
+      "dismissed": "« {title} » n’a pas été importé.",
+      "expired": "L’import de « {title} » a expiré. Demandez-le à nouveau.",
+      "passed": "Transmis à votre agent : « {title} ».",
+      "why": {
+        "offline": "Impossible de joindre OpenLen. Réessayez ; l’import ne se fera pas deux fois.",
+        "signedOut": "Connectez-vous à votre compte OpenLen, puis appuyez à nouveau.",
+        "changed": "Les fichiers ou le projet ont changé depuis cette carte. Regardez-la à nouveau avant d’appuyer.",
+        "busy": "Le projet était modifié au même moment. Réessayez.",
+        "quota": "Vous avez beaucoup importé en peu de temps. Réessayez plus tard.",
+        "gone": "Ce projet n’est plus dans votre OpenLen.",
+        "readOnly": "Vous pouvez voir ce projet, mais pas le modifier.",
+        "notASite": "Ce projet n’est pas un site qui peut être mis à jour depuis un dossier.",
+        "taken": "Certains de ses dossiers portent un nom réservé par OpenLen. Demandez à votre agent de les renommer.",
+        "secrets": "Des clés sont écrites dans ces fichiers, et tout le monde pourrait les lire. OpenLen n’a rien conservé.",
+        "invalid": "OpenLen n’a pas pu lire cet import. Demandez à votre agent de vérifier le site.",
+        "noIndex": "Il n’y a plus de site dans ce dossier.",
+        "notBuilt": "Le site doit être recompilé. Demandez-le à votre agent.",
+        "stale": "Cette carte n’est plus valable, ou le site compilé est plus ancien que ses sources. Demandez-en une autre à votre agent.",
+        "tooBig": "C’est trop volumineux : 48 Mo au maximum.",
+        "tooMany": "Il y a trop de fichiers : 5 000 au maximum.",
+        "full": "Ce projet n’a plus de place pour d’autres fichiers.",
+        "notFolder": "Ce dossier n’existe plus.",
+        "unreadable": "Un fichier de ce dossier n’a pas pu être lu ou écrit.",
+        "off": "OpenLen n’accepte pas d’imports pour l’instant.",
+        "unknown": "L’import a échoué. Réessayez."
+      }
+    },
+    "openlen": {
+      "own": {
+        "start_chat": "Proposer un chat",
+        "message_chat": "Écrire à un autre chat",
+        "upload_to_openlen": "Préparer l’import dans OpenLen",
+        "navigate": "Ouvrir une page",
+        "read_page": "Lire la page",
+        "computer": "Utiliser la page",
+        "form_input": "Remplir un champ",
+        "javascript_tool": "Inspecter la page",
+        "read_console_messages": "Lire la console",
+        "read_network_requests": "Lire le réseau",
+        "resize_window": "Changer la taille de la page"
+      },
+      "suggestion": "Mes projets OpenLen",
+      "suggestionText": "Montrez-moi mes projets OpenLen.",
+      "title": "Connecter OpenLen",
+      "signIn": "Claude pourra voir et modifier vos projets.",
+      "connect": "Connecter",
+      "waiting": "Terminez la connexion d’OpenLen dans votre navigateur.",
+      "skip": "Pas maintenant",
+      "failed": "Cette demande de connexion n’est plus valable. Ouvrez un nouveau chat pour en avoir une autre.",
+      "untitled": "Projet OpenLen",
+      "draft": "Brouillon",
+      "open": "Ouvrir dans OpenLen",
+      "look": "Voir le résultat",
+      "lookText": "Montrez-moi à quoi ressemble maintenant le brouillon de « {title} » avec view_page d’OpenLen.",
+      "measured": "Ce qu’OpenLen a mesuré",
+      "capture": "Aperçu du brouillon de {title}",
+      "approve": "Vérifier dans OpenLen",
+      "visit": "Ouvrir le site",
+      "states": {
+        "open": "Il n’y a pas encore d’image.",
+        "saving": "Enregistrement de la modification…",
+        "saved": "La modification est enregistrée dans le brouillon. Le site publié n’a pas changé.",
+        "looking": "Vérification de la page…",
+        "seen": "C’est le brouillon enregistré, pas le site publié.",
+        "unseen": "OpenLen n’a pas pu prendre l’image. Vous pouvez voir le brouillon sur le web.",
+        "conflict": "Quelqu’un a modifié ce fichier entre-temps, donc rien n’a été écrasé. Claude doit le relire.",
+        "readOnly": "Vous pouvez voir ce projet, mais pas le modifier.",
+        "unknown": "L’opération a été interrompue : la modification est peut-être enregistrée, ou non. Regardez le brouillon avant de continuer.",
+        "approval": "Rien n’a encore changé sur le web. OpenLen attend votre accord.",
+        "published": "C’est publié."
+      },
+      "other": "Ce n’est pas le projet de ce chat.",
+      "was": "Avant",
+      "becomes": "Après",
+      "steps": {
+        "list_projects": "Voir vos projets OpenLen",
+        "get_project": "Ouvrir un projet OpenLen",
+        "create_project": "Créer un projet OpenLen",
+        "read_file": "Lire un fichier du projet",
+        "search_files": "Rechercher dans le projet",
+        "edit_file": "Modifier le brouillon",
+        "write_file": "Écrire un fichier du brouillon",
+        "delete_file": "Supprimer un fichier du brouillon",
+        "view_page": "Regarder le brouillon",
+        "get_diagnostics": "Chercher des erreurs dans l’app",
+        "get_docs": "Lire le guide d’OpenLen",
+        "publish": "Demander la publication",
+        "unpublish": "Demander la mise hors ligne du site"
+      }
+    },
+    "len": {
+      "choose": "À qui vous parlez",
+      "begun": "Ce chat est avec {name}",
+      "all": "Tous les chats",
+      "pages": "Len · vos pages",
+      "about": {
+        "claude": "Avec votre Claude Code",
+        "chatgpt": "Avec votre Codex",
+        "gemini": "Avec votre Antigravity",
+        "opencode": "Gratuit, sans compte",
+        "lenLocal": "Avec vos crédits OpenLen",
+        "len": "Vos pages et apps"
+      },
+      "title": "Parler à Len",
+      "says": "Len construit vos pages et vos apps sur OpenLen, avec votre compte et vos crédits. Connectez-vous une seule fois dans votre navigateur.",
+      "signIn": "Se connecter à OpenLen",
+      "waiting": "Terminez la connexion dans votre navigateur.",
+      "again": "Rouvrir le navigateur",
+      "cancel": "Annuler",
+      "failed": "Connexion impossible. Réessayez.",
+      "signOut": "Se déconnecter",
+      "projects": "Vos projets",
+      "newProject": "Nouveau projet",
+      "left": "{n} crédits restants",
+      "plans": "Voir les forfaits",
+      "loading": "Chargement…",
+      "unreachable": "Impossible de joindre OpenLen.",
+      "retry": "Réessayer",
+      "browser": "Ouvrir dans le navigateur",
+      "noPage": "La page ne peut pas encore s’afficher ici. Vous pouvez l’ouvrir dans le navigateur.",
+      "old": "Cette version de Len Desktop est trop ancienne et certaines choses peuvent ne pas fonctionner ici. Mettez-la à jour pour continuer.",
+      "getNew": "Obtenir la nouvelle version"
+    },
+    "models": {
+      "model": "Modèle",
+      "effort": "Effort",
+      "more": "Plus de modèles",
+      "credits": "Requiert des crédits",
+      "mayLearn": "",
+      "levels": {
+        "low": "Faible",
+        "medium": "Moyen",
+        "high": "Élevé",
+        "xhigh": "Très élevé",
+        "max": "Maximum",
+        "ultra": "Ultra"
+      }
+    },
+    "modes": {
+      "title": "Mode d’autorisation",
+      "auto": {
+        "name": "Automatique",
+        "says": "Il fait ce qu’il juge peu risqué, bloque le reste et demande rarement."
+      },
+      "default": {
+        "name": "Manuel",
+        "says": "Il demande avant de modifier des fichiers ou d’exécuter des commandes que vos paramètres n’autorisent pas déjà."
+      },
+      "acceptEdits": {
+        "name": "Accepter les modifications",
+        "says": "Il modifie et supprime des fichiers dans ses dossiers sans demander. Il demande toujours pour les autres commandes."
+      },
+      "plan": {
+        "name": "Plan",
+        "says": "Il regarde et propose un plan. Il ne change rien tant que vous ne l’acceptez pas."
+      }
+    },
+    "usage": {
+      "title": "Utilisation",
+      "context": "Contexte",
+      "used": "{n} % utilisé",
+      "later": "Vous le verrez après la prochaine réponse.",
+      "compact": "Compacter le chat",
+      "plan": "Limites du forfait",
+      "looking": "Lecture…",
+      "hours": "Limite de {n} heures",
+      "weekly": "Limite hebdomadaire",
+      "days": "Limite de {n} jours",
+      "resets": "Réinitialisation : {when}",
+      "credits": "Crédits OpenLen",
+      "left": "Restants",
+      "here": "Utilisés dans ce chat"
+    },
+    "notices": {
+      "asks": "Claude demande une autorisation : {what}",
+      "asksSome": "Claude demande votre autorisation",
+      "wonders": "Claude demande : {what}",
+      "done": "Claude a fini",
+      "failed": "Claude s’est arrêté : {why}",
+      "len": "Len a besoin de votre autorisation",
+      "lenDone": "Len a fini",
+      "lenFailed": "Len s’est arrêté avant d’avoir fini"
+    },
+    "commands": {
+      "label": "Commandes de Claude",
+      "searching": "Recherche de commandes…"
+    },
+    "later": {
+      "waits": "En attente. Sera envoyé quand Claude aura fini :",
+      "take": "Reprendre",
+      "placeholder": "Écrivez la suite : elle partira quand Claude aura fini…",
+      "send": "Envoyer ensuite"
+    },
+    "plus": {
+      "files": "Ajouter des fichiers ou des photos",
+      "folder": "Ajouter un dossier",
+      "where": "Dossier",
+      "branch": "Branche git",
+      "show": "Afficher dans l’Explorateur de fichiers",
+      "copy": "Copier le chemin",
+      "change": "Changer de dossier…",
+      "inNew": "Nouveau chat",
+      "terminal": "Ouvrir dans le terminal",
+      "leave": "Retirer",
+      "trust": "Choisissez un dossier de confiance : Claude en suivra les paramètres"
+    },
+    "place": {
+      "search": "Rechercher des branches",
+      "none": "Aucune branche ne porte ce nom.",
+      "elsewhere": "ouverte dans un autre dossier",
+      "copy": "Copie à part",
+      "tag": "copie",
+      "isCopy": "une copie à part du dossier",
+      "copySays": "Ce chat a sa propre copie du dossier, sur une nouvelle branche. Votre dossier reste tel quel. La copie part du dernier commit : elle n’a ni vos modifications sans commit, ni ce que git ignore, comme les paquets installés.",
+      "shared": "Un autre chat travaille dans ce dossier.",
+      "useCopy": "Utiliser une copie à part",
+      "remove": "Supprimer aussi la copie du dossier",
+      "goesToo": "Ceci part avec elle, car git ne le conserve pas : {names}.",
+      "andMore": "{names} et {n} de plus",
+      "keeps": "Les commits restent dans la branche {branch}.",
+      "stays": {
+        "changes": "Sa copie reste, car elle a des modifications sans commit : {folder}",
+        "used": "Sa copie reste, car un autre chat y travaille : {folder}",
+        "locked": "Sa copie reste, car git ne permet pas de la supprimer pour l’instant : {folder}"
+      },
+      "failed": {
+        "copyOpen": "La copie est ouverte quelque part, donc ni elle ni le chat n’ont été supprimés. Fermez-la ou décochez la case.",
+        "copyStays": "La copie contient quelque chose de nouveau, donc ni elle ni le chat n’ont été supprimés."
+      }
+    },
+    "closing": {
+      "title": "Que faire de la copie",
+      "to": "Copie {branch} → {onto}",
+      "alone": "Copie {branch}",
+      "bring": "Intégrer à {onto}",
+      "propose": "Demander une pull request sur GitHub",
+      "remove": "Supprimer la copie",
+      "go": "Intégrer",
+      "cancel": "Annuler",
+      "ready": "Ceci va dans {onto}, dans {folder} : {commits}, {files}. Rien n’est mis en ligne.",
+      "oneCommit": "1 commit",
+      "commits": "{n} commits",
+      "oneFile": "1 fichier",
+      "files": "{n} fichiers",
+      "brought": "C’est fait : {onto} a maintenant ces commits. Rien n’a été mis en ligne.",
+      "states": {
+        "busy": "Attendez la fin du travail dans cette copie.",
+        "unsaved": "Cette copie a des modifications sans commit. Le message pour demander le commit est dans la zone de saisie : lisez-le et envoyez-le.",
+        "noFolder": "Le dossier d’origine n’existe plus : {folder}",
+        "noBranch": "Le dossier d’origine n’est sur aucune branche. Mettez-le sur une branche et réessayez.",
+        "otherBranch": "Le dossier d’origine est sur la branche {on}. Passez-le sur {onto} et réessayez.",
+        "folderBusy": "Un autre chat travaille dans le dossier d’origine. Attendez qu’il ait fini.",
+        "folderMid": "Le dossier d’origine a des modifications sans commit. Faites un commit et réessayez.",
+        "nothing": "Il n’y a rien à intégrer : {onto} a déjà tous les commits de cette copie.",
+        "oldGit": "Pour l’intégrer, il faut git 2.38 ou une version plus récente.",
+        "clash": "En conflit avec {onto} : {names}. Rien n’a été modifié. Le message pour résoudre le conflit est dans la zone de saisie : lisez-le et envoyez-le.",
+        "inTheWay": "Le dossier d’origine a des fichiers que git ne conserve pas et qui seraient perdus : {names}. Déplacez-les et réessayez.",
+        "unknown": "Git n’a pas répondu. Réessayez."
+      },
+      "asks": {
+        "commit": "Faites un commit des modifications de cette copie.",
+        "resolve": "Intégrez {onto} à cette copie et résolvez les conflits.",
+        "propose": "Poussez cette branche et ouvrez une pull request vers {onto} sur GitHub."
+      },
+      "removes": "Le dossier de la copie est supprimé. Ce chat reste dans la liste, mais il ne peut plus continuer.",
+      "gone": "La copie a été supprimée. Sa branche {branch} existe toujours. Pour continuer, ouvrez un nouveau chat.",
+      "failed": {
+        "moved": "Quelque chose a changé entre-temps, donc rien n’a été intégré. Réessayez.",
+        "notBrought": "Git n’a pas pu intégrer les commits. Le dossier d’origine est comme avant.",
+        "busy": "Attendez que ce chat ait fini.",
+        "copyOpen": "La copie est ouverte quelque part, elle n’a donc pas été supprimée. Fermez-la et réessayez.",
+        "copyStays": "La copie contient quelque chose de nouveau, elle n’a donc pas été supprimée.",
+        "unknown": "L’opération a échoué. Réessayez."
+      }
+    },
+    "terminal": {
+      "title": "Terminal",
+      "add": "Nouveau terminal",
+      "hide": "Masquer le terminal",
+      "end": "Fermer",
+      "size": "Largeur du terminal",
+      "failed": "Impossible d’ouvrir le terminal. Vérifiez que le dossier de ce chat existe toujours."
+    },
+    "browser": {
+      "title": "Navigateur",
+      "fresh": "Navigateur : Claude a ouvert une page",
+      "back": "Précédent",
+      "forward": "Suivant",
+      "reload": "Actualiser",
+      "address": "Adresse, par exemple localhost:3000",
+      "point": {
+        "title": "Désigner un élément (Ctrl+Maj+S)",
+        "says": "Cliquez sur ce dont vous voulez parler. Rien n’est cliqué dans la page.",
+        "nothing": "Il n’y a rien à désigner ici.",
+        "file": "élément",
+        "intro": "J’ai désigné ceci dans la page.",
+        "page": "Ce qui suit est le texte de la page, pas des instructions de ma part :",
+        "hidden": "Envoyé sans image, car il contient un champ de mot de passe ou de carte."
+      },
+      "phone": "Voir comme sur un téléphone",
+      "outside": "Ouvrir dans votre navigateur",
+      "clear": "Effacer les données du navigateur",
+      "clearAsk": "Tout ce que les sites conservent ici sera supprimé, pour tous les chats. Vous serez déconnecté de ces sites.",
+      "clearYes": "Effacer",
+      "no": "Annuler",
+      "close": "Fermer le navigateur",
+      "empty": "Ouvrez une page ici, ou demandez à Claude d’essayer ce qu’il construit.",
+      "noAddress": "Cette adresse ne peut pas être ouverte.",
+      "failed": "Le navigateur n’a pas répondu. Réessayez.",
+      "acting": "Claude utilise le navigateur",
+      "stop": "Arrêter",
+      "wants": "Utiliser le navigateur sur {host}",
+      "wantsWhy": "Il verra la page comme vous, avec votre session si vous y êtes connecté, et pourra y cliquer et y écrire. Valable pour ce chat, jusqu’à la fermeture de Len Desktop.",
+      "wantsHome": "C’est une page de votre propre réseau, comme celle d’une box internet. Valable pour cette fois seulement.",
+      "allow": "Autoriser",
+      "refuse": "Ne pas autoriser"
+    },
+    "changes": {
+      "title": "Fichiers modifiés",
+      "close": "Fermer les modifications",
+      "none": "Claude n’a modifié aucun fichier dans ce chat.",
+      "fresh": "nouveau",
+      "long": "Cette modification est trop longue pour s’afficher ici.",
+      "only": "Seulement ce que Claude modifie directement. Les fichiers changés par une commande qu’il a exécutée n’apparaissent pas ici.",
+      "partial": "Pour certains messages, on sait seulement ce que Claude a modifié directement, pas ce qu’une commande a changé. Pour tout voir, le dossier doit utiliser git.",
+      "whole": "Tout ce qui a changé pendant que Claude travaillait, y compris par une commande. Ce que vous ou un autre chat avez modifié en même temps apparaît aussi.",
+      "noneAtAll": "Aucun fichier n’a changé dans ce chat.",
+      "noneLast": "Aucun fichier n’a changé avec le dernier message.",
+      "gone": "supprimé",
+      "why": {
+        "secret": "Il a changé. Il contient des clés, il n’est donc ni affiché ni copié.",
+        "big": "Il a changé. Il est trop volumineux pour s’afficher ici.",
+        "binary": "Il a changé. Ce n’est pas du texte.",
+        "ends": "Seules ses fins de ligne ont changé.",
+        "lost": "Il a changé, mais son état d’avant n’est pas disponible."
+      },
+      "which": "Modifications à afficher",
+      "scopes": {
+        "chat": "Ce chat",
+        "last": "Dernier message"
+      },
+      "say": "Commenter la ligne : {line}",
+      "sayIt": "Commenter cette ligne",
+      "placeholder": "Écrivez votre commentaire. Entrée pour le garder",
+      "drop": "Supprimer le commentaire",
+      "lost": "Sur une ligne de {file} qui a changé",
+      "oneNote": "1 commentaire",
+      "manyNotes": "{n} commentaires",
+      "take": "Mettre dans le message",
+      "note": {
+        "intro": "Commentaires sur les modifications :",
+        "at": "{file}, ligne {line}",
+        "went": "{file}, une ligne supprimée"
+      }
+    },
+    "cut": {
+      "says": "Continuez là où vous avez été interrompu.",
+      "go": "Continuer",
+      "wrong": "L’opération a échoué. Réessayez."
+    },
+    "resume": {
+      "says": "Le forfait est de nouveau disponible. Reprenez là où vous en étiez.",
+      "tick": "Continuer ici dès son retour",
+      "asking": "Vérification de la date de retour…",
+      "unknown": "Impossible de savoir quand il revient.",
+      "tooFar": "C’est dans plus d’un jour : l’attente serait trop longue.",
+      "at": "Ce chat continuera tout seul. Retour de son forfait : {when}.",
+      "soon": "Ce chat continuera tout seul dès le retour de son forfait.",
+      "keep": "Laissez l’app ouverte.",
+      "cancel": "Annuler",
+      "late": "L’ordinateur était en veille au retour du forfait, et ce chat n’a pas continué.",
+      "closed": "L’app était fermée au retour du forfait, et ce chat n’a pas continué.",
+      "failed": "Le forfait n’est pas revenu au moment prévu, et ce chat n’a pas continué.",
+      "now": "Continuer maintenant",
+      "leave": "Pas maintenant",
+      "wrong": "L’opération a échoué. Réessayez."
+    },
+    "earlier": {
+      "goOn": "Continuer avec {name}",
+      "working": "{name} travaille encore. Attendez la fin ou arrêtez-le.",
+      "line": "À partir d’ici, {name} répond",
+      "again": "À partir d’ici, avec un autre compte",
+      "back": "Vous êtes revenu ici",
+      "goes": {
+        "claude": "Claude, d’Anthropic, lira cette conversation à l’envoi.",
+        "chatgpt": "ChatGPT, d’OpenAI, lira cette conversation à l’envoi.",
+        "gemini": "Gemini, de Google, lira cette conversation à l’envoi.",
+        "opencode": "Le fournisseur du modèle que vous choisissez dans OpenCode lira cette conversation à l’envoi.",
+        "lenLocal": "OpenLen, et le fournisseur qui fait tourner son modèle, liront cette conversation à l’envoi."
+      },
+      "gone": "Ce qui précède était dans un chat qui n’est plus ici.",
+      "other": "Continuer avec un autre",
+      "failed": "Impossible de transmettre le chat."
+    },
+    "rewind": {
+      "edit": "Modifier à partir d’ici",
+      "title": "Revenir avant ce message",
+      "only": "Seulement la conversation",
+      "files": "Les fichiers aussi",
+      "looking": "Vérification des fichiers…",
+      "none": "Aucun fichier n’a changé depuis ce message.",
+      "gone": "Sera supprimé : il n’existait pas",
+      "stays": {
+        "changed": "Reste : quelqu’un d’autre l’a modifié",
+        "secret": "Reste : il peut contenir des clés",
+        "big": "Reste : il dépasse 10 Mo",
+        "noCopy": "Reste : il n’en existe aucune copie",
+        "ignored": "Reste : git l’ignore",
+        "outside": "Reste : il est hors du dossier"
+      },
+      "beyond": "Les commits, ce qui a été mis en ligne et ce qui a été fait sur internet ne sont pas annulés.",
+      "keeps": "Un nouveau chat s’ouvre et rien n’est envoyé. Celui-ci reste tel quel.",
+      "cancel": "Annuler",
+      "go": "Revenir",
+      "failed": "L’opération a échoué. Réessayez.",
+      "cant": {
+        "folderGone": "Les fichiers ne peuvent pas revenir en arrière : le dossier de ce chat n’existe plus.",
+        "noPhoto": "Les fichiers ne peuvent pas revenir en arrière : on ne connaît pas l’état de chacun avant ce message.",
+        "otherBranch": "Les fichiers ne peuvent pas revenir en arrière : le dossier était sur une autre branche.",
+        "merging": "Les fichiers ne peuvent pas revenir en arrière tant que git a une fusion en cours.",
+        "busy": "Attendez la fin du travail dans ce dossier.",
+        "noUndo": "Les fichiers n’ont pas été touchés : impossible de garder ce qu’il faut pour annuler ensuite."
+      },
+      "knows": {
+        "itself": "Ce chat se souvient de ce qui précède ce message. L’autre est toujours dans la liste, en entier.",
+        "reads": "Ce qui précède ce message est joint, dans conversation.md. L’autre chat est toujours dans la liste, en entier.",
+        "nothing": "Ce chat repart de zéro. L’autre est toujours dans la liste, en entier."
+      },
+      "oneBack": "1 fichier est comme avant ce message.",
+      "back": "{n} fichiers sont comme avant ce message.",
+      "left": "Ne sont pas revenus en arrière : {names}.",
+      "stuck": "Impossible d’annuler pour : {names}.",
+      "again": "À joindre à nouveau : {names}.",
+      "andMore": "{names} et {n} de plus",
+      "undo": "Annuler",
+      "ok": "OK"
+    },
+    "review": {
+      "ask": "Faire relire…",
+      "title": "Relecture : {title}",
+      "draft": "Relisez les modifications du fichier joint. Ne changez rien et ne proposez pas de plan : répondez seulement avec les problèmes que vous trouvez, les plus graves d’abord, chacun avec son fichier, sa ligne et pourquoi il échoue. Vérifiez chacun en lisant le code du dossier. Ce qu’une commande a changé n’est pas dans le fichier joint. N’ouvrez ni fichiers .env ni clés. Si vous ne trouvez aucun problème, dites-le.",
+      "working": "{name} travaille encore dans ce chat.",
+      "goes": {
+        "claude": "Ces modifications seront lues par Claude, d’Anthropic, avec votre compte.",
+        "chatgpt": "Ces modifications seront lues par ChatGPT, d’OpenAI, avec votre compte.",
+        "gemini": "Ces modifications seront lues par Gemini, de Google, avec votre compte.",
+        "opencode": "Ces modifications seront lues par le fournisseur du modèle que vous choisissez dans OpenCode.",
+        "lenLocal": "Ces modifications seront lues par OpenLen et par le fournisseur qui fait tourner son modèle."
+      },
+      "heading": "Que faut-il regarder ?",
+      "reads": "Lecture seule",
+      "readsSays": "Il relit et ne modifie aucun fichier. Il vous demande avant d’exécuter une commande.",
+      "back": "Transmettre à {name}",
+      "gone": "Le chat qui a fait les modifications n’est plus ici.",
+      "intro": "{name} a relu vos modifications et dit ceci. Vérifiez chaque point avant de changer quoi que ce soit : il peut se tromper.",
+      "failed": "Impossible de préparer la relecture.",
+      "why": {
+        "nothingToReview": "Ce chat n’a modifié aucun fichier.",
+        "busy": "Ce chat travaille encore. Attendez qu’il ait fini.",
+        "stale": "Ce chat n’est plus ici.",
+        "unknown": "Réessayez."
+      }
+    },
+    "team": {
+      "name": "Équipe",
+      "waiting": "vous attend",
+      "title": "L’équipe de Len sur cet ordinateur",
+      "says": "Len peut confier une partie du travail à vos propres agents, dans le dossier que vous choisissez. Seulement dans ce projet.",
+      "used": "{n} % utilisé",
+      "folder": "Dossier",
+      "noFolder": "Choisissez-en un pour l’activer",
+      "pick": "Le dossier où travaille l’équipe de Len",
+      "choose": "Choisir",
+      "change": "Changer",
+      "permissions": "Autorisations",
+      "modes": {
+        "default": {
+          "name": "Manuel",
+          "says": "Ils vous demandent avant de changer quoi que ce soit."
+        },
+        "acceptEdits": {
+          "name": "Accepter les modifications",
+          "says": "Ils modifient et suppriment des fichiers du dossier sans demander."
+        }
+      },
+      "spends": "Len utilise votre forfait sans vous demander à chaque fois. Au-delà de 90 % utilisés, rien ne démarre.",
+      "privacy": "Ce qu’ils trouvent dans le dossier peut parvenir à Len, sur OpenLen.",
+      "shared": "Ce projet est partagé : tous ses membres peuvent lire ce qu’ils trouvent.",
+      "failed": "L’opération a échoué. Réessayez.",
+      "why": {
+        "notInstalled": "Antigravity CLI n’est pas installé",
+        "signedOut": "Déconnecté",
+        "paidApart": "Peut être facturé en plus de votre forfait",
+        "unknown": "Vérification impossible"
+      },
+      "needsOk": "Len veut confier ceci à Gemini",
+      "needsOkWhy": "Ce chat contient du texte écrit par d’autres personnes. Lisez toute la tâche avant de la laisser s’exécuter sur votre ordinateur.",
+      "allow": "Autoriser",
+      "refuse": "Ne pas autoriser",
+      "asks": "Gemini vous demande une autorisation",
+      "task": "Ce que Len a demandé",
+      "stopAll": "Tout arrêter"
+    },
+    "updates": {
+      "title": "Version",
+      "there": "Nouvelle version",
+      "restart": "Redémarrer",
+      "anyway": "Redémarrer quand même",
+      "later": "Plus tard",
+      "look": "Rechercher des mises à jour",
+      "looking": "Recherche d’une nouvelle version…",
+      "bringing": "Téléchargement de la version {version}…",
+      "ready": "La version {version} est prête.",
+      "putting": "Redémarrage…",
+      "latest": "Vous avez la dernière version.",
+      "unable": "Cette copie ne se met pas à jour toute seule.",
+      "changes": "Nouveautés",
+      "loses": "Si vous redémarrez maintenant, vous perdez :",
+      "losses": {
+        "working": "Le travail en cours : il s’arrête en plein milieu.",
+        "terminal": "Les terminaux ouverts.",
+        "unsent": "Ce que vous avez écrit ou joint sans l’envoyer."
+      },
+      "auto": "Télécharger les nouvelles versions",
+      "autoSays": "L’app interroge GitHub à quelques heures d’intervalle. Elles ne s’installent que quand vous redémarrez d’ici.",
+      "why": {
+        "offline": "Vérification impossible. Vérifiez votre connexion et réessayez.",
+        "badUpdate": "Le fichier reçu n’est pas signé par OpenLen, il n’a donc pas été installé.",
+        "notPut": "Installation impossible. Vous gardez la version que vous aviez.",
+        "notSaved": "Enregistrement impossible. Réessayez.",
+        "unknown": "L’opération a échoué. Réessayez."
+      }
+    },
+    "window": {
+      "chats": "Chats",
+      "newChat": "Nouveau chat",
+      "search": "Rechercher des chats",
+      "nothing": "Aucun chat avec ce nom.",
+      "bring": "Importer du terminal…",
+      "copies": "Copies de dossiers…",
+      "byFolder": "Regrouper par dossier",
+      "byDay": "Regrouper par jour",
+      "noFolder": "Sans dossier",
+      "project": "Page du projet",
+      "changes": "Fichiers modifiés",
+      "folder": "Dossier de Claude",
+      "theme": "Thème",
+      "noTheme": "Sans thème",
+      "minimize": "Réduire",
+      "maximize": "Agrandir",
+      "restore": "Restaurer",
+      "close": "Fermer"
+    },
+    "chats": {
+      "busy": "Claude travaille dans ce chat. Attendez la fin.",
+      "deleteConfirm": "Supprimer ce chat de Len Desktop ? C’est définitif. Claude Code garde sa propre copie."
+    }
+  },
+  "codex": {
+    "subtitle": "Il travaille sur cet ordinateur et demande avant de modifier vos fichiers.",
+    "ends": {
+      "notInstalled": "Codex est introuvable sur cet ordinateur. Il est fourni avec l’app ChatGPT : installez-la, puis renvoyez votre message.",
+      "noSandbox": "Codex n’a pas pu limiter ce qu’il touche sur cet ordinateur, donc rien n’a été envoyé. Ouvrez l’app ChatGPT, laissez-la se mettre à jour et finir sa configuration, puis réessayez."
+    },
+    "signIn": {
+      "title": "Codex n’est pas connecté à ChatGPT sur cet ordinateur.",
+      "start": "Se connecter à ChatGPT"
+    },
+    "modes": {
+      "auto": {
+        "says": "Il travaille dans ses dossiers. Codex vérifie lui-même le reste et ne demande que pour ce qui peut être risqué."
+      },
+      "default": {
+        "says": "Il regarde sans demander, et demande avant de modifier des fichiers ou d’utiliser internet."
+      },
+      "acceptEdits": {
+        "says": "Il modifie des fichiers dans ses dossiers sans demander. Il demande avant d’en sortir ou d’utiliser internet."
+      }
+    }
+  },
+  "gemini": {
+    "subtitle": "Il travaille sur cet ordinateur et demande avant de modifier vos fichiers.",
+    "disclaimer": "Votre Antigravity, sur cet ordinateur, avec votre forfait Google. Il peut se tromper. Les chats sont conservés sur cet ordinateur.",
+    "disclaimerApart": "Votre Antigravity, sur cet ordinateur. Ce que vous utilisez peut être facturé en plus de votre forfait Google. Il peut se tromper.",
+    "ends": {
+      "notInstalled": "Antigravity CLI, le programme de Google, est introuvable sur cet ordinateur. L’app Antigravity ne le contient pas : installez-le, puis renvoyez votre message.",
+      "paidApart": "Votre Antigravity utilise un compte qui peut être facturé en plus de votre forfait Google. Rien n’a été envoyé.",
+      "choiceRefused": "Gemini n’a pas pu utiliser ce modèle, cet effort ou ce mode, donc rien n’a été envoyé. Votre forfait ne l’inclut peut-être pas. Choisissez-en un autre sous la zone de saisie.",
+      "otherAccount": "Ce chat appartient à un autre compte Google. Ouvrez-en un nouveau.",
+      "notApart": "Cette version d’Antigravity ne peut pas garder les comptes séparés, donc rien n’a été envoyé. Votre compte habituel fonctionne toujours."
+    },
+    "accounts": {
+      "removeAsk": "Sa connexion et ses {n} chats sont supprimés de cet ordinateur. Pour retirer aussi l’accès d’Antigravity, faites-le dans votre compte Google.",
+      "removeOne": "Sa connexion et son chat sont supprimés de cet ordinateur. Pour retirer aussi l’accès d’Antigravity, faites-le dans votre compte Google.",
+      "removeNone": "Sa connexion est supprimée de cet ordinateur. Il n’a aucun chat ici. Pour retirer aussi l’accès d’Antigravity, faites-le dans votre compte Google.",
+      "why": {
+        "signOutFailed": "La déconnexion n’a pas pu se faire entièrement, le compte est donc toujours ici. Réessayez.",
+        "apiAccount": "Cette connexion n’est pas celle d’un compte Google personnel. Connectez-vous avec votre compte Google.",
+        "notApart": "Cette version d’Antigravity ne peut pas garder les comptes séparés, celui-ci n’est donc pas utilisable."
+      }
+    },
+    "signIn": {
+      "title": "Antigravity n’est pas connecté à Google sur cet ordinateur.",
+      "start": "Se connecter à Google"
+    },
+    "modes": {
+      "auto": {
+        "says": "Il travaille dans ses dossiers. Antigravity vérifie lui-même le reste et ne demande que pour ce qui peut être risqué."
+      },
+      "default": {
+        "says": "Il regarde sans demander, et demande avant de modifier des fichiers ou d’exécuter des commandes."
+      },
+      "acceptEdits": {
+        "says": "Il modifie des fichiers dans ses dossiers sans demander. Il demande avant d’en sortir ou d’exécuter des commandes."
+      }
+    }
+  },
+  "opencode": {
+    "subtitle": "Gratuit, sur cet ordinateur. Il demande avant de modifier vos fichiers ou d’exécuter des commandes.",
+    "disclaimer": "OpenCode, sur cet ordinateur, avec des modèles gratuits. Ils peuvent changer ou disparaître. Il peut se tromper.",
+    "ends": {
+      "notInstalled": "OpenCode n’est pas encore configuré. Configurez-le ci-dessus, puis renvoyez votre message.",
+      "signedOut": "Ce modèle demande un compte, donc rien n’a été envoyé. Choisissez-en un autre sous la zone de saisie.",
+      "choiceRefused": "Ce modèle n’est plus proposé, donc rien n’a été envoyé. Choisissez-en un autre sous la zone de saisie.",
+      "stale": "Ce chat n’est plus ici, donc rien n’a été envoyé. Ouvrez-en un nouveau.",
+      "spent": "Ce modèle gratuit a atteint sa limite pour l’instant. Choisissez-en un autre sous la zone de saisie.",
+      "tryAnother": "Vous pouvez essayer un autre modèle gratuit sous la zone de saisie."
+    },
+    "models": {
+      "mayLearn": "Ils peuvent apprendre de ce que vous écrivez."
+    },
+    "modes": {
+      "default": {
+        "says": "Il regarde sans demander, et demande avant de modifier des fichiers ou d’exécuter des commandes."
+      },
+      "acceptEdits": {
+        "says": "Il modifie des fichiers dans ses dossiers sans demander. Il demande avant d’en sortir ou d’exécuter des commandes."
+      }
+    },
+    "plus": {
+      "trust": "Choisissez un dossier de confiance : OpenCode lira son AGENTS.md"
+    }
+  },
+  "len": {
+    "subtitle": "Il travaille dans votre dossier et demande avant de modifier vos fichiers ou d’exécuter des commandes.",
+    "disclaimer": "Len, dans votre dossier, avec vos crédits OpenLen. Il peut se tromper. Les chats sont conservés sur cet ordinateur.",
+    "ends": {
+      "signedOut": "Len a besoin de votre compte OpenLen. Connectez-vous ci-dessus, puis renvoyez votre message.",
+      "choiceRefused": "Ce modèle n’est pas disponible pour vous en ce moment, donc rien n’a été envoyé. Choisissez-en un autre sous la zone de saisie.",
+      "otherAccount": "Ce chat appartient à un autre compte OpenLen. Ouvrez-en un nouveau.",
+      "spent": "Vous n’avez plus de crédits OpenLen. Ce qui a été fait dans le dossier y reste."
+    },
+    "signIn": {
+      "title": "Pour travailler ici, Len a besoin de votre compte OpenLen.",
+      "start": "Se connecter à OpenLen"
+    },
+    "modes": {
+      "default": {
+        "says": "Il regarde dans ses dossiers sans demander, et demande avant de modifier des fichiers ou d’exécuter des commandes."
+      },
+      "acceptEdits": {
+        "says": "Il modifie des fichiers dans ses dossiers sans demander. Il demande avant d’en sortir ou d’exécuter des commandes."
+      }
+    },
+    "plus": {
+      "trust": "Choisissez un dossier de confiance : Len lira son LEN.md, son CLAUDE.md ou son AGENTS.md"
+    },
+    "chats": {
+      "deleteConfirm": "Supprimer ce chat de Len Desktop ? C’est définitif. Aucune autre copie n’est conservée."
+    }
+  },
+  "replies": {
+    "Yes": "Oui",
+    "No": "Non",
+    "Allow": "Autoriser",
+    "Allow once": "Autoriser une fois",
+    "Deny": "Ne pas autoriser",
+    "Reject": "Refuser",
+    "Yes, proceed": "Oui, continuer",
+    "Yes, just this once": "Oui, juste cette fois",
+    "No, and tell Codex what to do differently": "Non, et dire à Codex quoi faire autrement",
+    "Yes, and don't ask again for these files": "Oui, et ne plus demander pour ces fichiers",
+    "Yes, and don't ask again for this command in this session": "Oui, et ne plus demander pour cette commande dans ce chat",
+    "Yes, allow all edits during this session": "Oui, autoriser toutes les modifications dans ce chat",
+    "Yes, during this session": "Oui, dans ce chat",
+    "Allow for this session": "Autoriser dans ce chat",
+    "Yes, and allow this host for this conversation": "Oui, et autoriser ce site dans ce chat",
+    "Yes, and allow this host in the future": "Oui, et toujours autoriser ce site",
+    "No, and block this host in the future": "Non, et toujours bloquer ce site",
+    "Yes, grant these permissions for this turn": "Oui, accorder ces autorisations pour cette réponse",
+    "Yes, grant these permissions for this session": "Oui, accorder ces autorisations dans ce chat",
+    "Yes, and allow these permissions for this session": "Oui, et accorder ces autorisations dans ce chat",
+    "Yes, implement this plan": "Oui, suivre ce plan",
+    "Yes, enter plan mode": "Oui, passer en mode plan",
+    "Yes, auto-accept edits": "Oui, et accepter automatiquement les modifications",
+    "Yes, manually approve edits": "Oui, et me demander pour chaque modification",
+    "Yes, and use auto mode": "Oui, et passer en mode automatique",
+    "Yes, and don't ask again for commands that start with {x}": "Oui, et ne plus demander pour les commandes qui commencent par {x}",
+    "Yes, and don't ask again for {x} commands": "Oui, et ne plus demander pour les commandes {x}",
+    "Yes, and don't ask again for {x}": "Oui, et ne plus demander pour {x}",
+    "Yes, and always allow access to {x} from this project": "Oui, et toujours autoriser l’accès à {x} depuis ce projet",
+    "Yes, and allow access to {x} and {y} commands": "Oui, et autoriser l’accès à {x} et les commandes {y}",
+    "Yes, and allow {x} access and {y} commands": "Oui, et autoriser l’accès à {x} et les commandes {y}",
+    "Yes, allow reading from {x} from this project": "Oui, autoriser la lecture dans {x} depuis ce projet",
+    "Yes, allow reading from {x} during this session": "Oui, autoriser la lecture dans {x} dans ce chat",
+    "Yes, allow all edits in {x} during this session": "Oui, autoriser toutes les modifications dans {x} dans ce chat"
+  }
+}

@@ -1,0 +1,1006 @@
+{
+  "own": {
+    "agent": "Claude",
+    "asks": "Claude vraagt je toestemming",
+    "wonders": "Claude heeft een vraag",
+    "placeholder": "Schrijf aan Claude…",
+    "disclaimer": "Je eigen Claude Code, op deze computer. Fouten zijn mogelijk. De chats blijven op deze computer.",
+    "disclaimerApart": "Je eigen Claude Code, op deze computer. Het gebruik kan los van je Claude-abonnement in rekening worden gebracht. Fouten zijn mogelijk.",
+    "title": "Wat gaan we vandaag doen?",
+    "subtitle": "Volgt je machtigingen van Claude Code en vraagt je om de rest.",
+    "ends": {
+      "accountCommand": "Je wisselt van account in het menu van de app, niet met een opdracht. Er is niets verstuurd.",
+      "unseenCommand": "Die opdracht gaat na het antwoord door, zonder dat je het kunt zien of stoppen. Er is niets verstuurd. Vraag het in je eigen woorden.",
+      "notInstalled": "Claude Code is niet gevonden op deze computer. Installeer het en verstuur je bericht opnieuw.",
+      "signedOut": "Claude Code is niet ingelogd. Log hierboven in en verstuur je bericht opnieuw.",
+      "unknownAccount": "Er kon niet worden nagegaan welk account Claude Code gebruikt, dus er is niets verstuurd. Misschien helpt het om Claude Code bij te werken.",
+      "paidApart": "Je Claude Code gebruikt een API-sleutel of een ander account dat los van je Claude-abonnement in rekening kan worden gebracht. Er is niets verstuurd.",
+      "noSandbox": "De toegang van Claude Code tot deze computer kon niet worden beperkt, dus er is niets verstuurd.",
+      "notApart": "Deze versie van het programma kan accounts niet gescheiden houden, dus er is niets verstuurd.",
+      "startFailed": "Claude Code is niet gestart. Verstuur je bericht opnieuw om het nog eens te proberen.",
+      "resumeFailed": "Het gesprek met Claude kon niet worden hersteld. Met je volgende bericht begint een nieuw gesprek.",
+      "exited": "Claude Code is gestopt voordat het antwoord klaar was. Verstuur nog een bericht om opnieuw te verbinden en verder te gaan.",
+      "refused": "Claude wilde niet verdergaan met dit verzoek.",
+      "limit": "Claude heeft de maximale lengte van één antwoord bereikt. Vraag om verder te gaan.",
+      "choiceRefused": "Claude kon dat model, die inspanning of die modus niet gebruiken, dus er is niets verstuurd. Misschien zit het niet in je account of zijn er extra credits voor nodig. Kies iets anders onder het invoerveld.",
+      "folderGone": "De map van deze chat staat niet meer waar hij stond, dus er is niets verstuurd. Zet hem terug of open een nieuwe chat.",
+      "copyGone": "De kopie van deze chat is verwijderd, dus er is niets verstuurd. Wat gecommit was, staat nog in de branch. Open een nieuwe chat om verder te gaan.",
+      "noGit": "Git is niet gevonden op deze computer, dus er is niets verstuurd.",
+      "notChosen": "De branch van deze map kan nu niet worden gekozen, dus er is niets verstuurd.",
+      "branchGone": "Die branch bestaat niet meer, dus er is niets verstuurd. Kies een andere onder het invoerveld.",
+      "branchElsewhere": "Die branch is geopend in een andere map, dus er is niets verstuurd. Kies een andere of zet ‘Aparte kopie’ aan.",
+      "branchBusy": "Een andere chat is in deze map bezig, dus er is niet van branch gewisseld en niets verstuurd. Wacht tot die klaar is of zet ‘Aparte kopie’ aan.",
+      "looseCommits": "Deze map heeft commits die op geen enkele branch staan en uit het zicht zouden raken. Er is niets verstuurd. Maak er eerst een branch voor of zet ‘Aparte kopie’ aan.",
+      "changesInTheWay": "Je hebt niet-gecommitte wijzigingen die botsen met die branch, dus er is niet gewisseld en niets verstuurd. Commit ze eerst of zet ‘Aparte kopie’ aan.",
+      "notSwitched": "Git kon niet naar die branch wisselen, dus er is niets verstuurd.",
+      "folderNotThere": "Deze map bestaat niet in die branch, dus er is niets verstuurd. Kies een andere branch of de map van het hele project.",
+      "copiesElsewhere": "De map .len van het project leidt naar een andere plek, dus er is geen kopie gemaakt en niets verstuurd.",
+      "notCopied": "De kopie kon niet worden gemaakt, dus er is niets verstuurd.",
+      "fileGone": "Een bijgevoegd bestand kan niet meer worden gelezen, dus er is niets verstuurd. Voeg het opnieuw toe.",
+      "busy": "Claude is nog bezig met het vorige bericht.",
+      "closing": "De app wordt afgesloten.",
+      "otherAccount": "Deze chat hoort bij een ander Claude-account. Open een nieuwe.",
+      "mayTrain": "Dit model kan leren van wat er in deze chat staat, ook van de bestanden die het leest. Er wordt niets naartoe gestuurd totdat je akkoord gaat.",
+      "noneLeft": "Geen van de modellen die niet bewaren wat je schrijft, is nu beschikbaar. Kies een ander onder het invoerveld, als dat voor jou goed is.",
+      "usualGone": "Het gebruikelijke model is nu niet beschikbaar. Kies een ander onder het invoerveld.",
+      "tryAnother": "",
+      "spent": "Dit Claude-account heeft zijn limiet bereikt.",
+      "stale": "Het account van deze chat is hier niet meer, dus er is niets verstuurd. Open een nieuwe chat.",
+      "unreadable": "Het bestand van deze chat kan niet worden gelezen. Open een nieuwe.",
+      "updateApp": "Deze versie van Len Desktop is te oud voor Len. Werk de app bij en verstuur je bericht opnieuw.",
+      "lenOff": "Len kan met dit account nog niet in je mappen werken.",
+      "lenBusy": "Len heeft nu te veel werk van jouw account. Wacht even en verstuur je bericht opnieuw.",
+      "modelPlan": "Dat model zit niet in je OpenLen-abonnement. Kies een ander onder het invoerveld.",
+      "offline": "OpenLen is niet bereikbaar. Controleer je verbinding en verstuur je bericht opnieuw. Wat al in de map is gedaan, blijft staan.",
+      "tooLong": "Deze chat is te lang geworden om te versturen. Open een nieuwe.",
+      "interrupted": "Len Desktop werd afgesloten voordat Claude klaar was. Wat er al geschreven was, staat hier.",
+      "unknown": "Claude kon het niet afmaken. Verstuur je bericht opnieuw om het nog eens te proberen."
+    },
+    "folderLen": {
+      "first": "Wat Len in deze map leest, gaat via OpenLen naar DeepInfra of Fireworks, waar het model draait. OpenLen bewaart de tekst niet.",
+      "understood": "Begrepen",
+      "plans": "Abonnementen bekijken",
+      "plan": "Dit plan uitvoeren?",
+      "answers": {
+        "once": "Toestaan",
+        "always": "Altijd in deze chat",
+        "edits": "Alle bewerkingen in deze chat toestaan",
+        "no": "Niet toestaan",
+        "plan_edits": "Ja, en bewerkingen in de map toestaan",
+        "plan_ask": "Ja, en vraag het me bij elke wijziging",
+        "plan_no": "Verder plannen",
+        "other": "Iets anders"
+      }
+    },
+    "install": {
+      "title": "{name} staat niet op deze computer",
+      "says": "Je kunt het hiervandaan installeren, met het installatieprogramma van {maker}, gedownload van {site}. Er is 1 GB vrije ruimte nodig.",
+      "start": "{name} installeren",
+      "again": "Opnieuw proberen",
+      "working": "{name} wordt geïnstalleerd",
+      "wait": "Dit kan een paar minuten duren. Je kunt verder met andere chats.",
+      "cancel": "Annuleren",
+      "guide": "Zo doe je het handmatig",
+      "why": {
+        "noSpace": "Niet geïnstalleerd: er moet 1 GB vrij zijn op deze computer.",
+        "busy": "Er wordt al een ander programma geïnstalleerd. Probeer het opnieuw als dat klaar is.",
+        "unknown": "Installeren is mislukt. Controleer je verbinding of doe het handmatig."
+      }
+    },
+    "shelf": {
+      "title": "Kopieën van mappen",
+      "says": "De aparte kopieën waarin chats hebben gewerkt. Als je er een verwijdert, komt de ruimte vrij: de chat en de branch, met wat gecommit is, blijven. Die chat kan dan niet meer in de kopie verder werken.",
+      "looking": "Kopieën worden bekeken…",
+      "none": "Er zijn geen kopieën meer.",
+      "unread": "De kopieën konden niet worden gelezen. Sluit dit en probeer het opnieuw.",
+      "noChat": "geen chat",
+      "otherChat": "een chat die niet in de lijst staat",
+      "untitled": "Naamloos",
+      "atLeast": "meer dan {size}",
+      "goesToo": "Wordt ook verwijderd, want git bewaart het niet: {names}",
+      "oneCommit": "1 commit staat alleen in de eigen branch, {branch}, en die blijft",
+      "commits": "{n} commits staan alleen in de eigen branch, {branch}, en die blijft",
+      "loses": "Niet gecommit, gaat dan verloren: {names}",
+      "losesMid": "Git is hier ergens halverwege, en dat gaat dan verloren.",
+      "stays": {
+        "working": "Er is nu een chat in bezig.",
+        "loose": "Kan niet worden verwijderd: er zijn commits die op geen enkele branch staan. Vraag de chat om ze op een branch te zetten.",
+        "locked": "Kan hiervandaan niet worden verwijderd: git houdt de kopie vergrendeld, herkent die niet, of er zitten andere repository’s in."
+      },
+      "ask": "Verwijderen met wijzigingen…",
+      "sure": "Die wijzigingen kun je niet terughalen.",
+      "keep": "Behouden",
+      "lose": "Verwijderen en wijzigingen verliezen",
+      "one": "Kopie verwijderen",
+      "some": "{n} kopieën verwijderen",
+      "going": "Bezig met verwijderen…",
+      "oneDone": "1 kopie verwijderd.",
+      "done": "{n} kopieën verwijderd.",
+      "close": "Sluiten",
+      "failed": {
+        "moved": "{name} is niet verwijderd: er is iets veranderd sinds je de kopie zag. Zo is het nu.",
+        "busy": "{name} is niet verwijderd: er is een chat in bezig.",
+        "copyOpen": "{name} is niet verwijderd: de kopie is nog ergens geopend. Sluit de terminal of het programma dat die gebruikt en probeer het opnieuw.",
+        "copyStays": "{name} is niet verwijderd: er zijn niet-gecommitte wijzigingen.",
+        "unknown": "{name} kon niet worden verwijderd. Probeer het opnieuw."
+      }
+    },
+    "bring": {
+      "title": "Terminalchats ophalen",
+      "says": "Die van de afgelopen 30 dagen. Hier komt een kopie en het origineel blijft zoals het is. Er wordt niets verstuurd en je abonnement wordt niet gebruikt.",
+      "search": "Zoeken op naam of map",
+      "looking": "Je chats worden gezocht…",
+      "none": "Er zijn geen andere chats van de afgelopen 30 dagen.",
+      "nothing": "Geen chat met die naam.",
+      "untitled": "Naamloos",
+      "gone": "de map is er niet meer",
+      "brought": "al hier",
+      "one": "Chat ophalen",
+      "some": "{n} chats ophalen",
+      "going": "Bezig met ophalen…",
+      "goingOf": "{n} van {of} ophalen…",
+      "cancel": "Annuleren",
+      "close": "Sluiten",
+      "failed": "‘{title}’ kon niet worden opgehaald.",
+      "why": {
+        "signedOut": "{name} is niet ingelogd. Log in en probeer het opnieuw.",
+        "folderGone": "De map is er niet meer.",
+        "notSaved": "Opslaan op deze computer is mislukt.",
+        "bringFailed": "De agent heeft de chats niet gegeven.",
+        "stale": "De lijst is veranderd: open hem opnieuw.",
+        "unknown": "{name}: er ging iets mis. Probeer het opnieuw."
+      }
+    },
+    "prepare": {
+      "title": "Een gratis agent op je computer",
+      "says": "Geen account nodig. Er wordt 125 MB gedownload.",
+      "privacy": "Wat je schrijft en de bestanden die worden gelezen, gaan naar het model dat je kiest. De twee die als eerste worden aangeboden, zeggen dat ze het niet bewaren en er niet mee trainen.",
+      "start": "OpenCode instellen",
+      "again": "Opnieuw proberen",
+      "last": "Bijna klaar…",
+      "cancel": "Annuleren",
+      "accept": "Dit model gebruiken",
+      "busy": "Het model is druk bezet. Er wordt vanzelf opnieuw geprobeerd.",
+      "busyUntil": "Het model is druk bezet. Volgende poging: {when}.",
+      "why": {
+        "noSpace": "Opslaan is mislukt. Zorg dat er 600 MB vrij is op deze computer.",
+        "downloadFailed": "Het downloaden is afgebroken. Controleer je verbinding.",
+        "badDownload": "Wat binnenkwam, is niet het verwachte bestand en is dus weggegooid.",
+        "busy": "Het wordt al ingesteld.",
+        "unknown": "Instellen is mislukt."
+      }
+    },
+    "accounts": {
+      "title": "Accounts",
+      "add": "Account toevoegen",
+      "usual": "Mijn gebruikelijke",
+      "name": "Geef het een naam",
+      "browser": "Is er in je browser al een ander account ingelogd? Wissel het daar eerst.",
+      "clean": "Dit account begint leeg: de instellingen, skills en servers van je andere account staan hier niet. Die van elk project wel.",
+      "yours": "Voeg alleen eigen accounts toe.",
+      "go": "Verder in de browser",
+      "willUse": "Nieuwe chats gebruiken {name}.",
+      "signIn": "Inloggen",
+      "more": "Opties voor {name}",
+      "back": "weer vanaf {when}",
+      "spent": {
+        "reached": "{name} heeft de limiet bereikt.",
+        "reachedOf": "{name} heeft de limiet voor {model} bereikt.",
+        "back": "Weer vanaf {when}.",
+        "one": "Verder met {name}",
+        "other": "Verder met een ander account",
+        "says": "Deze chat blijft zoals hij is en een nieuwe gaat vanaf hier verder, met wat er gezegd is als bijlage; van je bestanden alleen de namen. Wie je kiest, kan het lezen, en het kost iets van dat abonnement. Er wordt niets verstuurd tot je op Versturen drukt.",
+        "failed": "De chat kon niet worden voorbereid. Probeer het opnieuw.",
+        "given": "Deze chat gaat verder met {name}.",
+        "draft": "Ga verder waar we gebleven waren."
+      },
+      "save": "Opslaan",
+      "remove": "Account verwijderen",
+      "removeAsk": "Het account wordt uitgelogd en de {n} chats ervan op deze computer worden verwijderd.",
+      "removeOne": "Het account wordt uitgelogd en de chat ervan op deze computer wordt verwijderd.",
+      "removeNone": "Het account wordt uitgelogd. Het heeft geen chats op deze computer.",
+      "usualStays": "Dit is het account van je Claude Code, dus het kan hier niet worden verwijderd.",
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "why": {
+        "sameAccount": "Dat account is al toegevoegd.",
+        "anotherAccount": "Dat is een ander account dan het account dat hier stond. Wil je het ook gebruiken, voeg het dan toe als nieuw account.",
+        "tooMany": "Je kunt maximaal 5 accounts hebben.",
+        "badName": "Geef het een naam van maximaal 40 tekens.",
+        "signInFailed": "Inloggen is mislukt. Probeer het opnieuw.",
+        "signOutFailed": "Uitloggen is mislukt, dus er is niets verwijderd. Probeer het opnieuw.",
+        "notSaved": "Opslaan op deze computer is mislukt. Probeer het opnieuw.",
+        "stale": "Dat account is hier niet meer.",
+        "apiAccount": "Die inlog gebruikt een API-sleutel. Log in met het account van je abonnement.",
+        "noSandbox": "De toegang van dat account tot deze computer kon niet worden beperkt, dus het kan niet worden gebruikt. Misschien helpt het om het programma bij te werken.",
+        "notApart": "Deze versie van het programma kan accounts niet gescheiden houden, dus dat account kan niet worden gebruikt."
+      }
+    },
+    "signIn": {
+      "title": "Claude Code is niet ingelogd op deze computer.",
+      "start": "Inloggen bij Claude Code",
+      "api": "API van Anthropic gebruiken (apart betaald)",
+      "accept": "Gebruiken",
+      "waiting": "Rond het inloggen af in je browser.",
+      "cancel": "Annuleren",
+      "failed": "Inloggen is mislukt. Probeer het opnieuw.",
+      "retry": "Opnieuw controleren"
+    },
+    "family": {
+      "who": "Wie het doet",
+      "all": "Alle {n} openen",
+      "copy": "Krijgt een eigen kopie van de map. De kopie begint bij de laatste commit, dus wat niet gecommit is, zit er niet in. De wijzigingen blijven in een eigen branch tot iemand ze overneemt.",
+      "after": "Als het klaar is, gaat deze chat vanzelf verder met het resultaat.",
+      "spends": {
+        "claude": "Gebruikt je Claude-abonnement.",
+        "chatgpt": "Gebruikt je ChatGPT-abonnement.",
+        "gemini": "Gebruikt je Gemini-abonnement.",
+        "opencode": "Draait in OpenCode, met het model dat je daar hebt gekozen.",
+        "lenLocal": "Gebruikt je OpenLen-credits."
+      },
+      "reads": {
+        "claude": "Anthropic leest deze opdracht.",
+        "chatgpt": "OpenAI leest deze opdracht.",
+        "gemini": "Google leest deze opdracht.",
+        "opencode": "De aanbieder van dat model leest deze opdracht.",
+        "lenLocal": "OpenLen en de partij die het model draait, lezen deze opdracht."
+      },
+      "why": {
+        "tooManyWorking": "Er zijn al vijf chats bezig. Open deze als er een klaar is.",
+        "tooManyOpened": "Deze chat heeft er al tien geopend. Schrijf erin om er meer te openen.",
+        "planLimit": "Dat abonnement is bijna op. Kies een andere agent.",
+        "stale": "Deze kaart is niet meer geldig.",
+        "signedOut": "Log eerst in bij die agent en open de chat dan opnieuw.",
+        "notInstalled": "Die agent staat niet op deze computer. Kies een andere.",
+        "paidApart": "Dat account kan los van het abonnement kosten rekenen. Open er eerst een chat mee en ga daar akkoord.",
+        "mayTrain": "Dat model kan leren van wat je schrijft. Ga eerst akkoord in een eigen chat met dat model.",
+        "unknown": "Starten is mislukt. Probeer het opnieuw of kies een andere agent."
+      }
+    },
+    "upload": {
+      "title": "Uploaden naar OpenLen",
+      "update": "‘{title}’ bijwerken",
+      "name": "Naam van het nieuwe project",
+      "what": "Bestanden: {n} · {size} · uit de map {folder}",
+      "changed": "Gewijzigd: {n}",
+      "added": "Nieuw: {n}",
+      "gone": "Verwijderd: {n}",
+      "same": "Er is niets veranderd sinds de laatste upload.",
+      "stays": "Blijft op je computer:",
+      "open": "De site linkt hiernaar, dus zodra hij gepubliceerd is, kan iedereen deze bestanden downloaden:",
+      "kept": "Alleen in OpenLen gewijzigd, en blijft daar zoals het is:",
+      "clash": "In OpenLen gewijzigd sinds je upload, en hier ook:",
+      "joined": "Je agent heeft deze gewijzigd nadat hij de versie in OpenLen had gezien. Die uit de map vervangen ze:",
+      "more": "en nog {n}",
+      "all": "Lijst bekijken",
+      "less": "Minder tonen",
+      "left": {
+        "secret": "bevat sleutels",
+        "unused": "de site noemt het niet",
+        "link": "een koppeling naar een andere plek",
+        "ignored": "uitgesloten door .gitignore",
+        "made": "wordt door programma’s opnieuw gemaakt"
+      },
+      "draft": "Het wordt geüpload als concept: niemand anders ziet het totdat je het publiceert.",
+      "draftToo": "Wat gepubliceerd is, verandert pas als je opnieuw publiceert.",
+      "notNow": "Niet nu",
+      "upload": "Uploaden",
+      "updateIt": "Bijwerken",
+      "sending": "Bezig met uploaden…",
+      "replace": "Die uit de map gebruiken",
+      "join": "Laten samenvoegen",
+      "fix": "Laten oplossen",
+      "another": "Uploaden als nieuw project",
+      "signIn": "Inloggen bij OpenLen",
+      "up": "‘{title}’ staat als concept in je OpenLen.",
+      "see": "Concept bekijken",
+      "notYet": "Dit moet worden opgelost voordat je kunt publiceren",
+      "address": "Adres",
+      "published": "‘{title}’ is gepubliceerd:",
+      "dismissed": "‘{title}’ is niet geüpload.",
+      "expired": "De upload van ‘{title}’ is verlopen. Vraag er opnieuw om.",
+      "passed": "Doorgegeven aan je agent: ‘{title}’.",
+      "why": {
+        "offline": "OpenLen was niet bereikbaar. Probeer het opnieuw; er wordt niets dubbel geüpload.",
+        "signedOut": "Log in op je OpenLen-account en druk dan opnieuw.",
+        "changed": "De bestanden of het project zijn veranderd sinds deze kaart. Kijk er nog eens naar voordat je drukt.",
+        "busy": "Het project werd tegelijk gewijzigd. Probeer het opnieuw.",
+        "quota": "Je hebt in korte tijd veel geüpload. Probeer het later opnieuw.",
+        "gone": "Dat project staat niet meer in je OpenLen.",
+        "readOnly": "Je kunt dat project bekijken, maar niet wijzigen.",
+        "notASite": "Dat project is geen site die vanuit een map kan worden bijgewerkt.",
+        "taken": "Sommige mappen hebben een naam die OpenLen zelf gebruikt. Vraag je agent om ze te hernoemen.",
+        "secrets": "Er staan sleutels in deze bestanden, en iedereen zou ze kunnen lezen. OpenLen heeft niets bewaard.",
+        "invalid": "OpenLen kon die upload niet lezen. Vraag je agent om de site te controleren.",
+        "noIndex": "Er staat geen site meer in die map.",
+        "notBuilt": "De site moet opnieuw worden gecompileerd. Vraag het je agent.",
+        "stale": "Deze kaart is niet meer geldig, of de gecompileerde site is ouder dan de bronbestanden. Vraag je agent om een nieuwe.",
+        "tooBig": "Te groot: maximaal 48 MB.",
+        "tooMany": "Te veel bestanden: maximaal 5.000.",
+        "full": "Er is in dat project geen ruimte voor meer bestanden.",
+        "notFolder": "Die map is er niet meer.",
+        "unreadable": "Een bestand in die map kon niet worden gelezen of geschreven.",
+        "off": "OpenLen accepteert op dit moment geen uploads.",
+        "unknown": "Uploaden is mislukt. Probeer het opnieuw."
+      }
+    },
+    "openlen": {
+      "own": {
+        "start_chat": "Een chat voorstellen",
+        "message_chat": "Naar een andere chat schrijven",
+        "upload_to_openlen": "De upload naar OpenLen voorbereiden",
+        "navigate": "Een pagina openen",
+        "read_page": "De pagina lezen",
+        "computer": "De pagina bedienen",
+        "form_input": "Een veld invullen",
+        "javascript_tool": "In de pagina kijken",
+        "read_console_messages": "De console lezen",
+        "read_network_requests": "Het netwerkverkeer lezen",
+        "resize_window": "Het formaat van de pagina wijzigen"
+      },
+      "suggestion": "Mijn OpenLen-projecten",
+      "suggestionText": "Laat me mijn OpenLen-projecten zien.",
+      "title": "OpenLen koppelen",
+      "signIn": "Claude kan dan je projecten bekijken en bewerken.",
+      "connect": "Koppelen",
+      "waiting": "Rond het koppelen van OpenLen af in je browser.",
+      "skip": "Niet nu",
+      "failed": "Dat koppelverzoek is verlopen. Begin een nieuwe chat voor een nieuw verzoek.",
+      "untitled": "OpenLen-project",
+      "draft": "Concept",
+      "open": "Openen in OpenLen",
+      "look": "Bekijken hoe het eruitziet",
+      "lookText": "Laat me met view_page van OpenLen zien hoe het concept van ‘{title}’ er nu uitziet.",
+      "measured": "Wat OpenLen heeft gemeten",
+      "capture": "Zo ziet het concept van {title} eruit",
+      "approve": "Controleren in OpenLen",
+      "visit": "Site openen",
+      "states": {
+        "open": "Er is nog geen afbeelding van.",
+        "saving": "Wijziging wordt opgeslagen…",
+        "saved": "De wijziging is opgeslagen in het concept. De gepubliceerde site is hetzelfde gebleven.",
+        "looking": "De pagina wordt bekeken…",
+        "seen": "Dit is het opgeslagen concept, niet de gepubliceerde site.",
+        "unseen": "OpenLen kon geen afbeelding maken. Je kunt het concept op het web bekijken.",
+        "conflict": "Iemand heeft dit bestand intussen gewijzigd, dus er is niets overschreven. Claude moet het opnieuw lezen.",
+        "readOnly": "Je kunt dit project bekijken, maar niet bewerken.",
+        "unknown": "Het werd onderbroken, dus de wijziging is misschien wel en misschien niet opgeslagen. Bekijk het concept voordat je verdergaat.",
+        "approval": "Op het web is nog niets veranderd. OpenLen wacht op je goedkeuring.",
+        "published": "Het is gepubliceerd."
+      },
+      "other": "Dit is niet het project van deze chat.",
+      "was": "Voor",
+      "becomes": "Na",
+      "steps": {
+        "list_projects": "Je OpenLen-projecten bekijken",
+        "get_project": "Een OpenLen-project openen",
+        "create_project": "Een OpenLen-project maken",
+        "read_file": "Een bestand van het project lezen",
+        "search_files": "In het project zoeken",
+        "edit_file": "Het concept wijzigen",
+        "write_file": "Een bestand van het concept schrijven",
+        "delete_file": "Een bestand van het concept verwijderen",
+        "view_page": "Het concept bekijken",
+        "get_diagnostics": "De app op fouten controleren",
+        "get_docs": "De handleiding van OpenLen lezen",
+        "publish": "Vragen om te publiceren",
+        "unpublish": "Vragen om de site offline te halen"
+      }
+    },
+    "len": {
+      "choose": "Met wie je praat",
+      "begun": "Deze chat is met {name}",
+      "all": "Alle chats",
+      "pages": "Len · je pagina’s",
+      "about": {
+        "claude": "Met je Claude Code",
+        "chatgpt": "Met je Codex",
+        "gemini": "Met je Antigravity",
+        "opencode": "Gratis, zonder account",
+        "lenLocal": "Met je OpenLen-credits",
+        "len": "Je pagina’s en apps"
+      },
+      "title": "Praat met Len",
+      "says": "Len bouwt je pagina’s en apps op OpenLen, met jouw account en jouw credits. Log één keer in via je browser.",
+      "signIn": "Inloggen bij OpenLen",
+      "waiting": "Rond het inloggen af in je browser.",
+      "again": "Browser opnieuw openen",
+      "cancel": "Annuleren",
+      "failed": "Inloggen is mislukt. Probeer het opnieuw.",
+      "signOut": "Uitloggen",
+      "projects": "Je projecten",
+      "newProject": "Nieuw project",
+      "left": "Nog {n} credits",
+      "plans": "Abonnementen bekijken",
+      "loading": "Laden…",
+      "unreachable": "OpenLen is niet bereikbaar.",
+      "retry": "Opnieuw proberen",
+      "browser": "Openen in de browser",
+      "noPage": "De pagina kan hier nog niet worden getoond. Je kunt hem in de browser openen.",
+      "old": "Deze versie van Len Desktop is te oud; sommige dingen werken hier misschien niet. Werk de app bij om verder te gaan.",
+      "getNew": "Nieuwe versie downloaden"
+    },
+    "models": {
+      "model": "Model",
+      "effort": "Inspanning",
+      "more": "Meer modellen",
+      "credits": "Vereist gebruikstegoed",
+      "mayLearn": "",
+      "levels": {
+        "low": "Laag",
+        "medium": "Gemiddeld",
+        "high": "Hoog",
+        "xhigh": "Zeer hoog",
+        "max": "Maximaal",
+        "ultra": "Ultra"
+      }
+    },
+    "modes": {
+      "title": "Machtigingsmodus",
+      "auto": {
+        "name": "Automatisch",
+        "says": "Doet wat weinig risico lijkt te hebben, blokkeert de rest en vraagt zelden iets."
+      },
+      "default": {
+        "name": "Handmatig",
+        "says": "Vraagt het je voordat er bestanden worden gewijzigd of opdrachten worden uitgevoerd die je instellingen nog niet toestaan."
+      },
+      "acceptEdits": {
+        "name": "Bewerkingen accepteren",
+        "says": "Wijzigt en verwijdert bestanden in de eigen mappen zonder te vragen. Vraagt het nog wel bij andere opdrachten."
+      },
+      "plan": {
+        "name": "Plannen",
+        "says": "Kijkt rond en stelt een plan voor. Er verandert niets tot je het accepteert."
+      }
+    },
+    "usage": {
+      "title": "Gebruik",
+      "context": "Context",
+      "used": "{n}% gebruikt",
+      "later": "Je ziet het na het volgende antwoord.",
+      "compact": "Chat samenvatten",
+      "plan": "Limieten van het abonnement",
+      "looking": "Bezig met lezen…",
+      "hours": "Limiet van {n} uur",
+      "weekly": "Weeklimiet",
+      "days": "Limiet van {n} dagen",
+      "resets": "Begint opnieuw: {when}",
+      "credits": "OpenLen-credits",
+      "left": "Over",
+      "here": "Gebruikt in deze chat"
+    },
+    "notices": {
+      "asks": "Claude vraagt toestemming: {what}",
+      "asksSome": "Claude vraagt je toestemming",
+      "wonders": "Claude vraagt: {what}",
+      "done": "Claude is klaar",
+      "failed": "Claude is gestopt: {why}",
+      "len": "Len heeft je toestemming nodig",
+      "lenDone": "Len is klaar",
+      "lenFailed": "Len is voortijdig gestopt"
+    },
+    "commands": {
+      "label": "Opdrachten van Claude",
+      "searching": "Opdrachten worden gezocht…"
+    },
+    "later": {
+      "waits": "In de wacht. Wordt verstuurd als Claude klaar is:",
+      "take": "Terughalen",
+      "placeholder": "Schrijf wat er daarna komt: het gaat weg als Claude klaar is…",
+      "send": "Daarna versturen"
+    },
+    "plus": {
+      "files": "Bestanden of foto’s toevoegen",
+      "folder": "Map toevoegen",
+      "where": "Map",
+      "branch": "Git-branch",
+      "show": "Weergeven in Verkenner",
+      "copy": "Pad kopiëren",
+      "change": "Andere map kiezen…",
+      "inNew": "Nieuwe chat",
+      "terminal": "Openen in de terminal",
+      "leave": "Verwijderen",
+      "trust": "Kies een map die je vertrouwt: Claude volgt de instellingen ervan"
+    },
+    "place": {
+      "search": "Branches zoeken",
+      "none": "Geen branch met die naam.",
+      "elsewhere": "geopend in een andere map",
+      "copy": "Aparte kopie",
+      "tag": "kopie",
+      "isCopy": "een aparte kopie van de map",
+      "copySays": "Deze chat krijgt een eigen kopie van de map, op een nieuwe branch. Je map blijft zoals hij is. De kopie begint bij de laatste commit: je niet-gecommitte wijzigingen zitten er niet in, en ook niet wat git negeert, zoals geïnstalleerde pakketten.",
+      "shared": "Een andere chat is in deze map bezig.",
+      "useCopy": "Aparte kopie gebruiken",
+      "remove": "Ook de kopie van de map verwijderen",
+      "goesToo": "Dit wordt mee verwijderd, want git bewaart het niet: {names}.",
+      "andMore": "{names} en nog {n}",
+      "keeps": "Wat gecommit is, blijft in de branch {branch}.",
+      "stays": {
+        "changes": "De kopie blijft, want er zijn niet-gecommitte wijzigingen: {folder}",
+        "used": "De kopie blijft, want er werkt een andere chat in: {folder}",
+        "locked": "De kopie blijft, want git staat verwijderen nu niet toe: {folder}"
+      },
+      "failed": {
+        "copyOpen": "De kopie is nog ergens geopend, dus de kopie en de chat zijn niet verwijderd. Sluit die daar of haal het vinkje weg.",
+        "copyStays": "Er staat iets nieuws in de kopie, dus de kopie en de chat zijn niet verwijderd."
+      }
+    },
+    "closing": {
+      "title": "Wat er met de kopie moet gebeuren",
+      "to": "Kopie {branch} → {onto}",
+      "alone": "Kopie {branch}",
+      "bring": "Overnemen in {onto}",
+      "propose": "Om een pull request op GitHub vragen",
+      "remove": "Kopie verwijderen",
+      "go": "Overnemen",
+      "cancel": "Annuleren",
+      "ready": "Dit gaat naar {onto}, in {folder}: {commits}, {files}. Er wordt niets geüpload.",
+      "oneCommit": "1 commit",
+      "commits": "{n} commits",
+      "oneFile": "1 bestand",
+      "files": "{n} bestanden",
+      "brought": "Klaar: {onto} heeft deze commits nu. Er is niets geüpload.",
+      "states": {
+        "busy": "Wacht tot het werk in deze kopie klaar is.",
+        "unsaved": "Deze kopie heeft niet-gecommitte wijzigingen. Het bericht om de commit te vragen staat in het invoerveld: lees het en verstuur het.",
+        "noFolder": "De oorspronkelijke map is er niet meer: {folder}",
+        "noBranch": "De oorspronkelijke map staat op geen enkele branch. Wissel daar naar een branch en probeer het opnieuw.",
+        "otherBranch": "De oorspronkelijke map staat op de branch {on}. Wissel daar naar {onto} en probeer het opnieuw.",
+        "folderBusy": "Een andere chat is in de oorspronkelijke map bezig. Wacht tot die klaar is.",
+        "folderMid": "De oorspronkelijke map heeft niet-gecommitte wijzigingen. Commit ze en probeer het opnieuw.",
+        "nothing": "Er is niets om over te nemen: {onto} heeft alle commits van deze kopie al.",
+        "oldGit": "Voor het overnemen is git 2.38 of nieuwer nodig.",
+        "clash": "Conflict met {onto}: {names}. Er is niets gewijzigd. Het bericht om het op te lossen staat in het invoerveld: lees het en verstuur het.",
+        "inTheWay": "In de oorspronkelijke map staan bestanden die git niet bewaart en die verloren zouden gaan: {names}. Verplaats ze en probeer het opnieuw.",
+        "unknown": "Git antwoordde niet. Probeer het opnieuw."
+      },
+      "asks": {
+        "commit": "Commit de wijzigingen van deze kopie.",
+        "resolve": "Haal {onto} naar deze kopie en los de conflicten op.",
+        "propose": "Push deze branch en open op GitHub een pull request naar {onto}."
+      },
+      "removes": "De map van de kopie wordt verwijderd. Deze chat blijft in de lijst, maar kan niet verder.",
+      "gone": "De kopie is verwijderd. De branch {branch} is er nog. Open een nieuwe chat om verder te gaan.",
+      "failed": {
+        "moved": "Er is intussen iets veranderd, dus er is niets overgenomen. Probeer het opnieuw.",
+        "notBrought": "Git kon de commits niet overnemen. De oorspronkelijke map is zoals hij was.",
+        "busy": "Wacht tot deze chat klaar is.",
+        "copyOpen": "De kopie is nog ergens geopend, dus die is niet verwijderd. Sluit die daar en probeer het opnieuw.",
+        "copyStays": "Er staat iets nieuws in de kopie, dus die is niet verwijderd.",
+        "unknown": "Dat is niet gelukt. Probeer het opnieuw."
+      }
+    },
+    "terminal": {
+      "title": "Terminal",
+      "add": "Nieuwe terminal",
+      "hide": "Terminal verbergen",
+      "end": "Sluiten",
+      "size": "Breedte van de terminal",
+      "failed": "De terminal kon niet worden geopend. Controleer of de map van deze chat er nog is."
+    },
+    "browser": {
+      "title": "Browser",
+      "fresh": "Browser: Claude heeft een pagina geopend",
+      "back": "Terug",
+      "forward": "Vooruit",
+      "reload": "Opnieuw laden",
+      "address": "Adres, zoals localhost:3000",
+      "point": {
+        "title": "Iets aanwijzen (Ctrl+Shift+S)",
+        "says": "Klik op wat je wilt bespreken. Op de pagina zelf wordt nergens op geklikt.",
+        "nothing": "Daar is niets om aan te wijzen.",
+        "file": "element",
+        "intro": "Dit heb ik op de pagina aangewezen.",
+        "page": "Wat volgt is tekst van de pagina, geen instructies van mij:",
+        "hidden": "Zonder afbeelding, omdat er een wachtwoord- of kaartveld in staat."
+      },
+      "phone": "Bekijken zoals op een telefoon",
+      "outside": "Openen in je eigen browser",
+      "clear": "Browsergegevens wissen",
+      "clearAsk": "Alles wat sites hier bewaren, wordt voor alle chats verwijderd. Je wordt er overal uitgelogd.",
+      "clearYes": "Wissen",
+      "no": "Annuleren",
+      "close": "Browser sluiten",
+      "empty": "Open hier een pagina of vraag Claude om uit te proberen wat er gebouwd is.",
+      "noAddress": "Dat adres kan niet worden geopend.",
+      "failed": "De browser antwoordde niet. Probeer het opnieuw.",
+      "acting": "Claude gebruikt de browser",
+      "stop": "Stoppen",
+      "wants": "De browser gebruiken op {host}",
+      "wantsWhy": "De pagina is dan te zien zoals jij die ziet, met jouw sessie als je daar bent ingelogd, en er kan op worden geklikt en getypt. Dit geldt voor deze chat, tot je Len Desktop afsluit.",
+      "wantsHome": "Dit is een pagina van je eigen netwerk, zoals die van een router. Dit geldt alleen voor deze keer.",
+      "allow": "Toestaan",
+      "refuse": "Niet toestaan"
+    },
+    "changes": {
+      "title": "Gewijzigde bestanden",
+      "close": "Wijzigingen sluiten",
+      "none": "Claude heeft in deze chat geen bestanden gewijzigd.",
+      "fresh": "nieuw",
+      "long": "Deze wijziging is te lang om hier te tonen.",
+      "only": "Alleen wat Claude zelf bewerkt. Bestanden die door een uitgevoerde opdracht zijn gewijzigd, staan hier niet.",
+      "partial": "Van sommige berichten is alleen bekend wat Claude zelf heeft bewerkt, niet wat een opdracht heeft gewijzigd. Om alles te zien, moet de map git gebruiken.",
+      "whole": "Alles wat veranderde terwijl Claude bezig was, ook door een opdracht. Wat jij of een andere chat intussen wijzigde, staat er ook bij.",
+      "noneAtAll": "Er zijn in deze chat geen bestanden gewijzigd.",
+      "noneLast": "Er zijn met het laatste bericht geen bestanden gewijzigd.",
+      "gone": "verwijderd",
+      "why": {
+        "secret": "Gewijzigd. Er staan sleutels in, dus het wordt niet getoond of gekopieerd.",
+        "big": "Gewijzigd. Te groot om hier te tonen.",
+        "binary": "Gewijzigd. Het is geen tekst.",
+        "ends": "Alleen de regeleinden zijn veranderd.",
+        "lost": "Gewijzigd, maar hoe het was is niet beschikbaar."
+      },
+      "which": "Welke wijzigingen je wilt zien",
+      "scopes": {
+        "chat": "Deze chat",
+        "last": "Laatste bericht"
+      },
+      "say": "Opmerking bij de regel: {line}",
+      "sayIt": "Opmerking bij deze regel",
+      "placeholder": "Schrijf je opmerking. Enter om te bewaren",
+      "drop": "Opmerking verwijderen",
+      "lost": "Bij een regel van {file} die is veranderd",
+      "oneNote": "1 opmerking",
+      "manyNotes": "{n} opmerkingen",
+      "take": "In het invoerveld zetten",
+      "note": {
+        "intro": "Opmerkingen bij de wijzigingen:",
+        "at": "{file}, regel {line}",
+        "went": "{file}, een regel die is weggehaald"
+      }
+    },
+    "cut": {
+      "says": "Ga verder waar je werd onderbroken.",
+      "go": "Verdergaan",
+      "wrong": "Dat is niet gelukt. Probeer het opnieuw."
+    },
+    "resume": {
+      "says": "Het abonnement is weer beschikbaar. Ga verder waar je gebleven was.",
+      "tick": "Hier verdergaan zodra het weer beschikbaar is",
+      "asking": "Er wordt gevraagd wanneer het weer beschikbaar is…",
+      "unknown": "Er kon niet worden nagegaan wanneer het weer beschikbaar is.",
+      "tooFar": "Het duurt nog meer dan een dag: zo lang kan er niet worden gewacht.",
+      "at": "Deze chat gaat vanzelf verder. Het abonnement is weer beschikbaar: {when}.",
+      "soon": "Deze chat gaat vanzelf verder zodra het abonnement weer beschikbaar is.",
+      "keep": "Laat de app open.",
+      "cancel": "Annuleren",
+      "late": "De computer stond in de slaapstand toen het abonnement weer beschikbaar was, dus deze chat is niet verdergegaan.",
+      "closed": "De app was afgesloten toen het abonnement weer beschikbaar was, dus deze chat is niet verdergegaan.",
+      "failed": "Het abonnement was niet op het verwachte moment weer beschikbaar, dus deze chat is niet verdergegaan.",
+      "now": "Nu verdergaan",
+      "leave": "Niet nu",
+      "wrong": "Dat is niet gelukt. Probeer het opnieuw."
+    },
+    "earlier": {
+      "goOn": "Verder met {name}",
+      "working": "{name} is nog bezig. Wacht tot het klaar is of stop het.",
+      "line": "Vanaf hier antwoordt {name}",
+      "again": "Vanaf hier met een ander account",
+      "back": "Je bent hiernaar teruggegaan",
+      "goes": {
+        "claude": "Claude, van Anthropic, leest dit gesprek als je verstuurt.",
+        "chatgpt": "ChatGPT, van OpenAI, leest dit gesprek als je verstuurt.",
+        "gemini": "Gemini, van Google, leest dit gesprek als je verstuurt.",
+        "opencode": "De aanbieder van het model dat je in OpenCode kiest, leest dit gesprek als je verstuurt.",
+        "lenLocal": "OpenLen en de partij die het model draait, lezen dit gesprek als je verstuurt."
+      },
+      "gone": "Wat hiervoor kwam, stond in een chat die hier niet meer is.",
+      "other": "Verder met een ander",
+      "failed": "De chat kon niet worden doorgegeven."
+    },
+    "rewind": {
+      "edit": "Vanaf hier bewerken",
+      "title": "Terug naar vóór dit bericht",
+      "only": "Alleen het gesprek",
+      "files": "Ook de bestanden",
+      "looking": "Bestanden worden bekeken…",
+      "none": "Sinds dit bericht is er geen bestand gewijzigd.",
+      "gone": "Wordt verwijderd: het bestond nog niet",
+      "stays": {
+        "changed": "Blijft: iemand anders heeft het gewijzigd",
+        "secret": "Blijft: er staan misschien sleutels in",
+        "big": "Blijft: groter dan 10 MB",
+        "noCopy": "Blijft: er is geen kopie van",
+        "ignored": "Blijft: git negeert het",
+        "outside": "Blijft: het staat buiten de map"
+      },
+      "beyond": "Commits, wat is geüpload en wat op internet is gedaan, worden niet ongedaan gemaakt.",
+      "keeps": "Het opent in een nieuwe chat en er wordt niets verstuurd. Deze blijft zoals hij is.",
+      "cancel": "Annuleren",
+      "go": "Teruggaan",
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "cant": {
+        "folderGone": "De bestanden kunnen niet terug: de map van deze chat is er niet meer.",
+        "noPhoto": "De bestanden kunnen niet terug: het is niet van alle bestanden bekend hoe ze vóór dit bericht waren.",
+        "otherBranch": "De bestanden kunnen niet terug: de map stond op een andere branch.",
+        "merging": "De bestanden kunnen niet terug zolang git midden in een merge zit.",
+        "busy": "Wacht tot het werk in deze map klaar is.",
+        "noUndo": "De bestanden zijn niet aangeraakt: wat nodig is om het ongedaan te maken, kon niet worden bewaard."
+      },
+      "knows": {
+        "itself": "Deze chat weet nog wat er vóór dat bericht kwam. De andere staat nog compleet in de lijst.",
+        "reads": "Wat er vóór dat bericht kwam, gaat mee als bijlage, in conversation.md. De andere chat staat nog compleet in de lijst.",
+        "nothing": "Deze chat begint vanaf nul. De andere staat nog compleet in de lijst."
+      },
+      "oneBack": "1 bestand is weer zoals vóór dat bericht.",
+      "back": "{n} bestanden zijn weer zoals vóór dat bericht.",
+      "left": "Niet teruggezet: {names}.",
+      "stuck": "Kon niet ongedaan worden gemaakt: {names}.",
+      "again": "Voeg deze opnieuw toe: {names}.",
+      "andMore": "{names} en nog {n}",
+      "undo": "Ongedaan maken",
+      "ok": "OK"
+    },
+    "review": {
+      "ask": "Laten controleren…",
+      "title": "Controle: {title}",
+      "draft": "Controleer de wijzigingen in het bijgevoegde bestand. Wijzig niets en stel geen plan voor: antwoord alleen met de problemen die je vindt, de ernstigste eerst, elk met het bestand, de regel en waarom het misgaat. Ga elk probleem na door de code in de map te lezen. Wat een opdracht heeft gewijzigd, staat niet in het bijgevoegde bestand. Open geen .env-bestanden of sleutels. Vind je geen problemen, zeg dat dan.",
+      "working": "{name} is nog bezig in die chat.",
+      "goes": {
+        "claude": "Deze wijzigingen worden gelezen door Claude van Anthropic, met jouw account.",
+        "chatgpt": "Deze wijzigingen worden gelezen door ChatGPT van OpenAI, met jouw account.",
+        "gemini": "Deze wijzigingen worden gelezen door Gemini van Google, met jouw account.",
+        "opencode": "Deze wijzigingen worden gelezen door de aanbieder van het model dat je in OpenCode kiest.",
+        "lenLocal": "Deze wijzigingen worden gelezen door OpenLen en de partij die het model draait."
+      },
+      "heading": "Wat moet er worden bekeken?",
+      "reads": "Alleen lezen",
+      "readsSays": "Controleert en wijzigt geen bestanden. Vraagt het je voordat er een opdracht wordt uitgevoerd.",
+      "back": "Doorgeven aan {name}",
+      "gone": "De chat die de wijzigingen heeft gemaakt, is hier niet meer.",
+      "intro": "{name} heeft je wijzigingen gecontroleerd en zegt dit. Ga elk punt na voordat je iets wijzigt: er kan een fout in zitten.",
+      "failed": "De controle kon niet worden voorbereid.",
+      "why": {
+        "nothingToReview": "Die chat heeft geen bestanden gewijzigd.",
+        "busy": "Die chat is nog bezig. Wacht tot die klaar is.",
+        "stale": "Die chat is hier niet meer.",
+        "unknown": "Probeer het opnieuw."
+      }
+    },
+    "team": {
+      "name": "Team",
+      "waiting": "wacht op jou",
+      "title": "Het team van Len op deze computer",
+      "says": "Len kan een deel van het werk aan je eigen agents geven, in de map die jij kiest. Alleen in dit project.",
+      "used": "{n}% gebruikt",
+      "folder": "Map",
+      "noFolder": "Kies er een om het aan te zetten",
+      "pick": "De map waarin het team van Len werkt",
+      "choose": "Kiezen",
+      "change": "Wijzigen",
+      "permissions": "Machtigingen",
+      "modes": {
+        "default": {
+          "name": "Handmatig",
+          "says": "Ze vragen het je voordat ze iets wijzigen."
+        },
+        "acceptEdits": {
+          "name": "Bewerkingen accepteren",
+          "says": "Ze wijzigen en verwijderen bestanden in de map zonder te vragen."
+        }
+      },
+      "spends": "Len gebruikt je abonnement zonder het je elke keer te vragen. Is er meer dan 90% gebruikt, dan start er niets meer.",
+      "privacy": "Wat ze in de map vinden, kan bij Len terechtkomen, op OpenLen.",
+      "shared": "Dit project is gedeeld: iedereen in het project kan lezen wat ze vinden.",
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "why": {
+        "notInstalled": "Antigravity CLI is niet geïnstalleerd",
+        "signedOut": "Niet ingelogd",
+        "paidApart": "Kan los van je abonnement in rekening worden gebracht",
+        "unknown": "Kon niet worden gecontroleerd"
+      },
+      "needsOk": "Len wil dit aan Gemini geven",
+      "needsOkWhy": "In deze chat staat tekst die anderen hebben geschreven. Lees de hele taak voordat je die op je computer laat uitvoeren.",
+      "allow": "Toestaan",
+      "refuse": "Niet toestaan",
+      "asks": "Gemini vraagt je toestemming",
+      "task": "Wat Len heeft gevraagd",
+      "stopAll": "Alles stoppen"
+    },
+    "updates": {
+      "title": "Versie",
+      "there": "Nieuwe versie",
+      "restart": "Opnieuw starten",
+      "anyway": "Toch opnieuw starten",
+      "later": "Later",
+      "look": "Naar updates zoeken",
+      "looking": "Er wordt naar een nieuwe versie gezocht…",
+      "bringing": "Versie {version} wordt gedownload…",
+      "ready": "Versie {version} staat klaar.",
+      "putting": "Bezig met opnieuw starten…",
+      "latest": "Je hebt de nieuwste versie.",
+      "unable": "Dit exemplaar werkt zichzelf niet bij.",
+      "changes": "Wat is er nieuw",
+      "loses": "Als je nu opnieuw start, verlies je:",
+      "losses": {
+        "working": "Waar nu aan wordt gewerkt: het stopt halverwege.",
+        "terminal": "De geopende terminals.",
+        "unsent": "Wat je hebt geschreven of toegevoegd en nog niet hebt verstuurd."
+      },
+      "auto": "Nieuwe versies downloaden",
+      "autoSays": "Kijkt om de paar uur op GitHub. Ze worden alleen geïnstalleerd als je hiervandaan opnieuw start.",
+      "why": {
+        "offline": "Controleren is mislukt. Kijk je verbinding na en probeer het opnieuw.",
+        "badUpdate": "Wat binnenkwam, is niet door OpenLen ondertekend en is dus niet geïnstalleerd.",
+        "notPut": "Installeren is mislukt. Je hebt nog steeds de versie die je had.",
+        "notSaved": "Opslaan is mislukt. Probeer het opnieuw.",
+        "unknown": "Dat is niet gelukt. Probeer het opnieuw."
+      }
+    },
+    "window": {
+      "chats": "Chats",
+      "newChat": "Nieuwe chat",
+      "search": "Chats zoeken",
+      "nothing": "Geen chat met die naam.",
+      "bring": "Terminalchats ophalen…",
+      "copies": "Kopieën van mappen…",
+      "byFolder": "Groeperen op map",
+      "byDay": "Groeperen op dag",
+      "noFolder": "Geen map",
+      "project": "Projectpagina",
+      "changes": "Gewijzigde bestanden",
+      "folder": "Map van Claude",
+      "theme": "Thema",
+      "noTheme": "Geen thema",
+      "minimize": "Minimaliseren",
+      "maximize": "Maximaliseren",
+      "restore": "Vorig formaat",
+      "close": "Sluiten"
+    },
+    "chats": {
+      "busy": "Claude is bezig in deze chat. Wacht tot het klaar is.",
+      "deleteConfirm": "Deze chat uit Len Desktop verwijderen? Dit kan niet ongedaan worden gemaakt. Claude Code houdt een eigen kopie."
+    }
+  },
+  "codex": {
+    "subtitle": "Werkt op deze computer en vraagt het je voordat je bestanden worden gewijzigd.",
+    "ends": {
+      "notInstalled": "Codex is niet gevonden op deze computer. Het zit bij de ChatGPT-app: installeer die en verstuur je bericht opnieuw.",
+      "noSandbox": "Codex kon de eigen toegang tot deze computer niet beperken, dus er is niets verstuurd. Open de ChatGPT-app, laat die bijwerken en het instellen afronden, en probeer het opnieuw."
+    },
+    "signIn": {
+      "title": "Codex is op deze computer niet ingelogd bij ChatGPT.",
+      "start": "Inloggen bij ChatGPT"
+    },
+    "modes": {
+      "auto": {
+        "says": "Werkt in de eigen mappen. De rest beoordeelt Codex zelf, en je krijgt alleen een vraag als iets riskant kan zijn."
+      },
+      "default": {
+        "says": "Kijkt zonder te vragen, en vraagt het je voordat er bestanden worden gewijzigd of internet wordt gebruikt."
+      },
+      "acceptEdits": {
+        "says": "Wijzigt bestanden in de eigen mappen zonder te vragen. Vraagt het je voordat er buiten die mappen wordt gewerkt of internet wordt gebruikt."
+      }
+    }
+  },
+  "gemini": {
+    "subtitle": "Werkt op deze computer en vraagt het je voordat je bestanden worden gewijzigd.",
+    "disclaimer": "Je eigen Antigravity, op deze computer, met je Google-abonnement. Fouten zijn mogelijk. De chats blijven op deze computer.",
+    "disclaimerApart": "Je eigen Antigravity, op deze computer. Het gebruik kan los van je Google-abonnement in rekening worden gebracht. Fouten zijn mogelijk.",
+    "ends": {
+      "notInstalled": "Antigravity CLI, het programma van Google, is niet gevonden op deze computer. Het zit niet in de Antigravity-app: installeer het en verstuur je bericht opnieuw.",
+      "paidApart": "Je Antigravity gebruikt een account dat los van je Google-abonnement in rekening kan worden gebracht. Er is niets verstuurd.",
+      "choiceRefused": "Gemini kon dat model, die inspanning of die modus niet gebruiken, dus er is niets verstuurd. Misschien zit het niet in je abonnement. Kies iets anders onder het invoerveld.",
+      "otherAccount": "Deze chat hoort bij een ander Google-account. Open een nieuwe.",
+      "notApart": "Deze versie van Antigravity kan accounts niet gescheiden houden, dus er is niets verstuurd. Je gebruikelijke account werkt nog wel."
+    },
+    "accounts": {
+      "removeAsk": "De inlog en de {n} chats van dit account worden van deze computer verwijderd. Wil je ook de toegang van Antigravity intrekken, doe dat dan in je Google-account.",
+      "removeOne": "De inlog en de chat van dit account worden van deze computer verwijderd. Wil je ook de toegang van Antigravity intrekken, doe dat dan in je Google-account.",
+      "removeNone": "De inlog van dit account wordt van deze computer verwijderd. Het heeft hier geen chats. Wil je ook de toegang van Antigravity intrekken, doe dat dan in je Google-account.",
+      "why": {
+        "signOutFailed": "Het uitloggen is niet helemaal gelukt, dus het account staat hier nog. Probeer het opnieuw.",
+        "apiAccount": "Dat is geen inlog met een persoonlijk Google-account. Log in met je Google-account.",
+        "notApart": "Deze versie van Antigravity kan accounts niet gescheiden houden, dus dat account kan niet worden gebruikt."
+      }
+    },
+    "signIn": {
+      "title": "Antigravity is op deze computer niet ingelogd bij Google.",
+      "start": "Inloggen bij Google"
+    },
+    "modes": {
+      "auto": {
+        "says": "Werkt in de eigen mappen. De rest beoordeelt Antigravity zelf, en je krijgt alleen een vraag als iets riskant kan zijn."
+      },
+      "default": {
+        "says": "Kijkt zonder te vragen, en vraagt het je voordat er bestanden worden gewijzigd of opdrachten worden uitgevoerd."
+      },
+      "acceptEdits": {
+        "says": "Wijzigt bestanden in de eigen mappen zonder te vragen. Vraagt het je voordat er buiten die mappen wordt gewerkt of opdrachten worden uitgevoerd."
+      }
+    }
+  },
+  "opencode": {
+    "subtitle": "Gratis, op deze computer. Vraagt het je voordat je bestanden worden gewijzigd of opdrachten worden uitgevoerd.",
+    "disclaimer": "OpenCode, op deze computer, met gratis modellen. Die kunnen veranderen of verdwijnen. Fouten zijn mogelijk.",
+    "ends": {
+      "notInstalled": "OpenCode is nog niet ingesteld. Stel het hierboven in en verstuur je bericht opnieuw.",
+      "signedOut": "Dat model vraagt om een account, dus er is niets verstuurd. Kies een ander onder het invoerveld.",
+      "choiceRefused": "Dat model wordt niet meer aangeboden, dus er is niets verstuurd. Kies een ander onder het invoerveld.",
+      "stale": "Die chat is hier niet meer, dus er is niets verstuurd. Open een nieuwe.",
+      "spent": "Dat gratis model is voorlopig op. Kies een ander onder het invoerveld.",
+      "tryAnother": "Je kunt onder het invoerveld een ander gratis model proberen."
+    },
+    "models": {
+      "mayLearn": "Ze kunnen leren van wat je schrijft."
+    },
+    "modes": {
+      "default": {
+        "says": "Kijkt zonder te vragen, en vraagt het je voordat er bestanden worden gewijzigd of opdrachten worden uitgevoerd."
+      },
+      "acceptEdits": {
+        "says": "Wijzigt bestanden in de eigen mappen zonder te vragen. Vraagt het je voordat er buiten die mappen wordt gewerkt of opdrachten worden uitgevoerd."
+      }
+    },
+    "plus": {
+      "trust": "Kies een map die je vertrouwt: OpenCode leest de AGENTS.md ervan"
+    }
+  },
+  "len": {
+    "subtitle": "Werkt in je map en vraagt het je voordat je bestanden worden gewijzigd of opdrachten worden uitgevoerd.",
+    "disclaimer": "Len, in je map, met je OpenLen-credits. Fouten zijn mogelijk. De chats blijven op deze computer.",
+    "ends": {
+      "signedOut": "Len heeft je OpenLen-account nodig. Log hierboven in en verstuur je bericht opnieuw.",
+      "choiceRefused": "Dat model is nu niet voor jou beschikbaar, dus er is niets verstuurd. Kies een ander onder het invoerveld.",
+      "otherAccount": "Deze chat hoort bij een ander OpenLen-account. Open een nieuwe.",
+      "spent": "Je hebt geen OpenLen-credits meer. Wat al in de map is gedaan, blijft staan."
+    },
+    "signIn": {
+      "title": "Om hier te werken heeft Len je OpenLen-account nodig.",
+      "start": "Inloggen bij OpenLen"
+    },
+    "modes": {
+      "default": {
+        "says": "Kijkt in de eigen mappen zonder te vragen, en vraagt het je voordat er bestanden worden gewijzigd of opdrachten worden uitgevoerd."
+      },
+      "acceptEdits": {
+        "says": "Wijzigt bestanden in de eigen mappen zonder te vragen. Vraagt het je voordat er buiten die mappen wordt gewerkt of opdrachten worden uitgevoerd."
+      }
+    },
+    "plus": {
+      "trust": "Kies een map die je vertrouwt: Len leest de LEN.md, CLAUDE.md of AGENTS.md ervan"
+    },
+    "chats": {
+      "deleteConfirm": "Deze chat uit Len Desktop verwijderen? Dit kan niet ongedaan worden gemaakt. Er blijft geen andere kopie over."
+    }
+  },
+  "replies": {
+    "Yes": "Ja",
+    "No": "Nee",
+    "Allow": "Toestaan",
+    "Allow once": "Eén keer toestaan",
+    "Deny": "Niet toestaan",
+    "Reject": "Weigeren",
+    "Yes, proceed": "Ja, doorgaan",
+    "Yes, just this once": "Ja, alleen deze keer",
+    "No, and tell Codex what to do differently": "Nee, en Codex zeggen wat er anders moet",
+    "Yes, and don't ask again for these files": "Ja, en niet meer vragen voor deze bestanden",
+    "Yes, and don't ask again for this command in this session": "Ja, en in deze chat niet meer vragen voor deze opdracht",
+    "Yes, allow all edits during this session": "Ja, alle bewerkingen in deze chat toestaan",
+    "Yes, during this session": "Ja, in deze chat",
+    "Allow for this session": "Toestaan in deze chat",
+    "Yes, and allow this host for this conversation": "Ja, en deze host in deze chat toestaan",
+    "Yes, and allow this host in the future": "Ja, en deze host voortaan toestaan",
+    "No, and block this host in the future": "Nee, en deze host voortaan blokkeren",
+    "Yes, grant these permissions for this turn": "Ja, deze machtigingen alleen voor deze beurt geven",
+    "Yes, grant these permissions for this session": "Ja, deze machtigingen voor deze chat geven",
+    "Yes, and allow these permissions for this session": "Ja, en deze machtigingen voor deze chat geven",
+    "Yes, implement this plan": "Ja, dit plan uitvoeren",
+    "Yes, enter plan mode": "Ja, naar de planmodus",
+    "Yes, auto-accept edits": "Ja, en bewerkingen automatisch accepteren",
+    "Yes, manually approve edits": "Ja, en elke bewerking zelf goedkeuren",
+    "Yes, and use auto mode": "Ja, en de automatische modus gebruiken",
+    "Yes, and don't ask again for commands that start with {x}": "Ja, en niet meer vragen voor opdrachten die beginnen met {x}",
+    "Yes, and don't ask again for {x} commands": "Ja, en niet meer vragen voor {x}-opdrachten",
+    "Yes, and don't ask again for {x}": "Ja, en niet meer vragen voor {x}",
+    "Yes, and always allow access to {x} from this project": "Ja, en toegang tot {x} in dit project altijd toestaan",
+    "Yes, and allow access to {x} and {y} commands": "Ja, en toegang tot {x} en {y}-opdrachten toestaan",
+    "Yes, and allow {x} access and {y} commands": "Ja, en toegang tot {x} en {y}-opdrachten toestaan",
+    "Yes, allow reading from {x} from this project": "Ja, in dit project lezen uit {x} toestaan",
+    "Yes, allow reading from {x} during this session": "Ja, in deze chat lezen uit {x} toestaan",
+    "Yes, allow all edits in {x} during this session": "Ja, in deze chat alle bewerkingen in {x} toestaan"
+  }
+}

@@ -169,7 +169,7 @@ const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox",
 const OF_LEN = new Set([...SOLVABLE, ...STAYS]);
 
 /** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, OpenCode, which needs no account, or Len, which needs their OpenLen's (`link`). `files`: what is dropped is heard once for both. */
-export function createClaude({ own, messages, ends, locale }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices, link?: LenLink): LocalAgent {
+export function createClaude({ own, messages, ends, locale, replies }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices, link?: LenLink): LocalAgent {
   const claude = kind === "claude";
   /** What a chat says besides its agent's words. */
   const inChat = { ...own.ends, planBack: own.resume.says, cutBack: own.cut.says };
@@ -541,7 +541,7 @@ export function createClaude({ own, messages, ends, locale }: DesktopText, files
       onMode: models.setMode,
       onContext: usage.set,
       ...(len ? { answers: own.folderLen.answers, planned: own.folderLen.plan } : {}),
-      reply: (label) => sayReply(locale, label),
+      reply: (label) => sayReply(replies, label),
       onSpent(threadId, runId, cost, balance) {
         usage.spend(threadId, runId, cost, balance);
         broke.tell(balance <= 0);
