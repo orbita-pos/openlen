@@ -22,7 +22,7 @@ import { adjuntoDelManual, buildManualDeLaPlataforma } from "@/lib/agent/manual-
 import type { AgentMode } from "@/lib/agent/dynamis";
 import { terminalEncendida } from "@/lib/agent/terminal/declaracion";
 import { isGreenfieldTurn, odysseyContextPostureLine } from "./odyssey-posture";
-import { MINI_TURN_GUIDANCE } from "./len-mini";
+import { ASSISTANT_SPARK_GUIDANCE, MINI_TURN_GUIDANCE } from "./len-mini";
 import type { AppDeProyecto } from "@/lib/projects/types";
 import { materializeSystemUpdates } from "@/lib/agent/plan-mode";
 import { notaDeLaFoto, textoDelHistorial, type MensajeDelHistorial } from "@/lib/agent/transcripcion";
@@ -492,6 +492,8 @@ export interface BuildAgentMessagesArgs {
   zona?: string;
   /** See buildAgentContext.timeContext. */
   timeContext?: string | null;
+  /** The person's own assistant speaks: in Len Spark it reads `ASSISTANT_SPARK_GUIDANCE`. */
+  assistant?: boolean;
   /** See buildAgentContext.assistantViewing. */
   assistantViewing?: string | null;
   /** See buildAgentContext.relatedAgents. */
@@ -637,7 +639,7 @@ export function buildAgentMessages(args: BuildAgentMessagesArgs): BuildAgentMess
     ...(args.mentionedFiles ? { mentionedFiles: args.mentionedFiles } : {}),
     design: args.design,
     odysseyPosture,
-    miniGuidance: args.mode === "mini" ? MINI_TURN_GUIDANCE : null,
+    miniGuidance: args.mode === "mini" ? (args.assistant ? ASSISTANT_SPARK_GUIDANCE : MINI_TURN_GUIDANCE) : null,
   });
   const avisos = avisosDelTurno({
     degradaciones: args.degradaciones,

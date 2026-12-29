@@ -741,6 +741,8 @@ export function useAgentChat({
   );
   // None of Len's own controls for the person's own assistant, nor in the classic chat (`ol:agent = "0"`).
   const modeOffered = (dynamisOffered || miniOffered) && agentModeUI && !assistantId;
+  // The person's own assistants always answer with Len Spark (the server sets it), at its one low effort.
+  const effortOffered = !(assistantId && miniOffered);
 
   // Bumps every 1s WHILE a turn is mid-stream so the elapsed-time label
   // in the streaming footer refreshes live. Cheaper than a global ticker
@@ -3238,6 +3240,7 @@ export function useAgentChat({
      *  chat clásico (`ai-design`, la vía de escape) no sabe de modos. */
     // None of Len's own controls for the person's own assistant: the modes, plan mode and the goal are Len's.
     modeOffered,
+    effortOffered,
     /** The modes the picker lists, in its order: Len, Len mini where the server has it, Len Odyssey where it is offered. */
     modesOffered,
     dynamisUpgradeHref: dynamisLocked ? `/api/billing/checkout?plan=max&locale=${locale}` : undefined,

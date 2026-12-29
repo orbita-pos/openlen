@@ -962,7 +962,9 @@ async function correrTurno(
   // the Free plan's own daily cap (18/12/2026; every plan gets the box since then). A failed read falls back to Free.
   const ownerPlan = await getUserPlan(userId).catch(() => "free" as const);
   const ownerPaid = ownerPlan !== "free";
-  const mode = modeOfTurn(body?.mode, process.env, { plan: ownerPlan, userId });
+  // The person's own assistants always answer with Len Spark (29/12): whatever the body asks, on the web, on the phone and
+  // in the turns the server starts.
+  const mode = modeOfTurn(asistente ? "mini" : body?.mode, process.env, { plan: ownerPlan, userId });
   const realTerminal = realTerminalFor(userId, process.env);
   // GITHUB (spec local 2026-10-28-ficheros-al-nivel-de-claude-code, §8): with a remote, bash carries Claude Code's push
   // and pull request protocol; without one it stays byte for byte as before.
@@ -1697,6 +1699,7 @@ async function correrTurno(
   });
   const argsDelTurno = {
     mode,
+    ...(asistente ? { assistant: true as const } : {}),
     app: appDelTurno,
     ...(buildDelTurno ? { build: buildDelTurno } : {}),
     tool: toolDelTurno,

@@ -1,4 +1,4 @@
-import { MINI_TURN_GUIDANCE } from "./len-mini";
+import { ASSISTANT_SPARK_GUIDANCE, MINI_TURN_GUIDANCE } from "./len-mini";
 import { SUSTITUIDAS_POR_LA_TERMINAL } from "./terminal/declaracion";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -119,6 +119,14 @@ describe("buildAgentContext", () => {
     if (!mini.ok || !len.ok) throw new Error("not ok");
     expect(mini.contextBlock).toContain(MINI_TURN_GUIDANCE);
     expect(mini.systemPrompt).toBe(len.systemPrompt);
+  });
+
+  it("🔴 the person's own assistant reads its own guidance: not Len Spark, no eyes to build with, no subagents", () => {
+    const her = buildAgentMessages({ state: {}, prompt: "hola", history: [], maxPromptTokens: 1_000_000, mode: "mini", assistant: true });
+    if (!her.ok) throw new Error("not ok");
+    expect(her.contextBlock).toContain(ASSISTANT_SPARK_GUIDANCE);
+    expect(her.contextBlock).not.toContain(MINI_TURN_GUIDANCE);
+    expect(ASSISTANT_SPARK_GUIDANCE).not.toMatch(/spark|subagent|MultiEdit/i);
   });
 
   // Lever A2 (spec local 2026-12-21-len-mini-mas-barato-hallazgos): with the terminal on, Grep and Glob are not

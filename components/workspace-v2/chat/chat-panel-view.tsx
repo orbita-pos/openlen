@@ -1124,7 +1124,7 @@ function AgentChatView({
             {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} look={() => boxNow.current} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
             {...(underBox ? { debajo: underBox } : {})}
             sideQuestions={asides}
-            {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
+            {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), ...(chat.effortOffered ? { onEffortChange: chat.changeEsfuerzo } : {}) })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
             attachedImages={chat.attachedImages}
             onRemoveImage={(url) => chat.setAttachedImages((prev) => prev.filter((i) => i.url !== url))}

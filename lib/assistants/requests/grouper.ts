@@ -173,11 +173,11 @@ export async function groupOne(pair: { readonly assistantId: string; readonly pr
 
 /** The real parts, wired like the visitor's turn (lib/assistants/visitor/turn.ts). */
 async function defaultGrouperDeps(): Promise<GrouperDeps> {
-  const [{ createAgentBrain }, { streamWithRetry }, { creditsForUsage, chargeCredits, getCreditState }, policy, store, visitorStore, { assistantById }, { createStepRecorder }, { createStepStore }, { drizzleStepStoreDb }] = await Promise.all([
+  const [{ createAgentBrain }, { streamWithRetry }, { chargeCredits, getCreditState }, { assistantPrice }, store, visitorStore, { assistantById }, { createStepRecorder }, { createStepStore }, { drizzleStepStoreDb }] = await Promise.all([
     import("@/lib/agent/brain"),
     import("@/lib/agent/retry"),
     import("@/lib/credits"),
-    import("@/lib/generation/model-policy"),
+    import("@/lib/assistants/price"),
     import("./store"),
     import("../visitor/store"),
     import("../store"),
@@ -208,15 +208,14 @@ async function defaultGrouperDeps(): Promise<GrouperDeps> {
       };
     },
     charge: async (c) => {
-      const rate = policy.creditRateForRole(policy.roleForOperation("assistant_requests"));
-      const centicredits = creditsForUsage(c.usage.inputTokens, c.usage.outputTokens, rate, c.usage.cachedTokens);
       const at = new Date();
+      const { centicredits, listCenticredits } = assistantPrice({ ownerId: c.ownerId, operation: "assistant_requests", usage: c.usage, uses: c.uses, at });
       await chargeCredits(c.ownerId, centicredits, {
         surface: "assistant_visitor",
         outcome: "ok",
         projectId: c.projectId,
         refId: c.refId,
-        listCenticredits: centicredits,
+        listCenticredits,
         uses: c.uses.map((u) => ({ ...u, at })),
       });
       return centicredits;

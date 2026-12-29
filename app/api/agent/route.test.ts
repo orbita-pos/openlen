@@ -6114,6 +6114,19 @@ describe("POST /api/agent — the person's own assistant", () => {
     expect(assistantStore.releaseOpening).not.toHaveBeenCalled();
   });
 
+  // 29/12: the person's own assistants answer with Len Spark, whatever the chat asks for.
+  it("🔴 runs in Len Spark whatever mode the body asks for; an account without it stays on Len's", async () => {
+    const modeOfTheBrain = () => (mocks.createAgentBrain.mock.calls.at(-1) as unknown as [{ mode?: string }])[0].mode;
+    vi.stubEnv("OPENLEN_LEN_MINI", "1");
+    for (const mode of [undefined, "len", "dynamis"]) {
+      await readEvents(await pedir({ assistantId: "a1", ...(mode ? { mode } : {}) }));
+      expect(modeOfTheBrain()).toBe("mini");
+    }
+    vi.stubEnv("OPENLEN_LEN_MINI", "0");
+    await readEvents(await pedir({ assistantId: "a1", mode: "mini" }));
+    expect(modeOfTheBrain()).toBe("len");
+  });
+
   it("a message that isn't an opening claims nothing", async () => {
     await readEvents(await pedir({ assistantId: "a1" }));
     expect(assistantStore.claimOpening).not.toHaveBeenCalled();
