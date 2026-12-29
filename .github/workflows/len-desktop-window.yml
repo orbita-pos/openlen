@@ -41,6 +41,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             desktop/package-lock.json
+      # npm 11 refuses the lockfile over the crates' per-platform packages, as in `app-build.yml`.
+      - run: npm install -g npm@10.8.2
       - run: npm ci --ignore-scripts --no-audit --no-fund
       # Without the 300 MB copy of Claude Code: the person's own is the one used.
       - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-audit --no-fund
