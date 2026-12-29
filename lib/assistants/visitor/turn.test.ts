@@ -108,6 +108,8 @@ describe("runVisitorTurn", () => {
     const system = String(s.sent[0]![0]!.content);
     expect(system).toContain("https://canela.openlen.app/reservas");
     expect(system).toContain("automated assistant");
+    // 29/12, with a real voice note: she had its words and said she couldn't hear it.
+    expect(system).toContain("🎤 and the words they said");
     expect(system).not.toContain("show_widget");
     expect(JSON.stringify(s.sent[1]!.at(-1))).toContain("in this same chat");
     expect(JSON.stringify(s.sent[1]!.at(-1))).not.toMatch(/button|form/);

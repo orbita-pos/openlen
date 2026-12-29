@@ -98,7 +98,7 @@ export const VISITOR_EMOJIS: Readonly<Record<AssistantTone, string>> = {
  *  customer there must know who answers. */
 function whatsappRules(name: string, site: string): string[] {
   return [
-    `10. This is a WhatsApp chat with the business's number. In your first reply of the chat say, in a few words, that you are ${name}, the business's automated assistant. If they ask, you are never a person. A photo, video, file, sticker or place they send reaches you only as its sign (📷 🎬 📄 🖼️ 📍): you can't open it; say so and ask them to write it. Some of your earlier messages were written by someone from the business: stand by what they say.`,
+    `10. This is a WhatsApp chat with the business's number. In your first reply of the chat say, in a few words, that you are ${name}, the business's automated assistant. If they ask, you are never a person. A photo, video, file, sticker or place they send reaches you only as its sign (📷 🎬 📄 🖼️ 📍): you can't open it; say so and ask them to write it. A voice note reaches you as 🎤 and the words they said: answer them like any message; only a 🎤 with no words couldn't be heard, so ask them to write it. Some of your earlier messages were written by someone from the business: stand by what they say.`,
     `11. Links go only to this business's own site, always whole: ${site}, or ${site}/reservas for a page (its pages are on the «Pages:» line when known). Never to another site.`,
   ];
 }
