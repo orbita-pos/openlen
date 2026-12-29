@@ -944,6 +944,8 @@ export default defineConfig({
       "app/api/projects/[id]/functions/route.test.ts",
       // Abrir un hilo en una línea (lib/projects/hilos.ts): una línea larga no se rechaza.
       "app/api/projects/[id]/hilos/route.test.ts",
+      // Who asks, for the team's chat: the web's session or the app's key.
+      "app/api/projects/[id]/hilos/_comun.test.ts",
       // El chat del equipo: escribir a una persona del proyecto.
       "app/api/projects/[id]/chat/mensajes/route.test.ts",
       // Una app web que no compila: 422 con fichero y línea (spec local 2026-10-07-apps).

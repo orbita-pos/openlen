@@ -56,6 +56,8 @@ const PENDIENTES: readonly string[] = [
   // El visor de fotos del chat (27/10): a pantalla completa sobre negro, con
   // flechas entre fotos y sin cabecera; `ModalShell` es un panel con título.
   "photo-gallery.tsx",
+  // Editing a sent message (28/12): a card that opens INSIDE the chat, under its message, with no veil over the rest.
+  "edit-message.tsx",
 ];
 
 /** Los que YA usan `ModalShell`. No pueden volver a escribir el suyo. */
