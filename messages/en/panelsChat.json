@@ -163,6 +163,7 @@
       "tool-suggestions": "Propose a tool for your OpenLen",
       "verify": "Check in a browser that what changed works",
       "btw": "Ask a side question without interrupting the chat",
+      "social-posts": "Post and schedule on TikTok, Instagram, YouTube and more with Buffer",
       "meshy-3d": "Generate 3D models (.glb) with Meshy 3D and wire them into Three.js",
       "react-app": "Build or evolve an interactive React + TypeScript web app",
       "custom-web-build": "Build a Vue, Svelte, Astro, Solid, or custom Vite web app",

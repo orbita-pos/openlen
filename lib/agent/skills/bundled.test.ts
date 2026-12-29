@@ -115,6 +115,11 @@ describe("bundled skills", () => {
       expect(bundledSkills({ app: null, env: {}, activeDirectoryIds: new Set(["meshy"]) }).map((b) => b.skill.name)).toContain("meshy-3d");
     });
 
+    it("social-posts is offered only with Buffer connected", () => {
+      expect(bundledSkills().map((b) => b.skill.name)).not.toContain("social-posts");
+      expect(bundledSkills({ app: null, env: {}, activeDirectoryIds: new Set(["buffer"]) }).map((b) => b.skill.name)).toContain("social-posts");
+    });
+
     it("Phaser's skills are served only in a game: the 28, each with its frontmatter, and the template", () => {
       const skills = Object.entries(inGame()).filter(([p]) => /\/references\/phaser\/[^/]+\/SKILL\.md$/.test(p));
       expect(skills).toHaveLength(28);

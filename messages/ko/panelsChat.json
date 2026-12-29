@@ -163,6 +163,7 @@
       "tool-suggestions": "OpenLen에서 쓸 도구 제안하기",
       "verify": "바뀐 부분이 작동하는지 브라우저에서 확인",
       "btw": "대화를 중단하지 않고 부가 질문하기",
+      "social-posts": "Buffer로 TikTok, Instagram, YouTube 등에 게시하고 예약",
       "meshy-3d": "Meshy 3D로 3D 모델(.glb)을 생성하고 Three.js에 연결",
       "react-app": "대화형 React + TypeScript 웹 앱 만들기",
       "custom-web-build": "Vue, Svelte, Astro, Solid 또는 Vite 웹 앱 빌드하기",

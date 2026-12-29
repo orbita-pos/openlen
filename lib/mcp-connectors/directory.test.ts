@@ -7,7 +7,7 @@ import { connectorsForTurn, TurnConnections, type CallDeps, type TurnDeps } from
 import { GCAL_SCOPES, gcalResourceUrl } from "@/lib/google-calendar-mcp/config";
 
 const NOW = new Date("2026-11-17T12:00:00Z");
-const CURATED_NON_GOOGLE = ["meshy", "elevenlabs", "notion", "canva", "airtable", "stripe"];
+const CURATED_NON_GOOGLE = ["meshy", "elevenlabs", "notion", "canva", "airtable", "buffer", "stripe"];
 
 function configWith(servers: Record<string, unknown>) {
   const parsed = parseMcpConfig(JSON.stringify({ servers }), { reservedServerNames: new Set() });
@@ -22,7 +22,7 @@ describe("directoryFor", () => {
 
   it("hides CIMD-only entries (ElevenLabs) on non-HTTPS origins like localhost", () => {
     const localEnv = { NEXT_PUBLIC_SITE_URL: "http://localhost:3000" };
-    expect(directoryFor("jesus@example.com", { servers: {} }, localEnv).map((d) => d.id)).toEqual(["meshy", "notion", "canva", "airtable", "stripe"]);
+    expect(directoryFor("jesus@example.com", { servers: {} }, localEnv).map((d) => d.id)).toEqual(["meshy", "notion", "canva", "airtable", "buffer", "stripe"]);
     const httpsEnv = { NEXT_PUBLIC_SITE_URL: "https://openlen.com" };
     expect(directoryFor("jesus@example.com", { servers: {} }, httpsEnv).map((d) => d.id)).toEqual(CURATED_NON_GOOGLE);
   });
@@ -56,7 +56,7 @@ describe("directoryFor", () => {
         url: "https://mcp.meshy.ai/mcp",
       },
     });
-    expect(directoryFor("jesus@example.com", cfg, env).map((d) => d.id)).toEqual(["elevenlabs", "notion", "canva", "airtable", "stripe"]);
+    expect(directoryFor("jesus@example.com", cfg, env).map((d) => d.id)).toEqual(["elevenlabs", "notion", "canva", "airtable", "buffer", "stripe"]);
   });
 
   // Spec local 2026-11-24-servidor-de-google-calendar, §5.5: the card offers OpenLen's own server, signed in at Google

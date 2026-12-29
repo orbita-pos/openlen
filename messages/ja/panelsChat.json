@@ -163,6 +163,7 @@
       "tool-suggestions": "OpenLen 用のツールを提案する",
       "verify": "変更が動くかブラウザで確認",
       "btw": "チャットを中断せずに補足質問をする",
+      "social-posts": "BufferでTikTok、Instagram、YouTubeなどに投稿・予約する",
       "meshy-3d": "Meshy 3Dで3Dモデル（.glb）を生成してThree.jsに組み込む",
       "react-app": "React + TypeScript のインタラクティブな Web アプリを作成",
       "custom-web-build": "Vue・Svelte・Astro・Solid・Vite の Web アプリをビルド",

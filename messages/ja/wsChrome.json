@@ -889,6 +889,9 @@
         "airtable": {
           "description": "Airtableのベースやテーブル、レコードを検索・閲覧・更新します。"
         },
+        "buffer": {
+          "description": "TikTok、Instagram、YouTubeなどに動画・画像・テキストを投稿・予約します。"
+        },
         "stripe": {
           "description": "Stripeの商品、価格、決済リンク、売上を管理します。"
         }

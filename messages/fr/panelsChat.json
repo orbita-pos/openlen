@@ -163,6 +163,7 @@
       "tool-suggestions": "Proposer un outil pour votre OpenLen",
       "verify": "Vérifier dans un navigateur que ce qui a changé fonctionne",
       "btw": "Poser une question à part sans interrompre le chat",
+      "social-posts": "Publier et programmer sur TikTok, Instagram, YouTube et plus avec Buffer",
       "meshy-3d": "Générer des modèles 3D (.glb) avec Meshy 3D et les intégrer dans Three.js",
       "react-app": "Créer ou faire évoluer une app web React + TypeScript",
       "custom-web-build": "Créer et compiler une app Vue, Svelte, Astro, Solid ou Vite",

@@ -29,6 +29,9 @@ export interface DirectoryEntry {
 /** Compared exactly: an issuer is an identity, not a URL to tidy. */
 export const GOOGLE_ISSUER = "https://accounts.google.com";
 
+/** Buffer's only MCP endpoint. Its posts are drafts until the person has seen them (`draft-first.ts`). */
+export const BUFFER_MCP_URL = "https://mcp.buffer.com/mcp";
+
 export const DIRECTORY: readonly DirectoryEntry[] = [
   {
     id: "google-calendar",
@@ -110,6 +113,20 @@ export const DIRECTORY: readonly DirectoryEntry[] = [
     entry: {
       transport: "streamable-http",
       url: "https://mcp.airtable.com/mcp",
+      oauth: {},
+    },
+  },
+  {
+    id: "buffer",
+    name: "Buffer",
+    provider: "Buffer",
+    what: "Post and schedule videos, images and text on the person's TikTok, Instagram, YouTube, Facebook, LinkedIn, X and other networks",
+    server: "buffer",
+    issuer: "https://auth.buffer.com",
+    skill: "social-posts",
+    entry: {
+      transport: "streamable-http",
+      url: BUFFER_MCP_URL,
       oauth: {},
     },
   },

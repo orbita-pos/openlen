@@ -889,6 +889,9 @@
         "airtable": {
           "description": "在 Airtable 中搜索、读取和更新数据库、数据表与记录。"
         },
+        "buffer": {
+          "description": "在 TikTok、Instagram、YouTube 等平台发布和定时发布视频、图片与文字。"
+        },
         "stripe": {
           "description": "在 Stripe 中管理产品、价格、支付链接和销售数据。"
         }

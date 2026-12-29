@@ -889,6 +889,9 @@
         "airtable": {
           "description": "Zoek, lees en werk bases, tabellen en records bij in Airtable."
         },
+        "buffer": {
+          "description": "Plaats en plan video's, afbeeldingen en teksten op TikTok, Instagram, YouTube en meer."
+        },
         "stripe": {
           "description": "Beheer producten, prijzen, betaallinks en verkopen in Stripe."
         }
