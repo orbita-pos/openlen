@@ -1148,6 +1148,33 @@
         "noCredits": "Your OpenLen account is out of credits, so I can't answer you now.",
         "interrupted": "The server restarted while I was doing it, so it may be half done. Ask me how it ended."
       }
+    },
+    "whatsapp": {
+      "row": "Answer your WhatsApp",
+      "title": "{name} answers your WhatsApp",
+      "what": "{name} will answer the customers who write to your number, with what your published page says.",
+      "how": "You'll sign in with your Meta account and scan a code with WhatsApp Business. You'll keep using the app on your phone as always.",
+      "partner": "You connect it on the page of Kapso, the company that links OpenLen with WhatsApp. Messages go through it.",
+      "connected": "{name} answers whoever writes to {number}.",
+      "quietNote": "If you write to a customer yourself, {name} stays quiet in that chat for 12 hours.",
+      "reply": "Write your reply",
+      "send": "Send",
+      "you": "You",
+      "quiet": "You're answering this one.",
+      "giveBack": "Let {name} answer",
+      "errors": {
+        "plan_required": "You need a paid plan to connect your WhatsApp.",
+        "not_published": "Publish your page first: that's where the answers come from.",
+        "number_taken": "Another of your assistants already answers that number.",
+        "whatsapp_down": "WhatsApp didn't respond. Try again.",
+        "closed": "It's been 24 hours since their last message, and WhatsApp no longer lets you write from here. Do it from your phone.",
+        "notSent": "It couldn't be sent. Try again.",
+        "failed": "It couldn't be saved. Try again."
+      },
+      "notice": {
+        "push": "{who} is waiting for your reply on WhatsApp.",
+        "email": "{who} wrote to your WhatsApp and is waiting for a person to answer.\n\nReply from your phone or in OpenLen: {url}"
+      }
     }
   },
   "skillProposal": {

@@ -1148,6 +1148,33 @@
         "noCredits": "你的 OpenLen 账户没有积分了，所以我现在无法回复你。",
         "interrupted": "我处理时服务器重启了，可能只完成了一半。可以问我进展如何。"
       }
+    },
+    "whatsapp": {
+      "row": "回复你的 WhatsApp",
+      "title": "{name} 回复你的 WhatsApp",
+      "what": "客户给你的号码发消息时，{name} 会根据你已发布页面上的内容回复。",
+      "how": "你需要登录 Meta 账号，并用 WhatsApp Business 扫描一个二维码。手机上的应用照常使用。",
+      "partner": "连接在 Kapso 的页面上完成，这家公司负责连接 OpenLen 和 WhatsApp。消息会经过它。",
+      "connected": "有人给 {number} 发消息时，{name} 会回复。",
+      "quietNote": "如果你亲自给客户写消息，{name} 会在那个聊天里安静 12 小时。",
+      "reply": "写下你的回复",
+      "send": "发送",
+      "you": "你",
+      "quiet": "现在由你回复。",
+      "giveBack": "让 {name} 回复",
+      "errors": {
+        "plan_required": "连接 WhatsApp 需要付费套餐。",
+        "not_published": "请先发布你的页面：回复的内容来自那里。",
+        "number_taken": "你的另一个助手已经在回复这个号码。",
+        "whatsapp_down": "WhatsApp 没有响应，请再试一次。",
+        "closed": "距离对方上一条消息已超过 24 小时，WhatsApp 不再允许从这里发送。请用手机发送。",
+        "notSent": "发送失败，请再试一次。",
+        "failed": "保存失败，请再试一次。"
+      },
+      "notice": {
+        "push": "{who} 正在 WhatsApp 上等你回复。",
+        "email": "{who} 给你的 WhatsApp 发了消息，正在等人回复。\n\n请用手机或在 OpenLen 里回复：{url}"
+      }
     }
   },
   "skillProposal": {

@@ -100,7 +100,10 @@ export async function saveVisit(o: {
   centicredits: number;
   handedOff: boolean;
   at: Date;
+  /** The visitor's messages it adds: 1 when absent. */
+  messages?: number;
 }): Promise<void> {
+  const messages = o.messages ?? 1;
   const centicredits = Math.max(0, Math.round(o.centicredits));
   await db.transaction(async (tx) => {
     await tx
@@ -111,7 +114,7 @@ export async function saveVisit(o: {
         visitorId: o.visitorId,
         startedAt: o.at,
         lastAt: o.at,
-        messageCount: 1,
+        messageCount: messages,
         centicredits,
         handedOff: o.handedOff,
         transcript: o.transcript,
@@ -121,7 +124,7 @@ export async function saveVisit(o: {
         target: [v.assistantId, v.projectId, v.visitorId],
         set: {
           lastAt: o.at,
-          messageCount: sql`${v.messageCount} + 1`,
+          messageCount: sql`${v.messageCount} + ${messages}`,
           centicredits: sql`${v.centicredits} + ${centicredits}`,
           handedOff: sql`${v.handedOff} or ${o.handedOff}`,
           transcript: sql`excluded."transcript"`,

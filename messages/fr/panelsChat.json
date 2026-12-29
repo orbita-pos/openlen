@@ -1148,6 +1148,33 @@
         "noCredits": "Votre compte OpenLen n'a plus de crédits, je ne peux donc pas vous répondre pour l'instant.",
         "interrupted": "Le serveur a redémarré pendant que je le faisais, c'est peut-être resté à moitié fait. Demandez-moi où ça en est."
       }
+    },
+    "whatsapp": {
+      "row": "Répondre sur votre WhatsApp",
+      "title": "{name} répond sur votre WhatsApp",
+      "what": "{name} répondra aux clients qui écrivent à votre numéro, avec ce que dit votre page publiée.",
+      "how": "Vous vous connecterez avec votre compte Meta et scannerez un code avec WhatsApp Business. Vous continuerez à utiliser l'application sur votre téléphone comme avant.",
+      "partner": "La connexion se fait sur la page de Kapso, l'entreprise qui relie OpenLen à WhatsApp. Les messages passent par elle.",
+      "connected": "{name} répond à ceux qui écrivent au {number}.",
+      "quietNote": "Si vous écrivez vous-même à un client, {name} se tait dans cette conversation pendant 12 heures.",
+      "reply": "Écrivez votre réponse",
+      "send": "Envoyer",
+      "you": "Vous",
+      "quiet": "C'est vous qui répondez.",
+      "giveBack": "Laisser {name} répondre",
+      "errors": {
+        "plan_required": "Il faut un forfait payant pour connecter votre WhatsApp.",
+        "not_published": "Publiez d'abord votre page : c'est de là que viennent les réponses.",
+        "number_taken": "Un autre de vos assistants répond déjà à ce numéro.",
+        "whatsapp_down": "WhatsApp n'a pas répondu. Réessayez.",
+        "closed": "24 heures ont passé depuis son dernier message, et WhatsApp ne permet plus de lui écrire d'ici. Faites-le depuis votre téléphone.",
+        "notSent": "L'envoi a échoué. Réessayez.",
+        "failed": "L'enregistrement a échoué. Réessayez."
+      },
+      "notice": {
+        "push": "{who} attend votre réponse sur WhatsApp.",
+        "email": "{who} a écrit sur votre WhatsApp et attend la réponse d'une personne.\n\nRépondez depuis votre téléphone ou dans OpenLen : {url}"
+      }
     }
   },
   "skillProposal": {

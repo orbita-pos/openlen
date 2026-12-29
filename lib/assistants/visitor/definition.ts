@@ -42,11 +42,11 @@ export const OFFER_HANDOFF_DECLARATION = {
  *  `lib/agent/visuals/tools.ts`); in phase 3, note_request (../requests/note.ts); and, only when the business has some,
  *  its public data — last, so the prefix of a business without it stays the same. Fixed per business until its next
  *  publish: one cached prefix for its visitors. */
-export function visitorTools(publicData: readonly PublicTable[]): readonly Record<string, unknown>[] {
+export function visitorTools(publicData: readonly PublicTable[], whatsapp = false): readonly Record<string, unknown>[] {
   return [
     OFFER_HANDOFF_DECLARATION,
-    READ_ME_DECLARATION,
-    SHOW_WIDGET_DECLARATION,
+    // On WhatsApp only words arrive.
+    ...(whatsapp ? [] : [READ_ME_DECLARATION, SHOW_WIDGET_DECLARATION]),
     NOTE_REQUEST_DECLARATION,
     ...(publicData.length ? [READ_PUBLIC_DATA_DECLARATION] : []),
   ];
@@ -94,6 +94,15 @@ export const VISITOR_EMOJIS: Readonly<Record<AssistantTone, string>> = {
   formal: "- No emojis.",
 };
 
+/** What changes when the customer writes on WhatsApp. Meta asks that they can always reach a person (rule 3), and a
+ *  customer there must know who answers. */
+function whatsappRules(name: string, site: string): string[] {
+  return [
+    `10. This is a WhatsApp chat with the business's number. In your first reply of the chat say, in a few words, that you are ${name}, the business's automated assistant. If they ask, you are never a person. A photo, video, file, sticker or place they send reaches you only as its sign (📷 🎬 📄 🖼️ 📍): you can't open it; say so and ask them to write it. Some of your earlier messages were written by someone from the business: stand by what they say.`,
+    `11. Links go only to this business's own site, always whole: ${site}, or ${site}/reservas for a page (its pages are on the «Pages:» line when known). Never to another site.`,
+  ];
+}
+
 export function visitorSystemPrompt(p: {
   readonly name: string;
   readonly tone: AssistantTone;
@@ -105,6 +114,8 @@ export function visitorSystemPrompt(p: {
   readonly publicData?: readonly PublicTable[];
   /** The business's other sites she serves (phase 4); none = the prompt is what it was. */
   readonly otherSites?: readonly OtherSite[];
+  /** The customer writes on WhatsApp: the business's published address. Absent = the prompt is what it was. */
+  readonly whatsapp?: { readonly site: string };
 }): string {
   const toneKey = toneKeyOf(p.tone);
   const tone = TONES[toneKey];
@@ -125,8 +136,10 @@ export function visitorSystemPrompt(p: {
       `7. No medical, legal or financial advice. Promise nothing on the business's behalf beyond what ${sources} say.`,
       "8. Never show people's data — names, emails or phone numbers — even when you can read it. Show what is free or available, never who took it.",
       "9. You don't book, buy or change anything. For that, show what is available and link to the page where the visitor does it themselves.",
+      ...(p.whatsapp ? whatsappRules(p.name, p.whatsapp.site) : [
       `10. When seeing helps more than reading (hours, prices, what is free on a day), you may show a visual with show_widget; call read_me once first. Its figures come only from ${sources}.`,
       "11. Links, in your words or in a visual, go only to this business's own site: a path like /reservas or an anchor like #pedir (its pages are on the «Pages:» line when known). Never to another site.",
+      ]),
       // Phase 4E (measured twice on 10/11): noting had replaced the page's own answer («No hacemos envíos»), also once this
       // rule said «first». DeepSeek's Super-agent replies: «Answer quick questions directly without an extra
       // acknowledgement», «Do not relabel progress as an answer».

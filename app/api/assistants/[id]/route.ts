@@ -9,6 +9,7 @@ import { assistantById, deleteAssistant, renameAssistant, setAssistantLook, setM
 import { setOnPage } from "@/lib/assistants/visitor/store";
 import { assistantView } from "@/lib/assistants/view";
 import { disconnectBot } from "@/lib/telegram/connect";
+import { disconnectWhatsapp } from "@/lib/whatsapp/connect";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const mine = (await assistantById(id))?.personId === personId;
   // Her row takes her bot's with it: Telegram is told before, while its token is still here.
   if (mine) await disconnectBot(id).catch((err) => console.warn("[telegram] her bot could not be disconnected", err));
+  if (mine) await disconnectWhatsapp(id).catch((err) => console.error("[whatsapp] her number could not be disconnected", err));
   if (!(await deleteAssistant(personId, id))) return json({ error: "not_found" }, 404);
   return new Response(null, { status: 204 });
 }

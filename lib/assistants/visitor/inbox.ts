@@ -44,7 +44,7 @@ export interface HerConversationsSummary {
 export interface HerConversation {
   id: string;
   project: string | null;
-  messages: { from: "visitor" | "you"; text: string; date: string }[];
+  messages: { from: "visitor" | "you" | "owner"; text: string; date: string }[];
   noted: Noted[];
 }
 
@@ -150,7 +150,7 @@ export async function herConversation(assistantId: string, zone: string, id: str
   return {
     id: visit.id,
     project: titles.get(visit.projectId) ?? null,
-    messages: visit.lines.slice(-LINES_MAX).map((l) => ({ from: l.role === "visitor" ? "visitor" : "you", text: l.text, date: dayIn(zone, new Date(l.at)) })),
+    messages: visit.lines.slice(-LINES_MAX).map((l) => ({ from: l.role === "visitor" ? "visitor" : (l.by ?? "you"), text: l.text, date: dayIn(zone, new Date(l.at)) })),
     noted: noted.get(visit.id) ?? [],
   };
 }

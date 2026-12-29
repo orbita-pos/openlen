@@ -1148,6 +1148,33 @@
         "noCredits": "Je OpenLen-account heeft geen credits meer, dus ik kan je nu niet antwoorden.",
         "interrupted": "De server is herstart terwijl ik bezig was, dus het is misschien half af. Vraag me hoe het ermee staat."
       }
+    },
+    "whatsapp": {
+      "row": "Je WhatsApp beantwoorden",
+      "title": "{name} beantwoordt je WhatsApp",
+      "what": "{name} beantwoordt klanten die naar je nummer schrijven, met wat er op je gepubliceerde pagina staat.",
+      "how": "Je logt in met je Meta-account en scant een code met WhatsApp Business. Je blijft de app op je telefoon gewoon gebruiken.",
+      "partner": "Je verbindt het op de pagina van Kapso, het bedrijf dat OpenLen met WhatsApp verbindt. De berichten lopen via hen.",
+      "connected": "{name} antwoordt iedereen die naar {number} schrijft.",
+      "quietNote": "Als je zelf een klant schrijft, blijft {name} 12 uur stil in die chat.",
+      "reply": "Schrijf je antwoord",
+      "send": "Versturen",
+      "you": "Jij",
+      "quiet": "Jij antwoordt hier.",
+      "giveBack": "{name} laten antwoorden",
+      "errors": {
+        "plan_required": "Je hebt een betaald abonnement nodig om je WhatsApp te verbinden.",
+        "not_published": "Publiceer eerst je pagina: daar komen de antwoorden vandaan.",
+        "number_taken": "Een andere assistent van je beantwoordt dat nummer al.",
+        "whatsapp_down": "WhatsApp reageerde niet. Probeer het opnieuw.",
+        "closed": "Het laatste bericht is meer dan 24 uur oud, en WhatsApp laat je hier niet meer schrijven. Doe het vanaf je telefoon.",
+        "notSent": "Versturen is niet gelukt. Probeer het opnieuw.",
+        "failed": "Opslaan is niet gelukt. Probeer het opnieuw."
+      },
+      "notice": {
+        "push": "{who} wacht op je antwoord op WhatsApp.",
+        "email": "{who} schreef naar je WhatsApp en wacht op antwoord van een persoon.\n\nAntwoord vanaf je telefoon of in OpenLen: {url}"
+      }
     }
   },
   "skillProposal": {

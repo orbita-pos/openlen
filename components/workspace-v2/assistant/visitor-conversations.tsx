@@ -5,13 +5,21 @@
 // may spend this month.
 import { Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+import type { WhatsappChatView } from "@/lib/whatsapp/owner";
 
 import { VisualFrame } from "../chat/visual-frame";
 import { HER_PRIMARY, HER_QUIET } from "./her-sheet";
+import { WhatsappReply } from "./whatsapp-reply";
+
+/** How often it looks again while there are WhatsApp chats: a customer may be writing. */
+const LOOK_AGAIN_MS = 10_000;
 
 interface Line {
   role: "visitor" | "assistant";
+  /** Her person wrote it, not her. */
+  by?: "owner";
   text: string;
   at: string;
   visuals?: { title: string | null; code: string }[];
@@ -24,6 +32,8 @@ interface Visit {
   lastAt: string;
   messageCount: number;
   handedOff: boolean;
+  /** It came by WhatsApp. */
+  whatsapp?: WhatsappChatView;
   lines: Line[];
 }
 interface Budget {
@@ -44,17 +54,22 @@ export function VisitorConversations({ assistantId, name }: { assistantId: strin
   const [draft, setDraft] = useState("");
   const [budgetError, setBudgetError] = useState<string | null>(null);
 
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/assistants/${assistantId}/visits`);
+    if (!r.ok) throw new Error(String(r.status));
+    return ((await r.json()) as { visits: Visit[] }).visits;
+  }, [assistantId]);
+
   useEffect(() => {
     let live = true;
-    fetch(`/api/assistants/${assistantId}/visits`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ visits: Visit[] }>) : Promise.reject(r.status)))
-      .then((b) => {
+    load()
+      .then((got) => {
         if (!live) return;
-        setVisits(b.visits);
+        setVisits(got);
         // Phase 4E: this list mounts the first time Conversaciones is shown, so what it got is what her owner saw — read,
         // as the page's inbox marks it. Best effort: a failed mark only leaves them unread for `list_messages`.
         // Each up to the last line it showed (final review I1).
-        const seen = b.visits.slice(0, 50).map((v) => ({ id: v.id, lastAt: v.lastAt }));
+        const seen = got.slice(0, 50).map((v) => ({ id: v.id, lastAt: v.lastAt }));
         if (seen.length)
           void fetch(`/api/assistants/${assistantId}/visits/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ seen }) }).catch(() => {});
       })
@@ -66,7 +81,20 @@ export function VisitorConversations({ assistantId, name }: { assistantId: strin
     return () => {
       live = false;
     };
-  }, [assistantId]);
+  }, [assistantId, load]);
+
+  const byWhatsapp = visits?.some((v) => v.whatsapp) === true;
+  useEffect(() => {
+    if (!byWhatsapp) return;
+    let live = true;
+    const again = setInterval(() => {
+      if (!document.hidden) void load().then((got) => live && setVisits(got)).catch(() => {});
+    }, LOOK_AGAIN_MS);
+    return () => {
+      live = false;
+      clearInterval(again);
+    };
+  }, [byWhatsapp, load]);
 
   // Several projects among them: each says which one it came from (phase 4).
   const several = new Set((visits ?? []).map((v) => v.projectId).filter(Boolean)).size > 1;
@@ -153,6 +181,12 @@ export function VisitorConversations({ assistantId, name }: { assistantId: strin
       {visits?.map((v) => (
         <article key={v.id} className="rounded-[16px] border bd bg-elev p-4" data-visit="">
           <header className="mb-3 flex flex-wrap items-center gap-2 text-[11.5px] fg-faint">
+            {v.whatsapp && (
+              <span className="basis-full text-[13px] font-medium fg" data-whatsapp-chat="">
+                {v.whatsapp.name ?? v.whatsapp.phone ?? t("ownAssistant.place.visitor")}
+                <span className="ml-1.5 text-[11.5px] font-normal fg-faint">WhatsApp{v.whatsapp.name && v.whatsapp.phone ? ` · ${v.whatsapp.phone}` : ""}</span>
+              </span>
+            )}
             <time dateTime={v.lastAt}>{new Date(v.lastAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time>
             <span>· {t("ownAssistant.place.messages", { count: v.messageCount })}</span>
             {several && v.projectTitle && <span>· {t("ownAssistant.place.inProject", { project: v.projectTitle })}</span>}
@@ -163,9 +197,14 @@ export function VisitorConversations({ assistantId, name }: { assistantId: strin
               <div key={i} className={`flex max-w-[85%] flex-col ${l.role === "visitor" ? "items-end self-end" : "w-full items-start self-start"}`}>
                 {l.text && (
                   <p className={`whitespace-pre-wrap px-3 py-2 text-[13.5px] leading-relaxed fg ${l.role === "visitor" ? "rounded-[16px_16px_4px_16px] bg-hover" : "rounded-[16px_16px_16px_4px] bg-side"}`}>
-                    <span className="sr-only">{l.role === "visitor" ? t("ownAssistant.place.visitor") : name}: </span>
+                    <span className="sr-only">{l.role === "visitor" ? t("ownAssistant.place.visitor") : l.by === "owner" ? t("ownAssistant.whatsapp.you") : name}: </span>
                     {l.text}
                   </p>
+                )}
+                {l.by === "owner" && (
+                  <span className="mt-0.5 px-1 text-[11px] fg-faint" aria-hidden="true">
+                    {t("ownAssistant.whatsapp.you")}
+                  </span>
                 )}
                 {/* Her visuals, as the visitor saw them (phase 2B): isolated — a visitor could steer this code, so it
                     never runs on the visuals origin next to the owner's own. The owner only looks: no sendPrompt. */}
@@ -175,6 +214,7 @@ export function VisitorConversations({ assistantId, name }: { assistantId: strin
               </div>
             ))}
           </div>
+          {v.whatsapp && <WhatsappReply assistantId={assistantId} visitId={v.id} name={name} chat={v.whatsapp} onChanged={() => load().then(setVisits).catch(() => {})} />}
         </article>
       ))}
      </div>

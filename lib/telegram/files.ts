@@ -6,9 +6,7 @@ import { randomBytes } from "node:crypto";
 
 import { ATTACHMENT_KINDS, VIDEO_KINDS, bytesLookLike, kindFromName, videoKindFromMime, videoKindFromName, type AttachedKind } from "@/lib/projects/chat-files";
 import { getStorage } from "@/lib/storage";
-import { MAX_BYTES_DE_NOTA, modeloDeNotas } from "@/lib/voz/modelo";
-import { topeDeNotas } from "@/lib/voz/tope";
-import { transcribirNota } from "@/lib/voz/transcribir";
+import { noteWords } from "@/lib/voz/note-words";
 
 import { MAX_DOWNLOAD_BYTES, downloadTelegramFile } from "./api";
 import type { TelegramFile } from "./inbound";
@@ -39,14 +37,6 @@ async function keep(projectId: string, ext: string, contentType: string, body: B
   return url;
 }
 
-async function words(bytes: Buffer, mime: string | undefined, locale: string): Promise<string | null> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey || process.env.OPENLEN_VOZ?.trim() === "0" || bytes.byteLength > MAX_BYTES_DE_NOTA || !topeDeNotas.intentar()) return null;
-  const r = await transcribirNota({ audio: new Blob([new Uint8Array(bytes)], { type: mime ?? "audio/ogg" }), idioma: locale, modelo: modeloDeNotas(), apiKey });
-  if (!r.ok) console.error(`[telegram] voice note not transcribed: ${r.status} ${r.motivo}`);
-  return r.ok && r.texto ? r.texto : null;
-}
-
 export async function bringFile(token: string, projectId: string, locale: string, file: TelegramFile): Promise<Arrived> {
   const missing = (why: string): Arrived => ({ as: "missing", note: `${label(file)}: ${why}` });
   if (file.kind === "sticker") return missing("a sticker, not shown to you");
@@ -57,7 +47,7 @@ export async function bringFile(token: string, projectId: string, locale: string
   const { bytes, path } = got;
 
   if (file.kind === "voice") {
-    const text = await words(bytes, file.mime, locale);
+    const text = await noteWords(bytes, file.mime, locale);
     return text ? { as: "words", text } : missing("it could not be turned into text; ask them to write it");
   }
   if (file.kind === "photo" || file.mime?.startsWith("image/")) {

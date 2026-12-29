@@ -738,6 +738,8 @@ export default defineConfig({
       "lib/assistants/**/*.test.ts",
       "lib/telegram/**/*.test.ts",
       "app/api/telegram/**/*.test.ts",
+      "lib/whatsapp/**/*.test.ts",
+      "app/api/whatsapp/**/*.test.ts",
       // The tool that lives inside an agent (spec local 2026-11-22-artifacts-de-len). LISTA BLANCA.
       "lib/len-artifacts/**/*.test.ts",
       "app/api/len-artifacts/**/*.test.ts",

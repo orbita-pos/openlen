@@ -1724,6 +1724,65 @@ export const assistantTelegramMessages = pgTable(
   (t) => [uniqueIndex("assistantTelegramMessages_update_uq").on(t.assistantId, t.updateId)],
 );
 
+/** THE BUSINESS'S WHATSAPP NUMBER, one per assistant (lib/whatsapp): it answers the customers who write to it, through an
+ *  intermediary OpenLen pays. `numberId` NULL: the person hasn't finished connecting. `npm run whatsapp:migrate`. */
+export const assistantWhatsapp = pgTable("assistantWhatsapp", {
+  assistantId: text("assistantId").primaryKey().references(() => assistants.id, { onDelete: "cascade" }),
+  /** The assistant's id at the intermediary. */
+  customerId: text("customerId").notNull(),
+  numberId: text("numberId").unique(),
+  number: text("number"),
+  /** The last part of the address it calls, and the secret it signs with (lib/integrations/crypto.ts). */
+  hookKey: text("hookKey").notNull().unique(),
+  hookSecret: text("hookSecret").notNull(),
+  /** The language it was connected in: what its owner is told. */
+  locale: text("locale").notNull(),
+  connectedAt: timestamp("connectedAt", { mode: "date", withTimezone: true }),
+  createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One customer who writes to that number. What was said is their visit's (`assistantVisits`, by `visitorId`). */
+export const assistantWhatsappChats = pgTable(
+  "assistantWhatsappChats",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    assistantId: text("assistantId").notNull().references(() => assistantWhatsapp.assistantId, { onDelete: "cascade" }),
+    /** `wa:…`: a page's visitor can't have an id like it. */
+    visitorId: text("visitorId").notNull(),
+    phone: text("phone"),
+    userId: text("userId"),
+    name: text("name"),
+    /** WhatsApp lets a business write freely for 24 hours after it. */
+    lastInboundAt: timestamp("lastInboundAt", { mode: "date", withTimezone: true }),
+    /** When the owner last wrote there themself: the assistant stays quiet for a while. */
+    ownerAt: timestamp("ownerAt", { mode: "date", withTimezone: true }),
+    createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assistantWhatsappChats_visitor_uq").on(t.assistantId, t.visitorId)],
+);
+
+/** What was written there: kept until it is answered, so a restart loses nothing, and emptied then. */
+export const assistantWhatsappMessages = pgTable(
+  "assistantWhatsappMessages",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    chatId: text("chatId").notNull().references(() => assistantWhatsappChats.id, { onDelete: "cascade" }),
+    /** WhatsApp's id of it: the same one twice is the same message. */
+    waId: text("waId").notNull(),
+    text: text("text").notNull(),
+    audioId: text("audioId"),
+    at: timestamp("at", { mode: "date", withTimezone: true }).notNull(),
+    /** The first message of those answered together. */
+    turnId: text("turnId"),
+    /** On that first one: the answer, saved before it is sent, and how many pieces of it went. */
+    reply: text("reply"),
+    sentParts: integer("sentParts").notNull().default(0),
+    doneAt: timestamp("doneAt", { mode: "date", withTimezone: true }),
+    createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assistantWhatsappMessages_wa_uq").on(t.chatId, t.waId)],
+);
+
 /** The projects an agent STARTED with ask_len's `new_project` (spec local 2026-11-21-agente-sigue-su-proyecto): a link,
  *  not serving — it reads none of their files and isn't on their pages. Gone with the project or the agent. */
 export const assistantStartedProjects = pgTable(
@@ -1902,6 +1961,8 @@ export interface PublicTable {
 /** One line of a visitor's conversation, as its owner reads it. */
 export interface AssistantVisitLine {
   role: "visitor" | "assistant";
+  /** The business's side, written by its owner and not by the assistant (WhatsApp). */
+  by?: "owner";
   text: string;
   at: string;
   /** Her visuals in that answer, as the visitor saw them (phase 2B). */

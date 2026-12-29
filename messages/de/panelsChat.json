@@ -1148,6 +1148,33 @@
         "noCredits": "Dein OpenLen-Konto hat keine Credits mehr, deshalb kann ich dir gerade nicht antworten.",
         "interrupted": "Der Server wurde währenddessen neu gestartet, es ist also vielleicht nur halb fertig. Frag mich nach dem Stand."
       }
+    },
+    "whatsapp": {
+      "row": "Dein WhatsApp beantworten",
+      "title": "{name} beantwortet dein WhatsApp",
+      "what": "{name} antwortet Kunden, die an deine Nummer schreiben, mit dem, was auf deiner veröffentlichten Seite steht.",
+      "how": "Du meldest dich mit deinem Meta-Konto an und scannst einen Code mit WhatsApp Business. Die App auf deinem Handy nutzt du weiter wie bisher.",
+      "partner": "Verbunden wird auf der Seite von Kapso, der Firma, die OpenLen mit WhatsApp verbindet. Die Nachrichten laufen über sie.",
+      "connected": "{name} antwortet allen, die an {number} schreiben.",
+      "quietNote": "Wenn du einem Kunden selbst schreibst, bleibt {name} in diesem Chat 12 Stunden still.",
+      "reply": "Schreib deine Antwort",
+      "send": "Senden",
+      "you": "Du",
+      "quiet": "Hier antwortest du.",
+      "giveBack": "{name} antworten lassen",
+      "errors": {
+        "plan_required": "Um dein WhatsApp zu verbinden, brauchst du einen bezahlten Tarif.",
+        "not_published": "Veröffentliche zuerst deine Seite: Von dort kommen die Antworten.",
+        "number_taken": "Ein anderer deiner Assistenten beantwortet diese Nummer schon.",
+        "whatsapp_down": "WhatsApp hat nicht geantwortet. Versuch es noch einmal.",
+        "closed": "Seit der letzten Nachricht sind 24 Stunden vergangen, und WhatsApp erlaubt es nicht mehr, von hier zu schreiben. Mach es vom Handy aus.",
+        "notSent": "Das Senden hat nicht geklappt. Versuch es noch einmal.",
+        "failed": "Das Speichern hat nicht geklappt. Versuch es noch einmal."
+      },
+      "notice": {
+        "push": "{who} wartet auf WhatsApp auf deine Antwort.",
+        "email": "{who} hat an dein WhatsApp geschrieben und wartet auf die Antwort eines Menschen.\n\nAntworte vom Handy oder in OpenLen: {url}"
+      }
     }
   },
   "skillProposal": {

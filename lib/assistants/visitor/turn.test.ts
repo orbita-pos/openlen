@@ -101,6 +101,18 @@ describe("runVisitorTurn", () => {
     expect(String(s.sent[0]![0]!.content)).toContain("Pastelería Canela");
   });
 
+  it("on WhatsApp: only words, whole links, and asking for a person never points at a button", async () => {
+    const s = setup([call("offer_handoff", { why: "person" }), say("Ya les avisé.")]);
+    expect(await runVisitorTurn(input({ handoffAvailable: false, whatsapp: { site: "https://canela.openlen.app" } }), s.deps)).toMatchObject({ intent: expect.stringMatching(/handoff|lead/) });
+    expect(s.offered[0]).toEqual(["offer_handoff", "note_request"]);
+    const system = String(s.sent[0]![0]!.content);
+    expect(system).toContain("https://canela.openlen.app/reservas");
+    expect(system).toContain("automated assistant");
+    expect(system).not.toContain("show_widget");
+    expect(JSON.stringify(s.sent[1]!.at(-1))).toContain("in this same chat");
+    expect(JSON.stringify(s.sent[1]!.at(-1))).not.toMatch(/button|form/);
+  });
+
   it("the business's other sites reach her system prompt", async () => {
     const s = setup([say("Sí, desde la tienda.")]);
     await runVisitorTurn(input({ otherSites: [{ name: "Canela Tienda", knowledge: "Envíos a domicilio." }] }), s.deps);
