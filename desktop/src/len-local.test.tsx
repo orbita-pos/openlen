@@ -264,7 +264,7 @@ it("speaks of nobody else, nor of the plan of another", async () => {
   for (const language of ["es", "en"]) {
     const { own, messages } = aboutLen(await loadText(language));
     const { ends, modes, disclaimer, subtitle, placeholder, asks, plus, signIn, folderLen, notices, later, commands } = own;
-    const { notInstalled: _a, unknownAccount: _b, paidApart: _c, noSandbox: _d, notApart: _e, mayTrain: _f, noneLeft: _g, usualGone: _h, ...said } = ends;
+    const { notInstalled: _a, unknownAccount: _b, paidApart: _c, noSandbox: _d, notApart: _e, usesBalance: _f, noneChosen: _g, ...said } = ends;
     const { trust, ...rest } = plus;
     const { title, start } = signIn;
     const { deleteConfirm, busy } = (messages.panelsChat as { chats: Record<string, string> }).chats;

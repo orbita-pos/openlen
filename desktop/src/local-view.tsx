@@ -29,7 +29,7 @@ import { Proposals } from "./proposals";
 import { UploadCards } from "./upload-card";
 import type { Uploads } from "./uploads";
 import { PlusMenu } from "./plus-menu";
-import { Prepare } from "./prepare";
+import { Connect, SPENDING, UsesBalance } from "./connect";
 import { Scene } from "./scene";
 import type { Aside } from "./spent";
 import { CutShort } from "./cut-short";
@@ -62,7 +62,7 @@ function Note({ face, says, action, onAction }: { readonly face: (typeof FACES)[
     </div>
   );
 }
-function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], locale: string) {
+function busyUntil(at: number | null, words: DesktopText["own"]["connect"], locale: string) {
   const when = at === null ? null : resetOf(at / 1000, locale);
   return when ? words.busyUntil.replace("{when}", () => when) : words.busy;
 }
@@ -191,6 +191,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
           own={own}
           reviews={reviews}
           onCompact={() => setSay("/compact")}
+          account={agent.setup && { words: own.connect, href: SPENDING, signOut: agent.setup.signOut }}
           {...(usage ? { usage } : {})}
           {...(openFolder ? { onShow: (chat: string) => void openFolder(chat) } : {})}
           {...(terminals ? { onTerminal: () => { if (!terminals.view()) terminals.toggle(); } } : {})}
@@ -240,16 +241,18 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
       ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
       ...(withheld
         ? { notice: <Note face={Face} says={own.ends.notOffered} /> }
-        : trouble === "notInstalled" && agent.setup
-        ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
+        : agent.setup && (trouble === "notInstalled" || trouble === "signedOut")
+        ? { notice: <Connect words={own.connect} setup={agent.setup} comes={trouble === "notInstalled"} /> }
+        : agent.setup && trouble === "startFailed"
+        ? { notice: <Note face={Face} says={own.ends.startFailed} action={own.signIn.retry} onAction={async () => setAsked((n) => n + 1)} /> }
         : trouble === "notInstalled" && agent.install && canInstall(kind)
         ? { notice: <InstallNotice whose={kind} install={agent.install} own={own} onSolved={() => setAsked((n) => n + 1)} /> }
-        : trouble === "mayTrain" && agent.acceptModel
-        ? { notice: <Note face={Face} says={own.ends.mayTrain} action={own.prepare.accept} onAction={agent.acceptModel} /> }
-        : trouble === "noneLeft" || trouble === "usualGone" || trouble === "lenOff" || trouble === "updateApp"
+        : trouble === "usesBalance" && agent.acceptModel && agent.models
+        ? { notice: <UsesBalance face={Face} words={own.connect.balance} models={agent.models} chat={chat} onYes={agent.acceptModel} /> }
+        : trouble === "noneChosen" || trouble === "lenOff" || trouble === "updateApp"
         ? { notice: <Note face={Face} says={own.ends[trouble]} /> }
         : waits !== false
-        ? { notice: <Note face={Face} says={busyUntil(waits, own.prepare, locale)} /> }
+        ? { notice: <Note face={Face} says={busyUntil(waits, own.connect, locale)} /> }
         : trouble && agent.signIn && agent.cancelSignIn
         ? { notice: <Trouble key={trouble} whose={kind} code={trouble} own={own} onSignIn={agent.signIn} onCancel={agent.cancelSignIn} onAccept={agent.acceptBilling} api={kind === "claude" && (agent.isUsual?.() ?? true)} onSolved={() => setAsked((n) => n + 1)} /> }
         : folderLen && broke

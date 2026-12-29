@@ -45,6 +45,7 @@ export function createModels(ask: () => Promise<Offer>, whose = "") {
   let asked = false;
   let round = 0;
   const listeners = new Set<() => void>();
+  const shows = new Set<() => void>();
   const tell = () => { for (const l of listeners) l(); };
   const save = (next: Picks) => { picks = next; keep(PICKS, picks); tell(); };
   const pickOf = (chat: string | null): Pick => (chat !== null && Object.hasOwn(picks.chats, chat) ? picks.chats[chat]! : picks.last);
@@ -67,6 +68,18 @@ export function createModels(ask: () => Promise<Offer>, whose = "") {
     },
     /** The account is another: what it offers may be too. */
     renew() { asked = false; this.refresh(); },
+    /** There is no account: nothing is offered. */
+    clear() {
+      asked = false;
+      round++;
+      if (!offer) return;
+      offer = null;
+      try { localStorage.removeItem(OFFER); } catch { /* It is asked for again anyway. */ }
+      tell();
+    },
+    /** Shows the menu of these models, for whoever is told to choose another. */
+    show: () => { for (const s of shows) s(); },
+    onShow: (listener: () => void) => { shows.add(listener); return () => void shows.delete(listener); },
     /** What a message of that conversation would go with. */
     of: (chat: string | null) => pickOf(chat).model ?? offer?.model ?? null,
     /** For that conversation from its next message on, and for the new ones. */

@@ -41,9 +41,8 @@
       "busy": "Claude is nog bezig met het vorige bericht.",
       "closing": "De app wordt afgesloten.",
       "otherAccount": "Deze chat hoort bij een ander Claude-account. Open een nieuwe.",
-      "mayTrain": "Dit model kan leren van wat er in deze chat staat, ook van de bestanden die het leest. Er wordt niets naartoe gestuurd totdat je akkoord gaat.",
-      "noneLeft": "Geen van de modellen die niet bewaren wat je schrijft, is nu beschikbaar. Kies een ander onder het invoerveld, als dat voor jou goed is.",
-      "usualGone": "Het gebruikelijke model is nu niet beschikbaar. Kies een ander onder het invoerveld.",
+      "usesBalance": "Dit model gebruikt je OpenCode-tegoed, dus er is niets verstuurd. Ga hierboven akkoord of kies een ander.",
+      "noneChosen": "Kies een model onder het invoerveld. Eerst komen die van je Go-abonnement; de andere worden van je tegoed afgeschreven.",
       "tryAnother": "",
       "spent": "Dit Claude-account heeft zijn limiet bereikt.",
       "stale": "Het account van deze chat is hier niet meer, dus er is niets verstuurd. Open een nieuwe chat.",
@@ -152,23 +151,40 @@
         "unknown": "{name}: er ging iets mis. Probeer het opnieuw."
       }
     },
-    "prepare": {
-      "title": "Een gratis agent op je computer",
-      "says": "Geen account nodig. Er wordt 125 MB gedownload.",
-      "privacy": "Wat je schrijft en de bestanden die worden gelezen, gaan naar het model dat je kiest. De twee die als eerste worden aangeboden, zeggen dat ze het niet bewaren en er niet mee trainen.",
-      "start": "OpenCode instellen",
+    "connect": {
+      "title": "Koppel je OpenCode-account",
+      "says": "Werkt op deze computer met je Go-abonnement of je OpenCode-tegoed. Je hebt daar een account nodig.",
+      "pays": "OpenCode brengt het bij je in rekening, niet Len Desktop. Het kan je geld kosten.",
+      "comes": "Er wordt 125 MB gedownload.",
+      "sees": "De app ziet je wachtwoord en je sleutels niet.",
+      "start": "Koppelen",
+      "prices": "Prijzen bekijken",
       "again": "Opnieuw proberen",
-      "last": "Bijna klaar…",
+      "opening": "Een moment…",
       "cancel": "Annuleren",
-      "accept": "Dit model gebruiken",
-      "busy": "Het model is druk bezet. Er wordt vanzelf opnieuw geprobeerd.",
-      "busyUntil": "Het model is druk bezet. Volgende poging: {when}.",
+      "finish": "Rond het af in je browser",
+      "compare": "Controleer of OpenCode je precies deze code laat zien en ga akkoord.",
+      "waiting": "Wachten…",
+      "reopen": "Opnieuw openen",
+      "busy": "Het model is bezet. Het wordt vanzelf opnieuw geprobeerd.",
+      "busyUntil": "Het model is bezet. Om {when} wordt het opnieuw geprobeerd.",
+      "spending": "Bekijken wat je hebt uitgegeven",
+      "signOut": "Account ontkoppelen",
+      "signOutFailed": "Ontkoppelen is niet gelukt. Probeer het opnieuw.",
+      "balance": {
+        "title": "Dit model gebruikt je tegoed",
+        "says": "OpenCode schrijft elk bericht aan {model} af van je tegoed, niet van het Go-abonnement. Er is nog niets verstuurd.",
+        "yes": "Mijn tegoed gebruiken",
+        "other": "Een ander model kiezen"
+      },
       "why": {
-        "noSpace": "Opslaan is mislukt. Zorg dat er 600 MB vrij is op deze computer.",
-        "downloadFailed": "Het downloaden is afgebroken. Controleer je verbinding.",
-        "badDownload": "Wat binnenkwam, is niet het verwachte bestand en is dus weggegooid.",
-        "busy": "Het wordt al ingesteld.",
-        "unknown": "Instellen is mislukt."
+        "noSpace": "Opslaan is niet gelukt. Controleer of er 600 MB vrij is op deze computer.",
+        "downloadFailed": "De download is afgebroken. Controleer je verbinding.",
+        "badDownload": "Wat binnenkwam is niet het verwachte bestand, dus het is weggegooid.",
+        "busy": "Het wordt al voorbereid.",
+        "signInFailed": "Het account is niet gekoppeld. Probeer het opnieuw.",
+        "notOffered": "OpenCode wordt voorlopig niet aangeboden in Len Desktop.",
+        "unknown": "Koppelen is niet gelukt. Probeer het opnieuw."
       }
     },
     "accounts": {
@@ -235,7 +251,7 @@
         "claude": "Gebruikt je Claude-abonnement.",
         "chatgpt": "Gebruikt je ChatGPT-abonnement.",
         "gemini": "Gebruikt je Gemini-abonnement.",
-        "opencode": "Draait in OpenCode, met het model dat je daar hebt gekozen.",
+        "opencode": "Gebruikt je OpenCode-account, met het model dat je daar hebt gekozen.",
         "lenLocal": "Gebruikt je OpenLen-credits."
       },
       "reads": {
@@ -253,7 +269,7 @@
         "signedOut": "Log eerst in bij die agent en open de chat dan opnieuw.",
         "notInstalled": "Die agent staat niet op deze computer. Kies een andere.",
         "paidApart": "Dat account kan los van het abonnement kosten rekenen. Open er eerst een chat mee en ga daar akkoord.",
-        "mayTrain": "Dat model kan leren van wat je schrijft. Ga eerst akkoord in een eigen chat met dat model.",
+        "usesBalance": "Dat model gebruikt je tegoed. Ga eerst akkoord in een eigen chat met dat model.",
         "unknown": "Starten is mislukt. Probeer het opnieuw of kies een andere agent."
       }
     },
@@ -397,7 +413,7 @@
         "claude": "Met je Claude Code",
         "chatgpt": "Met je Codex",
         "gemini": "Met je Antigravity",
-        "opencode": "Gratis, zonder account",
+        "opencode": "Met je OpenCode-account",
         "lenLocal": "Met je OpenLen-credits",
         "len": "Je pagina’s en apps"
       },
@@ -426,7 +442,7 @@
       "effort": "Inspanning",
       "more": "Meer modellen",
       "credits": "Vereist gebruikstegoed",
-      "mayLearn": "",
+      "plan": "",
       "levels": {
         "low": "Laag",
         "medium": "Gemiddeld",
@@ -926,18 +942,20 @@
     }
   },
   "opencode": {
-    "subtitle": "Gratis, op deze computer. Vraagt het je voordat je bestanden worden gewijzigd of opdrachten worden uitgevoerd.",
-    "disclaimer": "OpenCode, op deze computer, met gratis modellen. Die kunnen veranderen of verdwijnen. Fouten zijn mogelijk.",
+    "subtitle": "Op deze computer, met je OpenCode-account. Vraagt het je voordat je bestanden worden gewijzigd of opdrachten worden uitgevoerd.",
+    "disclaimer": "OpenCode, op deze computer, met je account. OpenCode brengt het je in rekening. Fouten zijn mogelijk.",
     "ends": {
-      "notInstalled": "OpenCode is nog niet ingesteld. Stel het hierboven in en verstuur je bericht opnieuw.",
-      "signedOut": "Dat model vraagt om een account, dus er is niets verstuurd. Kies een ander onder het invoerveld.",
+      "notInstalled": "OpenCode is nog niet gekoppeld. Koppel het hierboven en verstuur je bericht opnieuw.",
+      "signedOut": "Je OpenCode-account is niet gekoppeld. Koppel het hierboven en verstuur je bericht opnieuw.",
       "choiceRefused": "Dat model wordt niet meer aangeboden, dus er is niets verstuurd. Kies een ander onder het invoerveld.",
       "stale": "Die chat is hier niet meer, dus er is niets verstuurd. Open een nieuwe.",
-      "spent": "Dat gratis model is voorlopig op. Kies een ander onder het invoerveld.",
-      "tryAnother": "Je kunt onder het invoerveld een ander gratis model proberen."
+      "spent": "Je abonnement of je tegoed is voor dat model voorlopig op. Kijk op de site van OpenCode of kies een ander onder het invoerveld.",
+      "tryAnother": "Je kunt onder het invoerveld een ander model proberen."
     },
     "models": {
-      "mayLearn": "Ze kunnen leren van wat je schrijft."
+      "plan": "Met je Go-abonnement",
+      "more": "Van je tegoed afgeschreven",
+      "credits": ""
     },
     "modes": {
       "default": {

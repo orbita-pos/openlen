@@ -41,9 +41,8 @@
       "busy": "O Claude ainda está terminando a mensagem anterior.",
       "closing": "O app está fechando.",
       "otherAccount": "Este chat é de outra conta do Claude. Abra um novo.",
-      "mayTrain": "Este modelo pode aprender com o que há neste chat, inclusive com os arquivos que ler. Nada é enviado a ele até você aceitar.",
-      "noneLeft": "Nenhum dos modelos que não guardam o que você escreve está disponível agora. Escolha outro abaixo da caixa, se servir para você.",
-      "usualGone": "O modelo de sempre não está disponível agora. Escolha outro abaixo da caixa.",
+      "usesBalance": "Este modelo gasta seu saldo do OpenCode, então nada foi enviado. Aceite acima ou escolha outro.",
+      "noneChosen": "Escolha um modelo abaixo da caixa. Primeiro vêm os do seu plano Go; os outros são cobrados do seu saldo.",
       "tryAnother": "",
       "spent": "Esta conta do Claude chegou ao limite.",
       "stale": "A conta deste chat não está mais aqui, então nada foi enviado. Abra um novo chat.",
@@ -152,23 +151,40 @@
         "unknown": "{name}: algo deu errado. Tente de novo."
       }
     },
-    "prepare": {
-      "title": "Um agente grátis no seu computador",
-      "says": "Não precisa de conta. São 125 MB para baixar.",
-      "privacy": "O que você escreve, e os arquivos que ele lê, vão para o modelo que você escolher. Os dois que ele oferece primeiro dizem que não guardam nem treinam com isso.",
-      "start": "Preparar o OpenCode",
+    "connect": {
+      "title": "Conecte sua conta do OpenCode",
+      "says": "Funciona neste computador com seu plano Go ou com seu saldo do OpenCode. É preciso ter uma conta deles.",
+      "pays": "O OpenCode cobra de você, não do Len Desktop. Pode custar dinheiro.",
+      "comes": "São baixados 125 MB.",
+      "sees": "O app não vê sua senha nem suas chaves.",
+      "start": "Conectar",
+      "prices": "Ver preços",
       "again": "Tentar de novo",
-      "last": "Terminando…",
+      "opening": "Um momento…",
       "cancel": "Cancelar",
-      "accept": "Usar este modelo",
+      "finish": "Termine no navegador",
+      "compare": "Confira se o OpenCode mostra este mesmo código e aceite.",
+      "waiting": "Aguardando…",
+      "reopen": "Abrir de novo",
       "busy": "O modelo está ocupado. Ele tenta de novo sozinho.",
-      "busyUntil": "O modelo está ocupado. Nova tentativa: {when}.",
+      "busyUntil": "O modelo está ocupado. Ele tenta de novo às {when}.",
+      "spending": "Ver quanto você já gastou",
+      "signOut": "Desconectar a conta",
+      "signOutFailed": "Não foi possível desconectar. Tente de novo.",
+      "balance": {
+        "title": "Este modelo gasta seu saldo",
+        "says": "O OpenCode vai cobrar cada mensagem para {model} do seu saldo, não do plano Go. Nada foi enviado ainda.",
+        "yes": "Usar meu saldo",
+        "other": "Escolher outro modelo"
+      },
       "why": {
-        "noSpace": "Não foi possível salvar. Confira se há 600 MB livres neste computador.",
+        "noSpace": "Não foi possível salvar. Verifique se há 600 MB livres neste computador.",
         "downloadFailed": "O download foi interrompido. Verifique sua conexão.",
         "badDownload": "O que chegou não é o arquivo que esperávamos, então foi descartado.",
         "busy": "Já está sendo preparado.",
-        "unknown": "Não foi possível preparar."
+        "signInFailed": "A conta não foi conectada. Tente de novo.",
+        "notOffered": "Por enquanto o OpenCode não é oferecido no Len Desktop.",
+        "unknown": "Não foi possível conectar. Tente de novo."
       }
     },
     "accounts": {
@@ -235,7 +251,7 @@
         "claude": "Usa seu plano do Claude.",
         "chatgpt": "Usa seu plano do ChatGPT.",
         "gemini": "Usa seu plano do Gemini.",
-        "opencode": "Roda no OpenCode, com o modelo que você escolheu lá.",
+        "opencode": "Usa sua conta do OpenCode, com o modelo que você escolheu lá.",
         "lenLocal": "Usa seus créditos do OpenLen."
       },
       "reads": {
@@ -253,7 +269,7 @@
         "signedOut": "Entre primeiro nesse agente e depois abra de novo.",
         "notInstalled": "Esse agente não está neste computador. Escolha outro.",
         "paidApart": "Essa conta pode cobrar à parte do plano. Abra antes um chat com ela e aceite lá.",
-        "mayTrain": "Esse modelo pode aprender com o que você escreve. Aceite antes em um chat só dele.",
+        "usesBalance": "Esse modelo gasta seu saldo. Aceite antes em um chat só dele.",
         "unknown": "Não foi possível começar. Tente de novo ou escolha outro."
       }
     },
@@ -397,7 +413,7 @@
         "claude": "Com seu Claude Code",
         "chatgpt": "Com seu Codex",
         "gemini": "Com seu Antigravity",
-        "opencode": "Grátis, sem conta",
+        "opencode": "Com sua conta do OpenCode",
         "lenLocal": "Com seus créditos do OpenLen",
         "len": "Suas páginas e apps"
       },
@@ -426,7 +442,7 @@
       "effort": "Esforço",
       "more": "Mais modelos",
       "credits": "Exige créditos de uso",
-      "mayLearn": "",
+      "plan": "",
       "levels": {
         "low": "Baixo",
         "medium": "Médio",
@@ -926,18 +942,20 @@
     }
   },
   "opencode": {
-    "subtitle": "Grátis, neste computador. Pergunta antes de alterar seus arquivos ou executar comandos.",
-    "disclaimer": "OpenCode, neste computador, com modelos grátis. Eles podem mudar ou deixar de existir. Ele pode errar.",
+    "subtitle": "Neste computador, com sua conta do OpenCode. Pergunta antes de alterar seus arquivos ou executar comandos.",
+    "disclaimer": "OpenCode, neste computador, com sua conta. É o OpenCode que cobra de você. Ele pode errar.",
     "ends": {
-      "notInstalled": "O OpenCode ainda não está preparado. Prepare-o acima e envie sua mensagem de novo.",
-      "signedOut": "Esse modelo pede uma conta, então nada foi enviado. Escolha outro abaixo da caixa.",
+      "notInstalled": "O OpenCode ainda não está conectado. Conecte-o acima e envie sua mensagem de novo.",
+      "signedOut": "Sua conta do OpenCode não está conectada. Conecte-a acima e envie sua mensagem de novo.",
       "choiceRefused": "Esse modelo não é mais oferecido, então nada foi enviado. Escolha outro abaixo da caixa.",
       "stale": "Esse chat não está mais aqui, então nada foi enviado. Abra um novo.",
-      "spent": "Esse modelo grátis chegou ao limite por enquanto. Escolha outro abaixo da caixa.",
-      "tryAnother": "Você pode testar outro modelo grátis abaixo da caixa."
+      "spent": "Seu plano ou seu saldo não dá mais para esse modelo por enquanto. Veja no site do OpenCode ou escolha outro abaixo da caixa.",
+      "tryAnother": "Você pode testar outro modelo abaixo da caixa."
     },
     "models": {
-      "mayLearn": "Podem aprender com o que você escreve."
+      "plan": "Com seu plano Go",
+      "more": "Cobrado do seu saldo",
+      "credits": ""
     },
     "modes": {
       "default": {

@@ -88,7 +88,7 @@ it("lets its chats be read, says how it is, and offers the others", async () => 
   expect(host.textContent).toContain("re: Backups");
   expect(seen("[data-rewind]")).toEqual([]);
   expect(seen("[data-note]")[0]!.textContent).toContain("Por ahora OpenCode no se ofrece en Len Desktop");
-  expect(seen("[data-prepare]")).toEqual([]);
+  expect(seen("[data-connect]")).toEqual([]);
   expect(host.textContent).not.toMatch(/modelos gratis/i);
   await click(seen(".engine-now")[0]);
   expect(offered()).toEqual(["claude", "chatgpt"]);

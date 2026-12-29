@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reopen-opencode"
+description = "Enables the reopen_opencode command without any pre-configured scope."
+commands.allow = ["reopen_opencode"]
+
+[[permission]]
+identifier = "deny-reopen-opencode"
+description = "Denies the reopen_opencode command without any pre-configured scope."
+commands.deny = ["reopen_opencode"]

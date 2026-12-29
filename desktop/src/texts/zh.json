@@ -41,9 +41,8 @@
       "busy": "Claude 还在处理上一条消息。",
       "closing": "应用正在关闭。",
       "otherAccount": "这个聊天属于另一个 Claude 账户。请打开新聊天。",
-      "mayTrain": "这个模型可能会从本聊天的内容中学习，包括它读取的文件。在你同意之前，不会向它发送任何内容。",
-      "noneLeft": "不保留你所写内容的模型目前都不可用。如果你觉得合适，可以在输入框下方另选一个。",
-      "usualGone": "平时用的模型现在不可用。请在输入框下方另选一个。",
+      "usesBalance": "该模型会使用你的 OpenCode 余额，因此什么都没有发送。请在上方同意，或另选一个。",
+      "noneChosen": "请在输入框下方选择模型。你的 Go 套餐中的模型排在前面，其他模型从余额中扣费。",
       "tryAnother": "",
       "spent": "这个 Claude 账户已达到上限。",
       "stale": "这个聊天的账户已不在这里，因此什么都没有发送。请打开新聊天。",
@@ -152,23 +151,40 @@
         "unknown": "{name}：出了点问题。请重试。"
       }
     },
-    "prepare": {
-      "title": "你电脑上的免费智能体",
-      "says": "无需账户。需要下载 125 MB。",
-      "privacy": "你写的内容和它读取的文件会发送给你选择的模型。它优先提供的两个模型声明既不保留这些内容，也不用来训练。",
-      "start": "设置 OpenCode",
+    "connect": {
+      "title": "连接你的 OpenCode 账户",
+      "says": "在这台电脑上使用你的 Go 套餐或 OpenCode 余额工作。需要有他们的账户。",
+      "pays": "向你收费的是 OpenCode，不是 Len Desktop。这可能会花你的钱。",
+      "comes": "将下载 125 MB。",
+      "sees": "应用看不到你的密码，也看不到你的密钥。",
+      "start": "连接",
+      "prices": "查看价格",
       "again": "重试",
-      "last": "即将完成…",
+      "opening": "请稍候…",
       "cancel": "取消",
-      "accept": "使用这个模型",
-      "busy": "模型正忙。它会自动重试。",
-      "busyUntil": "模型正忙。将在 {when} 自动重试。",
+      "finish": "请在浏览器中完成",
+      "compare": "请确认 OpenCode 显示的是同一个代码，然后接受。",
+      "waiting": "正在等待…",
+      "reopen": "再次打开",
+      "busy": "模型正忙，会自动重试。",
+      "busyUntil": "模型正忙，将在 {when} 重试。",
+      "spending": "查看已花费的金额",
+      "signOut": "断开账户",
+      "signOutFailed": "无法断开。请重试。",
+      "balance": {
+        "title": "该模型会使用你的余额",
+        "says": "发给 {model} 的每条消息，OpenCode 都会从你的余额中扣费，而不是从 Go 套餐中扣。目前还没有发送任何内容。",
+        "yes": "使用我的余额",
+        "other": "选择其他模型"
+      },
       "why": {
         "noSpace": "无法保存。请确认这台电脑有 600 MB 可用空间。",
-        "downloadFailed": "下载中断了。请检查网络。",
-        "badDownload": "收到的不是我们预期的文件，因此已丢弃。",
-        "busy": "已经在设置中。",
-        "unknown": "无法完成设置。"
+        "downloadFailed": "下载中断了。请检查你的网络连接。",
+        "badDownload": "收到的不是预期的文件，因此已丢弃。",
+        "busy": "已经在准备了。",
+        "signInFailed": "账户没有连接上。请重试。",
+        "notOffered": "Len Desktop 目前不提供 OpenCode。",
+        "unknown": "无法连接。请重试。"
       }
     },
     "accounts": {
@@ -235,7 +251,7 @@
         "claude": "会消耗你的 Claude 套餐。",
         "chatgpt": "会消耗你的 ChatGPT 套餐。",
         "gemini": "会消耗你的 Gemini 套餐。",
-        "opencode": "在 OpenCode 中运行，使用你在那里选择的模型。",
+        "opencode": "使用你的 OpenCode 账户，以及你在那里选择的模型。",
         "lenLocal": "会消耗你的 OpenLen 积分。"
       },
       "reads": {
@@ -253,7 +269,7 @@
         "signedOut": "请先登录该智能体，再重新打开。",
         "notInstalled": "这台电脑上没有该智能体。请另选一个。",
         "paidApart": "该账户可能会在套餐之外另行收费。请先用它打开一个聊天，并在那里同意。",
-        "mayTrain": "该模型可能会从你写的内容中学习。请先在它自己的聊天里同意。",
+        "usesBalance": "该模型会使用你的余额。请先在它自己的聊天里同意。",
         "unknown": "无法开始。请重试，或另选一个。"
       }
     },
@@ -397,7 +413,7 @@
         "claude": "使用你的 Claude Code",
         "chatgpt": "使用你的 Codex",
         "gemini": "使用你的 Antigravity",
-        "opencode": "免费，无需账户",
+        "opencode": "使用你的 OpenCode 账户",
         "lenLocal": "使用你的 OpenLen 积分",
         "len": "你的页面和应用"
       },
@@ -426,7 +442,7 @@
       "effort": "思考强度",
       "more": "更多模型",
       "credits": "需要使用积分",
-      "mayLearn": "",
+      "plan": "",
       "levels": {
         "low": "低",
         "medium": "中",
@@ -926,18 +942,20 @@
     }
   },
   "opencode": {
-    "subtitle": "免费，在这台电脑上运行。更改你的文件或运行命令之前会先询问。",
-    "disclaimer": "这台电脑上的 OpenCode，使用免费模型。这些模型可能会变化或下线。它可能会出错。",
+    "subtitle": "在这台电脑上使用你的 OpenCode 账户。更改你的文件或运行命令之前会先询问。",
+    "disclaimer": "这台电脑上的 OpenCode，使用你的账户。由 OpenCode 向你收费。它可能会出错。",
     "ends": {
-      "notInstalled": "OpenCode 还没有设置好。请在上方完成设置，再重新发送消息。",
-      "signedOut": "该模型需要账户，因此什么都没有发送。请在输入框下方另选一个。",
+      "notInstalled": "OpenCode 还没有连接。请在上方连接，再重新发送消息。",
+      "signedOut": "你的 OpenCode 账户没有连接。请在上方连接，再重新发送消息。",
       "choiceRefused": "该模型已不再提供，因此什么都没有发送。请在输入框下方另选一个。",
       "stale": "那个聊天已不在这里，因此什么都没有发送。请打开新聊天。",
-      "spent": "该免费模型的用量暂时用完了。请在输入框下方另选一个。",
-      "tryAnother": "你可以在输入框下方试试其他免费模型。"
+      "spent": "你的套餐或余额暂时不够使用该模型了。请到 OpenCode 网站查看，或在输入框下方另选一个。",
+      "tryAnother": "你可以在输入框下方试试其他模型。"
     },
     "models": {
-      "mayLearn": "它们可能会从你写的内容中学习。"
+      "plan": "使用你的 Go 套餐",
+      "more": "从余额中扣费",
+      "credits": ""
     },
     "modes": {
       "default": {

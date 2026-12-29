@@ -41,9 +41,8 @@
       "busy": "Claude termine encore le message précédent.",
       "closing": "L’app est en train de se fermer.",
       "otherAccount": "Ce chat appartient à un autre compte Claude. Ouvrez-en un nouveau.",
-      "mayTrain": "Ce modèle peut apprendre de ce que contient ce chat, y compris des fichiers qu’il lit. Rien ne lui est envoyé tant que vous n’acceptez pas.",
-      "noneLeft": "Aucun des modèles qui ne conservent pas ce que vous écrivez n’est disponible pour l’instant. Choisissez-en un autre sous la zone de saisie, si cela vous convient.",
-      "usualGone": "Le modèle habituel n’est pas disponible pour l’instant. Choisissez-en un autre sous la zone de saisie.",
+      "usesBalance": "Ce modèle dépense votre solde OpenCode, donc rien n’a été envoyé. Acceptez-le ci-dessus ou choisissez-en un autre.",
+      "noneChosen": "Choisissez un modèle sous la zone de saisie. Ceux de votre forfait Go viennent en premier ; les autres sont débités de votre solde.",
       "tryAnother": "",
       "spent": "Ce compte Claude a atteint sa limite.",
       "stale": "Le compte de ce chat n’est plus ici, donc rien n’a été envoyé. Ouvrez un nouveau chat.",
@@ -152,23 +151,40 @@
         "unknown": "{name} : quelque chose n’a pas fonctionné. Réessayez."
       }
     },
-    "prepare": {
-      "title": "Un agent gratuit sur votre ordinateur",
-      "says": "Aucun compte nécessaire. Le téléchargement fait 125 Mo.",
-      "privacy": "Ce que vous écrivez, et les fichiers qu’il lit, vont au modèle que vous choisissez. Les deux proposés en premier déclarent ne pas le conserver ni s’en servir pour l’entraînement.",
-      "start": "Configurer OpenCode",
+    "connect": {
+      "title": "Connectez votre compte OpenCode",
+      "says": "Il travaille sur cet ordinateur avec votre forfait Go ou votre solde OpenCode. Il faut un compte chez eux.",
+      "pays": "C’est OpenCode qui vous facture, pas Len Desktop. Cela peut vous coûter de l’argent.",
+      "comes": "125 Mo seront téléchargés.",
+      "sees": "L’application ne voit ni votre mot de passe ni vos clés.",
+      "start": "Connecter",
+      "prices": "Voir les prix",
       "again": "Réessayer",
-      "last": "Finalisation…",
+      "opening": "Un instant…",
       "cancel": "Annuler",
-      "accept": "Utiliser ce modèle",
-      "busy": "Le modèle est occupé. Une nouvelle tentative se fera toute seule.",
-      "busyUntil": "Le modèle est occupé. Nouvelle tentative à {when}.",
+      "finish": "Terminez dans votre navigateur",
+      "compare": "Vérifiez qu’OpenCode vous montre ce même code, puis acceptez.",
+      "waiting": "En attente…",
+      "reopen": "Rouvrir",
+      "busy": "Le modèle est occupé. Il réessaie tout seul.",
+      "busyUntil": "Le modèle est occupé. Il réessaie à {when}.",
+      "spending": "Voir ce que vous avez dépensé",
+      "signOut": "Déconnecter le compte",
+      "signOutFailed": "La déconnexion a échoué. Réessayez.",
+      "balance": {
+        "title": "Ce modèle dépense votre solde",
+        "says": "OpenCode débitera chaque message à {model} de votre solde, pas du forfait Go. Rien n’a encore été envoyé.",
+        "yes": "Utiliser mon solde",
+        "other": "Choisir un autre modèle"
+      },
       "why": {
-        "noSpace": "Impossible de l’enregistrer. Vérifiez qu’il y a 600 Mo libres sur cet ordinateur.",
+        "noSpace": "Enregistrement impossible. Vérifiez que 600 Mo sont libres sur cet ordinateur.",
         "downloadFailed": "Le téléchargement a été interrompu. Vérifiez votre connexion.",
-        "badDownload": "Le fichier reçu n’est pas celui attendu, il a donc été supprimé.",
-        "busy": "La configuration est déjà en cours.",
-        "unknown": "La configuration a échoué."
+        "badDownload": "Ce qui est arrivé n’est pas le fichier attendu, il a donc été supprimé.",
+        "busy": "La préparation est déjà en cours.",
+        "signInFailed": "Le compte n’a pas été connecté. Réessayez.",
+        "notOffered": "OpenCode n’est pas proposé dans Len Desktop pour l’instant.",
+        "unknown": "Connexion impossible. Réessayez."
       }
     },
     "accounts": {
@@ -235,7 +251,7 @@
         "claude": "Utilise votre forfait Claude.",
         "chatgpt": "Utilise votre forfait ChatGPT.",
         "gemini": "Utilise votre forfait Gemini.",
-        "opencode": "Tourne dans OpenCode, avec le modèle que vous y avez choisi.",
+        "opencode": "Utilise votre compte OpenCode, avec le modèle que vous y avez choisi.",
         "lenLocal": "Utilise vos crédits OpenLen."
       },
       "reads": {
@@ -253,7 +269,7 @@
         "signedOut": "Connectez-vous d’abord à cet agent, puis rouvrez-le.",
         "notInstalled": "Cet agent n’est pas sur cet ordinateur. Choisissez-en un autre.",
         "paidApart": "Ce compte peut facturer en plus du forfait. Ouvrez d’abord un chat avec lui et donnez-y votre accord.",
-        "mayTrain": "Ce modèle peut apprendre de ce que vous écrivez. Acceptez-le d’abord dans un chat à lui.",
+        "usesBalance": "Ce modèle dépense votre solde. Acceptez-le d’abord dans un chat à lui.",
         "unknown": "Impossible de commencer. Réessayez ou choisissez-en un autre."
       }
     },
@@ -397,7 +413,7 @@
         "claude": "Avec votre Claude Code",
         "chatgpt": "Avec votre Codex",
         "gemini": "Avec votre Antigravity",
-        "opencode": "Gratuit, sans compte",
+        "opencode": "Avec votre compte OpenCode",
         "lenLocal": "Avec vos crédits OpenLen",
         "len": "Vos pages et apps"
       },
@@ -426,7 +442,7 @@
       "effort": "Effort",
       "more": "Plus de modèles",
       "credits": "Requiert des crédits",
-      "mayLearn": "",
+      "plan": "",
       "levels": {
         "low": "Faible",
         "medium": "Moyen",
@@ -926,18 +942,20 @@
     }
   },
   "opencode": {
-    "subtitle": "Gratuit, sur cet ordinateur. Il demande avant de modifier vos fichiers ou d’exécuter des commandes.",
-    "disclaimer": "OpenCode, sur cet ordinateur, avec des modèles gratuits. Ils peuvent changer ou disparaître. Il peut se tromper.",
+    "subtitle": "Sur cet ordinateur, avec votre compte OpenCode. Il demande avant de modifier vos fichiers ou d’exécuter des commandes.",
+    "disclaimer": "OpenCode, sur cet ordinateur, avec votre compte. C’est OpenCode qui vous facture. Il peut se tromper.",
     "ends": {
-      "notInstalled": "OpenCode n’est pas encore configuré. Configurez-le ci-dessus, puis renvoyez votre message.",
-      "signedOut": "Ce modèle demande un compte, donc rien n’a été envoyé. Choisissez-en un autre sous la zone de saisie.",
+      "notInstalled": "OpenCode n’est pas encore connecté. Connectez-le ci-dessus, puis renvoyez votre message.",
+      "signedOut": "Votre compte OpenCode n’est pas connecté. Connectez-le ci-dessus, puis renvoyez votre message.",
       "choiceRefused": "Ce modèle n’est plus proposé, donc rien n’a été envoyé. Choisissez-en un autre sous la zone de saisie.",
       "stale": "Ce chat n’est plus ici, donc rien n’a été envoyé. Ouvrez-en un nouveau.",
-      "spent": "Ce modèle gratuit a atteint sa limite pour l’instant. Choisissez-en un autre sous la zone de saisie.",
-      "tryAnother": "Vous pouvez essayer un autre modèle gratuit sous la zone de saisie."
+      "spent": "Votre forfait ou votre solde ne suffit plus pour ce modèle pour l’instant. Regardez sur le site d’OpenCode ou choisissez-en un autre sous la zone de saisie.",
+      "tryAnother": "Vous pouvez essayer un autre modèle sous la zone de saisie."
     },
     "models": {
-      "mayLearn": "Ils peuvent apprendre de ce que vous écrivez."
+      "plan": "Avec votre forfait Go",
+      "more": "Débité de votre solde",
+      "credits": ""
     },
     "modes": {
       "default": {

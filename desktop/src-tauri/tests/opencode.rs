@@ -1,6 +1,5 @@
 use len_desktop::{
     accounts::Accounts,
-    acp::Launch,
     history::History,
     models::Pick,
     opencode::{self, OpenCode},
@@ -14,13 +13,15 @@ use std::{
     sync::{
         atomic::{AtomicU32, Ordering},
         mpsc::{channel, Receiver},
-        Arc, Once,
+        Arc, Mutex, Once,
     },
     time::Duration,
 };
+use tauri::Url;
 
-const QUIET: &str = "opencode/deepseek-v4.1-flash-free";
-const TRAINS: &str = "opencode/nemotron-3.5-lightning-free";
+const PLAN: &str = "opencode-go/glm";
+const BALANCE: &str = "opencode/gpt";
+const FREE: &str = "opencode/big-pickle";
 
 struct Place(PathBuf);
 impl Place {
@@ -46,22 +47,17 @@ impl Place {
         let args = vec![fake.into()];
         Arc::new(OpenCode::of(self.0.join("home"), "node".into(), args))
     }
-    /// Where the fake writes down what it sees.
-    fn launch(&self, opencode: Arc<OpenCode>) -> Launch {
-        let launch = opencode::launch(self.work(), opencode);
-        let (check, place) = (launch.check, self.0.clone());
-        Launch {
-            check: Box::new(move |folder, home| {
-                let mut ready = check(folder, home)?;
-                ready.env.push(("FAKE_PLACE".into(), place.clone().into()));
-                Ok(ready)
-            }),
-            ..launch
-        }
-    }
     fn runs(&self, opencode: Arc<OpenCode>) -> Runs {
         let history = History::new(self.0.join("threads"));
-        Runs::new(self.launch(opencode), Duration::from_secs(5), history)
+        Runs::new(
+            opencode::launch(self.work(), opencode),
+            Duration::from_secs(5),
+            history,
+        )
+    }
+    /// Who is signed in, and how the next sign-in goes.
+    fn account(&self, its: Value) {
+        fs::write(self.0.join("account"), its.to_string()).unwrap();
     }
     fn lines(&self, file: &str) -> Vec<String> {
         let all = fs::read_to_string(self.0.join(file)).unwrap_or_default();
@@ -161,6 +157,7 @@ fn it_starts_closed() {
         theirs,
         [
             "OPENCODE_DISABLE_CLAUDE_CODE",
+            "OPENCODE_DISABLE_FREE_MODELS",
             "OPENCODE_DISABLE_PROJECT_CONFIG"
         ]
     );
@@ -181,7 +178,8 @@ fn it_asks_for_everything_but_looking_inside() {
         c["policies"],
         json!([
             rule("provider.use", "*", "deny"),
-            rule("provider.use", "opencode", "allow")
+            rule("provider.use", "opencode", "allow"),
+            rule("provider.use", "opencode-go", "allow")
         ])
     );
     assert_eq!(
@@ -204,9 +202,9 @@ fn it_asks_for_everything_but_looking_inside() {
     assert_eq!(c["automations"], false);
     assert_eq!(c["update"], "disable");
     assert_eq!(c["snapshots"], false);
-    assert_eq!(c["model"], QUIET);
-    assert_eq!(c["agents"]["title"]["disabled"], true);
-    assert_eq!(c["agents"]["compaction"]["model"], QUIET);
+    // No model but the conversation's own.
+    assert_eq!(c["model"], Value::Null);
+    assert_eq!(c["agents"], json!({"title": {"disabled": true}}));
 }
 
 #[test]
@@ -260,7 +258,7 @@ fn its_chats_are_listed_before_it_is_opened() {
     // Opened another day, and nobody has asked for it yet.
     let history = History::new(place.0.join("threads"));
     let accounts = Arc::new(Accounts::only(opencode::whose()));
-    let launch = place.launch(place.opencode());
+    let launch = opencode::launch(place.work(), place.opencode());
     let again = Runs::with_accounts(launch, Duration::from_secs(5), history, accounts);
     let started = place.lines("heard").len();
     assert_eq!(again.list().len(), 1);
@@ -269,76 +267,215 @@ fn its_chats_are_listed_before_it_is_opened() {
 }
 
 #[test]
-fn nobody_chose_and_it_isnt_big_pickle() {
+fn nobody_chose_and_it_is_one_of_the_plan() {
     let place = Place::new();
     let runs = place.runs(place.opencode());
     good(&mut Turn::new(&runs, "1", "hello", None, "default"));
     let heard = place.lines("heard");
     let at = |what: String| heard.iter().position(|l| *l == what).unwrap();
-    let set = at(format!("session/set_config_option={QUIET}"));
+    let set = at(format!("session/set_config_option={PLAN}"));
     assert!(set < at("session/prompt".into()));
     // The same after its program is another one.
     runs.close("a");
     let runs = place.runs(place.opencode());
     good(&mut Turn::new(&runs, "2", "hello", None, "default"));
     assert_eq!(place.heard("session/resume"), 1);
-    let set = format!("session/set_config_option={QUIET}");
+    let set = format!("session/set_config_option={PLAN}");
     assert_eq!(place.heard(&set), 2);
 }
 
 #[test]
-fn one_that_may_train_waits_for_a_yes() {
+fn without_a_plan_nobody_spends_the_balance_for_them() {
     let place = Place::new();
-    let opencode = place.opencode();
-    let runs = place.runs(opencode.clone());
-    let turn = |runs: &Runs, run: &str| Turn::new(runs, run, "hello", Some(TRAINS), "default");
-    failed(&mut turn(&runs, "1"), "mayTrain");
-    assert_eq!(place.heard("session/prompt"), 0);
-    opencode.accept(TRAINS).unwrap();
-    good(&mut turn(&runs, "2"));
-    // That one, not the others; and also another day.
-    assert_eq!(
-        opencode.serves(Some("opencode/big-pickle")),
-        Err("mayTrain")
+    place.account(
+        json!({"connections": [{"type": "credential", "id": "crd_1"}], "without": ["opencode-go"]}),
     );
-    assert_eq!(place.opencode().serves(Some(TRAINS)).as_deref(), Ok(TRAINS));
-    // Nobody else's.
-    assert_eq!(opencode.accept("anthropic/claude"), Err("choiceRefused"));
-    assert_eq!(
-        opencode.serves(Some("anthropic/claude")),
-        Err("choiceRefused")
-    );
-}
-
-#[test]
-fn a_model_that_is_gone_sends_nothing() {
-    let place = Place::new();
     let opencode = place.opencode();
-    opencode.accept("opencode/gone-free").unwrap();
+    let offer = opencode.offer().unwrap();
+    assert_eq!(offer.model, None);
+    assert!(offer.models.iter().all(|m| m.credits));
     let runs = place.runs(opencode);
-    let mut turn = Turn::new(&runs, "1", "hello", Some("opencode/gone-free"), "default");
+    let mut turn = Turn::new(&runs, "1", "hello", None, "default");
     failed(&mut turn, "choiceRefused");
     assert_eq!(place.heard("session/prompt"), 0);
 }
 
 #[test]
-fn the_ones_that_keep_nothing_come_first() {
+fn the_balance_waits_for_a_yes() {
     let place = Place::new();
-    // `offer` starts it without the tests' place.
-    std::env::set_var("FAKE_PLACE", &place.0);
+    let opencode = place.opencode();
+    let runs = place.runs(opencode.clone());
+    let turn = |runs: &Runs, run: &str| Turn::new(runs, run, "hello", Some(BALANCE), "default");
+    failed(&mut turn(&runs, "1"), "usesBalance");
+    assert_eq!(place.heard("session/prompt"), 0);
+    opencode.accept(BALANCE).unwrap();
+    good(&mut turn(&runs, "2"));
+    // That one, not the others; and also another day.
+    let other = Some("opencode/claude");
+    assert_eq!(opencode.serves(other), Err("usesBalance"));
+    let again = place.opencode();
+    assert_eq!(again.serves(Some(BALANCE)).as_deref(), Ok(BALANCE));
+    // In another account it is asked again, and that yes doesn't bring back the ones before.
+    place.account(json!({"connections": [{"type": "credential", "id": "crd_2"}]}));
+    let theirs = place.opencode();
+    assert_eq!(theirs.serves(Some(BALANCE)), Err("usesBalance"));
+    theirs.accept("opencode/claude").unwrap();
+    assert_eq!(theirs.serves(Some(BALANCE)), Err("usesBalance"));
+}
+
+#[test]
+fn neither_the_free_ones_nor_anybody_elses() {
+    let place = Place::new();
+    let opencode = place.opencode();
+    // Said yes to when they were offered.
+    fs::create_dir_all(place.0.join("home")).unwrap();
+    fs::write(
+        place.0.join("home/accepted.json"),
+        json!([FREE]).to_string(),
+    )
+    .unwrap();
+    for id in [
+        FREE,
+        "anthropic/claude",
+        "opencode/gone",
+        "opencode-go/gone",
+        "",
+    ] {
+        assert_eq!(opencode.serves(Some(id)), Err("choiceRefused"), "{id}");
+        assert_eq!(opencode.accept(id), Err("choiceRefused"), "{id}");
+    }
+    let runs = place.runs(opencode);
+    let mut turn = Turn::new(&runs, "1", "hello", Some(FREE), "default");
+    failed(&mut turn, "choiceRefused");
+    assert_eq!(place.heard("session/prompt"), 0);
+}
+
+#[test]
+fn the_plans_come_first() {
+    let place = Place::new();
     let offer = place.opencode().offer().unwrap();
-    let seen: Vec<_> = offer.models.iter().map(|m| (&*m.id, m.more)).collect();
+    let seen: Vec<_> = offer.models.iter().map(|m| (&*m.id, m.credits)).collect();
+    let all = [(PLAN, false), ("opencode/claude", true), (BALANCE, true)];
+    assert_eq!(seen, all);
+    assert_eq!(offer.models[2].name, "GPT");
+    assert_eq!(offer.model.as_deref(), Some(PLAN));
+}
+
+#[test]
+fn signed_out_nothing_is_sent() {
+    let place = Place::new();
+    let lapsed = json!({"type": "credential", "id": "crd_1", "status": {"status": "needs_auth"}});
+    for all in [json!([]), json!([lapsed])] {
+        place.account(json!({"connections": all}));
+        let opencode = place.opencode();
+        assert_eq!(opencode.offer(), Err("signedOut"));
+        assert_eq!(opencode.accept(BALANCE), Err("choiceRefused"));
+        let runs = place.runs(opencode);
+        let mut turn = Turn::new(&runs, "1", "hello", Some(PLAN), "default");
+        failed(&mut turn, "signedOut");
+    }
+    assert_eq!(place.heard("session/prompt"), 0);
+}
+
+#[test]
+fn it_signs_in_with_the_code_of_its_page() {
+    let place = Place::new();
+    // One that lapsed: it doesn't stay beside the new one.
+    let lapsed = json!({"type": "credential", "id": "crd_old", "status": {"status": "needs_auth"}});
+    place.account(json!({"connections": [lapsed], "signs": "complete"}));
+    let opencode = place.opencode();
+    assert_eq!(opencode.serves(Some(PLAN)), Err("signedOut"));
+    let (told, opened) = (Mutex::new(vec![]), Mutex::new(vec![]));
+    let hears = |code: &str| told.lock().unwrap().push(code.to_owned());
+    let opens = |url: &Url| opened.lock().unwrap().push(url.to_string());
+    opencode.connect(opencode.begins(), hears, opens).unwrap();
+    assert_eq!(*told.lock().unwrap(), ["ABCD-1234"]);
+    let opened = opened.lock().unwrap();
+    assert_eq!(opened.len(), 1);
+    assert!(opened[0].starts_with("https://opencode.ai/console/device?"));
+    assert_eq!(place.heard("DELETE /api/credential/crd_old"), 1);
+    assert_eq!(opencode.serves(Some(PLAN)).as_deref(), Ok(PLAN));
+    // It is over: there is nothing to open again.
+    assert_eq!(opencode.reopen(|_| panic!("opened")), Err("stale"));
+}
+
+#[test]
+fn asked_again_it_says_how_it_is_now() {
+    let place = Place::new();
+    let opencode = place.opencode();
+    assert_eq!(opencode.serves(None).as_deref(), Ok(PLAN));
+    opencode.offer().unwrap();
+    // What was seen a moment ago is told as it is.
+    assert_eq!(place.lines("served").len(), 1);
+    place.account(json!({"connections": []}));
+    assert_eq!(opencode.offer(), Err("signedOut"));
+    assert_eq!(opencode.serves(None), Err("signedOut"));
+}
+
+#[test]
+fn a_page_that_isnt_its_own_isnt_opened() {
+    let place = Place::new();
+    let url = "https://example.com/console/device?user_code=ABCD-1234";
+    place.account(json!({"connections": [], "signs": "complete", "url": url}));
+    let opencode = place.opencode();
+    let said = opencode.connect(opencode.begins(), |_| panic!("told"), |_| panic!("opened"));
+    assert_eq!(said, Err("signInFailed"));
+}
+
+#[test]
+fn a_sign_in_can_be_opened_again_and_left() {
+    let place = Place::new();
+    place.account(json!({"connections": []}));
+    let opencode = place.opencode();
+    std::thread::scope(|all| {
+        let (tell, told) = channel();
+        let hears = move |code: &str| tell.send(code.to_owned()).unwrap();
+        let open = all.spawn(|| opencode.connect(opencode.begins(), hears, |_| {}));
+        told.recv_timeout(Duration::from_secs(20)).unwrap();
+        let again = AtomicU32::new(0);
+        let opens = |_: &Url| {
+            again.fetch_add(1, Ordering::Relaxed);
+        };
+        assert_eq!(opencode.reopen(opens), Ok(()));
+        assert_eq!(again.load(Ordering::Relaxed), 1);
+        opencode.cancel();
+        assert_eq!(open.join().unwrap(), Err("cancelled"));
+    });
+    let left = "DELETE /api/integration/opencode/connect/oauth/con_1";
+    assert_eq!(place.heard(left), 1);
+    assert_eq!(opencode.reopen(|_| panic!("opened")), Err("stale"));
+    assert_eq!(opencode.offer(), Err("signedOut"));
+    // Cancelled while its program was still coming.
+    let turn = opencode.begins();
+    opencode.cancel();
+    let said = opencode.connect(turn, |_| panic!("told"), |_| panic!("opened"));
+    assert_eq!(said, Err("cancelled"));
+    // Refused there, it says so.
+    place.account(json!({"connections": [], "signs": "failed"}));
     assert_eq!(
-        seen,
-        [
-            (QUIET, false),
-            ("opencode/hy4-flash-free", false),
-            ("opencode/big-pickle", true),
-            (TRAINS, true)
-        ]
+        opencode.connect(opencode.begins(), |_| {}, |_| {}),
+        Err("signInFailed")
     );
-    assert_eq!(offer.models[2].name, "big-pickle");
-    assert_eq!(offer.model.as_deref(), Some(QUIET));
+}
+
+#[test]
+fn disconnected_it_forgets_the_yes_and_keeps_the_chats() {
+    let place = Place::new();
+    let opencode = place.opencode();
+    let runs = place.runs(opencode.clone());
+    good(&mut Turn::new(&runs, "1", "hello", None, "default"));
+    opencode.accept(BALANCE).unwrap();
+    assert!(place.0.join("home/balance.json").is_file());
+    opencode.disconnect().unwrap();
+    assert_eq!(place.heard("DELETE /api/credential/crd_1"), 1);
+    assert!(!place.0.join("home/balance.json").exists());
+    assert_eq!(opencode.serves(Some(PLAN)), Err("signedOut"));
+    failed(
+        &mut Turn::new(&runs, "2", "hello", None, "default"),
+        "signedOut",
+    );
+    assert_eq!(runs.list().len(), 1);
+    assert_eq!(runs.told("a").unwrap().0.len(), 1);
 }
 
 #[test]
@@ -452,8 +589,8 @@ fn spent_it_keeps_its_words() {
     let runs = place.runs(place.opencode());
     let mut turn = Turn::new(&runs, "1", "spent", None, "default");
     let (reason, code, detail) = turn.end();
-    assert_eq!((&*reason, code.as_deref()), ("failed", Some("agent")));
-    assert_eq!(detail.as_deref(), Some("Free usage exceeded"));
+    assert_eq!((&*reason, code.as_deref()), ("failed", Some("spent")));
+    assert_eq!(detail.as_deref(), Some("Usage limit reached"));
     assert_eq!(place.heard("session/prompt"), 1);
 }
 

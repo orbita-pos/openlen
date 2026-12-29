@@ -79,13 +79,13 @@ export interface LocalAgent {
   acceptBilling?(): Promise<void>;
   /** Hears whether what is in use may be charged apart from their plan. */
   onApart?(listener: (apart: boolean) => void): () => void;
-  /** Leaves the agent's own program ready on this computer. */
+  /** Signs the person in to an agent whose program this app brings. */
   readonly setup?: Setup;
   /** Puts the agent on this computer with its makers' installer. */
   readonly install?: Install;
   /** The chats that the person has with it out of this app. */
   readonly outside?: Outside;
-  /** The person's yes to the model of the chat on screen, which may learn from what they write (`mayTrain`). */
+  /** The person's yes to the model of the chat on screen, which spends their balance (`usesBalance`). */
   acceptModel?(): Promise<void>;
   /** Hears that the model of the chat on screen is busy, and when it is asked again. */
   onRetry?(listener: (at: Waits) => void): () => void;
@@ -124,14 +124,26 @@ export type Held = Pick<LocalStart, "files" | "images"> & {
   readonly was?: string;
 };
 
-/** How far it is, `null` when it isn't being set up, and the code of why it wasn't the last time. */
-export interface SetupStep { readonly percent: number | null; readonly failed: string | null }
+/** How far connecting it is, and the code of why it wasn't the last time. */
+export interface SetupStep {
+  readonly on: boolean;
+  /** How much of the program has come, while it does. */
+  readonly percent: number | null;
+  /** What the browser has to show, once it is the person's turn. */
+  readonly shows: string | null;
+  readonly failed: string | null;
+}
+const IDLE: SetupStep = { on: false, percent: null, shows: null, failed: null };
 
 /** It goes on whichever chat is on screen. */
 export interface Setup {
   start(): Promise<void>;
   cancel(): Promise<void>;
+  /** The page of the browser, again. */
+  reopen(): Promise<void>;
   onStep(listener: (step: SetupStep) => void): () => void;
+  /** Rejects if it couldn't. The chats stay. */
+  signOut(): Promise<void>;
 }
 
 /** The person's OpenLen, as far as the agent's tools have shown it. */
@@ -169,12 +181,12 @@ const STAYS = new Set(["lenOff", "updateApp"]);
 const SOLVABLE = new Set(["signedOut", "notInstalled", "paidApart", "noSandbox", "notApart"]);
 const OF_LEN = new Set([...SOLVABLE, ...STAYS]);
 
-/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, OpenCode, which needs no account, or Len, which needs their OpenLen's (`link`). `files`: what is dropped is heard once for both. */
+/** The person's Claude Code or, by `kind`, their ChatGPT's or Gemini's agent, OpenCode, which this app brings, or Len, which needs their OpenLen's (`link`). `files`: what is dropped is heard once for both. */
 export function createClaude({ own, messages, ends, locale, replies }: DesktopText, files: LocalFiles = createFiles(), kind: LocalRuntime["kind"] = "claude", notices?: Notices, link?: LenLink): LocalAgent {
   const claude = kind === "claude";
   /** What a chat says besides its agent's words. */
   const inChat = { ...own.ends, planBack: own.resume.says, cutBack: own.cut.says };
-  const free = kind === "opencode";
+  const brought = kind === "opencode";
   const len = kind === "len";
   const solvable = len ? OF_LEN : SOLVABLE;
   // Without a name, Rust understands Claude.
@@ -195,24 +207,22 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
   };
   /** Whether the chosen model waits for a yes: said as soon as it is chosen, not once something was written. */
   const look = () => {
-    const model = models.of(open);
+    const [model, offer] = [models.of(open), models.offer()];
     const about = troubles.get(null);
-    const mine = about === undefined || about === "mayTrain" || about === "noneLeft" || about === "usualGone";
-    const good = () => { if (mine && troubles.delete(null)) say(); };
-    if (model === null) {
-      // It never takes by itself one that may learn from what is written.
-      const offer = models.offer();
-      if (mine && offer) { troubles.set(null, offer.models.some((m) => !m.more) ? "usualGone" : "noneLeft"); say(); }
-      return;
-    }
-    void call<null>("check_model", { model }).then(() => { if (models.of(open) === model) good(); }, (code) => {
-      if (code !== "mayTrain" || models.of(open) !== model || !mine) return;
-      troubles.set(null, code);
+    if (!offer || (about !== undefined && about !== "usesBalance" && about !== "noneChosen")) return;
+    const now = (code: string | null) => {
+      if (code === null) troubles.delete(null);
+      else troubles.set(null, code);
       say();
+    };
+    // It never takes by itself one that spends their balance.
+    if (!offer.models.some((m) => m.id === model)) return now("noneChosen");
+    void call<null>("check_model", { model }).then(() => null, (code) => code).then((code) => {
+      if (models.of(open) === model && (code === null || code === "usesBalance")) now(code);
     });
   };
   const works = () => {
-    if (free) return look();
+    if (brought) return look();
     if (len) return;
     const id = whose(open);
     void call<boolean>("pays_apart", { account: id }).then((now) => { if (whose(open) === id) apart.tell(now); }, () => {});
@@ -239,6 +249,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
   const cancelled = (messages.panelsChat as { errors: { cancelled: string } }).errors.cancelled;
   const models = createModels(async () => {
     const asked = call<Offer>("read_models");
+    if (brought) return asked.catch((code) => { if (code === "signedOut") isOut(); throw code; });
     if (!len) return asked;
     // It is OpenLen who says whether this person has it.
     try {
@@ -256,14 +267,16 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
       throw code;
     }
   }, claude ? "" : `:${kind}`);
+  /** Nobody is signed in to the one this app brings: what it offered was that account's. */
+  const isOut = () => { troubles.set(null, "signedOut"); models.clear(); say(); };
   const spent = createSpent(accounts, models, () => say(), kind === "gemini" ? GEMINIS : undefined);
   // Another model may have plan left.
-  models.listen(() => { say(); if (free) look(); });
+  models.listen(() => { say(); if (brought) look(); });
   const menus = createMenus(call, own.commands);
   /** The chats whose model is busy, and until when. */
   const waits = new Map<string, Waits>();
   const waiting = told<Waits>(false);
-  const setting = told<SetupStep>({ percent: null, failed: null });
+  const setting = told<SetupStep>(IDLE);
   const installing = told<InstallStep>({ on: false, failed: null });
   const wait = (chat: string, at: Waits) => {
     waits.set(chat, at);
@@ -351,6 +364,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
     // Those are only over when OpenLen says so, and its chats can be read meanwhile.
     if (code !== null) troubles.set(chosen, code);
     else if (!STAYS.has(troubles.get(chosen) ?? "")) troubles.delete(chosen);
+    if (brought && (code === "signedOut" || code === "notInstalled")) models.clear();
     say();
     recheck();
     if (code !== null) return;
@@ -512,6 +526,8 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
         else if (code === null) troubles.delete(whose(threadId));
         say();
         if (code === null) works();
+        // It may have been signed out from elsewhere.
+        else if (brought && code === "agent") models.renew();
         if (reason === "ok") spent.went(threadId);
         else if (code !== null && !len) void spent.failed(threadId, code);
       },
@@ -602,7 +618,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
       },
     },
     // Theirs can't sign in to it from here.
-    ...(kind === "gemini" || free || len ? {} : { openlen: {
+    ...(kind === "gemini" || brought || len ? {} : { openlen: {
       onProject: shown.listen,
       onLink: joined.listen,
       connect: () => call("connect_openlen"),
@@ -651,30 +667,33 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
     } : {}),
     // The others keep theirs of this app and those of the terminal apart.
     ...(claude || kind === "codex" ? { outside: createOutside(call) } : {}),
-    ...(free ? {
+    ...(brought ? {
       onRetry: waiting.listen,
       setup: {
         async start() {
-          const steps = new Channel<{ done: number; all: number }>();
-          steps.onmessage = ({ done, all }) => setting.tell({ percent: Math.floor((done / all) * 100), failed: null });
-          setting.tell({ percent: 0, failed: null });
+          const steps = new Channel<{ done: number; all: number } | { code: string }>();
+          steps.onmessage = (step) => setting.tell("code" in step ? { ...IDLE, on: true, shows: step.code } : { ...IDLE, on: true, percent: Math.floor((step.done / step.all) * 100) });
+          setting.tell({ ...IDLE, on: true });
           try {
-            await call("prepare_opencode", { steps });
+            await call("connect_opencode", { steps });
           } catch (code) {
-            return setting.tell({ percent: null, failed: code === "cancelled" ? null : String(code) });
+            return setting.tell({ ...IDLE, failed: code === "cancelled" ? null : String(code) });
           }
-          setting.tell({ percent: null, failed: null });
+          setting.tell(IDLE);
           troubles.delete(null);
+          models.renew();
           say();
           for (const listener of again) listener();
         },
         cancel: () => call<void>("cancel_opencode"),
+        reopen: () => call<void>("reopen_opencode"),
         onStep: setting.listen,
+        signOut: async () => { await call("disconnect_opencode"); isOut(); },
       },
       acceptModel: async () => {
         const model = models.of(open);
         if (model !== null) await call("accept_model", { model });
-        if (troubles.get(null) === "mayTrain") troubles.delete(null);
+        if (troubles.get(null) === "usesBalance") troubles.delete(null);
         say();
       },
     } : len ? ofLen : signing),

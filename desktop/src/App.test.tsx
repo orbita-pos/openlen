@@ -212,5 +212,5 @@ it("both languages have words for every way a turn can end", async () => {
   expect(Object.keys(es.own.ends)).toEqual(Object.keys(en.own.ends));
   const rust = import.meta.glob<string>("../src-tauri/src/{runs,branches,history,claude,codex,gemini,opencode,billing,acp}.rs", { query: "?raw", import: "default", eager: true });
   const source = Object.values(rust).join("\n");
-  for (const code of Object.keys(en.own.ends).filter((c) => !["unknown", "interrupted", "noneLeft", "usualGone", "tryAnother"].includes(c))) expect(source, code).toContain(`"${code}"`);
+  for (const code of Object.keys(en.own.ends).filter((c) => !["unknown", "interrupted", "noneChosen", "tryAnother"].includes(c))) expect(source, code).toContain(`"${code}"`);
 });

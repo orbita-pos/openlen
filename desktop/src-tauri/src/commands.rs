@@ -451,7 +451,7 @@ pub fn limits_of(
     match who {
         Who::Codex => return codex.limits(own),
         Who::Gemini => return gemini.limits(own),
-        // It doesn't say, of the free ones.
+        // To know it, this app would have to hold the person's key.
         Who::OpenCode => return Ok(Limits::default()),
         Who::Len => return len.limits(),
         Who::Claude => {}
@@ -944,6 +944,7 @@ impl Agents {
             agent.cancel();
             agent.runs.leave_window(window);
         }
+        self.asks_opencode.cancel();
         // Its command went with the page.
         self.codex.runs.link().end(None);
     }
@@ -1727,34 +1728,54 @@ pub fn stop_len(len: State<'_, Arc<Len>>, id: u32) {
     len.stop(id);
 }
 
-/// How much of OpenCode has come.
-#[derive(Clone, Copy, Serialize)]
-pub struct Progress {
-    done: u64,
-    all: u64,
+/// How far connecting OpenCode is: how much of it has come and, once here, the code that its page has to show.
+#[derive(Clone, Serialize)]
+#[serde(untagged)]
+pub enum Connecting {
+    Coming { done: u64, all: u64 },
+    Code { code: String },
 }
 
-/// Makes OpenCode ready, because the person asked. Which one and from where isn't for the page to say.
+/// Makes OpenCode ready and signs the person in to it, because they asked. Which one, from where and which page opens
+/// isn't for the page to say.
 #[tauri::command(async)]
-pub fn prepare_opencode(
+pub fn connect_opencode(
     setup: State<'_, Setup>,
     agents: State<'_, Agents>,
-    steps: Channel<Progress>,
+    steps: Channel<Connecting>,
 ) -> Result<(), Code> {
     if !opencode::OFFERED {
         return Err("notOffered");
     }
-    setup.run(|done, all| {
-        let _ = steps.send(Progress { done, all });
-    })?;
-    // The first time it takes long to open: here, where the person already waits, and not in their first message.
-    let _ = agents.asks_opencode.offer();
-    Ok(())
+    let turn = agents.asks_opencode.begins();
+    if agents.asks_opencode.program().is_err() {
+        setup.run(|done, all| {
+            let _ = steps.send(Connecting::Coming { done, all });
+        })?;
+    }
+    let hears = |code: &str| {
+        let _ = steps.send(Connecting::Code { code: code.into() });
+    };
+    agents.asks_opencode.connect(turn, hears, links::open)
 }
 
 #[tauri::command(async)]
-pub fn cancel_opencode(setup: State<'_, Setup>) {
+pub fn cancel_opencode(setup: State<'_, Setup>, agents: State<'_, Agents>) {
     setup.cancel();
+    agents.asks_opencode.cancel();
+}
+
+/// The page where they finish, again.
+#[tauri::command(async)]
+pub fn reopen_opencode(agents: State<'_, Agents>) -> Result<(), Code> {
+    agents.asks_opencode.reopen(links::open)
+}
+
+/// Signs them out of it here. Its chats stay.
+#[tauri::command(async)]
+pub fn disconnect_opencode(agents: State<'_, Agents>) -> Result<(), Code> {
+    agents.opencode.runs.stop_home(&None);
+    agents.asks_opencode.disconnect()
 }
 
 /// Installs that agent of the person's, because they asked, with its makers' installer. From where isn't for the page to say.
@@ -1785,7 +1806,7 @@ pub fn bring_chat(
     agents.of(Some(agent)).runs.bring_chat(&session, &id)
 }
 
-/// The person's yes to one of OpenCode's that may learn from what they write.
+/// The person's yes to one of OpenCode's that spends their balance.
 #[tauri::command(async)]
 pub fn accept_model(agents: State<'_, Agents>, model: String) -> Result<(), Code> {
     agents.asks_opencode.accept(&model)

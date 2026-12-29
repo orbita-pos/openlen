@@ -17,6 +17,20 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Cuadragesimoctava iteración: «Conecta tu cuenta de OpenCode», construido y sin ofrecer
+
+28 de diciembre de 2026, sobre `346787fa2`.
+
+**Qué hay.** Cada persona entra con su propia cuenta de OpenCode, por el navegador y con un código: la app no pide ni ve contraseñas ni claves. Antes de nada se lee que cobra OpenCode, no Len Desktop. En el menú salen primero los modelos de su plan Go y, aparte y con una moneda, los que se cobran de su saldo; el primero de éstos espera un «Usar mi saldo», que vale para ese modelo y esa cuenta. Al pie, «Ver lo que llevas gastado» (la web de OpenCode) y «Desconectar la cuenta». Los modelos gratis no salen, y Rust los niega aunque alguien los pida.
+
+🔴 **Sigue sin ofrecerse** (`OFFERED`, `WITHHELD`) hasta probarlo con una cuenta de verdad.
+
+**Cómo.** `opencode_server.rs` abre un `opencode serve --stdio` sólo para preguntar, entrar o salir: escucha en 127.0.0.1 con una contraseña al azar y se cierra al acabar. Los chats siguen por ACP. Qué se cobra se sabe por el proveedor y el precio, nunca por el nombre: `opencode-go` es el plan; `opencode` con precio, el saldo; lo demás no se enseña. La dirección del navegador no pasa por la página: Rust sólo abre `https://opencode.ai/console/…`. El sí al saldo se guarda en `balance.json`; los síes de antes a los gratis (`accepted.json`) ya no se leen. Los resúmenes de un chat largo los hace el modelo de ese chat.
+
+**Límites.** Una cuenta a la vez. Sin cifras de lo que queda: pedirlas exigiría guardar sus claves. Si en la web de OpenCode está encendido usar el saldo al pasar el límite del plan, OpenCode sigue cobrando y la app no lo ve. Un chat de cuando era gratis vuelve a poder seguirse si la persona elige un modelo de su cuenta, y uno empezado con una cuenta puede seguir con otra.
+
+**Sin probar, hasta tener una cuenta con plan o saldo:** entrar del todo, los modelos y precios que da una cuenta, un mensaje, un cobro, qué dice al acabarse el plan o el saldo, que desconectar la revoque, y si la configuración de una organización puede cambiar el modelo de los resúmenes. `examples/opencode_probe.rs` sirve para esa prueba (`connect`, `talk`, `leave`).
+
 ## Cuadragesimoséptima iteración: OpenCode deja de ofrecerse
 
 28 de diciembre de 2026, sobre `266179878`.

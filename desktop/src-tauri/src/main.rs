@@ -110,7 +110,7 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let history = History::new(kept("threads-opencode"));
     let theirs = Arc::new(Accounts::only(opencode::whose()));
     let runs = Runs::beside(desk.clone(), launch, GRACE, history, theirs);
-    // Nobody pays for it: it is never written.
+    // Who pays is asked for each model, in `opencode.rs`: this one is never written.
     let billing = Arc::new(Billing::new(data.join("billing-opencode.json")));
     let opencode = Agent::new(runs, billing);
     let for_len = if dev {
@@ -355,8 +355,10 @@ fn main() {
             commands::add_account,
             commands::remove_account,
             commands::read_account_limits,
-            commands::prepare_opencode,
+            commands::connect_opencode,
             commands::cancel_opencode,
+            commands::reopen_opencode,
+            commands::disconnect_opencode,
             commands::install_agent,
             commands::cancel_install,
             commands::list_outside,

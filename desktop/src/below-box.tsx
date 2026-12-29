@@ -7,7 +7,7 @@ import { EngineContext, EnginePicker } from "./engine";
 import { FolderMenu } from "./folder-menu";
 import { nameOf, useFolders, type Folders } from "./folders";
 import { ModeButton } from "./mode-menu";
-import { ModelMenu } from "./model-menu";
+import { ModelMenu, type ModelAccount } from "./model-menu";
 import type { Models } from "./models";
 import { ReadsOnly } from "./review";
 import { useReview, type Reviews } from "./reviews";
@@ -16,7 +16,7 @@ import type { Usage } from "./usage";
 import { UsageMenu } from "./usage-menu";
 
 /** Under the box: where Claude works, how much it asks when it isn't everything, who answers and with which model and how much is used. */
-export function BelowBox({ chat, onNewChat, look, models, folders, usage, reviews, own, onShow, onTerminal, onCompact, engine }: LocalBelowProps & {
+export function BelowBox({ chat, onNewChat, look, models, folders, usage, reviews, own, onShow, onTerminal, onCompact, engine, account }: LocalBelowProps & {
   readonly engine: LocalEngine;
   readonly models: Models;
   readonly folders: Folders;
@@ -26,6 +26,7 @@ export function BelowBox({ chat, onNewChat, look, models, folders, usage, review
   readonly onShow?: (chat: string) => void;
   readonly onTerminal?: () => void;
   readonly onCompact: () => void;
+  readonly account?: ModelAccount | undefined;
 }) {
   const reads = useReview(reviews, chat) !== null;
   const where = useFolders(folders, chat);
@@ -76,7 +77,7 @@ export function BelowBox({ chat, onNewChat, look, models, folders, usage, review
       {reads ? <ReadsOnly words={own.review} /> : <ModeButton models={models} chat={chat} words={own.modes} />}
       <div className="ml-auto flex shrink-0 items-center">
         <EnginePicker chat={chat} look={look} />
-        <ModelMenu models={models} chat={chat} words={own.models} />
+        <ModelMenu models={models} chat={chat} words={own.models} account={account} />
         {usage && <UsageMenu usage={usage} chat={chat} words={own.usage} onCompact={onCompact} />}
       </div>
     </div>

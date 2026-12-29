@@ -26,6 +26,7 @@ pub mod mentions;
 pub mod models;
 pub mod notices;
 pub mod opencode;
+pub mod opencode_server;
 pub mod opencode_setup;
 pub mod openlen;
 pub mod outputs;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connect-opencode"
+description = "Enables the connect_opencode command without any pre-configured scope."
+commands.allow = ["connect_opencode"]
+
+[[permission]]
+identifier = "deny-connect-opencode"
+description = "Denies the connect_opencode command without any pre-configured scope."
+commands.deny = ["connect_opencode"]

@@ -1,5 +1,7 @@
 //! OpenCode as the app has it, made ready and used in a folder apart: `opencode_probe <data folder> <work folder>`.
-//! It sends nothing. With `talk` after them, three messages to the free model that keeps nothing.
+//! It sends nothing, and works also while it isn't offered. After them, `connect` signs in with the link that it writes,
+//! `code` stops once it has one, `leave` signs out, and `talk` sends three messages, which spend the plan of whoever is
+//! signed in: never their balance.
 
 use len_desktop::{
     files::Attached,
@@ -30,13 +32,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     println!("ready: {done:?} in {:.1}s", took());
-    let asks = Arc::new(OpenCode::new(data.join("opencode")));
+    let home = data.join("opencode");
+    let program = Package::pinned().program(&home).ok_or("notInstalled")?;
+    let asks = Arc::new(OpenCode::of(home, program, vec![]));
+    let what = talk.first().and_then(|t| t.to_str()).unwrap_or_default();
+    if matches!(what, "connect" | "code") {
+        let hears = |code: &str| println!("{:.1}s code {code}", took());
+        let said = asks.connect(asks.begins(), hears, |url| {
+            println!("{url}");
+            if what == "code" {
+                asks.cancel();
+            }
+        });
+        println!("connected: {said:?} at {:.1}s", took());
+    }
+    if what == "leave" {
+        println!("left: {:?}", asks.disconnect());
+    }
     let offer = asks.offer()?;
     println!("models at {:.1}s, first {:?}", took(), offer.model);
     for m in &offer.models {
-        println!("  {} | {} | more {}", m.id, m.name, m.more);
+        println!("  {} | {} | balance {}", m.id, m.name, m.credits);
     }
-    if talk.is_empty() {
+    if what != "talk" {
         return Ok(());
     }
     let runs = || {
