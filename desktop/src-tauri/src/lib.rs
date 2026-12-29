@@ -29,6 +29,7 @@ pub mod opencode;
 pub mod opencode_server;
 pub mod opencode_setup;
 pub mod openlen;
+pub mod others;
 pub mod outputs;
 pub mod packing;
 pub mod questions;

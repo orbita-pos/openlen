@@ -343,6 +343,8 @@
       "own": {
         "start_chat": "Proposer un chat",
         "message_chat": "Écrire à un autre chat",
+        "list_chats": "Chercher d’autres chats",
+        "read_chat": "Lire un autre chat",
         "upload_to_openlen": "Préparer l’import dans OpenLen",
         "navigate": "Ouvrir une page",
         "read_page": "Lire la page",
@@ -629,6 +631,13 @@
       "wantsHome": "C’est une page de votre propre réseau, comme celle d’une box internet. Valable pour cette fois seulement.",
       "allow": "Autoriser",
       "refuse": "Ne pas autoriser"
+    },
+    "others": {
+      "wants": "Voir vos chats {with} dans ce dossier",
+      "why": "{maker} pourra lire leurs noms et ce qui s’y est dit. Rien n’y est modifié. Valable pour ce chat, jusqu’à la fermeture de Len Desktop.",
+      "wantsSame": "Voir les chats que vous avez ici avec un autre compte",
+      "whySame": "Ce compte pourra lire leurs noms et ce qui s’y est dit. Rien n’y est modifié. Valable pour ce chat, jusqu’à la fermeture de Len Desktop.",
+      "allow": "Autoriser dans ce chat"
     },
     "changes": {
       "title": "Fichiers modifiés",

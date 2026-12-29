@@ -343,6 +343,8 @@
       "own": {
         "start_chat": "Propor um chat",
         "message_chat": "Escrever para outro chat",
+        "list_chats": "Procurar outros chats",
+        "read_chat": "Ler outro chat",
         "upload_to_openlen": "Preparar o envio para o OpenLen",
         "navigate": "Abrir uma página",
         "read_page": "Ler a página",
@@ -629,6 +631,13 @@
       "wantsHome": "É uma página da sua própria rede, como a de um roteador. Vale só para esta vez.",
       "allow": "Permitir",
       "refuse": "Não permitir"
+    },
+    "others": {
+      "wants": "Ver seus chats do {with} nesta pasta",
+      "why": "{maker} poderá ler os nomes deles e o que foi dito neles. Não muda nada neles. Vale para este chat, até você fechar o Len Desktop.",
+      "wantsSame": "Ver os chats que você tem aqui com outra conta",
+      "whySame": "Esta conta poderá ler os nomes deles e o que foi dito neles. Não muda nada neles. Vale para este chat, até você fechar o Len Desktop.",
+      "allow": "Permitir neste chat"
     },
     "changes": {
       "title": "Arquivos alterados",

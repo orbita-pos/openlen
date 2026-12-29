@@ -272,7 +272,7 @@ pub struct Family {
     ears: OnceLock<Box<dyn Ears>>,
 }
 
-fn name_of(who: Who) -> &'static str {
+pub(crate) fn name_of(who: Who) -> &'static str {
     match who {
         Who::Claude => "claude",
         Who::Codex => "chatgpt",
@@ -281,7 +281,7 @@ fn name_of(who: Who) -> &'static str {
         Who::Len => "len",
     }
 }
-const ALL: [Who; 5] = [
+pub(crate) const ALL: [Who; 5] = [
     Who::Claude,
     Who::Codex,
     Who::Gemini,
@@ -290,16 +290,16 @@ const ALL: [Who; 5] = [
 ];
 
 /// Those that an agent is told of.
-fn offered() -> Vec<&'static str> {
+pub(crate) fn offered() -> Vec<&'static str> {
     let is = |who: &Who| *who != Who::OpenCode || opencode::OFFERED;
     ALL.into_iter().filter(is).map(name_of).collect()
 }
 
 /// Another chat's words can't pass for the frame they come in.
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     text.replace('<', "&lt;")
 }
-fn attribute(text: &str) -> String {
+pub(crate) fn attribute(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     plain(&line).replace('"', "&quot;")
 }

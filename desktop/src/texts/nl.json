@@ -343,6 +343,8 @@
       "own": {
         "start_chat": "Een chat voorstellen",
         "message_chat": "Naar een andere chat schrijven",
+        "list_chats": "Andere chats zoeken",
+        "read_chat": "Een andere chat lezen",
         "upload_to_openlen": "De upload naar OpenLen voorbereiden",
         "navigate": "Een pagina openen",
         "read_page": "De pagina lezen",
@@ -629,6 +631,13 @@
       "wantsHome": "Dit is een pagina van je eigen netwerk, zoals die van een router. Dit geldt alleen voor deze keer.",
       "allow": "Toestaan",
       "refuse": "Niet toestaan"
+    },
+    "others": {
+      "wants": "Je chats met {with} in deze map bekijken",
+      "why": "{maker} kan dan hun namen lezen en wat erin is gezegd. Er verandert niets in. Geldt voor deze chat, tot je Len Desktop sluit.",
+      "wantsSame": "De chats bekijken die je hier met een ander account hebt",
+      "whySame": "Dit account kan dan hun namen lezen en wat erin is gezegd. Er verandert niets in. Geldt voor deze chat, tot je Len Desktop sluit.",
+      "allow": "Toestaan in deze chat"
     },
     "changes": {
       "title": "Gewijzigde bestanden",

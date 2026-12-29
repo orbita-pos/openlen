@@ -343,6 +343,8 @@
       "own": {
         "start_chat": "Einen Chat vorschlagen",
         "message_chat": "An einen anderen Chat schreiben",
+        "list_chats": "Andere Chats suchen",
+        "read_chat": "Einen anderen Chat lesen",
         "upload_to_openlen": "Hochladen zu OpenLen vorbereiten",
         "navigate": "Eine Seite öffnen",
         "read_page": "Die Seite lesen",
@@ -629,6 +631,13 @@
       "wantsHome": "Das ist eine Seite in deinem eigenen Netzwerk, etwa die eines Routers. Gilt nur für dieses Mal.",
       "allow": "Erlauben",
       "refuse": "Nicht erlauben"
+    },
+    "others": {
+      "wants": "Deine Chats mit {with} in diesem Ordner ansehen",
+      "why": "{maker} kann dann ihre Namen lesen und was darin gesagt wurde. An ihnen ändert sich nichts. Gilt für diesen Chat, bis du Len Desktop schließt.",
+      "wantsSame": "Die Chats ansehen, die du hier mit einem anderen Konto hast",
+      "whySame": "Dieses Konto kann dann ihre Namen lesen und was darin gesagt wurde. An ihnen ändert sich nichts. Gilt für diesen Chat, bis du Len Desktop schließt.",
+      "allow": "In diesem Chat erlauben"
     },
     "changes": {
       "title": "Geänderte Dateien",

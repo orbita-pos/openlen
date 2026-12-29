@@ -2,12 +2,14 @@ use len_desktop::{
     accounts::{Accounts, Home},
     acp::{Check, Launch, Ready},
     browser::SiteAsk,
+    commands::Who,
     dialect::Dialect,
     files::Files,
     history::{
         Change, Edit, Ending, Folders, History, Origin, Peer, PeerKind, Review, Turn as Kept,
     },
     models::Pick,
+    others::ChatsAsk,
     questions::Said,
     runs::{Event, Key, Message, Runs, Update},
 };
@@ -2078,6 +2080,26 @@ fn the_browser_asks_in_the_turn_and_never_after_it() {
     t.end();
     assert!(hears.recv().is_err());
     assert!(runs.ask_site("a", site()).is_none());
+}
+
+#[test]
+fn it_asks_in_the_turn_to_see_the_chats_with_another() {
+    let runs = runs(&[]);
+    let ask = ChatsAsk {
+        of: Who::Codex,
+        same: false,
+    };
+    assert!(runs.ask_chats("a", ask).is_none());
+    let mut t = Turn::start(&runs, "a", "1", "ask");
+    let first = t.permission();
+    let hears = runs.ask_chats("a", ask).unwrap();
+    let id = t.permission();
+    let said = serde_json::to_value(&t.2.last().unwrap().event).unwrap();
+    assert_eq!(said["chats"], json!({"of": "codex", "same": false}));
+    runs.decide("main", &t.0, &id, "yes").unwrap();
+    assert_eq!(hears.recv(), Ok(true));
+    runs.decide("main", &t.0, &first, "no").unwrap();
+    t.end();
 }
 
 #[test]

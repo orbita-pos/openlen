@@ -91,7 +91,9 @@ fn speaks_as_a_server_of_tools() {
     let hello = ask(&at, "initialize", json!({"protocolVersion": "2025-06-18"}));
     assert_eq!(hello["result"]["protocolVersion"], "2025-06-18");
     let how = hello["result"]["instructions"].as_str().unwrap();
-    assert!(how.contains("present"), "{how}");
+    for told in ["present", "list_chats", "read_chat"] {
+        assert!(how.contains(told), "{how}");
+    }
     let other = ask(&at, "initialize", json!({"protocolVersion": "1999-01-01"}));
     assert_eq!(other["result"]["protocolVersion"], "2025-11-25");
     let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
@@ -106,11 +108,13 @@ fn speaks_as_a_server_of_tools() {
     let first = [
         "start_chat",
         "message_chat",
+        "list_chats",
+        "read_chat",
         len_desktop::uploads::NAME,
         "present",
     ];
-    assert_eq!(names[..4], first);
-    assert_eq!(names[4..], len_desktop::browser::NAMES);
+    assert_eq!(names[..6], first);
+    assert_eq!(names[6..], len_desktop::browser::NAMES);
     let needs = &tools[0]["inputSchema"]["required"];
     assert_eq!(*needs, json!(["title", "message", "background"]));
     assert_eq!(ask(&at, "ping", json!({}))["result"], json!({}));

@@ -19,7 +19,7 @@ type Asked = Extract<LocalEvent, { kind: "permission" }>;
 type NativeEvent =
   | Exclude<LocalEvent, { kind: "end" } | { kind: "permission" } | { kind: "from" } | { kind: "delivered" }>
   | { kind: "from"; peers: readonly LocalPeer[]; pick: Given }
-  | (Asked & { readonly openlen?: About | null; readonly site?: SiteAsk | null })
+  | (Asked & { readonly openlen?: About | null; readonly site?: SiteAsk | null; readonly chats?: ChatsAsk })
   | { kind: "project"; draft: Draft }
   | ({ kind: "change" } & Change)
   | { kind: "mode"; mode: Mode }
@@ -30,6 +30,10 @@ type NativeEvent =
   | End;
 /** `browser.rs`'s SiteAsk: where the browser wants to be. `home`: in the person's own network. */
 export interface SiteAsk { readonly host: string; readonly home: boolean }
+/** `others.rs`'s ChatsAsk: whose chats of the person's the agent wants to see. `same`: its own, with another account. */
+export interface ChatsAsk { readonly of: "claude" | "codex" | "gemini" | "opencode" | "len"; readonly same: boolean }
+/** A question of the app's own, in the reader's words. */
+export interface AppAsk { readonly title: string; readonly detail: string; readonly options: Readonly<Record<string, string>> }
 /** `models.rs`'s Pick, as Rust says it. */
 export interface Given { readonly model: string | null; readonly effort: string | null; readonly mode: Mode | null }
 /** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
@@ -103,12 +107,13 @@ export interface Ears {
   readonly notices?: TurnNotices | undefined;
   /** How to stop the turn that begins in that chat. */
   readonly onStart?: (threadId: string, stop: () => Promise<void>) => void;
-  readonly site?: (site: SiteAsk) => { readonly title: string; readonly detail: string; readonly options: Readonly<Record<string, string>> };
+  readonly site?: (site: SiteAsk) => AppAsk;
+  readonly chats?: (chats: ChatsAsk) => AppAsk;
   readonly about?: (about: About) => { readonly title: string; readonly detail: string | null };
 }
 
 /** An agent of this computer, run by the app itself. */
-export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onSpent, answers, planned, reply, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
+export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, onMode, onContext, onSpent, answers, planned, reply, onRetry, label = (l) => l, about, pick, onGiven, place, onHeard, notices, onStart, site: siteOf, chats: chatsOf }: Ears = {}, call: Call = invoke, kind: LocalRuntime["kind"] = "claude"): LocalRuntime {
   const say = sayer(words);
   return {
     kind,
@@ -142,8 +147,8 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
         if (event.kind === "delivered") return push({ kind: "delivered", files: given(kind, key.threadId, event.files) });
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
-          const { openlen, site, ...asked } = event;
-          const its = site && siteOf?.(site);
+          const { openlen, site, chats, ...asked } = event;
+          const its = (site && siteOf?.(site)) || (chats && chatsOf?.(chats));
           const shown = asked.questions ? asked : its
             ? { ...asked, title: its.title, detail: its.detail, options: asked.options.map((o) => ({ ...o, label: its.options[o.id] ?? o.label })) }
             : openlen && about ? { ...asked, ...about(openlen), options: asked.options.map((o) => ({ ...o, label: reply?.(o.label) ?? o.label })) }

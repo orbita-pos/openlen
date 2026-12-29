@@ -37,6 +37,27 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagésima iteración: un agente encuentra y lee otros chats de la carpeta
+
+29 de diciembre de 2026, sobre `72171afb7`. Es lo que Len ya hace en la web con `list_chats` y `session_search`.
+
+**Qué hay.** «¿Cómo va el chat del menú?»: el agente lo busca por su nombre (`list_chats`), ve si sigue trabajando y lee lo que se habló (`read_chat`). Vale para Claude, ChatGPT, Gemini y Len en una carpeta.
+
+| Regla | Dónde |
+| --- | --- |
+| Sólo chats de la misma carpeta; el que trabaja en una copia cuenta como de la original | `others.rs`, `beside` |
+| Los de otro agente, o de otra cuenta del mismo, esperan un «Permitir en este chat» antes de decir ni un nombre. El sí vale para ese chat y ese agente hasta cerrar la app; el no, para el turno | `others.rs`, `permit` |
+| Lee mensajes, pasos y qué archivos cambió, no su contenido: 40 KB como mucho, el primer mensaje y los últimos | `handover.rs`, `record` |
+| Lo leído va enmarcado como datos, no como órdenes | `others.rs`, `read` |
+| De un chat que siguió a otro sólo se dice que hubo uno antes | `others.rs`, `read` |
+| Una revisión y un chat sin carpeta no ven ninguno | `others.rs`, `call` |
+
+**Límites.** Se busca por el nombre, no por lo que se dijo dentro. Leer no escribe en el otro chat ni gasta su plan, pero sí el de quien lee. Lo pegado en un mensaje se lee tal cual, también una clave. Si la persona tarda más de 50 segundos en contestar, el agente lo dice y acaba; el sí vale para la próxima vez. Un agente sigue pudiendo escribir sólo a los chats que abrió o al que lo abrió.
+
+🔴 **El permiso guarda la herramienta de la app, no el disco.** En la primera prueba real ChatGPT leyó el chat de Claude abriendo `~/.claude/projects`, sin tarjeta: puede leer los archivos de la persona, y ya podía antes de esto. Desde entonces las indicaciones de la app (`INSTRUCTIONS`, `doorway.rs`) dicen que los otros chats se ven sólo con estas herramientas. Es una indicación, no un candado: las dos veces siguientes pidió permiso, aunque en una miró antes los nombres de esas carpetas.
+
+**Probado** con chats inventados, la tarjeta en pantalla en español y japonés, y con agentes de verdad en una copia de la aplicación: Claude leyó un chat de ChatGPT con el sí; Gemini y ChatGPT respetaron el no; ChatGPT leyó uno de Claude con el sí; Claude vio que otro chat suyo seguía trabajando, sin tarjeta. **Sin probar:** Len en una carpeta, otra cuenta del mismo agente ni la aplicación instalada.
+
 ## Cuadragesimonovena iteración: al agotarse el plan no se ofrece otra cuenta
 
 Decisión de Jesús (29 de diciembre de 2026) tras leer las condiciones de OpenAI, que prohíben fomentar que se rote entre cuentas para saltarse los límites. Vale para Claude, ChatGPT y Gemini.

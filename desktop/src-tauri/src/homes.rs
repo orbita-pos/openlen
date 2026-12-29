@@ -3,11 +3,13 @@
 use crate::{
     accounts::Home,
     acp::Code,
+    branches,
     browser::{Chats, Now, SiteAsk},
     commands::Who,
     family::{About, ChatRef, House},
-    history::{ChildState, Parent},
+    history::{ChildState, Earlier, Entry, Parent, Turn},
     limits::Limits,
+    others::{ChatsAsk, Here, Rooms},
     runs::Runs,
 };
 use std::{
@@ -72,6 +74,31 @@ impl Chats for Vec<(Who, Runs)> {
     }
     fn ask(&self, chat: &ChatRef, ask: SiteAsk) -> Option<Receiver<bool>> {
         runs_of(self, chat.of)?.ask_site(&chat.id, ask)
+    }
+}
+
+/// And that of whoever looks for another chat.
+impl Rooms for Vec<(Who, Runs)> {
+    fn here(&self, chat: &ChatRef) -> Option<Here> {
+        let runs = runs_of(self, chat.of)?;
+        let at = runs.folders(&chat.id);
+        Some(Here {
+            folder: (!at.own).then(|| at.copy.unwrap_or_else(|| branches::original(&at.folder))),
+            home: runs.home_of(&chat.id),
+            review: runs.review_of(&chat.id).is_some(),
+        })
+    }
+    fn run(&self, chat: &ChatRef) -> Option<String> {
+        Some(runs_of(self, chat.of)?.now(&chat.id)?.run)
+    }
+    fn list(&self, of: Who) -> Vec<Entry> {
+        runs_of(self, of).map(Runs::list).unwrap_or_default()
+    }
+    fn told(&self, chat: &ChatRef) -> Option<(Vec<Turn>, Option<Earlier>)> {
+        runs_of(self, chat.of)?.told(&chat.id)
+    }
+    fn ask(&self, chat: &ChatRef, ask: ChatsAsk) -> Option<Receiver<bool>> {
+        runs_of(self, chat.of)?.ask_chats(&chat.id, ask)
     }
 }
 fn runs_of(all: &[(Who, Runs)], who: Who) -> Option<&Runs> {

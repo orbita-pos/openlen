@@ -341,7 +341,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", upload_to_openlen: "Prepare the upload to OpenLen", present: "Hand over a file", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
+      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", list_chats: "Look for other chats", read_chat: "Read another chat", upload_to_openlen: "Prepare the upload to OpenLen", present: "Hand over a file", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
       suggestion: "My OpenLen projects",
       suggestionText: "Show me my OpenLen projects.",
       title: "Connect OpenLen",
@@ -588,6 +588,13 @@ const OWN = {
       wantsHome: "It is a page of your own network, like a router's. It is for this time only.",
       allow: "Allow",
       refuse: "Don't allow",
+    },
+    others: {
+      wants: "See your {with} chats in this folder",
+      why: "{maker} will be able to read their names and what was said in them. It changes nothing in them. It is for this chat, until you close Len Desktop.",
+      wantsSame: "See the chats you have here with another account",
+      whySame: "This account will be able to read their names and what was said in them. It changes nothing in them. It is for this chat, until you close Len Desktop.",
+      allow: "Allow in this chat",
     },
     changes: {
       title: "Changed files",
@@ -1146,7 +1153,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", upload_to_openlen: "Preparar la subida a OpenLen", present: "Entregar un archivo", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
+      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", list_chats: "Buscar otros chats", read_chat: "Leer otro chat", upload_to_openlen: "Preparar la subida a OpenLen", present: "Entregar un archivo", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
       suggestion: "Mis proyectos de OpenLen",
       suggestionText: "Enséñame mis proyectos de OpenLen.",
       title: "Conecta OpenLen",
@@ -1390,6 +1397,13 @@ const OWN = {
       wantsHome: "Es una página de tu propia red, como la de un router. Vale sólo para esta vez.",
       allow: "Permitir",
       refuse: "No permitir",
+    },
+    others: {
+      wants: "Ver tus chats de {with} en esta carpeta",
+      why: "{maker} podrá leer sus nombres y lo que se habló en ellos. No cambia nada en ellos. Vale para este chat, hasta que cierres Len Desktop.",
+      wantsSame: "Ver los chats que tienes aquí con otra cuenta",
+      whySame: "Esta cuenta podrá leer sus nombres y lo que se habló en ellos. No cambia nada en ellos. Vale para este chat, hasta que cierres Len Desktop.",
+      allow: "Permitir en este chat",
     },
     changes: {
       title: "Archivos cambiados",

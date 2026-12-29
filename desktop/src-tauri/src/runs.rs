@@ -20,6 +20,7 @@ use crate::{
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
+    others::{self, ChatsAsk},
     outputs::{self, Output},
     questions::{self, Question, Said},
     review,
@@ -109,6 +110,9 @@ pub enum Event {
         openlen: Option<About>,
         /// When it is for the browser to be at a site.
         site: Option<SiteAsk>,
+        /// When it is to see the person's chats with another agent.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        chats: Option<ChatsAsk>,
         /// When it isn't a permission: what the agent asks, to be answered with `ANSWER` or `SKIP`.
         #[serde(skip_serializing_if = "Option::is_none")]
         questions: Option<Vec<Question>>,
@@ -208,8 +212,8 @@ enum Waits {
     Agent(Value),
     /// The agent, with that request, for the answer to these.
     Answers(Value, Vec<Question>),
-    /// The browser. It hears nothing if the turn ends first.
-    Browser(Sender<bool>),
+    /// A piece of this app's, as the browser. It hears nothing if the turn ends first.
+    App(Sender<bool>),
 }
 struct Asked {
     waits: Waits,
@@ -947,6 +951,7 @@ impl Run {
                 options,
                 openlen,
                 site: None,
+                chats: None,
                 questions: None,
             },
         );
@@ -976,6 +981,7 @@ impl Run {
                 options: vec![],
                 openlen: None,
                 site: None,
+                chats: None,
                 questions: Some(questions),
             },
         );
@@ -984,6 +990,18 @@ impl Run {
 
     /// Asks the person whether the browser may be there. None when nobody can answer it any more.
     fn ask_site(&self, site: SiteAsk) -> Option<Receiver<bool>> {
+        self.ask_yes(site.host.clone(), Some(site), None)
+    }
+    /// The same, whether the agent may see their chats with another one.
+    fn ask_chats(&self, chats: ChatsAsk) -> Option<Receiver<bool>> {
+        self.ask_yes(chats.of.name().into(), None, Some(chats))
+    }
+    fn ask_yes(
+        &self,
+        title: String,
+        site: Option<SiteAsk>,
+        chats: Option<ChatsAsk>,
+    ) -> Option<Receiver<bool>> {
         let mut state = self.state.lock().unwrap();
         if state.over || state.stopping {
             return None;
@@ -992,7 +1010,7 @@ impl Run {
         state.asks += 1;
         let id = format!("p{}", state.asks);
         let asked = Asked {
-            waits: Waits::Browser(tells),
+            waits: Waits::App(tells),
             options: vec![("yes".into(), true), ("no".into(), false)],
             call: None,
         };
@@ -1005,11 +1023,12 @@ impl Run {
             &mut state,
             Event::Permission {
                 id,
-                title: site.host.clone(),
+                title,
                 detail: None,
                 options: vec![option("yes", "Yes"), option("no", "No")],
                 openlen: None,
-                site: Some(site),
+                site,
+                chats,
                 questions: None,
             },
         );
@@ -1121,6 +1140,7 @@ fn is_ours(step: &Value) -> bool {
     let tool = tool.and_then(|t| t.strip_prefix("__"));
     tool.is_some_and(|t| {
         [family::START, family::MESSAGE, uploads::NAME, PRESENT].contains(&t)
+            || others::NAMES.contains(&t)
             || browser::NAMES.contains(&t)
     })
 }
@@ -2306,7 +2326,7 @@ impl Runs {
                 let (conn, _) = run.agent.get().ok_or("stale")?;
                 conn.send(json!({"id": request, "result": filled}));
             }
-            Waits::Browser(tells) => {
+            Waits::App(tells) => {
                 let _ = tells.send(option == "yes");
             }
         }
@@ -2332,6 +2352,11 @@ impl Runs {
         let thread = self.0.threads.lock().unwrap().get(id).cloned()?;
         let run = thread.current.lock().unwrap().clone()?;
         run.ask_site(site)
+    }
+    pub fn ask_chats(&self, id: &str, chats: ChatsAsk) -> Option<Receiver<bool>> {
+        let thread = self.0.threads.lock().unwrap().get(id).cloned()?;
+        let run = thread.current.lock().unwrap().clone()?;
+        run.ask_chats(chats)
     }
 
     /// Ends every agent process and starts no more.
@@ -2879,7 +2904,7 @@ impl Shared {
             match &a.waits {
                 Waits::Agent(request) => conn.send(outcome(request, None)),
                 Waits::Answers(request, _) => conn.send(questions::unseen(run.dialect, request)),
-                Waits::Browser(_) => {}
+                Waits::App(_) => {}
             }
         }
     }

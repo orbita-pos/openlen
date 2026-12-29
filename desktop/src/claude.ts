@@ -3,6 +3,7 @@ import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import { createClaudeHistory, createClaudeRuntime, createDelivered, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
+import { askForChats } from "./others";
 import { createAccounts, type Accounts } from "./accounts";
 import { createBoxes } from "./boxes";
 import { createChanges, type Changed, type Changes } from "./changes";
@@ -501,6 +502,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
     runtime: createClaudeRuntime(inChat, {
       onStart: (threadId, stop) => void stops.set(threadId, stop),
       site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse } }),
+      chats: (chats) => askForChats(own, kind, chats),
       onEnd(code, threadId, reason) {
         stops.delete(threadId);
         changes.ended(threadId);

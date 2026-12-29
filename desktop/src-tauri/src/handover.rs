@@ -77,7 +77,14 @@ struct Said<'a> {
 
 /// The oldest first. The first message stays, and the latest that fit: the one that doesn't, in part.
 pub fn text(parts: &[Part]) -> String {
-    let mut all = String::from(INTRO);
+    all_of(INTRO, parts, MOST)
+}
+/// One conversation in that many bytes, for whoever asks how it is going.
+pub fn record(part: &Part, most: usize) -> String {
+    all_of("", std::slice::from_ref(part), most)
+}
+fn all_of(intro: &str, parts: &[Part], most: usize) -> String {
+    let mut all = String::from(intro);
     if parts.iter().any(|p| p.gone) {
         all += GONE;
     }
@@ -97,7 +104,7 @@ pub fn text(parts: &[Part]) -> String {
     let Some((first, rest)) = turns.split_first() else {
         return all;
     };
-    let room = MOST - all.len() - NOTE;
+    let room = most - all.len() - NOTE;
     let kept = whole(first).len().min(room / 4);
     let mut left = room - kept;
     let mut latest = Vec::new();

@@ -23,6 +23,7 @@ use len_desktop::{
     notices::Notices,
     opencode::{self, OpenCode},
     opencode_setup::{Package, Setup},
+    others::{self, Others},
     resumes::Resumes,
     runs::{Runs, PRESENT},
     snapshots::Snapshots,
@@ -172,6 +173,7 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let uploads = Arc::new(Uploads::new(uploads, rooms, family.clone(), signed));
     app.manage(uploads.clone());
     let answers = family.clone();
+    let others = Others::new(Box::new(each.to_vec()));
     let chats = each.to_vec();
     let doorway = Doorway::new(Arc::new(move |chat, tool, given| {
         if browser::NAMES.contains(&tool) {
@@ -183,6 +185,8 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
             let its = chats.iter().find(|(who, _)| *who == chat.of);
             let (_, runs) = its.ok_or("This chat isn't there any more.")?;
             runs.present(&chat.id, given)?
+        } else if others::NAMES.contains(&tool) {
+            others.call(chat, tool, given)?
         } else {
             answers.call(chat, tool, given)?
         };

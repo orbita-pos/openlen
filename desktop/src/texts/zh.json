@@ -343,6 +343,8 @@
       "own": {
         "start_chat": "提议一个聊天",
         "message_chat": "给另一个聊天写消息",
+        "list_chats": "查找其他聊天",
+        "read_chat": "读取另一个聊天",
         "upload_to_openlen": "准备上传到 OpenLen",
         "navigate": "打开页面",
         "read_page": "读取页面",
@@ -629,6 +631,13 @@
       "wantsHome": "这是你自己网络中的页面，例如路由器的页面。仅限这一次。",
       "allow": "允许",
       "refuse": "不允许"
+    },
+    "others": {
+      "wants": "查看你在此文件夹中与 {with} 的聊天",
+      "why": "{maker} 将能读取这些聊天的名称和内容。不会更改其中任何内容。仅对此聊天有效，直到你关闭 Len Desktop。",
+      "wantsSame": "查看你在这里用另一个账户进行的聊天",
+      "whySame": "此账户将能读取这些聊天的名称和内容。不会更改其中任何内容。仅对此聊天有效，直到你关闭 Len Desktop。",
+      "allow": "在此聊天中允许"
     },
     "changes": {
       "title": "已更改的文件",
