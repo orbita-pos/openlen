@@ -49,6 +49,8 @@ import { isOtherFile } from "@/lib/workspace-v2/step-file";
 import { TODO_WRITE } from "@/lib/agent/todo-list";
 import { READ_ME, SHOW_WIDGET } from "@/lib/agent/visuals/widget";
 import { SUBAGENT_CARD_TOOLS } from "@/lib/agent/subagents/card";
+
+import { LOCAL_FILES } from "./local-steps";
 import type { DesignTurn } from "./use-agent-chat";
 
 const ICON_OF: Readonly<Record<Activity, LucideIcon>> = {
@@ -91,7 +93,9 @@ export function visibleSteps(actions: readonly AgentAction[] | undefined): Agent
       a.tool !== TODO_WRITE &&
       a.tool !== READ_ME &&
       a.tool !== SHOW_WIDGET &&
-      !(SUBAGENT_CARD_TOOLS.has(a.tool) && a.subagent),
+      !(SUBAGENT_CARD_TOOLS.has(a.tool) && a.subagent) &&
+      !a.helper &&
+      a.tool !== LOCAL_FILES,
   );
 }
 
@@ -344,7 +348,7 @@ function firstLine(output: string | undefined): string | undefined {
   return lines.find((l) => !/^Exit code \d+$/.test(l)) ?? lines[0];
 }
 
-function StepRow({
+export function StepRow({
   action,
   terminal,
   onOpenFile,

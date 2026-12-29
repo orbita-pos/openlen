@@ -102,6 +102,25 @@ turns.edit = () => {
   step("e4", "completed", [["C:/w/big.txt", "o".repeat(200_000), "n"]]);
   end();
 };
+// Claude's subagents: one it waits for, with another of its own, and one it doesn't wait for.
+turns.helpers = () => {
+  const does = (toolCallId, more, parentToolUseId, toolName = "Bash") => update({ sessionUpdate: "tool_call_update", toolCallId, ...more, _meta: { claudeCode: { toolName, ...(parentToolUseId ? { parentToolUseId } : {}) } } });
+  const text = (t) => [{ type: "content", content: { type: "text", text: t } }];
+  does("h1", { title: "Look at the menu", kind: "think", status: "pending" }, null, "Agent");
+  does("s1", { title: "Read menu.ts", kind: "read", status: "pending" }, "h1");
+  does("s1", { status: "completed", content: text("all of it") }, "h1");
+  does("h1b", { title: "Look deeper", kind: "think", status: "pending" }, "h1", "Agent");
+  does("s2", { title: "npm test", kind: "execute", status: "failed", content: text("2 failed") }, "h1b");
+  say("to itself", { _meta: { claudeCode: { parentToolUseId: "h1" } } });
+  does("h1b", { status: "completed" }, "h1", "Agent");
+  does("h1", { status: "completed", content: text("The menu is fine") }, null, "Agent");
+  does("h2", { title: "Count the files", kind: "think", status: "pending", rawInput: { run_in_background: true } }, null, "Agent");
+  does("h2", { status: "completed", content: text("Async agent launched") }, null, "Agent");
+  say("Meanwhile");
+  does("s3", { title: "ls", status: "completed" }, "h2");
+  for (const [messageId, t] of [["m1", "Counting"], ["m2", "There are "], ["m2", "3"]]) update({ sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text: t }, _meta: { claudeCode: { parentToolUseId: "h2" } } });
+  end();
+};
 turns.fetches = () => { update({ sessionUpdate: "tool_call", toolCallId: "f", title: "Reading a page", kind: "fetch", status: "in_progress" }); update({ sessionUpdate: "tool_call_update", toolCallId: "f", status: "completed" }); end(); };
 // What is added while it works; «finish» lets the turn end.
 const added = [];

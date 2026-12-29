@@ -335,7 +335,8 @@
         "javascript_tool": "Inspecter la page",
         "read_console_messages": "Lire la console",
         "read_network_requests": "Lire le réseau",
-        "resize_window": "Changer la taille de la page"
+        "resize_window": "Changer la taille de la page",
+        "present": "Remettre un fichier"
       },
       "suggestion": "Mes projets OpenLen",
       "suggestionText": "Montrez-moi mes projets OpenLen.",
@@ -852,6 +853,16 @@
     "chats": {
       "busy": "Claude travaille dans ce chat. Attendez la fin.",
       "deleteConfirm": "Supprimer ce chat de Len Desktop ? C’est définitif. Claude Code garde sa propre copie."
+    },
+    "delivered": {
+      "show": "Afficher dans le dossier",
+      "why": {
+        "fileGone": "Ce fichier n’est plus là où il était.",
+        "fileOutside": "Ce fichier est maintenant hors du dossier de ce chat.",
+        "fileSecret": "Ce fichier peut contenir des clés, il n’est donc pas affiché.",
+        "fileTooBig": "Il est trop volumineux pour être vu ici. Ouvrez-le depuis son dossier.",
+        "unknown": "Impossible d’ouvrir ce fichier."
+      }
     }
   },
   "codex": {

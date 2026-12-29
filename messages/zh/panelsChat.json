@@ -630,6 +630,7 @@
     },
     "steps": "{n, plural, other {# 步}}",
     "closing": "它告诉 Len 的内容",
+    "report": "它的回答",
     "stop": "停止此子代理",
     "liveBar": "{n, plural, other {# 个子代理正在工作}}",
     "forked": "已分叉",

@@ -335,7 +335,8 @@
         "javascript_tool": "페이지 내부 살펴보기",
         "read_console_messages": "콘솔 읽기",
         "read_network_requests": "네트워크 읽기",
-        "resize_window": "페이지 크기 변경"
+        "resize_window": "페이지 크기 변경",
+        "present": "파일 전달"
       },
       "suggestion": "내 OpenLen 프로젝트",
       "suggestionText": "내 OpenLen 프로젝트를 보여 줘.",
@@ -852,6 +853,16 @@
     "chats": {
       "busy": "Claude가 이 채팅에서 작업 중입니다. 끝날 때까지 기다리세요.",
       "deleteConfirm": "Len Desktop에서 이 채팅을 삭제할까요? 되돌릴 수 없습니다. Claude Code에는 자체 사본이 남습니다."
+    },
+    "delivered": {
+      "show": "폴더에서 보기",
+      "why": {
+        "fileGone": "파일이 더 이상 원래 위치에 없어요.",
+        "fileOutside": "파일이 지금 이 채팅의 폴더 밖에 있어요.",
+        "fileSecret": "키가 들어 있을 수 있는 파일이라 표시하지 않아요.",
+        "fileTooBig": "너무 커서 여기서 볼 수 없어요. 폴더에서 여세요.",
+        "unknown": "파일을 열 수 없었어요."
+      }
     }
   },
   "codex": {

@@ -610,6 +610,38 @@ pub fn read_thread(
     runs.history().read(&runs.whose(&id)?, &id).ok_or("stale")
 }
 
+/// The longest file that is looked at in the window.
+const LOOKED_AT: u64 = 50 * 1024 * 1024;
+
+/// What a file that an agent gave the person holds. The page says which one, never where it is.
+#[tauri::command(async)]
+pub fn read_delivered(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    file: String,
+) -> Result<tauri::ipc::Response, Code> {
+    let path = agents.of(agent).runs.delivered(&id, &file)?;
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    if size > LOOKED_AT {
+        return Err("fileTooBig");
+    }
+    let bytes = std::fs::read(path).map_err(|_| "fileGone")?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// The same, picked out in the file explorer. It isn't opened: it could be a program.
+#[tauri::command(async)]
+pub fn show_delivered(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    file: String,
+) -> Result<(), Code> {
+    links::show_file(&agents.of(agent).runs.delivered(&id, &file)?);
+    Ok(())
+}
+
 /// The OpenLen project that conversation was about.
 #[tauri::command(async)]
 pub fn read_project(

@@ -13,7 +13,7 @@ type Kind = LocalRuntime["kind"];
 type Words = DesktopText["own"]["earlier"];
 
 /** `handover.rs`'s Part: what was said with one agent before another went on. */
-export interface Part { readonly of: Kind; readonly turns: readonly Kept[]; readonly gone: boolean; /** They went back to the end of it. */ readonly back?: boolean }
+export interface Part { readonly of: Kind; /** That chat. */ readonly id: string; readonly turns: readonly Kept[]; readonly gone: boolean; /** They went back to the end of it. */ readonly back?: boolean }
 
 /** The chat that one goes on from, and what that one has in its box. */
 export interface Source { readonly of: Kind; readonly id: string; readonly draft: string; readonly files: readonly string[]; /** Only what was said before that message. */ readonly before?: Before }
@@ -40,13 +40,13 @@ const still = () => () => {};
 export const useEarlier = (earlier: Earlier | undefined, chat: string | null) => useSyncExternalStore(earlier?.listen ?? still, () => earlier?.of(chat) ?? null);
 
 /** As the panel paints them. `by`: who goes on after the last. */
-export const paint = (parts: readonly Part[], by: Kind, words: Words, restore: (of: Kind, turn: Kept) => StoredChatTurn): readonly EarlierPart[] =>
-  parts.map(({ of, turns, gone, back }, i) => {
+export const paint = (parts: readonly Part[], by: Kind, words: Words, restore: (of: Kind, chat: string, turn: Kept) => StoredChatTurn): readonly EarlierPart[] =>
+  parts.map(({ of, id, turns, gone, back }, i) => {
     const next = parts[i + 1]?.of ?? by;
     const Face = FACES[ENGINE_OF[of]];
     return {
       speaker: { name: NAMES[ENGINE_OF[of]], face: <Face size={44} /> },
-      turns: turns.map((t) => restore(of, t)),
+      turns: turns.map((t) => restore(of, id, t)),
       gone: gone ? words.gone : null,
       line: next === of ? (back ? words.back : words.again) : words.line.replace("{name}", NAMES[ENGINE_OF[next]]),
     };

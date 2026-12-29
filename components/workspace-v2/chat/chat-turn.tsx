@@ -53,7 +53,7 @@ import type { PersonaMencionable } from "@/lib/workspace-v2/menciones";
 import { latestTodosOfActions } from "@/lib/agent/todo-list";
 import { TodoListView, continueStep } from "./todo-list";
 import { ArtifactTurnCards } from "../artifacts/artifact-turn-cards";
-import { SubagentCards } from "./subagent-card";
+import { LocalHelpers, SubagentCards } from "./subagent-card";
 import { workspaceSrc } from "@/lib/files/image-paths";
 import { splitLeadingQuotes } from "@/lib/agent/side-question";
 
@@ -617,6 +617,7 @@ export function LenTurn({
       <SkillProposalsCard actions={turn.actions} />
       {/* LEN'S SUBAGENTS: a live card per child this turn launched. */}
       <SubagentCards actions={turn.actions} projectId={projectId} rowId={turn.id} />
+      <LocalHelpers actions={turn.actions} />
       {todos && todos.length > 0 && (
         <TodoListView todos={todos} streaming={streaming} continueWith={offer} {...(onContinue ? { onContinue } : {})} />
       )}

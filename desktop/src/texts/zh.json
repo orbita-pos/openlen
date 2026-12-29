@@ -335,7 +335,8 @@
         "javascript_tool": "查看页面内部",
         "read_console_messages": "读取控制台",
         "read_network_requests": "读取网络请求",
-        "resize_window": "更改页面大小"
+        "resize_window": "更改页面大小",
+        "present": "交付文件"
       },
       "suggestion": "我的 OpenLen 项目",
       "suggestionText": "给我看看我的 OpenLen 项目。",
@@ -852,6 +853,16 @@
     "chats": {
       "busy": "Claude 正在这个聊天里工作，请等它完成。",
       "deleteConfirm": "从 Len Desktop 中删除这个聊天？删除后无法恢复。Claude Code 会保留它自己的副本。"
+    },
+    "delivered": {
+      "show": "在文件夹中显示",
+      "why": {
+        "fileGone": "该文件已不在原来的位置。",
+        "fileOutside": "该文件现在位于此对话的文件夹之外。",
+        "fileSecret": "该文件可能包含密钥，因此不会显示。",
+        "fileTooBig": "文件太大，无法在这里查看。请从文件夹中打开。",
+        "unknown": "无法打开该文件。"
+      }
     }
   },
   "codex": {

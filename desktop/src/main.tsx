@@ -6,6 +6,7 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "@/app/globals.css";
 import "@/app/[locale]/new/tokens.css";
+import "@/components/viewer/viewer.css";
 import "./desktop.css";
 import { DesktopApp } from "./App";
 import { createClaude } from "./claude";

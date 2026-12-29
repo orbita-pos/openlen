@@ -158,6 +158,13 @@ export type ChatHost = HostFrame & (
       readonly runtime: LocalRuntime;
       /** Without it there is one conversation, in memory. */
       readonly history?: LocalHistory;
+      /** The files its agent gives. Both reject with what to tell the person. */
+      readonly delivered?: {
+        load(url: string): Promise<Blob>;
+        /** In the folder it is in. */
+        show(url: string): Promise<void>;
+        readonly word: string;
+      };
       /** Without them the box has no `/` nor `@`. */
       readonly menus?: LocalMenus;
       /** One to open, once; `onBegun` hears that it is. */

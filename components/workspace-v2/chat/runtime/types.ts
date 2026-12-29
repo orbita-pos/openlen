@@ -2,6 +2,8 @@ import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { StoredChatTurn } from "@/lib/projects/types";
 import type { QuestionAnswer, UserQuestion } from "@/lib/agent/ask-user-question";
 import type { TodoItem } from "@/lib/agent/todo-list";
+import type { DeliveredFile } from "@/lib/agent/skills/present";
+import type { LocalStep } from "../local-steps";
 import type { EarlierPart } from "../chat-host";
 import type { ChatSessionView } from "../use-chat-sessions";
 
@@ -21,7 +23,7 @@ export interface PermissionAsked {
 export type Decide = (id: string, optionId: string, answers?: readonly QuestionAnswer[]) => Promise<void>;
 
 export type Activity =
-  | { kind: "tool"; id: string; label: string; state: "running" | "done" | "failed"; /** What it left written, once it is over. */ output?: string }
+  | ({ kind: "tool" } & LocalStep)
   | ({ kind: "permission" } & PermissionAsked)
   /** That permission no longer waits for anybody. */
   | { kind: "settled"; id: string };
@@ -42,6 +44,8 @@ export type LocalEvent =
   | { kind: "from"; peers: readonly LocalPeer[] }
   | { kind: "delta"; text: string }
   | Activity
+  /** Every file it has given the person in this turn. */
+  | { kind: "delivered"; files: readonly DeliveredFile[] }
   /** The agent's list of things to do, whole each time. */
   | { kind: "tasks"; tasks: readonly TodoItem[] }
   | { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; message?: string; /** It never began, and there is nothing to say of it. */ nothing?: true };

@@ -630,6 +630,7 @@
     },
     "steps": "{n, plural, one {# stap} other {# stappen}}",
     "closing": "Wat hij Len vertelde",
+    "report": "Het antwoord",
     "stop": "Deze subagent stoppen",
     "liveBar": "{n, plural, one {# subagent aan het werk} other {# subagents aan het werk}}",
     "forked": "Afgesplitst",

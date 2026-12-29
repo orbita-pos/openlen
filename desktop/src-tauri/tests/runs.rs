@@ -11,6 +11,7 @@ use len_desktop::{
     questions::Said,
     runs::{Event, Key, Message, Runs, Update},
 };
+use serde_json::json;
 use std::{
     path::PathBuf,
     sync::{
@@ -2076,4 +2077,96 @@ fn the_browser_asks_in_the_turn_and_never_after_it() {
     t.end();
     assert!(hears.recv().is_err());
     assert!(runs.ask_site("a", site()).is_none());
+}
+
+#[test]
+fn a_helper_works_under_the_step_that_launched_it() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "helpers");
+    t.end();
+    // What they say is theirs.
+    assert_eq!(t.text(), "Meanwhile");
+    let turns = runs.history().read(&runs.whose("a").unwrap(), "a").unwrap();
+    let kept: Vec<_> = turns[0]
+        .tools
+        .iter()
+        .map(|s| {
+            let (of, output) = (s.of.as_deref(), s.output.as_deref());
+            (s.id.as_str(), s.state.as_str(), s.helper, of, output)
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("h1", "done", true, None, Some("The menu is fine")),
+            ("s1", "done", false, Some("h1"), None),
+            ("h1b", "done", false, Some("h1"), None),
+            ("s2", "failed", false, Some("h1"), Some("2 failed")),
+            ("h2", "done", true, None, Some("There are 3")),
+            ("s3", "done", false, Some("h2"), None),
+        ]
+    );
+    // Its launch being over isn't its end.
+    let h2 = t.2.iter().filter_map(|u| match &u.event {
+        Event::Tool { id, state, .. } if id == "h2" => Some(*state),
+        _ => None,
+    });
+    assert_eq!(h2.collect::<Vec<_>>(), ["running", "done"]);
+}
+
+#[test]
+fn a_file_is_given_from_the_folder_and_from_nowhere_else() {
+    let runs = runs(&[]);
+    let none = runs.present("a", &json!({"files": [{"path": "a.pdf"}]}));
+    assert!(none.is_err());
+    let place = Folder::new();
+    let out = Folder::new();
+    std::fs::create_dir_all(&place.0).unwrap();
+    std::fs::create_dir_all(&out.0).unwrap();
+    std::fs::write(place.0.join("a.pdf"), "one").unwrap();
+    std::fs::write(place.0.join(".env"), "KEY=1").unwrap();
+    std::fs::write(out.0.join("b.pdf"), "two").unwrap();
+    runs.add_folder("a", place.0.clone());
+    let mut t = Turn::start(&runs, "a", "1", "hang");
+    t.until(|e| matches!(e, Event::Delta { .. }));
+    let give = |path: &str| {
+        runs.present(
+            "a",
+            &json!({"files": [{"path": path, "description": " The menu "}]}),
+        )
+    };
+    give("a.pdf").unwrap();
+    // Again, it is the same card.
+    give(&place.0.join("a.pdf").to_string_lossy()).unwrap();
+    for no in [
+        ".env",
+        "gone.pdf",
+        "",
+        ".",
+        &out.0.join("b.pdf").to_string_lossy(),
+    ] {
+        assert!(give(no).is_err(), "{no}");
+    }
+    assert!(runs.present("a", &json!({"files": []})).is_err());
+    let given = t.until(|e| matches!(e, Event::Delivered { .. }));
+    let Event::Delivered { files } = given else {
+        unreachable!()
+    };
+    let one = &files[0];
+    assert_eq!((one.name.as_str(), one.size), ("a.pdf", 3));
+    assert_eq!(one.description.as_deref(), Some("The menu"));
+    assert_eq!(
+        std::fs::read(runs.delivered("a", &one.id).unwrap()).unwrap(),
+        b"one"
+    );
+    runs.cancel("main", &t.0);
+    t.end();
+    assert!(give("a.pdf").is_err());
+    // It is kept, once, and looked at again when it is opened.
+    let turns = runs.history().read(&runs.whose("a").unwrap(), "a").unwrap();
+    assert_eq!(turns[0].delivered, files);
+    assert!(runs.delivered("a", &one.id).is_ok());
+    assert_eq!(runs.delivered("a", "another"), Err("stale"));
+    std::fs::remove_file(place.0.join("a.pdf")).unwrap();
+    assert_eq!(runs.delivered("a", &one.id), Err("fileGone"));
 }

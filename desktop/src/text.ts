@@ -325,7 +325,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", upload_to_openlen: "Prepare the upload to OpenLen", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
+      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", upload_to_openlen: "Prepare the upload to OpenLen", present: "Hand over a file", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
       suggestion: "My OpenLen projects",
       suggestionText: "Show me my OpenLen projects.",
       title: "Connect OpenLen",
@@ -441,6 +441,7 @@ const OWN = {
       label: "Claude's commands",
       searching: "Looking for commands…",
     },
+    delivered: { show: "Show in folder", why: { fileGone: "That file isn't where it was any more.", fileOutside: "That file is outside this chat's folder now.", fileSecret: "That file can hold keys, so it isn't shown.", fileTooBig: "It is too big to see here. Open it from its folder.", unknown: "That file couldn't be opened." } },
     later: {
       waits: "Waiting. It will be sent when Claude finishes:",
       take: "Take back",
@@ -1113,7 +1114,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", upload_to_openlen: "Preparar la subida a OpenLen", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
+      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", upload_to_openlen: "Preparar la subida a OpenLen", present: "Entregar un archivo", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
       suggestion: "Mis proyectos de OpenLen",
       suggestionText: "Enséñame mis proyectos de OpenLen.",
       title: "Conecta OpenLen",
@@ -1227,6 +1228,7 @@ const OWN = {
       label: "Comandos de Claude",
       searching: "Buscando comandos…",
     },
+    delivered: { show: "Mostrar en la carpeta", why: { fileGone: "Ese archivo ya no está donde estaba.", fileOutside: "Ese archivo está ahora fuera de la carpeta de este chat.", fileSecret: "Ese archivo puede tener claves, así que no se enseña.", fileTooBig: "Es demasiado grande para verlo aquí. Ábrelo desde su carpeta.", unknown: "No se pudo abrir ese archivo." } },
     later: {
       waits: "En espera. Se enviará cuando Claude termine:",
       take: "Recuperar",

@@ -23,6 +23,8 @@ const HANDS: usize = 50;
 #[derive(Debug, Clone, Serialize)]
 pub struct Part {
     pub of: String,
+    /// That conversation.
+    pub id: String,
     pub turns: Vec<Turn>,
     /// It was deleted, or is somebody else's now.
     pub gone: bool,
@@ -57,6 +59,7 @@ pub fn chain(
         }
         parts.push(Part {
             of,
+            id,
             turns,
             gone,
             back,
@@ -129,7 +132,8 @@ pub fn text(parts: &[Part]) -> String {
 fn whole(said: &Said) -> String {
     let turn = said.turn;
     let mut done = String::new();
-    for step in &turn.tools {
+    // A subagent's steps are in what it told.
+    for step in turn.tools.iter().filter(|s| s.of.is_none()) {
         let _ = writeln!(done, "- {} ({})", step.label, step.state);
     }
     let edits = turn.changes.iter().flat_map(|c| &c.edits);
@@ -145,7 +149,7 @@ fn whole(said: &Said) -> String {
 /// In that many bytes: the steps go first, then the end of what was asked and the beginning of what was answered.
 fn part(said: &Said, most: usize) -> String {
     let turn = said.turn;
-    let done = match turn.tools.len() {
+    let done = match turn.tools.iter().filter(|s| s.of.is_none()).count() {
         0 => String::new(),
         n => format!("({n} steps)\n"),
     };

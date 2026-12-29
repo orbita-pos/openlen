@@ -7,7 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 vi.mock("next-intl", () => ({ useTranslations: () => (clave: string) => clave }));
 vi.mock("@/components/viewer/pdf-pages", () => ({ PdfPages: () => <div data-pdf-pages="" /> }));
 
+import { ChatHostProvider, type ChatHost } from "./chat-host";
 import { DeliveredFiles } from "./delivered-files";
+import { LOCAL_FILES } from "./local-steps";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,5 +69,43 @@ describe("DeliveredFiles", () => {
     const host = mount([{ tool: "present", status: "done", summary: "", delivered: [{ name: "old.docx", url: "/api/projects/p1/deliveries/t1/ab12cd34-old.docx", size: 900 }] }]);
     await act(async () => host.querySelector<HTMLButtonElement>("[data-delivered-open]")!.click());
     expect(document.body.textContent).toContain("viewer.noPreview");
+  });
+});
+
+describe("the files of an agent of this computer", () => {
+  const files = ["menu.pdf", "prices.xlsx"].map((name) => ({ name, url: `len-given:claude/c/${name}`, size: 900 }));
+  const paint = (delivered: Extract<ChatHost, { kind: "local" }>["delivered"]) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    roots.push(root);
+    const actions = [{ tool: LOCAL_FILES, status: "done" as const, summary: "", delivered: files }];
+    act(() => root.render(<ChatHostProvider value={{ kind: "local", delivered } as unknown as ChatHost}><DeliveredFiles actions={actions} /></ChatHostProvider>));
+    return host;
+  };
+  const press = (host: HTMLElement, n: number) => act(async () => host.querySelectorAll<HTMLButtonElement>("[data-delivered-open]")[n]!.click());
+
+  it("a PDF is seen here; an Office one is shown in its folder; nothing is downloaded", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:http://x/1");
+    URL.revokeObjectURL = vi.fn();
+    globalThis.fetch = vi.fn() as typeof fetch;
+    const load = vi.fn(async () => new Blob(["%PDF-"]));
+    const show = vi.fn(async () => {});
+    const host = paint({ load, show, word: "Show in folder" });
+    expect(host.querySelector("a")).toBeNull();
+    await press(host, 1);
+    expect(show).toHaveBeenCalledWith(files[1]!.url);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await press(host, 0);
+    expect(load).toHaveBeenCalledWith(files[0]!.url);
+    expect(document.querySelector("[data-pdf-pages]")).not.toBeNull();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("one that is gone says so, and nothing stays open", async () => {
+    const gone = async () => { throw "It is gone"; };
+    const host = paint({ load: gone, show: gone, word: "Show in folder" });
+    await press(host, 0);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("It is gone");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

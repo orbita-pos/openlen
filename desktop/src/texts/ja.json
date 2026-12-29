@@ -335,7 +335,8 @@
         "javascript_tool": "ページの内部を調べる",
         "read_console_messages": "コンソールを読む",
         "read_network_requests": "通信を読む",
-        "resize_window": "ページのサイズを変更"
+        "resize_window": "ページのサイズを変更",
+        "present": "ファイルを渡す"
       },
       "suggestion": "OpenLen のプロジェクト",
       "suggestionText": "OpenLen にある私のプロジェクトを見せてください。",
@@ -852,6 +853,16 @@
     "chats": {
       "busy": "Claude がこのチャットで作業中です。終わるまでお待ちください。",
       "deleteConfirm": "このチャットを Len Desktop から削除しますか？元に戻すことはできません。Claude Code 側のコピーは残ります。"
+    },
+    "delivered": {
+      "show": "フォルダーで表示",
+      "why": {
+        "fileGone": "そのファイルは元の場所にありません。",
+        "fileOutside": "そのファイルは今、このチャットのフォルダーの外にあります。",
+        "fileSecret": "キーが含まれている可能性があるため、このファイルは表示されません。",
+        "fileTooBig": "大きすぎてここでは表示できません。フォルダーから開いてください。",
+        "unknown": "そのファイルを開けませんでした。"
+      }
     }
   },
   "codex": {

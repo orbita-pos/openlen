@@ -630,6 +630,7 @@
     },
     "steps": "{n, plural, one {# paso} other {# pasos}}",
     "closing": "Lo que le dijo a Len",
+    "report": "Lo que contestó",
     "stop": "Parar este subagente",
     "liveBar": "{n, plural, one {# subagente trabajando} other {# subagentes trabajando}}",
     "forked": "Bifurcado",

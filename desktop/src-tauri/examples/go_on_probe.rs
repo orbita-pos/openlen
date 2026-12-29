@@ -88,6 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let held = Files::new(data.join("files"));
     let said = handover::text(&[Part {
         of: of.into(),
+        id: String::new(),
         turns: vec![turn],
         gone: false,
         back: false,

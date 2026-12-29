@@ -335,7 +335,8 @@
         "javascript_tool": "In die Seite hineinsehen",
         "read_console_messages": "Die Konsole lesen",
         "read_network_requests": "Die Netzwerkanfragen lesen",
-        "resize_window": "Die Größe der Seite ändern"
+        "resize_window": "Die Größe der Seite ändern",
+        "present": "Eine Datei übergeben"
       },
       "suggestion": "Meine OpenLen-Projekte",
       "suggestionText": "Zeig mir meine OpenLen-Projekte.",
@@ -852,6 +853,16 @@
     "chats": {
       "busy": "Claude arbeitet in diesem Chat. Warte, bis die Arbeit fertig ist.",
       "deleteConfirm": "Diesen Chat aus Len Desktop löschen? Das lässt sich nicht rückgängig machen. Claude Code behält eine eigene Kopie."
+    },
+    "delivered": {
+      "show": "Im Ordner anzeigen",
+      "why": {
+        "fileGone": "Diese Datei ist nicht mehr dort, wo sie war.",
+        "fileOutside": "Diese Datei liegt jetzt außerhalb des Ordners dieses Chats.",
+        "fileSecret": "Diese Datei kann Schlüssel enthalten und wird deshalb nicht gezeigt.",
+        "fileTooBig": "Sie ist zu groß, um sie hier anzusehen. Öffne sie aus ihrem Ordner.",
+        "unknown": "Diese Datei ließ sich nicht öffnen."
+      }
     }
   },
   "codex": {

@@ -335,7 +335,8 @@
         "javascript_tool": "In de pagina kijken",
         "read_console_messages": "De console lezen",
         "read_network_requests": "Het netwerkverkeer lezen",
-        "resize_window": "Het formaat van de pagina wijzigen"
+        "resize_window": "Het formaat van de pagina wijzigen",
+        "present": "Een bestand overhandigen"
       },
       "suggestion": "Mijn OpenLen-projecten",
       "suggestionText": "Laat me mijn OpenLen-projecten zien.",
@@ -852,6 +853,16 @@
     "chats": {
       "busy": "Claude is bezig in deze chat. Wacht tot het klaar is.",
       "deleteConfirm": "Deze chat uit Len Desktop verwijderen? Dit kan niet ongedaan worden gemaakt. Claude Code houdt een eigen kopie."
+    },
+    "delivered": {
+      "show": "Tonen in map",
+      "why": {
+        "fileGone": "Dat bestand staat niet meer waar het stond.",
+        "fileOutside": "Dat bestand staat nu buiten de map van deze chat.",
+        "fileSecret": "Dat bestand kan sleutels bevatten en wordt daarom niet getoond.",
+        "fileTooBig": "Het is te groot om hier te bekijken. Open het vanuit de map.",
+        "unknown": "Dat bestand kon niet worden geopend."
+      }
     }
   },
   "codex": {

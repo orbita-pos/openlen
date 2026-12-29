@@ -97,6 +97,7 @@ fn turn(id: &str) -> Turn {
         label: "Bash".into(),
         state: "done".into(),
         output: None,
+        ..Default::default()
     };
     Turn {
         id: id.into(),

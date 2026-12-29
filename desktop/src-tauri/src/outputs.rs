@@ -86,6 +86,11 @@ impl Output {
     }
 }
 
+/// The last words of a subagent, as they are kept.
+pub fn report(said: &str) -> String {
+    clipped(clean(said).trim())
+}
+
 /// It reads, writes or names a file of keys.
 fn names_keys(update: &Value) -> bool {
     let input = &update["rawInput"];

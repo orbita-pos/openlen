@@ -53,7 +53,8 @@ import { liveMentions, sameMention, wholeMentions } from "@/lib/mentions/in-text
 import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
 import { createWebRuntime, stopWebTurn } from "./runtime/web";
 import { consumeTurn, singleStop } from "./runtime/turn";
-import { taskCard } from "./task-card";
+import { localActions, type LocalStep } from "./local-steps";
+import type { DeliveredFile } from "@/lib/agent/skills/present";
 import type { Decide, LocalPeer, LocalRuntime, PermissionAsked, Run } from "./runtime/types";
 import type { AgentErrorCode, AgentStreamEvent } from "@/lib/agent/loop";
 import { accionesAlRecargar, historialParaElAgente, type HistoryEntry } from "@/lib/chat/historial-del-agente";
@@ -1605,10 +1606,11 @@ export function useAgentChat({
         };
         let run: Run | undefined;
         // One card per tool id, in the order they started.
-        const tools = new Map<string, AgentAction>();
+        const tools = new Map<string, LocalStep>();
         let tasks: readonly TodoItem[] = [];
+        let delivered: readonly DeliveredFile[] = [];
         // The list is painted as Len's is: from the last card of his that has one.
-        const showTools = () => updateTurn(turnId, { actions: [...tools.values(), ...(tasks.length > 0 ? [taskCard(tasks)] : [])] });
+        const showTools = (over = false) => updateTurn(turnId, { actions: localActions([...tools.values()], tasks, delivered, over) });
         let asked: readonly PermissionAsked[] = [];
         try {
           const current = singleStop(delivery ? runtime.start(key, "", [], [], delivery) : runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url), ...pathsOf(turnMentions)));
@@ -1616,13 +1618,15 @@ export function useAgentChat({
           localRun.current = current;
           const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {
             if (event.kind === "tool") {
-              // Its title is the agent's own, never one of Len's tools that happens to be called the same.
-              tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "", ...(event.output ? { output: event.output } : {}) });
+              tools.set(event.id, event);
               showTools();
             } else if (event.kind === "delta") appendReasoning(turnId, event.text);
             else if (event.kind === "from") updateTurn(turnId, { peerMessages: peersOf(event.peers) });
             else if (event.kind === "tasks") {
               tasks = event.tasks;
+              showTools();
+            } else if (event.kind === "delivered") {
+              delivered = event.files;
               showTools();
             } else {
               asked = asked.filter((x) => x.id !== event.id);
@@ -1644,10 +1648,7 @@ export function useAgentChat({
         } finally {
           if (!run || localRun.current === run) {
             // A tool the end caught working didn't finish.
-            if ([...tools.values()].some((x) => x.status === "running")) {
-              for (const [id, x] of tools) if (x.status === "running") tools.set(id, { ...x, status: "error" });
-              showTools();
-            }
+            if ([...tools.values()].some((x) => x.state === "running")) showTools(true);
             if (asked.length > 0) updateTurn(turnId, { permissions: [] });
             localRun.current = null;
             setSending(false);

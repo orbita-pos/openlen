@@ -112,6 +112,8 @@
     "allow-turn-updates",
     "allow-read-going-on",
     "allow-put-update",
+    "allow-read-delivered",
+    "allow-show-delivered",
     "core:window:allow-request-user-attention",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",

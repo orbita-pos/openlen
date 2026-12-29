@@ -630,6 +630,7 @@
     },
     "steps": "{n, plural, one {# step} other {# steps}}",
     "closing": "What it told Len",
+    "report": "What it answered",
     "stop": "Stop this subagent",
     "liveBar": "{n, plural, one {# subagent working} other {# subagents working}}",
     "forked": "Forked",

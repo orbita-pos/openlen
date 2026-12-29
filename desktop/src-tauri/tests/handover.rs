@@ -7,6 +7,7 @@ use len_desktop::{
 fn part(of: &str, turns: &[Turn]) -> Part {
     Part {
         of: of.into(),
+        id: String::new(),
         turns: turns.to_vec(),
         gone: false,
         back: false,
@@ -41,6 +42,7 @@ fn says_who_said_what() {
         label: "Edit".into(),
         state: "done".into(),
         output: Some("KEPT HERE".into()),
+        ..Default::default()
     }];
     first.changes = vec![Change {
         id: "t".into(),
@@ -122,6 +124,7 @@ fn steps(turn: &mut Turn, n: usize) {
             label: "y".repeat(250),
             state: "done".into(),
             output: None,
+            ..Default::default()
         })
         .collect();
 }

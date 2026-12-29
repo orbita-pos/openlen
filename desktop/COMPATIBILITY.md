@@ -496,7 +496,7 @@ Un chat nuevo elige debajo de la caja en qué rama empieza, o si trabaja en una 
 - **La corrección entra en el mismo turno** (`Runs::add`), con sus archivos, y se guarda con él (`Turn.added`): sale al volver a abrir el chat, en `conversation.md` y en lo que recibe quien revisa.
 - **Lo que no puede entrar espera** a la vista, encima de la caja, con «Recuperar»: Gemini, una orden como `/compact`, o uno que ya terminaba. Al acabar bien se envía solo, y lo que se esté escribiendo sigue en la caja. Si se para o falla, vuelve a la caja y no se envía nada.
 - **Si no contesta en 20 s** el texto se queda en la caja: puede que lo haya recibido, y decide la persona. Lo que espera no se guarda en el disco: al cerrar la app se pierde, como lo escrito sin enviar.
-- **La lista** se guarda con el turno. La de un ayudante suyo no se enseña. `todowrite` de OpenCode ya no pide permiso: sólo escribe su propia lista.
+- **La lista** se guarda con el turno. La de un ayudante suyo no se enseña (sus pasos sí: «Ayudantes y archivos entregados»). `todowrite` de OpenCode ya no pide permiso: sólo escribe su propia lista.
 - **La rama** (`branch.rs`) se lee de los archivos de git, sin ejecutar nada, también en una copia de trabajo. Sin rama, el principio del commit. No se sigue un `.git` que apunte a otro ordenador: sólo con mirar, Windows le diría quién es la persona. Se mira otra vez al terminar cada turno y al volver a la ventana. Desde la vigesimoprimera iteración se elige antes del primer mensaje; después, cambiarla es cosa del agente o de la terminal.
 
 **Con los agentes reales:** sólo se miró qué ofrecen, sin mensajes (23/12/2026): el saludo de Claude y de Gemini, y el código de ChatGPT y de OpenCode. **Sin probar:** una corrección de verdad, la lista de verdad y la app instalada.
@@ -968,6 +968,16 @@ Windows, base ca879665b. Los cambios anteriores en infra/MCP_OAUTH_RUNBOOK.md, l
 - `npm run typecheck -- --incremental false` terminó con código 0.
 - `npm test -- components/workspace-v2/chat lib/mcp` ejecutó también mcp-connectors. 1287 pruebas pasaron, 44 quedaron omitidas y 9 suites de PostgreSQL fallaron al conectar a localhost en el sandbox. Al repetir solo las 9 con acceso a PostgreSQL local, sus 40 pruebas pasaron. Resultado combinado de dos ejecuciones: 1327 correctas, 4 omitidas. Registros locales en .cache/len-f0-{tests,types,pg}.log.
 - Entonces quedaban pendientes el build aislado, la referencia visual y las pruebas de paridad. Se cerraron en la segunda y la tercera iteración.
+
+## Ayudantes y archivos entregados (28/12/2026)
+
+- **Un ayudante es una tarjeta**, no un paso: qué hace, cómo va, sus pasos y lo que contestó (`LocalHelpers`, `chat/local-steps.ts`). Claude marca los pasos de un ayudante con `_meta.claudeCode.parentToolUseId`. No tiene botón de parar: se para con su turno.
+- **ChatGPT sólo dice que lanzó uno**, no cómo va, así que ahí sigue siendo un paso normal. Los de OpenCode están apagados; Gemini y Len en una carpeta no tienen.
+- **Un archivo se entrega con `present`**, una herramienta de la app que tienen los cinco (`src-tauri/src/runs/present.rs`), hasta 4 por llamada. No pide permiso ni copia nada: el archivo sigue donde está.
+- 🔴 La página nunca manda una ruta: manda el agente, el chat y el número del archivo, y Rust mira otra vez, al abrirlo, que siga dentro de las carpetas del chat y que no sea de claves.
+- 🔴 Un archivo nunca se abre con su programa: las imágenes, los vídeos, los PDF y los textos se ven dentro (hasta 50 MB), y el resto se señala en su carpeta.
+
+**Sin probar:** con agentes de verdad (si usan `present` por su cuenta, y los ayudantes de Claude en marcha) y en la app instalada. Las fotos son de la ventana con datos inventados.
 
 ## F1 · prueba personal
 

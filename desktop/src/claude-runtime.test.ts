@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, createDelivered } from "./claude-runtime";
 import type { LocalEvent, Run } from "@/components/workspace-v2/chat/runtime/types";
 
 const native = vi.hoisted(() => ({
@@ -159,4 +159,27 @@ it("reads again what was added and the list as it was", async () => {
   const [turn] = await createClaudeHistory(words, "Stopped").read("a");
   expect(turn!.userText).toBe("paint\n↳ blue\n↳ matte");
   expect(turn!.actions).toEqual([{ tool: "todo_write", status: "done", summary: "", todos: [{ content: "Door", status: "completed" }] }]);
+});
+
+it("a helper and the files it gives are told live and kept, and Rust is asked for a file by its name", async () => {
+  const file = { id: "1-0", path: "C:\\w\\menu.pdf", name: "menu.pdf", size: 9, description: "The menu" };
+  const url = "len-given:codex/a/1-0";
+  const run = createClaudeRuntime(words, {}, native.invoke, "codex").start(key, "hi");
+  update(0, { kind: "tool", id: "h", label: "Look", state: "running", does: "think", helper: true });
+  update(1, { kind: "tool", id: "s", label: "Read", state: "done", does: "read", of: "h" });
+  update(2, { kind: "delivered", files: [file] });
+  update(3, ok);
+  expect(await all(run)).toMatchObject([{ id: "h", helper: true }, { id: "s", of: "h" }, { kind: "delivered", files: [{ url, name: "menu.pdf", size: 9, description: "The menu" }] }, { kind: "end" }]);
+
+  const tools = [{ id: "h", label: "Look", state: "done", helper: true, output: "Fine" }, { id: "s", label: "Read", state: "done", of: "h" }];
+  native.invoke.mockImplementation(async (command: string) => (command === "read_thread" ? [{ id: "1", text: "q", answer: "a", tools, delivered: [file], started: 1, ended: 2, end: { reason: "ok", code: null, detail: null } }] : new ArrayBuffer(9)));
+  const none = async () => () => undefined;
+  const [turn] = await createClaudeHistory(words, "Stopped", undefined, undefined, undefined, native.invoke, undefined, none, undefined, undefined, "codex").read("a");
+  expect(turn!.actions).toMatchObject([{ label: "Look", output: "Fine", helper: { steps: [{ label: "Read" }] } }, { delivered: [{ url }] }]);
+
+  const given = createDelivered({ show: "Show", why: { unknown: "?", fileGone: "Gone" } }, native.invoke);
+  expect((await given.load(url)).size).toBe(9);
+  expect(native.invoke).toHaveBeenLastCalledWith("read_delivered", { agent: "codex", id: "a", file: "1-0" });
+  native.invoke.mockRejectedValue("fileGone");
+  await expect(given.show(url)).rejects.toBe("Gone");
 });

@@ -630,6 +630,7 @@
     },
     "steps": "{n, plural, other {# ステップ}}",
     "closing": "Len への報告",
+    "report": "回答",
     "stop": "このサブエージェントを停止",
     "liveBar": "{n, plural, other {# 件のサブエージェントが作業中}}",
     "forked": "フォーク",

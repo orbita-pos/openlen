@@ -109,6 +109,8 @@ fn main() {
         "turn_updates",
         "read_going_on",
         "put_update",
+        "read_delivered",
+        "show_delivered",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("build")
 }

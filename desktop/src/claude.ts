@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
 import type { LocalFiles, LocalHistory, LocalMenus, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
-import { createClaudeHistory, createClaudeRuntime, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, createDelivered, familyOf, restorer, type Listed, type Waits } from "./claude-runtime";
 import { createAccounts, type Accounts } from "./accounts";
 import { createBoxes } from "./boxes";
 import { createChanges, type Changed, type Changes } from "./changes";
@@ -101,6 +101,7 @@ export interface LocalAgent {
   readonly changes?: Changes;
   readonly notes?: Notes;
   readonly files?: LocalFiles;
+  readonly delivered?: ReturnType<typeof createDelivered>;
   readonly folders?: Folders;
   /** The copies its chats work in, for when one is deleted. */
   readonly copies?: Copies;
@@ -361,7 +362,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
     usage.settle();
     say();
     return whoseOf();
-  }, copies, usage.spend);
+  }, copies, usage.spend, kind);
   const forget = (id: string) => {
     models.forget(id);
     changes.forget(id);
@@ -384,7 +385,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
     parts.forEach((p, i) => changes.add(id, p.turns.flatMap((t) => t.changes ?? []).map((c) => ({ ...c, id: `${i}:${c.id}` }))));
     return parts;
   };
-  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, turn) => restorer({ ...ends[of], planBack: own.resume.says, cutBack: own.cut.says }, cancelled, label)(turn));
+  const painted = (parts: readonly Part[]) => paint(parts, kind, own.earlier, (of, chat, turn) => restorer({ ...ends[of], planBack: own.resume.says, cutBack: own.cut.says }, cancelled, label, of, chat)(turn));
   /** `id`, which Rust has just prepared to go on from that one, for its box to be filled in. */
   const start = async (id: string, of: LocalRuntime["kind"], from: string, given: readonly Shown[], look?: Held, back?: Before): Promise<LocalStart> => {
     const parts = await before(id);
@@ -490,6 +491,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
       const id = crypto.randomUUID();
       return start(id, of, from, await call<Shown[]>("go_on_chat", { of, from, id, ...(before ? { before: before.turn } : {}) }), look, before);
     },
+    delivered: createDelivered(own.delivered),
     runtime: createClaudeRuntime(inChat, {
       onStart: (threadId, stop) => void stops.set(threadId, stop),
       site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse } }),

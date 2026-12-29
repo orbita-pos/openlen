@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-delivered"
+description = "Enables the show_delivered command without any pre-configured scope."
+commands.allow = ["show_delivered"]
+
+[[permission]]
+identifier = "deny-show-delivered"
+description = "Denies the show_delivered command without any pre-configured scope."
+commands.deny = ["show_delivered"]
