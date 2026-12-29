@@ -81,6 +81,25 @@ export function bridgeFetch(real: typeof fetch): typeof fetch {
   return (input, init) => (input === PHOTOS ? photos() : typeof input === "string" && input.startsWith("/api/") ? askLen(input, init) : real(input, init));
 }
 
+const logos = new Map<string, Promise<string | null>>();
+/** The logo of a site Len looked at: an <img> can't go through the app. Asked once while it is open, unless it failed on the way. */
+export function logoOf(site: string): Promise<string | null> {
+  const known = logos.get(site);
+  if (known) return known;
+  const asked = askLen(`/api/site-logo?host=${encodeURIComponent(site)}`)
+    .then(async (r) => {
+      if (r.ok) return URL.createObjectURL(await r.blob());
+      if (r.status !== 404) logos.delete(site);
+      return null;
+    })
+    .catch(() => {
+      logos.delete(site);
+      return null;
+    });
+  logos.set(site, asked);
+  return asked;
+}
+
 export function createLen(files?: Pick<LocalFiles, "onDrag">): LenLink {
   let state: SignedIn | null = null;
   const hears = new Set<(state: SignedIn) => void>();

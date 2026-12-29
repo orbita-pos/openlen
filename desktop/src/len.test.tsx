@@ -462,3 +462,29 @@ it("what is dropped on the window goes up to Len, only while he is in it", async
   await settle();
   expect(invoke.mock.calls.filter(([c]) => c === "read_file")).toHaveLength(2);
 });
+
+it("the logos of the pages Len looked at come through the app, once each; one that has none is its initial", async () => {
+  localStorage.setItem("len:engine", "len");
+  URL.createObjectURL = vi.fn((b: Blob) => `blob:${b.type}/${b.size}`);
+  const sources = [{ url: "https://a.example/one", title: "One" }, { url: "https://b.example/", title: "Two" }];
+  const turn = { id: "r1", userText: "Look", assistantReasoning: "Here", status: "applied", appliedAt: 1, actions: [{ tool: "web_search", status: "done", summary: "", sources }] };
+  const { project: shop } = project("p1", "Shop", "<h1>x</h1>");
+  web = { "GET /api/projects": { projects: [{ id: "p1", title: "Shop" }] }, "GET /api/projects/p1": { project: { ...shop, chatHistory: [turn] } } };
+  const answers = invoke.getMockImplementation()!;
+  invoke.mockImplementation(async (command: string, args: Asked) => {
+    if (command !== "ask_len" || !args.path.startsWith("/api/site-logo")) return answers(command, args);
+    const found = args.path.endsWith("a.example");
+    args.answer.onmessage({ kind: "head", status: found ? 200 : 404, headers: found ? [["content-type", "image/png"]] : [] });
+    if (found) args.answer.onmessage(new Uint8Array(3).buffer);
+    args.answer.onmessage({ kind: "end", ok: true });
+    return null;
+  });
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  const logo = (site: string) => [...host.querySelectorAll<HTMLElement>(`[data-site-logo="${site}"]`)];
+  expect(logo("a.example").length).toBeGreaterThan(0);
+  for (const l of logo("a.example")) expect(l.querySelector("img")?.getAttribute("src")).toBe("blob:image/png/3");
+  for (const l of logo("b.example")) expect([l.querySelector("img"), l.textContent]).toEqual([null, "B"]);
+  expect(asked().filter((a) => a.path.startsWith("/api/site-logo")).map((a) => a.path)).toEqual(["/api/site-logo?host=a.example", "/api/site-logo?host=b.example"]);
+});

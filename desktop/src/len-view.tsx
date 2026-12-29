@@ -8,7 +8,7 @@ import { ProjectNotices } from "@/components/workspace-v2/chat/project-notices";
 import { ReplaceAssetModal, type AssetUpload, type ReplaceAssetModalProps } from "@/components/workspace-v2/replace-asset-modal";
 import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-del-lienzo";
 import { BackToChats } from "./engine";
-import type { LenLink, SignedIn } from "./len";
+import { logoOf, type LenLink, type SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
 import type { NaceComo } from "@/components/workspace-v2/tarjetas-nace-como";
 import { camposDeNacer } from "@/components/workspace-v2/chat/nace-como";
@@ -130,7 +130,7 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
     if (!working.current) look();
     onTurn?.(working.current ? "began" : turn.status === "error" || turn.cut ? "failed" : "done", title);
   };
-  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, openOutside: (url) => void len.outside(url).catch(() => {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam]);
+  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, logoOf, openOutside: (url) => void len.outside(url).catch(() => {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam]);
   return (
     <LenSide.Provider value={side}>
       <OldContext.Provider value={tooOld}>
