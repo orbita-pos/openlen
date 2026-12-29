@@ -127,7 +127,8 @@ export const DIRECTORY: readonly DirectoryEntry[] = [
     entry: {
       transport: "streamable-http",
       url: BUFFER_MCP_URL,
-      oauth: {},
+      // What posting needs: without a scope it would ask for all sixteen (notes, comments, templates…).
+      oauth: { scope: "account:read posts:read posts:write assets:read assets:write insights:read" },
     },
   },
   {

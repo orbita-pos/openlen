@@ -22,8 +22,9 @@ export class DraftFirst {
     if ((tool !== "create_post" && tool !== "edit_post") || isDraft(args)) return null;
     if (tool === "create_post") return refused("a new post starts as a draft.");
     if (!this.attended) return refused("nobody is here to approve it.");
-    const id = typeof args.postId === "string" ? args.postId : "";
-    return this.lost || !id || this.written.some((w) => w.includes(id)) ? refused("the person hasn't seen this version of the post.") : null;
+    // `draftId` is Buffer's other way to name the draft a post comes from.
+    const ids = [args.postId, args.draftId].filter((v): v is string => typeof v === "string" && v !== "");
+    return this.lost || !ids.length || this.written.some((w) => ids.some((id) => w.includes(id))) ? refused("the person hasn't seen this version of the post.") : null;
   }
 
   /** What came back; without an answer, it may have been saved. */

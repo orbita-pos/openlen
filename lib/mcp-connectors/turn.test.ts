@@ -776,6 +776,7 @@ describe("a post is a draft until the person has seen it", () => {
     expect((await call(first, "create_post", { ...post, saveToDraft: true })).isError).toBeUndefined();
     expect((await call(first, "edit_post", { postId: ID, saveToDraft: false })).isError).toBe(true);
     expect((await call(first, "edit_post", { postId: ID, mode: "shareNow" })).isError).toBe(true);
+    expect((await call(first, "edit_post", { postId: "65f0c0ffee0123456789abcf", draftId: ID })).isError).toBe(true);
     const next = newTurn();
     expect((await call(next, "edit_post", { postId: ID, saveToDraft: false })).isError).toBeUndefined();
     expect((await call(next, "edit_post", { postId: ID, saveToDraft: false })).isError).toBeUndefined();

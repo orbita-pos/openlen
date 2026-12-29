@@ -51,11 +51,17 @@ describe("reviewTools", () => {
     expect(r.problems[0]).toMatch(/^x: .*\$ref/);
   });
 
-  it("schema over 16 KB left out", () => {
-    const big = { type: "object", description: "y".repeat(17_000) };
+  it("🔴 a schema as big as Buffer's create_post (28 KB) stays: without it the connector can't post", () => {
+    const r = reviewTools("buffer", [{ name: "create_post", inputSchema: { type: "object", description: "y".repeat(29_000) } }]);
+    expect(r.problems).toEqual([]);
+    expect(r.tools.map((t) => t.rawName)).toEqual(["create_post"]);
+  });
+
+  it("schema over 64 KB left out", () => {
+    const big = { type: "object", description: "y".repeat(66_000) };
     const r = reviewTools("gh", [{ name: "x", inputSchema: big }]);
     expect(r.tools).toEqual([]);
-    expect(r.problems[0]).toMatch(/^x: .*16384 bytes/);
+    expect(r.problems[0]).toMatch(/^x: .*65536 bytes/);
   });
 
   it("a name that needs normalizing is kept under its normalized name", () => {

@@ -2,15 +2,18 @@
 // (dsh-mcp-client, archived note 2026-07-07-mcp-client-plugin): `mcp__<serverName>__<rawName>`, a pure function of the
 // two; invalid characters become `_`, and when that changed the name or it is over 64 characters, it is cut and gets
 // `_` + 12 hex of sha256(serverName \0 rawName), so distinct identities never collapse. Only the raw name goes on the
-// wire. The schema rules are those of an installed tool's operations (`lib/tools/mcp/schema.ts`), and so is who may see a tool at all
+// wire. The schema rules are those of an installed tool's operations (`lib/tools/mcp/schema.ts`), except the size, and so is who may see a tool at all
 // (`lib/tools/mcp/visibility.ts`): what a server marks as only for its own UI is left out here. Pure.
 import { createHash } from "node:crypto";
 
 import type { McpTool } from "@/lib/tools/mcp/client";
-import { hasRef, MCP_DESCRIPTION_MAX, MCP_SCHEMA_MAX_BYTES, structureProblem } from "@/lib/tools/mcp/schema";
+import { hasRef, MCP_DESCRIPTION_MAX, structureProblem } from "@/lib/tools/mcp/schema";
 import { modelMaySee } from "@/lib/tools/mcp/visibility";
 
 const NAME_MAX = 64;
+/** Wider than an installed tool's 16 KB: a real server's schema is that big (Buffer's `create_post`, 28 KB for twelve
+ *  networks), and leaving it out took away the one tool the person connected it for. */
+export const CONNECTOR_SCHEMA_MAX_BYTES = 65_536;
 
 export interface ReviewedTool {
   readonly publicName: string;
@@ -54,8 +57,8 @@ export function reviewTools(serverName: string, tools: readonly McpTool[]): { to
       problems.push(`${tool.name}: its inputSchema uses $ref, which the model's provider doesn't take`);
       continue;
     }
-    if (new TextEncoder().encode(JSON.stringify(schema)).byteLength > MCP_SCHEMA_MAX_BYTES) {
-      problems.push(`${tool.name}: its inputSchema is over ${MCP_SCHEMA_MAX_BYTES} bytes`);
+    if (new TextEncoder().encode(JSON.stringify(schema)).byteLength > CONNECTOR_SCHEMA_MAX_BYTES) {
+      problems.push(`${tool.name}: its inputSchema is over ${CONNECTOR_SCHEMA_MAX_BYTES} bytes`);
       continue;
     }
     const description = [tool.title, tool.description].filter((s): s is string => typeof s === "string" && s.trim() !== "").join(" — ") || tool.name;
