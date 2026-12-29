@@ -43,23 +43,31 @@ afterEach(() => {
 });
 
 /** The app, without the app: it answers the model's calls with a script. */
-function app(script: Answer[], decide: (asked: Asked) => string | null | Promise<string | null> = () => "once") {
+function app(script: Answer[], decide: (asked: Asked) => string | null | Promise<string | null> = () => "once", has: { skills?: object[]; connectors?: string[] } = {}) {
   const [input, output] = [new PassThrough(), new PassThrough()];
   open.push(input);
   const calls: LocalCall[] = [];
   const updates: Record<string, any>[] = [];
   const asked: Asked[] = [];
   const seen: string[] = [];
+  const web: { tool: string; args: object }[] = [];
   let hold: Promise<void> = Promise.resolve();
   serve({ input, output, home: join(root, "home"), version: "t", computer: { shell: findShell(), search: async (s) => search(s), readPdf: async () => ({ error: "no" }) }, closed: () => {} });
   const host: Host = connect(output, input, async (method, params) => {
     seen.push(method);
     if (method === "session/update") return void updates.push(params.update as object);
-    if (method === "_openlen/offer") return { status: 200, body: { v: 1, modes: [{ id: "len", name: "Len", compaction: { thresholdTokens: 100_000, retainTokens: 1_000 } }, { id: "mini", name: "Len Spark", compaction: { thresholdTokens: 50_000, retainTokens: 1_000 } }], balance: 900, allotment: 1000 } };
+    if (method === "_openlen/offer") return { status: 200, body: { v: 1, modes: [{ id: "len", name: "Len", efforts: ["low", "medium", "high"], compaction: { thresholdTokens: 100_000, retainTokens: 1_000 } }, { id: "mini", name: "Len Spark", compaction: { thresholdTokens: 50_000, retainTokens: 1_000 } }], balance: 900, allotment: 1000, effort: "high" } };
     if (method === "session/request_permission") {
       asked.push(params as unknown as Asked);
       const optionId = await decide(params as unknown as Asked);
       return { outcome: optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" } };
+    }
+    if (method === "_openlen/web") {
+      const { tool, args } = params.body as { tool: string; args: object };
+      // An OpenLen from before doesn't know them.
+      if (tool === "skills") return has.skills ? { status: 200, body: { response: { ok: true, skills: has.skills } } } : { status: 400, body: { code: "invalid" } };
+      if (tool === "connectors") return has.connectors ? { status: 200, body: { response: { ok: true, names: has.connectors } } } : { status: 400, body: { code: "invalid" } };
+      web.push({ tool, args });
     }
     if (method === "_openlen/web") return { status: 200, body: { response: { ok: true, tool_result: "found" } } };
     if (method === "_openlen/call") {
@@ -75,7 +83,7 @@ function app(script: Answer[], decide: (asked: Asked) => string | null | Promise
   }, () => {});
   const start = async (more: object = {}) => ((await host.request("session/new", { cwd, mcpServers: [], ...more })) as { sessionId: string }).sessionId;
   const say = (sessionId: string, text: string) => host.request<{ stopReason: string }>("session/prompt", { sessionId, prompt: [{ type: "text", text }] });
-  return { host, calls, updates, asked, seen, start, say, waitFor: (p: Promise<void>) => (hold = p) };
+  return { host, web, calls, updates, asked, seen, start, say, waitFor: (p: Promise<void>) => (hold = p) };
 }
 const steps = (updates: Record<string, any>[]) => updates.filter((u) => u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update");
 const results = (m: Message | undefined) => (m?.functionResponses ?? []).map((r) => String(r.response.tool_result ?? r.response.error));
@@ -217,6 +225,32 @@ describe("a turn", () => {
     await expect(a.host.request("session/set_config_option", { sessionId: id, configId: "model", value: "x" })).rejects.toThrow();
   });
 
+  it("its LEN.md goes first, with what the folder says to the others", async () => {
+    writeFileSync(join(cwd, "LEN.md"), "Speak plainly.");
+    writeFileSync(join(cwd, "CLAUDE.md"), "Use tabs.");
+    writeFileSync(join(cwd, "AGENTS.md"), "The same, for others.");
+    const a = app([says("a")]);
+    await a.say(await a.start(), "go");
+    expect(a.calls[0]!.place.instructions).toMatch(/Speak plainly\.[\s\S]*Use tabs\./);
+    expect(a.calls[0]!.place.instructions).not.toContain("for others");
+  });
+
+  it("how much it thinks goes when it is chosen, and only where it can be", async () => {
+    const a = app([says("a"), says("b"), says("c"), says("d")]);
+    const { sessionId, configOptions } = await a.host.request<{ sessionId: string; configOptions: { id: string; currentValue: string }[] }>("session/new", { cwd, mcpServers: [] });
+    expect(configOptions.find((o) => o.id === "effort")).toMatchObject({ currentValue: "high", options: [{ value: "low" }, { value: "medium" }, { value: "high" }] });
+    const set = (configId: string, value: string) => a.host.request<{ configOptions: { id: string }[] }>("session/set_config_option", { sessionId, configId, value });
+    await a.say(sessionId, "go");
+    await set("effort", "low");
+    await a.say(sessionId, "go");
+    expect((await set("model", "mini")).configOptions.map((o) => o.id)).toEqual(["model"]);
+    await a.say(sessionId, "go");
+    await set("model", "len");
+    await a.say(sessionId, "go");
+    expect(a.calls.map((c) => c.effort)).toEqual([undefined, "low", undefined, undefined]);
+    await expect(set("effort", "huge")).rejects.toThrow();
+  });
+
   it("what is attached can be read wherever it is, and nothing beside it", async () => {
     writeFileSync(join(root, "note.txt"), "secret plan");
     writeFileSync(join(root, "other.txt"), "x");
@@ -226,6 +260,53 @@ describe("a turn", () => {
     expect(a.asked).toHaveLength(1);
     expect(a.asked[0]!.toolCall.title).toContain("other.txt");
     expect(results(a.calls[1]!.messages.at(-1))[0]).toContain("secret plan");
+  });
+});
+
+describe("what the person has", () => {
+  const skill = (what: string, more = "") => `---\nname: x\ndescription: ${what}\n${more}---\nDo it like this.\n`;
+  const put = (at: string, text: string) => (mkdirSync(join(cwd, at), { recursive: true }), writeFileSync(join(cwd, at, "SKILL.md"), text));
+
+  it("skills: the folder's and theirs are told by name, read without asking, and offered after «/»", async () => {
+    put(".claude/skills/deploy", skill("Puts it up"));
+    put(".agents/skills/hidden", skill("Only theirs", "disable-model-invocation: true\n"));
+    put(".len/skills/folded", "---\nname: folded\ndescription: >\n  In two\n  lines\n---\nx\n");
+    put(".claude/skills/broken", "no header");
+    const mine = { name: "invoice", text: skill("Makes an invoice") };
+    const at = (told: string, name: string) => new RegExp(`- ${name} \\((.+?)\\)`).exec(told)![1]!;
+    const script: Answer[] = [says("a")];
+    const a = app(script, () => "no", { skills: [mine, { name: "../x", text: skill("bad") }, { name: 3 }] });
+    const id = await a.start({ cwd: join(cwd, ".claude") });
+    await a.say(id, "/hidden the shop");
+    const told = a.calls[0]!.place.skills!;
+    expect(told.split("\n").map((l) => l.replace(/ \(.+?\)/, ""))).toEqual(["- deploy: Puts it up", "- folded: In two lines", "- invoice: Makes an invoice"]);
+    expect(a.calls[0]!.messages.at(-1)!.content).toMatch(/^\/hidden the shop\n\n\[The user asks for the skill "hidden": read .+hidden\/SKILL\.md/);
+    // One is above the folder of the chat, and the other in the app's.
+    script.push(does(call("Read", { file_path: at(told, "deploy") }), call("Read", { file_path: at(told, "invoice") })), says("b"));
+    await a.say(id, "/nothing");
+    expect(a.asked).toEqual([]);
+    expect(results(a.calls[2]!.messages.at(-1)).every((r) => r.includes("Do it like this."))).toBe(true);
+    expect(a.calls[1]!.messages.at(-1)!.content).toBe("/nothing");
+    await vi.waitFor(() => expect(a.updates.find((u) => u.sessionUpdate === "available_commands_update")!.availableCommands.map((c: { name: string }) => c.name)).toEqual(["compact", "deploy", "folded", "hidden", "invoice"]));
+  });
+
+  it("🔴 connectors: asked for each, done by OpenLen, and a no sends nothing", async () => {
+    const send = () => does(call("mcp__mail__send", { to: "ana" }));
+    const answers = ["no", "once"];
+    const a = app([send(), send(), says("ok")], () => answers.shift()!, { connectors: ["mcp__mail__send", "Read"] });
+    await a.say(await a.start(), "go");
+    expect(a.calls[0]!.connectors).toEqual(["mcp__mail__send"]);
+    expect(a.asked).toHaveLength(2);
+    expect(a.asked[0]!.toolCall.title).toBe("mail: send");
+    expect(a.web).toEqual([{ tool: "mcp__mail__send", args: { to: "ana" } }]);
+    expect(results(a.calls[2]!.messages.at(-1))).toEqual(["found"]);
+  });
+
+  it("an OpenLen that knows nothing of it is told nothing", async () => {
+    const a = app([says("a")]);
+    await a.say(await a.start(), "go");
+    expect(Object.keys(a.calls[0]!)).not.toContain("connectors");
+    expect(a.calls[0]!.place).not.toHaveProperty("skills");
   });
 });
 

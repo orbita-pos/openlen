@@ -131,6 +131,8 @@ export interface TurnConnectors {
   /** The active servers that advertise resources: the only ones the resource tools take. */
   readonly resourceServers: readonly string[];
   readonly contextText: string;
+  /** Only what the servers say of themselves, for whoever writes the rest in their own words (`lib/agent/local`). */
+  readonly instructions?: string;
   /** Approved servers to mount outside this turn (never listed, changed, stale or old). */
   readonly toMount: readonly string[];
 }
@@ -296,6 +298,7 @@ export async function connectorsForTurn(personId: string, d: TurnDeps): Promise<
     ...(directory.length > 0 && { directory }),
     // Its opening words live in `personal-context.ts`: another person's turn cuts the history's copy from there.
     contextText: text.length > 0 ? `${PERSONAL_CONNECTORS_HEAD}${text.join("\n\n")}\n</system-reminder>\n` : "",
+    ...(sections.length > 0 && { instructions: sections.join("\n\n") }),
     toMount: serversToMount(states, config, stored.approved, d.now(), oauthOn),
   };
 }

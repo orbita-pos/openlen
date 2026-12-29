@@ -5,7 +5,7 @@ import { ASK_USER_QUESTION } from "@/lib/agent/ask-user-question";
 import { EXIT_PLAN_MODE } from "@/lib/agent/plan-mode";
 import { TODO_WRITE_DECLARATION } from "@/lib/agent/todo-write";
 import { DECLARACION_WEB_FETCH, DECLARACION_WEB_SEARCH } from "@/lib/agent/web/herramientas";
-import type { LocalExtra } from "./contract";
+import type { LocalConnectors, LocalExtra } from "./contract";
 
 type Declaration = Record<string, unknown>;
 
@@ -109,7 +109,8 @@ const FETCH: Declaration = {
     "Reads one web page and returns it as markdown, up to 50,000 characters. It does not run the page's JavaScript, so a page built by it comes back almost empty: then open it in the browser, or ask the user to paste the text, instead of retrying. Cite the URL when you use it. At most 5 pages per turn.",
 };
 
-export function localTools(shell: "bash" | "powershell", extras: readonly LocalExtra[]): Declaration[] {
+export function localTools(shell: "bash" | "powershell", extras: readonly LocalExtra[], connectors: LocalConnectors | null = null): Declaration[] {
+  const own = new Set(extras.map((e) => e.name));
   return [
     ...files(),
     command(shell),
@@ -118,5 +119,6 @@ export function localTools(shell: "bash" | "powershell", extras: readonly LocalE
     { ...DECLARACION_WEB_SEARCH },
     FETCH,
     ...extras.map((e) => ({ name: e.name, description: e.description, parameters: e.parameters })),
+    ...(connectors?.tools ?? []).filter((t) => !own.has(String(t.name))),
   ];
 }

@@ -94,6 +94,14 @@ fn openlen(answer: Answer) -> (Url, Arc<Mutex<Vec<Asked>>>) {
     });
     (home, asked)
 }
+/// What the person has in OpenLen, asked beside the model: an OpenLen from before doesn't know it.
+fn beside(asked: &Asked, to: &mut TcpStream) -> bool {
+    let its = asked.line.contains("/local/web ");
+    if its {
+        send(to, 400, r#"{"code":"invalid"}"#);
+    }
+    its
+}
 fn send(to: &mut TcpStream, status: u16, body: &str) {
     let size = body.len();
     let head =
@@ -102,8 +110,9 @@ fn send(to: &mut TcpStream, status: u16, body: &str) {
 }
 fn offer() -> String {
     let mode = |id: &str, name: &str| json!({"id": id, "name": name, "compaction": {"thresholdTokens": 100_000, "retainTokens": 1000}});
-    let modes = [mode("len", "Len"), mode("mini", "Len Spark")];
-    json!({"v": 1, "who": "u1", "modes": modes, "balance": 900, "allotment": 1000}).to_string()
+    let mut modes = [mode("len", "Len"), mode("mini", "Len Spark")];
+    modes[0]["efforts"] = json!(["low", "high"]);
+    json!({"v": 1, "effort": "high", "who": "u1", "modes": modes, "balance": 900, "allotment": 1000}).to_string()
 }
 /// What the model says, a line each.
 fn says(lines: &[Value]) -> String {
@@ -207,6 +216,7 @@ fn works_in_the_folder_and_the_key_stays_here() {
     ]);
     let (home, asked) = openlen(Box::new(move |asked, to| match &asked.line[..4] {
         "GET " => send(to, 200, &offer()),
+        _ if beside(asked, to) => {}
         _ => send(to, 200, &turns.lock().unwrap().pop().unwrap()),
     }));
     let app = app("whole", home, Some(KEY));
@@ -234,7 +244,7 @@ fn works_in_the_folder_and_the_key_stays_here() {
     let asked = asked.lock().unwrap();
     let posts: Vec<_> = asked
         .iter()
-        .filter(|a| a.line.starts_with("POST"))
+        .filter(|a| a.line.starts_with("POST") && !a.line.contains("/local/web "))
         .collect();
     assert_eq!(posts.len(), 3);
     for one in &posts {
@@ -259,6 +269,7 @@ fn says_why_it_cant() {
     for (status, code, told) in cases {
         let (home, _) = openlen(Box::new(move |asked, to| match &asked.line[..4] {
             "GET " => send(to, 200, &offer()),
+            _ if beside(asked, to) => {}
             _ => send(to, status, &json!({"code": code}).to_string()),
         }));
         let app = app(code, home, Some(KEY));
@@ -270,6 +281,7 @@ fn says_why_it_cant() {
     let tries = Arc::new(Mutex::new(0));
     let (home, _) = openlen(Box::new(move |asked, to| match &asked.line[..4] {
         "GET " => send(to, 200, &offer()),
+        _ if beside(asked, to) => {}
         _ => {
             let mut tries = tries.lock().unwrap();
             *tries += 1;
@@ -296,6 +308,7 @@ fn says_why_it_cant() {
 fn stopped_it_tells_openlen() {
     let (home, asked) = openlen(Box::new(|asked, to| match &asked.line[..4] {
         "GET " => send(to, 200, &offer()),
+        _ if beside(asked, to) => {}
         "POST" => {
             let _ = to.write_all(b"HTTP/1.1 200 X\r\nConnection: close\r\n\r\n{\"type\":\"text_delta\",\"text\":\"Hm\"}\n");
             std::thread::sleep(Duration::from_secs(20));
@@ -374,6 +387,10 @@ fn whose_they_are_is_asked_once_for_each_key() {
     let offer = app.local.offer().unwrap();
     assert_eq!(offer.model.as_deref(), Some("len"));
     assert_eq!(offer.models[1].name, "Len Spark");
+    assert_eq!(offer.models[0].efforts, ["low", "high"]);
+    // An OpenLen from before says nothing of it.
+    assert!(offer.models[1].efforts.is_empty());
+    assert_eq!(offer.effort.as_deref(), Some("high"));
 }
 
 #[test]

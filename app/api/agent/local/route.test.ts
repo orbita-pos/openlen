@@ -14,6 +14,10 @@ vi.mock("@/lib/agent/tools", () => ({ realDeps: () => ({}) }));
 const looked = vi.hoisted(() => vi.fn(async (_s: unknown, _d: unknown, _a: unknown) => ({ response: { ok: true } })));
 vi.mock("@/lib/agent/web/herramientas", async (real) => ({ ...(await real<object>()), toolWebSearch: looked, toolWebFetch: looked }));
 
+const kept = vi.hoisted(() => ({ names: ["mcp__mail__send"], called: vi.fn(async (..._a: unknown[]) => ({ response: { ok: true, tool_result: "sent" } })), declared: vi.fn(async (..._a: unknown[]) => null) }));
+vi.mock("@/lib/agent/local/connectors", () => ({ connectorNames: async () => kept.names, callConnector: kept.called, declaredConnectors: kept.declared }));
+vi.mock("@/lib/agent/skills/store", () => ({ listSkills: async (scope: string, id: string) => [{ name: `${scope}-${id}`, text: "x", updatedAt: new Date() }] }));
+
 import { DELETE, GET, POST } from "./route";
 import { POST as WEB } from "./web/route";
 
@@ -80,6 +84,23 @@ describe("/api/agent/local", () => {
     expect((await ask(body())).status).toBe(200);
   });
 
+  it("takes what an app of now adds, and nothing else in its place", async () => {
+    expect((await ask(body({ effort: "low", connectors: ["mcp__mail__send"], place: { cwd: "/c/x", platform: "Windows", instructions: null, skills: "- a (/a): b" } }))).status).toBe(200);
+    expect(kept.declared.mock.calls.at(-1)).toEqual(["ana", ["mcp__mail__send"]]);
+    expect(await code(await ask(body({ effort: "huge" })))).toEqual([400, "invalid"]);
+    expect(await code(await ask(body({ connectors: ["Read"] })))).toEqual([400, "invalid"]);
+  });
+
+  it("lets choose how much it thinks only where it changes something", async () => {
+    const said = async () => (await (await GET(new Request("https://openlen.test/api/agent/local"))).json()) as { modes: { id: string; efforts: string[] }[]; effort: string };
+    const one = await said();
+    expect(one.modes.map((m) => m.efforts.length > 0)).toEqual([true, false]);
+    expect(one.modes[0]!.efforts).toContain(one.effort);
+    vi.stubEnv("OPENLEN_AGENT_EFFORT", "low");
+    expect((await said()).modes[0]!.efforts).toEqual([]);
+    vi.stubEnv("OPENLEN_AGENT_EFFORT", "");
+  });
+
   it("offers what there is", async () => {
     const said = (await (await GET(new Request("https://openlen.test/api/agent/local"))).json()) as { modes: { id: string }[]; balance: number };
     expect(said.modes.map((m) => m.id)).toEqual(["len", "mini"]);
@@ -92,6 +113,14 @@ describe("/api/agent/local", () => {
 
 describe("/api/agent/local/web", () => {
   const web = (b: object) => WEB(new Request("https://openlen.test/x", { method: "POST", body: JSON.stringify({ turn: "turn-0001", args: {}, ...b }) }));
+  it("what the person has: their skills, and their connectors, as them", async () => {
+    expect(await (await web({ tool: "skills" })).json()).toEqual({ response: { ok: true, skills: [{ name: "personal-ana", text: "x" }] } });
+    expect(await (await web({ tool: "connectors" })).json()).toEqual({ response: { ok: true, names: ["mcp__mail__send"] } });
+    expect(await (await web({ tool: "mcp__mail__send", args: { to: "eva" } })).json()).toEqual({ response: { ok: true, tool_result: "sent" } });
+    expect(kept.called.mock.calls[0]!.slice(0, 3)).toEqual(["ana", "mcp__mail__send", { to: "eva" }]);
+    now.user = null;
+    expect((await web({ tool: "mcp__mail__send" })).status).toBe(401);
+  });
   it("only those two, counted by turn", async () => {
     expect((await web({ tool: "web_search" })).status).toBe(200);
     expect((await web({ tool: "web_fetch" })).status).toBe(200);

@@ -1,10 +1,14 @@
 /**
  * POST /api/agent/local/web `{ tool, args, turn }` — `web_search` and `web_fetch` for the Len that works in a folder of the
  * person's computer: the web's own, with their limits and their charge (spec local 2026-12-26-len-en-local-design, §4).
+ * And what they have in OpenLen: `skills` and `connectors` list it, `mcp__<service>__<tool>` asks a connector.
  */
 import { z } from "zod";
-import { LOCAL_WEB_TOOLS } from "@/lib/agent/local/contract";
+import { callConnector, connectorNames } from "@/lib/agent/local/connectors";
+import { EXTRA_NAME, LOCAL_LISTS, LOCAL_WEB_TOOLS } from "@/lib/agent/local/contract";
 import { localLenEnabled } from "@/lib/agent/local/enabled";
+import { skillsEnabled } from "@/lib/agent/skills/enabled";
+import { listSkills } from "@/lib/agent/skills/store";
 import { realDeps, type AgentSession } from "@/lib/agent/tools";
 import { toolWebFetch, toolWebSearch } from "@/lib/agent/web/herramientas";
 import { chargeCredits, getCreditState } from "@/lib/credits";
@@ -14,7 +18,7 @@ import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const Body = z.object({ tool: z.enum(LOCAL_WEB_TOOLS), turn: z.string().regex(/^[\w-]{8,80}$/), args: z.record(z.string(), z.unknown()) });
+const Body = z.object({ tool: z.union([z.enum(LOCAL_WEB_TOOLS), z.enum(LOCAL_LISTS), z.string().regex(EXTRA_NAME)]), turn: z.string().regex(/^[\w-]{8,80}$/), args: z.record(z.string(), z.unknown()) });
 const say = (status: number, body: unknown) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
 type Counted = Pick<AgentSession, "projectId" | "userId" | "consultasWebEsteTurno" | "paginasWebEsteTurno">;
@@ -32,6 +36,12 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return say(400, { error: "invalid", code: "invalid" });
   const { tool, turn, args } = parsed.data;
+  if (tool === "skills") {
+    const all = skillsEnabled() ? await listSkills("personal", userId).catch(() => []) : [];
+    return say(200, { response: { ok: true, skills: all.map(({ name, text }) => ({ name, text })) } });
+  }
+  if (tool === "connectors") return say(200, { response: { ok: true, names: await connectorNames(userId).catch(() => []) } });
+  if (tool !== "web_search" && tool !== "web_fetch") return say(200, await callConnector(userId, tool, args, req.signal));
   if ((await getCreditState(userId)).balance < 1) return say(402, { error: "no_credits", code: "no_credits" });
 
   const now = Date.now();

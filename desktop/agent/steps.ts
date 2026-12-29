@@ -56,6 +56,9 @@ export function stepOf(toolCallId: string, tool: string, args: Readonly<Record<s
   }
 }
 
+/** One of a connector's says whose it is. */
+export const serviceTitle = (tool: string): string => tool.replace(/^mcp__(.+?)__/, "$1: ");
+
 /** The part of the file that changes, with a few lines around. */
 export function changeOf({ path, before, after }: Change): { content: Content[]; locations: { path: string; line: number }[] } {
   if (before === null) return { content: [{ type: "diff", path, oldText: null, newText: after }], locations: [{ path, line: 1 }] };

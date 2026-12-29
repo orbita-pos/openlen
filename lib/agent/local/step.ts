@@ -10,7 +10,7 @@ import type { Message, StopReason } from "@/lib/ai-gateway";
 import type { ProviderId } from "@/lib/ai/providers";
 import type { LedgerEntry, LedgerUse } from "@/lib/credit-ledger";
 import { chargeCredits, creditsForTurnMode, creditsForUsage, getCreditState } from "@/lib/credits";
-import type { LocalCall } from "./contract";
+import type { LocalCall, LocalConnectors } from "./contract";
 import { localPrompt } from "./prompt";
 import { localTools } from "./tools";
 
@@ -33,26 +33,27 @@ export const realStepDeps: StepDeps = {
 /** Who served a chat last, when it had to be the second one: its next call begins there. */
 const served = new Map<string, { id: ProviderId; at: number }>();
 
-export function stepMessages(call: LocalCall, personal: string | null): Message[] {
-  const system: Message = { role: "system", content: localPrompt({ place: call.place, shell: call.shell, personal }) };
+export function stepMessages(call: LocalCall, personal: string | null, connectors: LocalConnectors | null = null): Message[] {
+  const system: Message = { role: "system", content: localPrompt({ place: call.place, shell: call.shell, personal, connectors }) };
   return withPlanSection([system, ...call.messages], call.plan);
 }
 
 export async function runLocalStep(
-  o: { userId: string; call: LocalCall; personal: string | null; effort: AgentBrainOptions["esfuerzoDelUsuario"] },
+  o: { userId: string; call: LocalCall; personal: string | null; effort: AgentBrainOptions["esfuerzoDelUsuario"]; connectors?: LocalConnectors | null },
   say: (line: unknown) => void,
   signal: AbortSignal,
   deps: StepDeps = realStepDeps,
 ): Promise<void> {
   const { call, userId } = o;
-  const messages = stepMessages(call, o.personal);
+  const messages = stepMessages(call, o.personal, o.connectors);
   const place = `${userId}\n${call.chat}`;
   const last = served.get(place);
   const brain = deps.brain({
-    tools: localTools(call.shell, call.extras),
+    tools: localTools(call.shell, call.extras, o.connectors),
     requestId: `local-${call.chat}`,
     signal,
     mode: call.mode,
+    esfuerzoDelTurno: call.effort ?? null,
     esfuerzoDelUsuario: o.effort,
     preferredProvider: last && Date.now() - last.at < STICKY_MS ? last.id : null,
   });
