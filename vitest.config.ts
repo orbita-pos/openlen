@@ -665,6 +665,7 @@ export default defineConfig({
       "lib/projects/chat-assistant-conversation.pglite.test.ts",
       // What visuals a conversation drew (spec local 2026-11-22-visuales-de-verdad).
       "lib/projects/chat-widgets.pglite.test.ts",
+      "lib/projects/chat-owner-words.pglite.test.ts",
       "lib/projects/chat-rows-ended-at.pglite.test.ts",
       "lib/projects/chat-idle-summary.pglite.test.ts",
       // Deshacer lo de Len sobre lo que hay AHORA, sin llevarse lo que el dueño

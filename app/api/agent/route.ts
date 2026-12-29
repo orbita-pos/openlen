@@ -128,7 +128,7 @@ import {
 import { conseguirFotos, fotosQueCaben, photoAddress } from "@/lib/agent/fotos-de-la-conversacion";
 import { readProjectFileBytes } from "@/lib/backend/files";
 import { ROW_USER_TEXT_MAX } from "@/lib/projects/chat-limits";
-import { clearPendingIdleSummaries, filasParaElHistorialConEquipo, guardarMarcaDelTurno, lastTurnOfTheConversation, latestTodoListForChat, promoteIdleSummary, turnosParaElHistorial, widgetsOfConversation } from "@/lib/projects/chat";
+import { clearPendingIdleSummaries, filasParaElHistorialConEquipo, guardarMarcaDelTurno, lastTurnOfTheConversation, latestTodoListForChat, ownerWordsOfConversation, promoteIdleSummary, turnosParaElHistorial, widgetsOfConversation } from "@/lib/projects/chat";
 import { COLD_TRIM_MARK, isColdReturn, type ColdTrimMark } from "@/lib/agent/cold-return";
 import { armIdleSummary, cancelIdleSummary, idleSummaryDeadlineMs, idleSummaryDelayMs, idleSummaryEnabled, idleSummaryMinTokens } from "@/lib/agent/idle-summary";
 import { clearSideQuestionSnapshot, setLiveSideQuestionSnapshot, setWarmSideQuestionSnapshot } from "@/lib/agent/side-question-cache";
@@ -1969,6 +1969,7 @@ async function correrTurno(
     // Lo que el usuario escribió ESTE turno. Lo usa `publicar` para no
     // reclamar un subdominio que el dueño nunca dijo — ver su comentario.
     mensajeDelUsuario: prompt,
+    earlierOwnerWords: () => ownerWordsOfConversation(projectId, charlaDelTurno),
     zonaHoraria: zonaDelTurno,
     // The person's own assistant never changes the project: the session refuses writes, whatever the model was told.
     ...(asistente

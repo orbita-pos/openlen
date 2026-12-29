@@ -163,6 +163,7 @@ import { READ_WIDGET_CONTEXT, toolReadWidgetContext } from "@/lib/agent/visuals/
 import { ASK_LEN, runAskLen } from "@/lib/assistants/ask-len";
 import { CREATE_ASSISTANT, runCreateAssistant } from "@/lib/assistants/create-tool";
 import { publishTheme, runSetTheme, SET_THEME } from "@/lib/agent/theme-tools";
+import { ownerSaidAddress } from "@/lib/agent/owner-said-address";
 import { MESSAGE_AGENT, MESSAGE_LEN, runSendMessage } from "@/lib/assistants/messages/tool";
 import { START_CHAT, runStartChat } from "@/lib/agent-chats/children/tool";
 import { LIST_CHATS, MESSAGE_CHAT, runListChats, runMessageChat } from "@/lib/agent-chats/peer-messages/tool";
@@ -1377,6 +1378,9 @@ export interface AgentSession {
    *  `publish` junto a `mensajeDelUsuario`: una dirección que el dueño dio ahí es
    *  suya, no inventada. */
   answeredThisTurn?: string[];
+  /** What the owner wrote in this conversation before this turn (`ownerWordsOfConversation`). `publish` asks for it
+   *  only when the address isn't in this turn's words. Absent = only this turn counts. */
+  earlierOwnerWords?: () => Promise<readonly string[]>;
   /**
    * EL IDIOMA DE LA INTERFAZ del dueño (`idioma` del panel). Lo usa la revisión
    * de seguridad de `publish` para escribir sus hallazgos en ese idioma.
@@ -3304,13 +3308,16 @@ async function toolPublicar(
   // que abrió el turno, la dirección que el dueño acababa de escribir en la
   // tarjeta se rechazaba con «you made that name up»: las dos veces que Len
   // preguntó y publicó, en los dos proyectos donde publicó.
+  //
+  // And what they said in EARLIER messages is theirs too: the address in one, «publícala» in a later one.
   if (raw && !current && typeof session.mensajeDelUsuario === "string") {
     const dicho = [session.mensajeDelUsuario, ...(session.answeredThisTurn ?? [])].join("\n").toLowerCase();
     // Se compara sobre el texto SIN separadores: el dueño escribe «mi negocio»
     // y el subdominio válido es «mi-negocio». Exigir el guion sería rechazar al
     // usuario por la ortografía de una regla que es nuestra, no suya.
     const plano = dicho.replace(/[\s._-]/g, "");
-    if (!dicho.includes(raw) && !plano.includes(raw.replace(/-/g, ""))) {
+    const saidNow = dicho.includes(raw) || plano.includes(raw.replace(/-/g, ""));
+    if (!saidNow && !ownerSaidAddress(raw, (await session.earlierOwnerWords?.().catch(() => [])) ?? [])) {
       return {
         response: {
           ok: false,
