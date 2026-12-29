@@ -65,8 +65,12 @@ jobs:
         working-directory: desktop/src-tauri
       - run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: desktop/src-tauri
-      - run: cargo test --locked
+      # The runner's own temporary folder comes with its short name (`RUNNER~1`), which isn't how the app writes it.
+      - run: cargo test --locked --no-fail-fast
         working-directory: desktop/src-tauri
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - if: github.event_name == 'workflow_dispatch'
         run: npm run installer
         working-directory: desktop
