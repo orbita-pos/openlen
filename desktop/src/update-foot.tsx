@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
-import { UpdatesContext, useUpdate, type Loss, type Update, type Updates } from "./updates";
+import { UpdatesContext, useUpdate, type Loss, type Update, type UpdateWords, type Updates } from "./updates";
 
 const RELEASES = "https://github.com/orbita-pos/openlen/releases/tag/len-desktop-v";
 
@@ -11,22 +11,18 @@ export function UpdateFoot() {
   return updates && now && <Foot updates={updates} now={now} />;
 }
 
-function Foot({ updates, now }: { readonly updates: Updates; readonly now: Update }) {
+/** Going on with the version that is ready, once they know what would be lost. `onTold`: there is something to read. */
+export function useRestart(updates: Updates, now: Update, onTold?: () => void) {
   const { words } = updates;
-  const [open, setOpen] = useState(false);
   // Null: not asked to restart, or nothing would be lost.
   const [losses, setLosses] = useState<readonly Loss[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const close = () => { setOpen(false); setLosses(null); setFailed(null); };
-  const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: open, cerrar: close });
   const why = (code: unknown) => (words.why as Readonly<Record<string, string>>)[String(code)] ?? words.why.unknown;
-  const ready = now.state === "ready";
   const busy = asking || now.state === "putting";
-  const say = (text: string) => text.replace("{version}", now.next ?? "");
   const tried = (doing: Promise<unknown>) => {
     setFailed(null);
-    return doing.catch((code: unknown) => { setFailed(why(code)); setOpen(true); });
+    return doing.catch((code: unknown) => { setFailed(why(code)); onTold?.(); });
   };
   /** `sure`: they were told what would be lost. */
   const restart = (sure: boolean) => {
@@ -36,9 +32,30 @@ function Foot({ updates, now }: { readonly updates: Updates; readonly now: Updat
       const lost = sure ? [] : await updates.losses();
       if (lost.length === 0) return updates.put();
       setLosses(lost);
-      setOpen(true);
+      onTold?.();
     })()).finally(() => setAsking(false));
   };
+  const forget = () => { setLosses(null); setFailed(null); };
+  return { losses, trouble: failed ?? (now.trouble && why(now.trouble)), busy, tried, restart, forget };
+}
+
+export function Losses({ losses, words }: { readonly losses: readonly Loss[]; readonly words: UpdateWords }) {
+  return (
+    <div data-losses="">
+      <p>{words.loses}</p>
+      <ul>{losses.map((l) => <li key={l}>{words.losses[l]}</li>)}</ul>
+    </div>
+  );
+}
+
+function Foot({ updates, now }: { readonly updates: Updates; readonly now: Update }) {
+  const { words } = updates;
+  const [open, setOpen] = useState(false);
+  const { losses, trouble, busy, tried, restart, forget } = useRestart(updates, now, () => setOpen(true));
+  const close = () => { setOpen(false); forget(); };
+  const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: open, cerrar: close });
+  const ready = now.state === "ready";
+  const say = (text: string) => text.replace("{version}", now.next ?? "");
   const status = now.state === "looking" ? words.looking
     : now.state === "bringing" ? say(words.bringing)
     : now.state === "putting" ? words.putting
@@ -46,7 +63,6 @@ function Foot({ updates, now }: { readonly updates: Updates; readonly now: Updat
     : !now.able ? words.unable
     : now.looked && !now.trouble ? words.latest
     : null;
-  const trouble = failed ?? (now.trouble && why(now.trouble));
   return (
     <div ref={refContenedor} className="nc side-version" data-ready={ready || undefined} onKeyDown={alPulsarTecla}>
       <button ref={refDisparador} type="button" className="version-now" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
@@ -58,12 +74,7 @@ function Foot({ updates, now }: { readonly updates: Updates; readonly now: Updat
           <strong>Len Desktop {now.version}</strong>
           {status && <p role="status">{status} {ready && <a className="nc-link" href={RELEASES + now.next} target="_blank" rel="noopener noreferrer">{words.changes}</a>}</p>}
           {trouble && <p role="alert">{trouble}</p>}
-          {ready && losses && (
-            <div data-losses="">
-              <p>{words.loses}</p>
-              <ul>{losses.map((l) => <li key={l}>{words.losses[l]}</li>)}</ul>
-            </div>
-          )}
+          {ready && losses && <Losses losses={losses} words={words} />}
           {ready ? (
             <div className="version-do">
               <button type="button" className="nc-btn nc-btn-sm" onClick={close}>{words.later}</button>

@@ -59,6 +59,28 @@ describe("the person's own assistant's steps (real turns of 07/11)", () => {
   });
 });
 
+describe("what a local agent's step left written", () => {
+  const local = (status: AgentAction["status"], output?: string) => pintar([{ tool: "local", label: "npm test", status, summary: "", ...(output ? { output } : {}) }]);
+  const step = (host: HTMLElement) => [...host.querySelectorAll("button")].find((b) => b.textContent!.includes("npm test"));
+
+  it("a failed one says why in its line, and all of it when pressed", () => {
+    const host = local("error", "Exit code 1\n2 tests failed\nat a.ts");
+    expect(step(host)!.textContent).toContain("agent.failed · 2 tests failed");
+    expect(host.querySelector("pre")).toBeNull();
+    act(() => step(host)!.click());
+    expect(host.querySelector("pre")!.textContent!.trim()).toBe("Exit code 1\n2 tests failed\nat a.ts");
+  });
+
+  it("one that went well only opens; without anything written there is nothing to press", () => {
+    const host = local("done", "all good");
+    expect(step(host)!.textContent).not.toContain("all good");
+    act(() => step(host)!.click());
+    expect(host.querySelector("pre")!.textContent).toContain("all good");
+    expect(step(local("done"))).toBeUndefined();
+    expect(local("error", "Exit code 3").textContent).toContain("agent.failed · Exit code 3");
+  });
+});
+
 describe("la tarjeta de los pasos", () => {
   // Ensayo de caja del 09/10: en una app los pasos decían «Leyendo la página
   // src/App.jsx», «Probando la página»…

@@ -183,7 +183,9 @@
     "pointLabel": "指向",
     "modeDynamisPlanBadge": "Max",
     "modeDynamisUpgradeDesc": "适合大型构建、复杂应用与 3D。Max 及以上方案包含 — 点击升级",
-    "removeQuote": "移除引用"
+    "removeQuote": "移除引用",
+    "waits": "{name} 完成后会发送",
+    "takeBack": "放回输入框"
   },
   "equipo": {
     "paraLen": "发给 Len",
@@ -327,6 +329,7 @@
       "answered": "你的回答：{answer}",
       "cancelled": "已取消，未提交回答",
       "send": "回答",
+      "skip": "跳过",
       "other": "其他回答",
       "otherPlaceholder": "输入你的回答",
       "pickMany": "可以选多个",
@@ -627,6 +630,7 @@
     },
     "steps": "{n, plural, other {# 步}}",
     "closing": "它告诉 Len 的内容",
+    "report": "它的回答",
     "stop": "停止此子代理",
     "liveBar": "{n, plural, other {# 个子代理正在工作}}",
     "forked": "已分叉",
@@ -1146,7 +1150,33 @@
     "waiting": "等你回复",
     "done": "已完成",
     "stopped": "已停止",
-    "openedFrom": "从「{chat}」打开"
+    "openedFrom": "从「{chat}」打开",
+    "search": "搜索聊天",
+    "searchClose": "关闭搜索",
+    "searchNone": "没有这个名称的聊天。"
+  },
+  "rewind": {
+    "edit": "从这里编辑",
+    "title": "回到这条消息之前",
+    "only": "仅对话",
+    "files": "同时撤销更改",
+    "looking": "正在查看更改…",
+    "none": "自这条消息以来，没有可撤销的更改。",
+    "removed": "将被移除",
+    "stays": "不会恢复",
+    "clash": "无法撤销更改：之后有人手动或在其他聊天中修改了 {names}。",
+    "unknown": "无法撤销更改：这条消息之前的状态已不再保存。",
+    "keeps": "会在新聊天中打开，不会发送任何内容。当前聊天保持不变。",
+    "beyond": "已发布的内容、已发送的邮件和已保存的数据不会撤销。",
+    "cancel": "取消",
+    "go": "返回",
+    "failed": "没有成功，请重试。",
+    "busy": "请等待此聊天中的工作完成。",
+    "done": "一切已恢复到那条消息之前的样子。",
+    "undo": "撤销",
+    "undone": "更改已恢复。",
+    "undoFailed": "没有成功：之后又有其他更改。",
+    "ok": "好"
   },
   "chatProposal": {
     "open": "打开对话",

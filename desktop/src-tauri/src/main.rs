@@ -24,7 +24,7 @@ use len_desktop::{
     opencode::{self, OpenCode},
     opencode_setup::{Package, Setup},
     resumes::Resumes,
-    runs::Runs,
+    runs::{Runs, PRESENT},
     snapshots::Snapshots,
     team::Team,
     terminal::{shell, Terminals},
@@ -172,12 +172,17 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     let uploads = Arc::new(Uploads::new(uploads, rooms, family.clone(), signed));
     app.manage(uploads.clone());
     let answers = family.clone();
+    let chats = each.to_vec();
     let doorway = Doorway::new(Arc::new(move |chat, tool, given| {
         if browser::NAMES.contains(&tool) {
             return browser.call(chat, tool, given);
         }
         let said = if tool == uploads::NAME {
             uploads.call(chat, given)?
+        } else if tool == PRESENT {
+            let its = chats.iter().find(|(who, _)| *who == chat.of);
+            let (_, runs) = its.ok_or("This chat isn't there any more.")?;
+            runs.present(&chat.id, given)?
         } else {
             answers.call(chat, tool, given)?
         };
@@ -272,6 +277,8 @@ fn main() {
             commands::decide_permission,
             commands::list_threads,
             commands::read_thread,
+            commands::read_delivered,
+            commands::show_delivered,
             commands::rename_thread,
             commands::delete_thread,
             commands::sign_in,
@@ -286,6 +293,7 @@ fn main() {
             commands::read_models,
             commands::pick_files,
             commands::paste_file,
+            commands::read_file,
             commands::watch_drags,
             commands::watch_notices,
             commands::show_notice,

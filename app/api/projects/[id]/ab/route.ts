@@ -12,6 +12,8 @@ import {
   toExperimentView,
 } from "@/lib/ab/store";
 import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso, puede } from "@/lib/projects/acceso";
 
 export const runtime = "nodejs";
@@ -33,12 +35,12 @@ function json(body: unknown, status: number): Response {
   });
 }
 
-// Web session only (review item 27): the phone doesn't call this route, so it doesn't take the phone's key and has no CORS.
-export async function GET(
+// Len Desktop reads the list with its key, for the cards over the chat. Making a test (POST) stays with the web's session.
+export const GET = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const userId = (await auth())?.user?.id;
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
   const acceso = await exigirAcceso(id, userId, "ver");
@@ -81,7 +83,9 @@ export async function GET(
     ) ?? null;
 
   return json({ enabled: true, active, experiments: views }, 200);
-}
+});
+
+export const OPTIONS = respuestaPrevia;
 
 export async function POST(
   req: Request,

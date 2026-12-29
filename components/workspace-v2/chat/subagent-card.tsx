@@ -16,11 +16,14 @@ import { SEND_MESSAGE_TOOL, SUBAGENT_FORK_TOOL } from "@/lib/agent/subagents/ena
 
 import { AgentActionCard, type AgentAction } from "../agent-action-card";
 import { useChatHost } from "./chat-host";
+import { StepRow } from "./steps-card";
 import { subagentsLive, type SubagentRunView } from "./subagents-live";
 
 const REREAD_MS = 3_000;
+const LOCAL = "local";
+const nowhere = () => {};
 
-export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRunView; forked?: boolean; onStop(id: string): void }) {
+export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRunView; forked?: boolean; /** Without it, it only stops with its turn. */ onStop?: (id: string) => void }) {
   const t = useTranslations("panelsChat");
   const [open, setOpen] = useState(false);
   const running = run.status === "running";
@@ -35,7 +38,7 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
           <span className="min-w-0 truncate fg">{t("subagent.title", { description: run.description })}</span>
           <ChevronRight size={14} className={`shrink-0 fg-faint transition-transform ${open ? "rotate-90" : ""}`} />
         </button>
-        {running && (
+        {running && onStop && (
           <button
             type="button"
             onClick={() => onStop(run.id)}
@@ -68,20 +71,47 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
       )}
       {open && (
         <div className="flex flex-col gap-1 pb-2 pl-[26px]">
-          {run.actions.map((a, i) => (
+          {run.actions.map((a, i) => a.tool === "local" ? <StepRow key={i} action={a} onOpenFile={nowhere} /> : (
             // A child's send_message goes to Len, not to a subagent like Len's own.
             // What an agent of the person's did comes in its own words.
             <AgentActionCard key={i} {...(a.tool === "device_step" ? { action: { ...a, summary: "" }, toolLabel: a.summary } : { action: a, ...(a.tool === SEND_MESSAGE_TOOL ? { toolLabel: t("subagent.messageToLen") } : {}) })} />
           ))}
           {run.finalText && (
             <details>
-              <summary className="cursor-pointer text-[13px] fg-muted">{t("subagent.closing")}</summary>
+              <summary className="cursor-pointer text-[13px] fg-muted">{t(run.projectId === LOCAL ? "subagent.report" : "subagent.closing")}</summary>
               <div className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed fg">{run.finalText}</div>
             </details>
           )}
         </div>
       )}
       {team && <team.Under id={run.id} open={open} prompt={run.prompt ?? null} />}
+    </div>
+  );
+}
+
+/** Those that a local agent launched, with what each did and what it answered (Len Desktop). */
+export function LocalHelpers({ actions }: { actions: readonly AgentAction[] | undefined }) {
+  const all = (actions ?? []).filter((a) => a.helper);
+  if (all.length === 0) return null;
+  return (
+    <div className="flex flex-col">
+      {all.map(({ helper, label, status, output }) => (
+        <SubagentCard
+          key={helper!.id}
+          run={{
+            id: helper!.id,
+            projectId: LOCAL,
+            preset: "general-purpose",
+            description: label ?? "",
+            // One that failed says why.
+            status: status === "running" ? "running" : status === "done" ? "completed" : output ? "error" : "aborted",
+            actions: helper!.steps,
+            finalText: output ?? null,
+            toolUses: helper!.steps.filter((s) => s.status !== "running").length,
+            durationMs: null,
+          }}
+        />
+      ))}
     </div>
   );
 }

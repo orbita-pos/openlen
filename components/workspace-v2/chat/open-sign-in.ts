@@ -24,6 +24,10 @@
 // real close the wait keeps hearing the way back (the channel and the message, no polling) until the ten minutes are up,
 // and tells `onLate` if a success still arrives: a close that wasn't (a COOP seen late) is not lost.
 //
+// Len Desktop has no window of its own to give (`openOutside`): the sign-in goes to the person's browser, nothing there can
+// speak to this one, and OpenLen is asked — every five seconds, and as soon as the person is back in the app. Back without
+// a connection gives the card its button again, and the asking goes on: a success still comes (`onLate`).
+//
 // The start is told the sign-in host the card named (`issuerHost`, final review F3, spec §10.2): when the server now signs
 // in elsewhere it answers `issuer_changed` with the new host, and the card shows it before the person taps again.
 import { SIGN_IN_CHANNEL } from "@/lib/mcp-connectors/oauth/sign-in-channel";
@@ -61,6 +65,8 @@ export interface OpenSignInOptions {
   issuerHost?: string | null;
   /** The card going away: the wait stops, with nothing left running. */
   signal?: AbortSignal;
+  /** Opens the sign-in in the person's browser instead of a window of ours. */
+  openOutside?: (url: string) => void;
   /** The wait already answered «closed» (the person closed the window) and a success still came: the connection is made. */
   onLate?: () => void;
 }
@@ -140,7 +146,7 @@ function windowClosed(popup: Window): boolean {
 /** Waits for the way back of the sign-in of `expected`, whose window left for the provider at `navigatedAt`. Registers
  *  with `setStop` how to stop it (an abort answers «aborted» and clears everything); `over` runs once everything is cleared. */
 function waitForWayBack(
-  popup: Window,
+  popup: Window | null,
   expected: string,
   navigatedAt: number,
   hooks: { closePopup: () => void; onLate?: () => void; setStop: (stop: () => void) => void; over: () => void },
@@ -157,6 +163,7 @@ function waitForWayBack(
       if (over) return;
       over = true;
       window.removeEventListener("message", onMessage);
+      window.removeEventListener("focus", onBack);
       try {
         channel?.close();
       } catch {}
@@ -191,6 +198,13 @@ function waitForWayBack(
       heard(e.data);
     }
 
+    let firstClosedAt: number | null = null;
+    // Signing in outside: being back here is what closing the window is there. The focus that comes and goes as the browser opens is not.
+    function onBack() {
+      if (Date.now() - navigatedAt >= EARLY_CLOSE_MS) firstClosedAt ??= Date.now();
+    }
+    if (!popup) window.addEventListener("focus", onBack);
+
     window.addEventListener("message", onMessage);
     try {
       // Same-origin by construction: only OpenLen's own pages can post here.
@@ -206,22 +220,27 @@ function waitForWayBack(
       teardown();
     });
 
-    let firstClosedAt: number | null = null;
     let asked = navigatedAt;
     let asking = false;
     // The person closed the window: a `closed` that wasn't there at the start (COOP's is) — read when it is first seen.
     const closedByPerson = () => firstClosedAt !== null && firstClosedAt - navigatedAt >= EARLY_CLOSE_MS;
     ticker = setInterval(() => {
-      if (answered || asking) return;
+      if (asking || (answered && popup)) return;
       const now = Date.now();
-      if (firstClosedAt === null && windowClosed(popup)) firstClosedAt = now;
+      if (popup && firstClosedAt === null && windowClosed(popup)) firstClosedAt = now;
       const timeUp = now - navigatedAt >= SIGN_IN_WAIT_MS;
-      if (!closedByPerson() && !timeUp && now - asked < SIGN_IN_ASK_EVERY_MS) return;
+      if ((answered || !closedByPerson()) && !timeUp && now - asked < SIGN_IN_ASK_EVERY_MS) return;
       asked = now;
       asking = true;
       void connectedNow(expected).then((connected) => {
         asking = false;
-        if (answered || over) return;
+        if (over) return;
+        if (answered) {
+          // Only outside: the card has its button back, and the person finished after all.
+          if (connected || Date.now() - navigatedAt >= SIGN_IN_WAIT_MS) teardown();
+          if (connected) hooks.onLate?.();
+          return;
+        }
         if (connected) {
           // Connected without a word from the way back: the window has nothing left to do.
           hooks.closePopup();
@@ -233,6 +252,7 @@ function waitForWayBack(
         // The window was closed (or the ten minutes are up) and the server isn't connected: the card gets its button back.
         answer("closed");
         if (Date.now() - navigatedAt >= SIGN_IN_WAIT_MS) return teardown();
+        if (!popup) return;
         // A success may still come (a close seen late that wasn't one): the channel and the message keep listening, the
         // polling stops. What is left of the sign-in's ten minutes is the most they wait.
         clearInterval(ticker);
@@ -246,15 +266,16 @@ function waitForWayBack(
 let current: { abort(by: "signal" | "newer"): void } | null = null;
 
 export function openSignIn(server: string, opts: OpenSignInOptions = {}): Promise<SignInResult> {
-  const popup = typeof window !== "undefined" ? window.open("about:blank", "openlen-mcp-oauth", "popup,width=520,height=680") : null;
-  if (!popup) return Promise.resolve({ error: "popup_blocked" });
+  const outside = opts.openOutside;
+  const popup = typeof window !== "undefined" && !outside ? window.open("about:blank", "openlen-mcp-oauth", "popup,width=520,height=680") : null;
+  if (!popup && !outside) return Promise.resolve({ error: "popup_blocked" });
   // Still our own blank page: from here on, whatever it navigates to has no way back to this tab.
   try {
-    popup.opener = null;
+    if (popup) popup.opener = null;
   } catch {}
   const closePopup = () => {
     try {
-      popup.close();
+      popup?.close();
     } catch {}
   };
 
@@ -328,7 +349,8 @@ export function openSignIn(server: string, opts: OpenSignInOptions = {}): Promis
     const expected = started.server ?? server;
 
     const navigatedAt = Date.now();
-    popup.location.href = started.authorizationUrl;
+    if (popup) popup.location.href = started.authorizationUrl;
+    else outside?.(started.authorizationUrl);
 
     return await waitForWayBack(popup, expected, navigatedAt, {
       closePopup,

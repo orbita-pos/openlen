@@ -79,7 +79,12 @@ impl Local {
                 Some(Model {
                     id: m["id"].as_str()?.to_owned(),
                     name: m["name"].as_str()?.to_owned(),
-                    efforts: vec![],
+                    efforts: m["efforts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|e| Some(e.as_str()?.to_owned()))
+                        .collect(),
                     more: false,
                     auto: false,
                     credits: false,
@@ -89,7 +94,7 @@ impl Local {
         Ok(Offer {
             model: models.first().map(|m| m.id.clone()),
             models,
-            effort: None,
+            effort: said["effort"].as_str().map(str::to_owned),
         })
     }
 

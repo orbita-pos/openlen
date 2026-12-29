@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  quienEnElProyecto: vi.fn(),
+  whoInProject: vi.fn(),
   escribirMensajeDelEquipo: vi.fn(async () => ({ id: "m1", mencionados: ["u-eli"] })),
   mencionesDelChatSinVer: vi.fn(async () => 2),
   firmaDelChat: vi.fn(async () => "3:abc:0:0"),
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("../../hilos/_comun", async (original) => ({
   ...(await original<typeof import("../../hilos/_comun")>()),
-  quienEnElProyecto: mocks.quienEnElProyecto,
+  whoInProject: mocks.whoInProject,
 }));
 vi.mock("@/lib/projects/chat-equipo", () => ({
   escribirMensajeDelEquipo: mocks.escribirMensajeDelEquipo,
@@ -53,7 +53,7 @@ const enviar = async (cuerpo: unknown) => {
 describe("POST /api/projects/[id]/chat/mensajes — escribir a una persona", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.quienEnElProyecto.mockResolvedValue({ ok: true, userId: "u-leo", nombre: "Leo Lector", acceso: { rol: "lector", duenoId: "u-dana" } });
+    mocks.whoInProject.mockResolvedValue({ ok: true, userId: "u-leo", nombre: "Leo Lector", acceso: { rol: "lector", duenoId: "u-dana" } });
   });
 
   it("🔴 un lector puede escribir a una persona, y la persona recibe el aviso del chat", async () => {

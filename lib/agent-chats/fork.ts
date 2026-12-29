@@ -7,14 +7,13 @@
  * (without `<system-reminder>`, so Len or the assistant has full tools on the next message).
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, ne } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import type { AgentChatRow } from "@/lib/db/schema";
+import { copyRows } from "@/lib/agent-chats/copy-rows";
 import { CHAT_TITLE_MAX, createChat, getChat, renameChat, type ChatOwner } from "@/lib/agent-chats/store";
 import { splitLeadingQuotes, type SideQuestionExchange } from "@/lib/agent/side-question";
 import { transcripcionParaGuardar } from "@/lib/agent/transcripcion";
-import { ESTADO_EN_CURSO } from "@/lib/projects/stored-turn";
 
 export function btwBranchTitle(firstQuestion: string): string {
   const { quotes, rest } = splitLeadingQuotes(firstQuestion);
@@ -56,48 +55,8 @@ export async function forkChatFromBtw(opts: {
       source.projectId === opts.owner.projectId &&
       source.assistantId === opts.owner.assistantId
     ) {
-      const t = schema.projectChatMessages;
-      const sourceRows = await db
-        .select()
-        .from(t)
-        .where(
-          and(
-            eq(t.projectId, opts.owner.projectId),
-            eq(t.conversation, source.id),
-            ne(t.status, ESTADO_EN_CURSO),
-          ),
-        )
-        .orderBy(asc(t.createdAt), asc(t.id));
-
-      if (sourceRows.length > 0) {
-        const lastMs = sourceRows[sourceRows.length - 1]!.createdAt.getTime();
-        baseTimeMs = Math.max(baseTimeMs, lastMs + 1);
-        await db.insert(t).values(
-          sourceRows.map((row) => ({
-            id: randomUUID(),
-            projectId: row.projectId,
-            conversation: newChat.id,
-            tipo: row.tipo,
-            menciones: row.menciones,
-            userText: row.userText,
-            attachedImage: row.attachedImage,
-            attachedFiles: row.attachedFiles,
-            autorId: row.autorId,
-            origen: row.origen,
-            assistantReasoning: row.assistantReasoning,
-            actions: row.actions,
-            toolResults: row.toolResults,
-            transcript: row.transcript,
-            compaction: row.compaction,
-            page: row.page,
-            status: row.status,
-            endReason: row.endReason,
-            centicredits: row.centicredits,
-            durationMs: row.durationMs,
-            createdAt: row.createdAt,
-          })),
-        );
-      }
+      const last = await copyRows({ projectId: opts.owner.projectId, from: source.id, to: newChat.id });
+      if (last) baseTimeMs = Math.max(baseTimeMs, last.getTime() + 1);
     }
   }
 

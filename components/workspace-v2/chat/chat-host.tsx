@@ -45,6 +45,9 @@ export interface LocalBarProps {
   readonly extra?: ReactNode;
 }
 
+/** A drag over the window, or what was dropped: `tooBig` and `failed` are the names of those that didn't come. */
+export type HostDrop = "over" | "out" | { readonly files: readonly File[]; readonly tooBig: readonly string[]; readonly failed: readonly string[] };
+
 /** What a host whose window has a bar and a side of its own puts in the panel's place. The web has neither. */
 export interface HostFrame {
   /** Instead of the chat's header. */
@@ -135,6 +138,12 @@ export type ChatHost = HostFrame & (
       readonly parts: WebParts;
       /** False where a side question can't be asked: it takes the web's own session. */
       readonly sideQuestions?: boolean;
+      /** Opens a page in the person's browser, where this window can't open one of its own (a connector's sign-in). */
+      readonly openOutside?: (url: string) => void;
+      /** Where a window's own images can't ask for a site's logo: its address here, null when it has none. */
+      readonly logoOf?: (site: string) => Promise<string | null>;
+      /** Where the page itself is never told of what is dropped on its window. */
+      readonly onDrops?: (hears: (now: HostDrop) => void) => () => void;
       /** The person's own agents that Len can give work to, on the computer this window is on. The web has none. */
       readonly localTeam?: {
         /** Added to what is sent to Len. */
@@ -151,6 +160,13 @@ export type ChatHost = HostFrame & (
       readonly runtime: LocalRuntime;
       /** Without it there is one conversation, in memory. */
       readonly history?: LocalHistory;
+      /** The files its agent gives. Both reject with what to tell the person. */
+      readonly delivered?: {
+        load(url: string): Promise<Blob>;
+        /** In the folder it is in. */
+        show(url: string): Promise<void>;
+        readonly word: string;
+      };
       /** Without them the box has no `/` nor `@`. */
       readonly menus?: LocalMenus;
       /** One to open, once; `onBegun` hears that it is. */
@@ -193,6 +209,8 @@ export type ChatHost = HostFrame & (
         readonly face: ReactNode;
         /** The heading over a permission it asks for. */
         readonly asks: string;
+        /** The same, over a question. */
+        readonly wonders?: string;
       };
     }
 );

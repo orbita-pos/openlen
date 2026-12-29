@@ -80,7 +80,7 @@ const click = async (el: Element | null) => {
 describe("AssistantRequestCards", () => {
   it("shows who it's from, how many asked and the two buttons", async () => {
     serve([card()]);
-    const host = await mount(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={() => {}} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={() => {}} />);
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/projects/p1/assistant-requests");
     const el = host.querySelector('[data-assistant-request-card="c1"]')!;
     expect(el.textContent).toContain('ownAssistant.requests.from {"name":"Lucía"}');
@@ -94,7 +94,7 @@ describe("AssistantRequestCards", () => {
     const origin = { kind: "assistant", assistantId: "a1", assistantName: "Lucía" };
     serve([card()], () => new Response(JSON.stringify({ status: "accepted", rowId: "row-1", text: "💬 De Lucía: Envíos a domicilio", origin, projectId: "p1" }), { status: 202 }));
     const follow = vi.fn();
-    const host = await mount(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={follow} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={follow} />);
     await click(host.querySelector("[data-request-do-it]"));
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST")!;
     expect(post[0]).toBe("/api/assistants/a1/requests/c1");
@@ -104,7 +104,7 @@ describe("AssistantRequestCards", () => {
 
   it("🔴 a card that couldn't start says so and can be pressed again", async () => {
     serve([card({ failure: "the turn did not run" }), card({ id: "c2", failure: "no_credits" })]);
-    const host = await mount(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={() => {}} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={() => {}} />);
     const first = host.querySelector('[data-assistant-request-card="c1"]')!;
     expect(first.querySelector("[role=alert]")!.textContent).toBe("ownAssistant.requests.failed");
     expect(first.querySelector("[data-request-do-it]")).not.toBeNull();
@@ -113,14 +113,14 @@ describe("AssistantRequestCards", () => {
 
   it("a press the server refuses says so", async () => {
     serve([card()], () => new Response(JSON.stringify({ error: "not_pending" }), { status: 409 }));
-    const host = await mount(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={() => {}} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={() => {}} />);
     await click(host.querySelector("[data-request-not-now]"));
     expect(host.querySelector('[data-assistant-request-card="c1"] [role=alert]')!.textContent).toBe("ownAssistant.requests.failed");
   });
 
   it("decided cards fold below, with what came of them", async () => {
     serve([card(), card({ id: "c2", title: "Reservas", status: "accepted", acceptedRowId: "row-9", decidedAt: "2026-11-09T11:30:00.000Z" }), card({ id: "c3", title: "Regalos", status: "dismissed", decidedAt: "2026-11-09T11:30:00.000Z" })]);
-    const host = await mount(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={() => {}} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={() => {}} />);
     const earlier = host.querySelector("[data-request-earlier]")!;
     expect(earlier.textContent).toContain("ownAssistant.requests.done");
     expect(earlier.textContent).toContain("ownAssistant.requests.dismissed");
@@ -129,7 +129,7 @@ describe("AssistantRequestCards", () => {
 
   it("read-only: no buttons", async () => {
     serve([card()]);
-    const host = await mount(<AssistantRequestCards projectId="p1" soloLectura busy={false} onFollowTurn={() => {}} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" soloLectura busy={false} onFollowTurn={() => {}} />);
     expect(host.querySelector('[data-assistant-request-card="c1"]')).not.toBeNull();
     expect(host.querySelector("[data-request-do-it]")).toBeNull();
     expect(host.querySelector("[data-request-not-now]")).toBeNull();
@@ -138,7 +138,7 @@ describe("AssistantRequestCards", () => {
   it("?card= highlights it", async () => {
     search.card = "c2";
     serve([card(), card({ id: "c2" })]);
-    const host = await mount(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={() => {}} />);
+    const host = await mount(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={() => {}} />);
     expect(host.querySelector('[data-assistant-request-card="c2"]')!.getAttribute("data-highlight")).toBe("true");
     expect(host.querySelector('[data-assistant-request-card="c1"]')!.getAttribute("data-highlight")).toBe("false");
   });
@@ -149,9 +149,9 @@ describe("AssistantRequestCards", () => {
     document.body.appendChild(host);
     const root = createRoot(host);
     roots.push(root);
-    await act(async () => root.render(<AssistantRequestCards projectId="p1" busy onFollowTurn={() => {}} />));
+    await act(async () => root.render(<AssistantRequestCards highlight={search.card} projectId="p1" busy onFollowTurn={() => {}} />));
     const before = fetchMock.mock.calls.length;
-    await act(async () => root.render(<AssistantRequestCards projectId="p1" busy={false} onFollowTurn={() => {}} />));
+    await act(async () => root.render(<AssistantRequestCards highlight={search.card} projectId="p1" busy={false} onFollowTurn={() => {}} />));
     expect(fetchMock.mock.calls.length).toBe(before + 1);
   });
 

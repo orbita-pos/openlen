@@ -6,9 +6,11 @@
 // (`/api/site-logo`), so the reader's browser never tells another site what Len
 // consulted; until it arrives, or if there is none, the site's initial.
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import { sameAddress, siteHost, type WebSource } from "@/lib/agent/web/sources";
+
+import { useChatHost } from "./chat-host";
 
 const NONE: readonly WebSource[] = [];
 
@@ -25,6 +27,16 @@ export function SiteLogo({ url, size = 18 }: { url: string; size?: number }) {
   const host = siteHost(url) ?? "";
   const [state, setState] = useState<{ host: string; status: "ready" | "none" } | null>(null);
   const status = state?.host === host ? state.status : "loading";
+  const chat = useChatHost();
+  const logoOf = chat?.kind === "web" ? chat.logoOf : undefined;
+  const [given, setGiven] = useState<{ host: string; src: string | null } | null>(null);
+  useEffect(() => {
+    if (!logoOf || !host) return;
+    let on = true;
+    void logoOf(host).then((src) => { if (on) setGiven({ host, src }); });
+    return () => { on = false; };
+  }, [logoOf, host]);
+  const src = !logoOf ? `/api/site-logo?host=${encodeURIComponent(host)}` : given?.host === host ? given.src : null;
   let hue = 0;
   for (const c of host) hue = (hue * 31 + c.charCodeAt(0)) % 360;
   return (
@@ -35,10 +47,10 @@ export function SiteLogo({ url, size = 18 }: { url: string; size?: number }) {
       style={{ width: size, height: size, fontSize: Math.round(size * 0.52), color: "#fff", background: `oklch(56% 0.11 ${hue})` }}
     >
       {host.charAt(0).toUpperCase()}
-      {host && status !== "none" && (
+      {host && src && status !== "none" && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={`/api/site-logo?host=${encodeURIComponent(host)}`}
+          src={src}
           alt=""
           draggable={false}
           style={status === "ready" ? undefined : { opacity: 0 }}

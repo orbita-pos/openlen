@@ -25,6 +25,12 @@ Quien tenga la app recibe la versión nueva sola y la instala cuando pulsa «Rei
 3. Pasan las pruebas y se hace el instalador. Entonces GitHub pide la aprobación.
 4. Al aprobarla se firma, se sube y, lo último, cambia `latest.json`. Si algo falla antes, nadie recibe nada.
 
+## Dejar atrás las versiones viejas
+
+Si un cambio en la web rompe «Len · tus páginas» en las apps ya instaladas, se sube en uno `DESKTOP_CONTRACT` ([desktop-contract.ts](../lib/movil/desktop-contract.ts)) y las que lleven el número anterior avisan de que son demasiado antiguas.
+
+🔴 En este orden: primero se publica la versión que lleva el número nuevo y después se despliega la web. Al revés, a todos se les pediría una versión que no existe.
+
 ## Volver atrás
 
 Se publica una versión más alta con el código anterior: la app nunca baja de número.

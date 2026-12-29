@@ -24,6 +24,7 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/chats/route.ts", metodos: ["GET", "POST"] },
   { fichero: "app/api/chats/[id]/route.ts", metodos: ["PATCH", "DELETE"] },
   { fichero: "app/api/chats/[id]/messages/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/chats/[id]/rewind/route.ts", metodos: ["GET", "POST"] },
   { fichero: "app/api/chat-proposals/route.ts", metodos: ["GET"] },
   { fichero: "app/api/chat-proposals/[id]/route.ts", metodos: ["POST"] },
   { fichero: "app/api/assistants/[id]/visits/route.ts", metodos: ["GET"] },
@@ -71,6 +72,15 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/projects/[id]/len-watch/fix/route.ts", metodos: ["POST"] },
   { fichero: "app/api/projects/[id]/len-watch/approve/route.ts", metodos: ["POST"] },
   { fichero: "app/api/projects/[id]/len-watch/bring/route.ts", metodos: ["POST"] },
+  // The credits that are left and what a new project can be, under the box of Len Desktop.
+  { fichero: "app/api/movil/account/route.ts", metodos: ["GET"] },
+  // The project's notices over Len's chat in Len Desktop: the event tasks' cards (the phone's too), her visitors' requests,
+  // and the A/B tests. Making, comparing and launching a test stay on the web.
+  { fichero: "app/api/projects/[id]/event-cards/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/event-cards/[cardId]/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/assistant-requests/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/ab/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/ab/[expId]/bring/route.ts", metodos: ["POST"] },
   { fichero: "app/api/movil/delivered/route.ts", metodos: ["GET"] },
   { fichero: "app/api/movil/tasks/route.ts", metodos: ["GET"] },
   // Las herramientas en el teléfono (spec local 2026-11-04-herramientas-hechas-por-len, §4.14): las usa, no las
@@ -107,6 +117,23 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/projects/[id]/chat/feedback/route.ts", metodos: ["GET", "POST", "DELETE"] },
   { fichero: "app/api/projects/[id]/skills/route.ts", metodos: ["GET"] },
   { fichero: "app/api/projects/[id]/mention-index/route.ts", metodos: ["GET"] },
+  // The buttons of that same panel, pressed in Len Desktop: undoing a turn, saving a key, a skill or an email domain,
+  // approving a connector (the person's tap on the card), a 3D model for the message, photos, and the team's chat. What
+  // the panel never does stays web-only in the same files: deleting a secret, disconnecting a domain, managing members.
+  { fichero: "app/api/projects/[id]/turnos/[turnId]/deshacer/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/versions/[vid]/restore/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/ficheros/versions/[vid]/restore/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/ficheros/upload/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/function-secrets/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/projects/[id]/email/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/projects/[id]/miembros/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/chat/mensajes/route.ts", metodos: ["GET", "POST"] },
+  { fichero: "app/api/projects/[id]/chat/mensajes/vistas/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/me/skills/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/me/skills/proposals/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/mcp-connectors/[name]/approve/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/unsplash/search/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/unsplash/track-download/route.ts", metodos: ["POST"] },
   // An agent's tool on the phone (spec local 2026-11-22-artifacts-de-len, §2–§4): the list of an agent's tools, its
   // page's data.* reaching the person's database through the app's bridge, the stream every open screen follows it with (the
   // phone reads it with a fetch reader and the key in a header), opening one on the phone's own label, and the person deleting it.

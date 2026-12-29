@@ -617,3 +617,68 @@ describe("openSignIn", () => {
     });
   });
 });
+
+// Len Desktop has no window of its own: the person's browser signs in and nothing there can speak to the app.
+describe("signing in outside", () => {
+  const answers = (connected: () => boolean) =>
+    fetchMock.mockImplementation(async (url: string) =>
+      Response.json(url.endsWith("/oauth") ? { authorizationUrl: AUTH_URL } : { servers: [{ name: "cal", status: connected() ? "connected" : "needs-auth" }] }),
+    );
+  const back = () => window.dispatchEvent(new Event("focus"));
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("opens the browser, never a window, and is connected as soon as the person is back", async () => {
+    let connected = false;
+    answers(() => connected);
+    const openOutside = vi.fn();
+    const signIn = openSignIn("cal", { openOutside });
+    await vi.advanceTimersByTimeAsync(EARLY_CLOSE_MS + 500);
+    expect(openMock).not.toHaveBeenCalled();
+    expect(openOutside.mock.calls).toEqual([[AUTH_URL]]);
+    connected = true;
+    back();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(await signIn).toBe("connected");
+    const asked = fetchMock.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchMock.mock.calls.length).toBe(asked);
+  });
+
+  it("back without finishing gives the button again, and finishing later is still told, once", async () => {
+    let connected = false;
+    answers(() => connected);
+    const onLate = vi.fn();
+    const signIn = openSignIn("cal", { openOutside: vi.fn(), onLate });
+    await vi.advanceTimersByTimeAsync(100);
+    // The browser taking the front moves the focus around: nobody is back yet.
+    back();
+    await vi.advanceTimersByTimeAsync(EARLY_CLOSE_MS);
+    back();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(await signIn).toBe("closed");
+    const asked = fetchMock.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(asked + 1);
+    connected = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(onLate).toHaveBeenCalledOnce();
+  });
+
+  it("🔴 never sends the person to an address that isn't https", async () => {
+    fetchMock.mockResolvedValue(Response.json({ authorizationUrl: "file:///c:/x" }));
+    const openOutside = vi.fn();
+    expect(await openSignIn("cal", { openOutside })).toEqual({ error: "sign_in_url_refused" });
+    expect(openOutside).not.toHaveBeenCalled();
+  });
+
+  it("gives up after ten minutes", async () => {
+    answers(() => false);
+    const signIn = openSignIn("cal", { openOutside: vi.fn() });
+    await vi.advanceTimersByTimeAsync(SIGN_IN_WAIT_MS + 1_000);
+    expect(await signIn).toBe("closed");
+    const asked = fetchMock.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchMock.mock.calls.length).toBe(asked);
+  });
+});

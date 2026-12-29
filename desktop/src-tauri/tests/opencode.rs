@@ -196,6 +196,7 @@ fn it_asks_for_everything_but_looking_inside() {
             rule("subagent", "*", "deny"),
             rule("execute", "*", "deny"),
             rule("todowrite", "*", "allow"),
+            rule("question", "*", "allow"),
         ])
     );
     assert_eq!(c["share"], "disabled");

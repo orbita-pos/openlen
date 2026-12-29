@@ -14,12 +14,14 @@ use crate::{
     family::{self, ChatRef, Family, Over},
     files::{self, Attached},
     history::{
-        is_name, now, Change, Context, Earlier, Edit, Ending, Entry, Folders, History, Mark,
-        Origin, Parent, Peer, Review, Sent, Step, Task, Turn,
+        is_name, now, Change, Context, Delivered, Earlier, Edit, Ending, Entry, Folders, History,
+        Mark, Origin, Parent, Peer, Review, Sent, Step, Task, Turn,
     },
     mentions,
     models::{self, Pick},
     openlen::{self, About, Draft, Link, Tracker},
+    outputs::{self, Output},
+    questions::{self, Question, Said},
     review,
     snapshots::{Plan, Returned, Snapshots},
     uploads,
@@ -39,8 +41,10 @@ use std::{
 };
 
 mod bring;
+mod present;
 use bring::Listed;
 pub use bring::Outside;
+pub use present::{tool as present_tool, PRESENT};
 
 const START: Duration = Duration::from_secs(60);
 /// For the agent to take in what is added while it works.
@@ -85,6 +89,15 @@ pub enum Event {
         /// What it does, in ACP's words: `read`, `edit`, `execute`, `fetch`…
         #[serde(rename = "does")]
         kind: Option<String>,
+        /// What it left written, once it is over.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output: Option<String>,
+        /// It launched a subagent.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        helper: bool,
+        /// A subagent's own: the step that launched it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        of: Option<String>,
     },
     Permission {
         id: String,
@@ -96,6 +109,9 @@ pub enum Event {
         openlen: Option<About>,
         /// When it is for the browser to be at a site.
         site: Option<SiteAsk>,
+        /// When it isn't a permission: what the agent asks, to be answered with `ANSWER` or `SKIP`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        questions: Option<Vec<Question>>,
     },
     /// How the draft of the OpenLen project is now.
     Project {
@@ -116,6 +132,10 @@ pub enum Event {
     /// Its list of things to do, whole each time.
     Tasks {
         tasks: Vec<Task>,
+    },
+    /// Every file it has given the person in this turn.
+    Delivered {
+        files: Vec<Delivered>,
     },
     /// The agent changed how much it asks, as when a plan is accepted.
     Mode {
@@ -178,10 +198,16 @@ impl Kin {
     }
 }
 
+/// What a question is answered with, instead of a permission's options.
+pub const ANSWER: &str = "answer";
+pub const SKIP: &str = "skip";
+
 /// Who waits for the person's answer.
 enum Waits {
     /// The agent, with that request.
     Agent(Value),
+    /// The agent, with that request, for the answer to these.
+    Answers(Value, Vec<Question>),
     /// The browser. It hears nothing if the turn ends first.
     Browser(Sender<bool>),
 }
@@ -190,6 +216,19 @@ struct Asked {
     /// Each option, and whether it lets the agent go on.
     options: Vec<(String, bool)>,
     call: Option<String>,
+}
+
+/// A step as the window last heard of it: its name, how it goes, what it does and what it left written.
+type Told = (String, &'static str, Option<String>, Option<String>);
+
+/// A subagent at work.
+#[derive(Default)]
+struct Helper {
+    /// Nobody waits for it: its launch is over at once, and it goes on.
+    apart: bool,
+    /// The last thing it said: what it tells when nobody waits for it.
+    said: String,
+    message: Option<String>,
 }
 
 #[derive(Default)]
@@ -205,7 +244,12 @@ struct State {
     steers: bool,
     asked: HashMap<String, Asked>,
     asks: u64,
-    tools: HashMap<String, (String, &'static str, Option<String>)>,
+    tools: HashMap<String, Told>,
+    outputs: HashMap<String, Output>,
+    /// The subagents, by the step that launched each.
+    helpers: HashMap<String, Helper>,
+    /// The steps of theirs, apart from its own: whose each is, and as the window last heard of it.
+    helped: HashMap<String, (String, Option<Told>)>,
     /// What each step was asked to do: a permission may name only the step.
     inputs: HashMap<String, Value>,
     /// What each step changes, and whether it has already done it.
@@ -238,6 +282,7 @@ struct Run {
     sink: Box<dyn Fn(Update) + Send + Sync>,
     state: Mutex<State>,
     agent: OnceLock<(Arc<Conn>, String)>,
+    dialect: Dialect,
     history: Arc<History>,
     place: OnceLock<Place>,
     /// Its conversation's. Taken after `state`, never before.
@@ -270,12 +315,18 @@ impl Run {
                 id,
                 label,
                 state: step,
+                output,
+                helper,
+                of,
                 ..
             } => {
                 let step = Step {
                     id: id.clone(),
                     label: label.clone(),
                     state: (*step).to_owned(),
+                    output: output.clone(),
+                    helper: *helper,
+                    of: of.clone(),
                 };
                 match state.kept.tools.iter_mut().find(|t| t.id == *id) {
                     Some(old) => *old = step,
@@ -306,6 +357,10 @@ impl Run {
             }
             Event::Tasks { tasks } => {
                 state.kept.tasks.clone_from(tasks);
+                false
+            }
+            Event::Delivered { files } => {
+                state.kept.delivered.clone_from(files);
                 false
             }
             Event::Context(context) => {
@@ -392,8 +447,11 @@ impl Run {
         if state.over {
             return;
         }
-        state.asked.clear();
+        let asked = std::mem::take(&mut state.asked);
         self.show(&mut state, Tracker::finish);
+        if reason == "ok" {
+            self.helpers_done(&mut state);
+        }
         state.over = true;
         let told = self.told(&state, reason, code);
         // Before the window hears of it: it asks at once for what changed.
@@ -402,6 +460,14 @@ impl Run {
         }
         // The family asks how the chats are: nothing of this one can be held meanwhile. It is over, so nothing follows.
         drop(state);
+        // ChatGPT may end its turn with a question open: answered later, it would begin one that nobody follows.
+        if let Some((conn, _)) = self.agent.get() {
+            for a in asked.values() {
+                if let Waits::Answers(request, _) = &a.waits {
+                    conn.send(questions::unseen(self.dialect, request));
+                }
+            }
+        }
         let kin = self.kin.get().map(|k| (k, k.chat(&self.key.thread_id)));
         if let Some((kin, chat)) = &kin {
             // Before the window hears of it: it may send the next message at once.
@@ -523,8 +589,8 @@ impl Run {
             self.changed(update);
         }
         // A subagent's words and steps are its own, not the answer's.
-        if update["_meta"]["claudeCode"]["parentToolUseId"].is_string() {
-            return;
+        if let Some(parent) = update["_meta"]["claudeCode"]["parentToolUseId"].as_str() {
+            return self.help(update, parent);
         }
         let mut state = self.state.lock().unwrap();
         if state.over {
@@ -577,35 +643,24 @@ impl Run {
                     let input = update["rawInput"].clone();
                     state.inputs.insert(id.to_owned(), input);
                 }
+                let output = state.outputs.entry(id.to_owned()).or_default();
+                output.hear(update);
+                let output = output.told();
                 let before = state.tools.get(id).cloned();
-                let label = match (update["title"].as_str(), &before) {
-                    (Some(title), _) if !title.is_empty() => title.to_owned(),
-                    (_, Some((label, ..))) => label.clone(),
-                    _ => return,
+                let Some(mut now) = step_of(update, before.as_ref(), output) else {
+                    return;
                 };
-                let step = match update["status"].as_str() {
-                    Some("completed") => "done",
-                    Some("failed") => "failed",
-                    Some(_) => "running",
-                    None => before.as_ref().map_or("running", |b| b.1),
-                };
-                let kind = update["kind"].as_str().map(str::to_owned);
-                let kind = kind.or_else(|| before.as_ref().and_then(|b| b.2.clone()));
-                let now = (label.clone(), step, kind.clone());
+                let helper = launches(update, &mut state.helpers, id);
+                if helper.is_some_and(|h| h.apart) && now.1 != "failed" {
+                    // What it said is that it was launched.
+                    (now.1, now.3) = ("running", None);
+                }
                 if before.as_ref() == Some(&now) {
                     return;
                 }
-                state.tools.insert(id.to_owned(), now);
+                state.tools.insert(id.to_owned(), now.clone());
                 state.gap = true;
-                self.emit(
-                    &mut state,
-                    Event::Tool {
-                        id: id.to_owned(),
-                        label,
-                        state: step,
-                        kind,
-                    },
-                );
+                self.tell(&mut state, id, now, None);
             }
             Some("plan") => {
                 let entries = update["entries"].as_array().into_iter().flatten();
@@ -652,6 +707,83 @@ impl Run {
                 self.emit(&mut state, Event::Retry { waiting, at });
             }
             _ => {}
+        }
+    }
+
+    fn tell(&self, state: &mut State, id: &str, told: Told, of: Option<String>) {
+        let (label, step, kind, output) = told;
+        let event = Event::Tool {
+            id: id.to_owned(),
+            label,
+            state: step,
+            kind,
+            output,
+            helper: state.helpers.contains_key(id),
+            of,
+        };
+        self.emit(state, event);
+    }
+
+    /// What a subagent does and says, under the step that launched it. One that another one launched is that other's.
+    fn help(&self, update: &Value, parent: &str) {
+        let mut state = self.state.lock().unwrap();
+        let state = &mut *state;
+        if state.over {
+            return;
+        }
+        let root = state.helped.get(parent).map(|(root, _)| root.clone());
+        let root = root.unwrap_or_else(|| parent.to_owned());
+        let Some(helper) = state.helpers.get_mut(&root) else {
+            return;
+        };
+        match update["sessionUpdate"].as_str() {
+            Some("agent_message_chunk") if root == parent => {
+                let text = update["content"]["text"].as_str().unwrap_or_default();
+                let message = update["messageId"].as_str().map(str::to_owned);
+                if message != helper.message {
+                    helper.said.clear();
+                    helper.message = message;
+                }
+                helper.said += text;
+            }
+            Some("tool_call" | "tool_call_update") => {
+                let Some(id) = update["toolCallId"].as_str() else {
+                    return;
+                };
+                let output = state.outputs.entry(id.to_owned()).or_default();
+                output.hear(update);
+                let output = output.told();
+                let entry = state.helped.entry(id.to_owned());
+                let (_, before) = entry.or_insert_with(|| (root.clone(), None));
+                let Some(mut now) = step_of(update, before.as_ref(), output) else {
+                    return;
+                };
+                if now.1 != "failed" {
+                    // It is for the subagent, and there may be hundreds.
+                    now.3 = None;
+                }
+                if before.as_ref() == Some(&now) {
+                    return;
+                }
+                *before = Some(now.clone());
+                self.tell(state, id, now, Some(root));
+            }
+            _ => {}
+        }
+    }
+
+    /// The agent doesn't end its turn before its subagents end: those nobody waited for are over too.
+    fn helpers_done(&self, state: &mut State) {
+        let apart = state.helpers.iter().filter(|(_, h)| h.apart);
+        let apart: Vec<_> = apart.map(|(id, h)| (id.clone(), h.said.clone())).collect();
+        for (id, said) in apart {
+            let Some((label, "running", kind, _)) = state.tools.get(&id).cloned() else {
+                continue;
+            };
+            let said = Some(outputs::report(&said)).filter(|s| !s.is_empty());
+            let now = (label, "done", kind, said);
+            state.tools.insert(id.clone(), now.clone());
+            self.tell(state, &id, now, None);
         }
     }
 
@@ -781,6 +913,36 @@ impl Run {
                 options,
                 openlen,
                 site: None,
+                questions: None,
+            },
+        );
+        true
+    }
+
+    /// Shows the person what the agent asks. False when nobody can answer it any more.
+    fn question(&self, request: &Value, questions: Vec<Question>) -> bool {
+        let mut state = self.state.lock().unwrap();
+        if state.over || state.stopping {
+            return false;
+        }
+        state.asks += 1;
+        let id = format!("p{}", state.asks);
+        let asked = Asked {
+            waits: Waits::Answers(request.clone(), questions.clone()),
+            options: vec![(ANSWER.into(), true), (SKIP.into(), false)],
+            call: None,
+        };
+        state.asked.insert(id.clone(), asked);
+        self.emit(
+            &mut state,
+            Event::Permission {
+                id,
+                title: questions[0].question.clone(),
+                detail: None,
+                options: vec![],
+                openlen: None,
+                site: None,
+                questions: Some(questions),
             },
         );
         true
@@ -814,6 +976,7 @@ impl Run {
                 options: vec![option("yes", "Yes"), option("no", "No")],
                 openlen: None,
                 site: Some(site),
+                questions: None,
             },
         );
         Some(hears)
@@ -824,7 +987,9 @@ impl Run {
         let found = state
             .asked
             .iter()
-            .find(|(_, a)| matches!(&a.waits, Waits::Agent(r) if r == request))
+            .find(
+                |(_, a)| matches!(&a.waits, Waits::Agent(r) | Waits::Answers(r, _) if r == request),
+            )
             .map(|(id, _)| id.clone());
         if let Some(id) = found {
             state.asked.remove(&id);
@@ -848,6 +1013,44 @@ fn is_command(text: &str) -> bool {
         .is_some_and(|w| !w.is_empty() && !w.contains(['/', '.']))
 }
 
+/// A step as it is after that update. None until it has a name.
+fn step_of(update: &Value, before: Option<&Told>, output: Option<String>) -> Option<Told> {
+    let title = update["title"].as_str().filter(|t| !t.is_empty());
+    let label = title.or(before.map(|b| b.0.as_str()))?.to_owned();
+    let step = match update["status"].as_str() {
+        Some("completed") => "done",
+        Some("failed") => "failed",
+        Some(_) => "running",
+        None => before.map_or("running", |b| b.1),
+    };
+    let kind = update["kind"].as_str().map(str::to_owned);
+    let kind = kind.or_else(|| before.and_then(|b| b.2.clone()));
+    Some((label, step, kind, output))
+}
+
+/// Whether that step launches a subagent, as Claude Code does.
+fn is_launch(step: &Value) -> bool {
+    let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
+    matches!(tool, Some("Agent" | "Task"))
+}
+
+/// The subagent that step launches, if it does.
+fn launches<'a>(
+    update: &Value,
+    helpers: &'a mut HashMap<String, Helper>,
+    id: &str,
+) -> Option<&'a Helper> {
+    if is_launch(update) {
+        helpers.entry(id.to_owned()).or_default();
+    }
+    let helper = helpers.get_mut(id)?;
+    let told = &update["_meta"]["claudeCode"]["toolResponse"];
+    helper.apart |= update["rawInput"]["run_in_background"] == true
+        || told["isAsync"] == true
+        || told["status"] == "async_launched";
+    Some(helper)
+}
+
 /// Whether that step uses a tool of a server's.
 fn is_foreign(step: &Value) -> bool {
     let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
@@ -864,7 +1067,8 @@ fn is_ours(step: &Value) -> bool {
     let tool = tool.and_then(|t| t.strip_prefix("mcp__")?.strip_prefix(doorway::SERVER));
     let tool = tool.and_then(|t| t.strip_prefix("__"));
     tool.is_some_and(|t| {
-        [family::START, family::MESSAGE, uploads::NAME].contains(&t) || browser::NAMES.contains(&t)
+        [family::START, family::MESSAGE, uploads::NAME, PRESENT].contains(&t)
+            || browser::NAMES.contains(&t)
     })
 }
 
@@ -1363,6 +1567,7 @@ impl Runs {
                 ..State::default()
             }),
             agent: OnceLock::new(),
+            dialect: self.0.launch.dialect,
             history: self.0.history.clone(),
             place: OnceLock::new(),
             openlen: thread.openlen.clone(),
@@ -2005,8 +2210,20 @@ impl Runs {
     }
 
     pub fn decide(&self, window: &str, key: &Key, id: &str, option: &str) -> Result<(), Code> {
+        self.answer(window, key, id, option, &[])
+    }
+
+    /// The same, with what the person said when it is a question.
+    pub fn answer(
+        &self,
+        window: &str,
+        key: &Key,
+        id: &str,
+        option: &str,
+        said: &[Said],
+    ) -> Result<(), Code> {
         let run = self.find(window, key).ok_or("stale")?;
-        let asked = {
+        let (asked, filled) = {
             let mut state = run.state.lock().unwrap();
             let offered = state
                 .asked
@@ -2015,6 +2232,14 @@ impl Runs {
             if !offered {
                 return Err("stale");
             }
+            // Looked at before it goes: one that doesn't fit leaves the question there.
+            let filled = match &state.asked[id].waits {
+                Waits::Answers(_, questions) if option == ANSWER => {
+                    Some(questions::fill(self.0.launch.dialect, questions, said).ok_or("stale")?)
+                }
+                Waits::Answers(..) => Some(questions::skipped()),
+                _ => None,
+            };
             let asked = state.asked.remove(id).expect("just seen");
             let allowed = asked.options.iter().any(|(o, yes)| o == option && *yes);
             let settled = Event::Settled {
@@ -2025,12 +2250,16 @@ impl Runs {
             if let Some(call) = &asked.call {
                 run.show(&mut state, |t| t.answered(call, allowed));
             }
-            asked
+            (asked, filled)
         };
         match asked.waits {
             Waits::Agent(request) => {
                 let (conn, _) = run.agent.get().ok_or("stale")?;
                 conn.send(outcome(&request, Some(option)));
+            }
+            Waits::Answers(request, _) => {
+                let (conn, _) = run.agent.get().ok_or("stale")?;
+                conn.send(json!({"id": request, "result": filled}));
             }
             Waits::Browser(tells) => {
                 let _ = tells.send(option == "yes");
@@ -2411,9 +2640,19 @@ impl Shared {
                     }
                 }
                 (Some("elicitation/create"), Some(id)) => {
-                    let shown = link.ask(conn, id, params);
+                    let form = params["mode"] == "form";
+                    let asks = questions::read(dialect, params);
+                    let shown = match (asks, run) {
+                        (Some(asks), Some(run)) => run.question(id, asks),
+                        _ => !form && link.ask(conn, id, params),
+                    };
                     if !shown {
-                        conn.send(json!({"id": id, "result": {"action": "decline"}}));
+                        // A form nobody saw wasn't refused by anybody.
+                        conn.send(if form {
+                            questions::unseen(dialect, id)
+                        } else {
+                            json!({"id": id, "result": questions::skipped()})
+                        });
                     }
                 }
                 (Some("elicitation/complete"), None) => link.over(conn, params),
@@ -2466,12 +2705,17 @@ impl Shared {
             conn.call(method, params, START)
                 .map_err(|fail| explain(fail, code))
         };
+        // Only who says it can show questions is asked them. Of Len's team nobody would see them.
+        let mut elicitation = json!({"url": {}});
+        if dialect != Dialect::Len && why == For::Chat {
+            elicitation["form"] = json!({});
+        }
         let hello = call(
             "initialize",
             json!({
                 "protocolVersion": 1,
                 // With `cursors`, it says where each message ends in what it keeps.
-                "clientCapabilities": {"elicitation": {"url": {}}, "session": {"cursors": {}}},
+                "clientCapabilities": {"elicitation": elicitation, "session": {"cursors": {}}},
                 "clientInfo": {"name": "len-desktop", "version": env!("CARGO_PKG_VERSION")},
             }),
             "startFailed",
@@ -2587,8 +2831,10 @@ impl Shared {
             conn.send(json!({"method": "session/cancel", "params": {"sessionId": session}}));
         }
         for a in asked.values() {
-            if let Waits::Agent(request) = &a.waits {
-                conn.send(outcome(request, None));
+            match &a.waits {
+                Waits::Agent(request) => conn.send(outcome(request, None)),
+                Waits::Answers(request, _) => conn.send(questions::unseen(run.dialect, request)),
+                Waits::Browser(_) => {}
             }
         }
     }

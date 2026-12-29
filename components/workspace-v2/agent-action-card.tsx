@@ -124,6 +124,10 @@ export interface AgentAction {
   recording?: string;
   /** En qué punto del texto de Len va ese visual (`StoredChatTurn`). */
   textOffset?: number;
+  /** What a local agent's step left written: what a command said, or why it failed (Len Desktop). */
+  output?: string;
+  /** It launched a subagent of a local agent's: its card, not a step (Len Desktop). */
+  helper?: { readonly id: string; readonly steps: readonly AgentAction[] };
   /** Cuántas ediciones aplicó esta llamada. */
   edits?: number;
   /**

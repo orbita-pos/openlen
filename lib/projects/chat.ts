@@ -19,6 +19,7 @@ import type { AttachedFile } from "@/lib/projects/chat-files";
 import { ESTADO_EN_CURSO, storedTurnFromRow } from "@/lib/projects/stored-turn";
 import { ESTADO_CORTADO } from "@/lib/agent/registro-del-turno";
 import { MAX_MENSAJES_DEL_EQUIPO } from "@/lib/agent/equipo";
+import { originalRowId } from "@/lib/projects/copied-row";
 import { turnosDeshacibles } from "@/lib/projects/deshacer-turno";
 import type { CompactionMark } from "@/lib/agent/compaction/mark";
 import type { PendingIdleSummary } from "@/lib/agent/idle-summary";
@@ -106,8 +107,8 @@ export async function getChatMessages(
  *  (`deshacible`). Si la consulta falla, van como antes: sin la marca. */
 async function conDeshacibles(projectId: string, turns: StoredChatTurn[]): Promise<StoredChatTurn[]> {
   const aplicados = turns.filter((t) => t.status === "applied" && !t.enCurso && !t.tipo).map((t) => t.id);
-  const ids = await turnosDeshacibles(projectId, aplicados).catch(() => new Set<string>());
-  return ids.size === 0 ? turns : turns.map((t) => (ids.has(t.id) ? { ...t, deshacible: true as const } : t));
+  const ids = await turnosDeshacibles(projectId, aplicados.map(originalRowId)).catch(() => new Set<string>());
+  return ids.size === 0 ? turns : turns.map((t) => (ids.has(originalRowId(t.id)) ? { ...t, deshacible: true as const } : t));
 }
 
 /** Paso 2b: rehydrates mid-turn / ride-along peer messages delivered during each turn (by `readByRow`).

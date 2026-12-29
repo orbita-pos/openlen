@@ -327,6 +327,8 @@ fn without_git_or_after_a_crash_what_the_agent_said_stays() {
         id: "s".into(),
         label: "Edit".into(),
         state: "done".into(),
+        output: None,
+        ..Default::default()
     }];
     told.changes = vec![len_desktop::history::Change {
         id: "s".into(),

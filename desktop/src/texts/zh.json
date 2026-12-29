@@ -1,0 +1,1017 @@
+{
+  "own": {
+    "agent": "Claude",
+    "asks": "Claude 请求你的许可",
+    "wonders": "Claude 有问题想问你",
+    "placeholder": "给 Claude 写点什么…",
+    "disclaimer": "这台电脑上你自己的 Claude Code。它可能会出错。聊天保存在这台电脑上。",
+    "disclaimerApart": "这台电脑上你自己的 Claude Code。使用量可能会在你的 Claude 套餐之外另行收费。它可能会出错。",
+    "title": "今天做点什么？",
+    "subtitle": "遵循你的 Claude Code 权限设置，其余的会先问你。",
+    "ends": {
+      "accountCommand": "切换账户请用应用自己的菜单，不能用命令。什么都没有发送。",
+      "unseenCommand": "这个命令在回复之后还会继续运行，而你看不到也无法停止它。什么都没有发送。请用你自己的话提出要求。",
+      "notInstalled": "在这台电脑上找不到 Claude Code。请先安装，再重新发送消息。",
+      "signedOut": "Claude Code 尚未登录。请在上方登录，再重新发送消息。",
+      "unknownAccount": "无法确认 Claude Code 使用的是哪个账户，因此什么都没有发送。更新 Claude Code 也许能解决。",
+      "paidApart": "你的 Claude Code 使用的是 API 密钥或其他账户，可能会在你的 Claude 套餐之外另行收费。什么都没有发送。",
+      "noSandbox": "无法限制 Claude Code 在这台电脑上能接触的内容，因此什么都没有发送。",
+      "notApart": "此版本的程序无法把各个账户分开，因此什么都没有发送。",
+      "startFailed": "Claude Code 没有启动。请重新发送消息以重试。",
+      "resumeFailed": "无法恢复与 Claude 的对话。你的下一条消息会开始新的对话。",
+      "exited": "Claude Code 在完成之前关闭了。再发一条消息即可重新连接并继续。",
+      "refused": "Claude 拒绝继续处理这个请求。",
+      "limit": "Claude 达到了单次回复的上限。可以让它继续。",
+      "choiceRefused": "Claude 无法使用该模型、思考强度或模式，因此什么都没有发送。你的账户可能不包含它，或者它需要额外的积分。请在输入框下方另选一个。",
+      "folderGone": "这个聊天的文件夹已不在原来的位置，因此什么都没有发送。请把它放回去，或打开新聊天。",
+      "copyGone": "这个聊天的副本已被删除，因此什么都没有发送。已提交的内容仍在它的分支里。要继续，请打开新聊天。",
+      "noGit": "在这台电脑上找不到 Git，因此什么都没有发送。",
+      "notChosen": "现在无法选择这个文件夹的分支，因此什么都没有发送。",
+      "branchGone": "该分支已不存在，因此什么都没有发送。请在输入框下方另选一个。",
+      "branchElsewhere": "该分支已在另一个文件夹中打开，因此什么都没有发送。请另选一个，或开启「独立副本」。",
+      "branchBusy": "另一个聊天正在这个文件夹里工作，因此没有切换分支，也什么都没有发送。请等它完成，或开启「独立副本」。",
+      "looseCommits": "这个文件夹里有不属于任何分支的提交，切换后就找不到它们了。什么都没有发送。请先为它们建一个分支，或开启「独立副本」。",
+      "changesInTheWay": "你有未提交的更改与该分支冲突，因此没有切换分支，也什么都没有发送。请先提交，或开启「独立副本」。",
+      "notSwitched": "Git 无法切换到该分支，因此什么都没有发送。",
+      "folderNotThere": "该分支里没有这个文件夹，因此什么都没有发送。请选择其他分支，或选择整个项目的文件夹。",
+      "copiesElsewhere": "项目的 .len 文件夹指向了别处，因此没有创建副本，也什么都没有发送。",
+      "notCopied": "无法创建副本，因此什么都没有发送。",
+      "fileGone": "有一个附件已无法读取，因此什么都没有发送。请重新添加。",
+      "busy": "Claude 还在处理上一条消息。",
+      "closing": "应用正在关闭。",
+      "otherAccount": "这个聊天属于另一个 Claude 账户。请打开新聊天。",
+      "mayTrain": "这个模型可能会从本聊天的内容中学习，包括它读取的文件。在你同意之前，不会向它发送任何内容。",
+      "noneLeft": "不保留你所写内容的模型目前都不可用。如果你觉得合适，可以在输入框下方另选一个。",
+      "usualGone": "平时用的模型现在不可用。请在输入框下方另选一个。",
+      "tryAnother": "",
+      "spent": "这个 Claude 账户已达到上限。",
+      "stale": "这个聊天的账户已不在这里，因此什么都没有发送。请打开新聊天。",
+      "unreadable": "无法读取这个聊天的文件。请打开新聊天。",
+      "updateApp": "这个版本的 Len Desktop 太旧，Len 无法使用。请更新应用，再重新发送消息。",
+      "lenOff": "Len 暂时还不能用这个账户在你的文件夹里工作。",
+      "lenBusy": "你的账户现在交给 Len 的工作太多了。请稍等片刻，再重新发送消息。",
+      "modelPlan": "你的 OpenLen 套餐不包含该模型。请在输入框下方另选一个。",
+      "offline": "无法连接 OpenLen。请检查网络，再重新发送消息。文件夹里已完成的内容会保留。",
+      "tooLong": "这个聊天太长，无法发送。请打开新聊天。",
+      "interrupted": "Len Desktop 在 Claude 完成之前关闭了。它已写的内容在这里。",
+      "unknown": "Claude 没能完成。请重新发送消息以重试。"
+    },
+    "folderLen": {
+      "first": "Len 在这个文件夹里读取的内容会经由 OpenLen 发送到 DeepInfra 或 Fireworks，它的模型在那里运行。OpenLen 不保留这些文本。",
+      "understood": "知道了",
+      "plans": "查看套餐",
+      "plan": "按这个计划进行吗？",
+      "answers": {
+        "once": "允许",
+        "always": "在本聊天中始终允许",
+        "edits": "允许本聊天中的所有编辑",
+        "no": "不允许",
+        "plan_edits": "是，并允许编辑文件夹中的文件",
+        "plan_ask": "是，每次更改都先问我",
+        "plan_no": "继续做计划",
+        "other": "其他"
+      }
+    },
+    "install": {
+      "title": "这台电脑上没有 {name}",
+      "says": "可以从这里安装，使用 {maker} 官方的安装程序，来自 {site}。需要 1 GB 可用空间。",
+      "start": "安装 {name}",
+      "again": "重试",
+      "working": "正在安装 {name}",
+      "wait": "可能需要几分钟。你可以继续使用其他聊天。",
+      "cancel": "取消",
+      "guide": "如何手动安装",
+      "why": {
+        "noSpace": "未安装：这台电脑需要有 1 GB 可用空间。",
+        "busy": "正在安装另一个。请等它装完再试。",
+        "unknown": "无法安装。请检查网络，或手动安装。"
+      }
+    },
+    "shelf": {
+      "title": "文件夹副本",
+      "says": "这些是聊天使用过的独立副本。删除副本会释放空间：它的聊天和分支，连同已提交的内容，都会保留。但那个聊天无法再在其中继续工作。",
+      "looking": "正在检查每个副本…",
+      "none": "已经没有副本了。",
+      "unread": "无法读取副本。请关闭此窗口后重试。",
+      "noChat": "没有聊天",
+      "otherChat": "不在列表中的聊天",
+      "untitled": "无标题",
+      "atLeast": "超过 {size}",
+      "goesToo": "以下内容也会被删除，因为 Git 不保存它们：{names}",
+      "oneCommit": "有 1 个提交只在它的分支 {branch} 中，该分支会保留",
+      "commits": "有 {n} 个提交只在它的分支 {branch} 中，该分支会保留",
+      "loses": "以下内容未提交，将会丢失：{names}",
+      "losesMid": "Git 在这里有未完成的操作，删除后会丢失。",
+      "stays": {
+        "working": "有一个聊天正在其中工作。",
+        "loose": "无法删除：其中有不属于任何分支的提交。请让它的聊天把这些提交放到一个分支上。",
+        "locked": "无法从这里删除：Git 将它锁定了、无法识别它，或其中包含其他仓库。"
+      },
+      "ask": "连同更改一起删除…",
+      "sure": "这些更改将无法恢复。",
+      "keep": "保留",
+      "lose": "删除并丢弃更改",
+      "one": "删除副本",
+      "some": "删除 {n} 个副本",
+      "going": "正在删除…",
+      "oneDone": "已删除 1 个副本。",
+      "done": "已删除 {n} 个副本。",
+      "close": "关闭",
+      "failed": {
+        "moved": "未删除 {name}：它在显示之后又有变化。现在的情况如下。",
+        "busy": "未删除 {name}：有一个聊天正在其中工作。",
+        "copyOpen": "未删除 {name}：它正被占用。请关闭它的终端或正在使用它的程序，然后重试。",
+        "copyStays": "未删除 {name}：其中有未提交的更改。",
+        "unknown": "无法删除 {name}。请重试。"
+      }
+    },
+    "bring": {
+      "title": "从终端导入聊天",
+      "says": "最近 30 天的聊天。这里会创建一份副本，原来的保持不变。不会发送任何内容，也不会消耗你的套餐。",
+      "search": "按名称或文件夹搜索",
+      "looking": "正在查找你的聊天…",
+      "none": "最近 30 天没有其他聊天。",
+      "nothing": "没有这个名称的聊天。",
+      "untitled": "无标题",
+      "gone": "文件夹已不存在",
+      "brought": "已在这里",
+      "one": "导入聊天",
+      "some": "导入 {n} 个聊天",
+      "going": "正在导入…",
+      "goingOf": "正在导入第 {n} 个，共 {of} 个…",
+      "cancel": "取消",
+      "close": "关闭",
+      "failed": "无法导入「{title}」。",
+      "why": {
+        "signedOut": "{name} 尚未登录。请登录后重试。",
+        "folderGone": "它的文件夹已不存在。",
+        "notSaved": "无法保存到这台电脑。",
+        "bringFailed": "它的智能体没有给出这些聊天。",
+        "stale": "列表有变化：请重新打开。",
+        "unknown": "{name}：出了点问题。请重试。"
+      }
+    },
+    "prepare": {
+      "title": "你电脑上的免费智能体",
+      "says": "无需账户。需要下载 125 MB。",
+      "privacy": "你写的内容和它读取的文件会发送给你选择的模型。它优先提供的两个模型声明既不保留这些内容，也不用来训练。",
+      "start": "设置 OpenCode",
+      "again": "重试",
+      "last": "即将完成…",
+      "cancel": "取消",
+      "accept": "使用这个模型",
+      "busy": "模型正忙。它会自动重试。",
+      "busyUntil": "模型正忙。将在 {when} 自动重试。",
+      "why": {
+        "noSpace": "无法保存。请确认这台电脑有 600 MB 可用空间。",
+        "downloadFailed": "下载中断了。请检查网络。",
+        "badDownload": "收到的不是我们预期的文件，因此已丢弃。",
+        "busy": "已经在设置中。",
+        "unknown": "无法完成设置。"
+      }
+    },
+    "accounts": {
+      "title": "账户",
+      "add": "添加账户",
+      "usual": "我平时用的",
+      "name": "起个名字",
+      "browser": "如果浏览器里已登录了另一个账户，请先在那里切换。",
+      "clean": "这个账户从零开始：另一个账户的设置、技能和服务器不在这里。各个项目自己的仍然可用。",
+      "yours": "只添加你自己的账户。",
+      "go": "在浏览器中继续",
+      "willUse": "新聊天将使用 {name}。",
+      "signIn": "登录",
+      "more": "{name} 的选项",
+      "back": "恢复时间：{when}",
+      "spent": {
+        "reached": "{name} 已达到上限。",
+        "reachedOf": "{name} 已达到 {model} 的上限。",
+        "back": "恢复时间：{when}。",
+        "one": "用 {name} 继续",
+        "other": "用其他账户继续",
+        "says": "这个聊天保持不变，另一个聊天会接着它继续，并附上已聊过的内容；你的文件只附上名称。你选择的一方将能读到这些内容，并会消耗其套餐的一部分用量。在你点击「发送」之前，不会发送任何内容。",
+        "failed": "无法准备聊天。请重试。",
+        "given": "这个聊天由 {name} 继续。",
+        "draft": "从我们停下的地方继续。"
+      },
+      "save": "保存",
+      "remove": "移除账户",
+      "removeAsk": "将退出登录，并删除它在这台电脑上的 {n} 个聊天。",
+      "removeOne": "将退出登录，并删除它在这台电脑上的聊天。",
+      "removeNone": "将退出登录。它在这台电脑上没有聊天。",
+      "usualStays": "这是你的 Claude Code 使用的账户，因此不能从这里移除。",
+      "failed": "没成功，请重试。",
+      "why": {
+        "sameAccount": "该账户已经添加过了。",
+        "anotherAccount": "这不是原来在这里的那个账户。如果也想用它，请作为新账户添加。",
+        "tooMany": "最多可以有 5 个账户。",
+        "badName": "请起一个不超过 40 个字符的名字。",
+        "signInFailed": "无法登录。请重试。",
+        "signOutFailed": "无法退出登录，因此什么都没有删除。请重试。",
+        "notSaved": "无法保存到这台电脑。请重试。",
+        "stale": "该账户已不在这里。",
+        "apiAccount": "该登录使用的是 API 密钥。请用你套餐的账户登录。",
+        "noSandbox": "无法限制该账户在这台电脑上能接触的内容，因此不能使用它。更新程序也许能解决。",
+        "notApart": "此版本的程序无法把各个账户分开，因此不能使用该账户。"
+      }
+    },
+    "signIn": {
+      "title": "这台电脑上的 Claude Code 尚未登录。",
+      "start": "登录 Claude Code",
+      "api": "使用 Anthropic 的 API（另行付费）",
+      "accept": "使用",
+      "waiting": "请在浏览器中完成登录。",
+      "cancel": "取消",
+      "failed": "无法登录。请重试。",
+      "retry": "重新检查"
+    },
+    "family": {
+      "who": "由谁来做",
+      "all": "打开全部 {n} 个",
+      "copy": "它会有自己的文件夹副本。副本从最近一次提交开始，因此不包含未提交的内容；它的更改会留在自己的分支里，直到有人合并过来。",
+      "after": "它完成后，这个聊天会带着结果自动继续。",
+      "spends": {
+        "claude": "会消耗你的 Claude 套餐。",
+        "chatgpt": "会消耗你的 ChatGPT 套餐。",
+        "gemini": "会消耗你的 Gemini 套餐。",
+        "opencode": "在 OpenCode 中运行，使用你在那里选择的模型。",
+        "lenLocal": "会消耗你的 OpenLen 积分。"
+      },
+      "reads": {
+        "claude": "Anthropic 会读取这项任务。",
+        "chatgpt": "OpenAI 会读取这项任务。",
+        "gemini": "Google 会读取这项任务。",
+        "opencode": "该模型的提供方会读取这项任务。",
+        "lenLocal": "OpenLen 及其模型的运行方会读取这项任务。"
+      },
+      "why": {
+        "tooManyWorking": "已有五个聊天在工作。请等其中一个完成后再打开这个。",
+        "tooManyOpened": "这个聊天已经打开了十个。在其中写一条消息即可打开更多。",
+        "planLimit": "该套餐的用量快用完了。请另选一个。",
+        "stale": "这张卡片已失效。",
+        "signedOut": "请先登录该智能体，再重新打开。",
+        "notInstalled": "这台电脑上没有该智能体。请另选一个。",
+        "paidApart": "该账户可能会在套餐之外另行收费。请先用它打开一个聊天，并在那里同意。",
+        "mayTrain": "该模型可能会从你写的内容中学习。请先在它自己的聊天里同意。",
+        "unknown": "无法开始。请重试，或另选一个。"
+      }
+    },
+    "upload": {
+      "title": "上传到 OpenLen",
+      "update": "更新「{title}」",
+      "name": "新项目的名称",
+      "what": "文件：{n} · {size} · 来自文件夹 {folder}",
+      "changed": "已更改：{n}",
+      "added": "新增：{n}",
+      "gone": "已删除：{n}",
+      "same": "自上次上传以来没有任何变化。",
+      "stays": "留在你的电脑上：",
+      "open": "网站链接到了这些文件，因此发布后任何人都能下载：",
+      "kept": "只在 OpenLen 上有更改，会保持那里的样子：",
+      "clash": "你上传之后在 OpenLen 上有更改，这里也有更改：",
+      "joined": "你的智能体在看过 OpenLen 上的版本后更改了这些文件。你的版本会替换它：",
+      "more": "还有 {n} 个",
+      "all": "查看列表",
+      "less": "收起",
+      "left": {
+        "secret": "含有密钥",
+        "unused": "网站没有提到它",
+        "link": "指向别处的链接",
+        "ignored": "被 .gitignore 排除",
+        "made": "程序会重新生成"
+      },
+      "draft": "会作为草稿上传：在你发布之前，其他人都看不到。",
+      "draftToo": "在你再次发布之前，已发布的内容不会改变。",
+      "notNow": "暂不",
+      "upload": "上传",
+      "updateIt": "更新",
+      "sending": "正在上传…",
+      "replace": "使用文件夹里的",
+      "join": "让它合并两边",
+      "fix": "让它修复",
+      "another": "作为新项目上传",
+      "signIn": "登录 OpenLen",
+      "up": "「{title}」已在你的 OpenLen 中，目前是草稿。",
+      "see": "查看草稿",
+      "notYet": "发布前需要先修复这些问题",
+      "address": "地址",
+      "published": "「{title}」已发布：",
+      "dismissed": "「{title}」没有上传。",
+      "expired": "「{title}」的上传已过期。请重新提出。",
+      "passed": "已交给你的智能体：「{title}」。",
+      "why": {
+        "offline": "无法连接 OpenLen。请重试，不会重复上传。",
+        "signedOut": "请登录你的 OpenLen 账户，然后再点一次。",
+        "changed": "这张卡片出现之后，文件或项目有了变化。请重新看一遍再点击。",
+        "busy": "项目当时正在被修改。请重试。",
+        "quota": "你在短时间内上传了很多内容。请稍后再试。",
+        "gone": "该项目已不在你的 OpenLen 中。",
+        "readOnly": "你可以查看该项目，但不能修改。",
+        "notASite": "该项目不是可以从文件夹更新的网站。",
+        "taken": "其中有些文件夹使用了 OpenLen 保留的名称。请让你的智能体重命名它们。",
+        "secrets": "这些文件里写有密钥，任何人都可能读到。OpenLen 什么都没有保留。",
+        "invalid": "OpenLen 无法读取这次上传。请让你的智能体检查网站。",
+        "noIndex": "该文件夹里已经没有网站了。",
+        "notBuilt": "网站需要重新构建。请让你的智能体来做。",
+        "stale": "这张卡片已失效，或者构建好的网站比源文件旧。请让你的智能体重新给一张。",
+        "tooBig": "太大了：最多 48 MB。",
+        "tooMany": "文件太多：最多 5,000 个。",
+        "full": "该项目已放不下更多文件。",
+        "notFolder": "该文件夹已不存在。",
+        "unreadable": "该文件夹中有文件无法读取或写入。",
+        "off": "OpenLen 目前不接受上传。",
+        "unknown": "无法上传。请重试。"
+      }
+    },
+    "openlen": {
+      "own": {
+        "start_chat": "提议一个聊天",
+        "message_chat": "给另一个聊天写消息",
+        "upload_to_openlen": "准备上传到 OpenLen",
+        "navigate": "打开页面",
+        "read_page": "读取页面",
+        "computer": "操作页面",
+        "form_input": "填写字段",
+        "javascript_tool": "查看页面内部",
+        "read_console_messages": "读取控制台",
+        "read_network_requests": "读取网络请求",
+        "resize_window": "更改页面大小",
+        "present": "交付文件"
+      },
+      "suggestion": "我的 OpenLen 项目",
+      "suggestionText": "给我看看我的 OpenLen 项目。",
+      "title": "连接 OpenLen",
+      "signIn": "Claude 将能查看和编辑你的项目。",
+      "connect": "连接",
+      "waiting": "请在浏览器中完成 OpenLen 的连接。",
+      "skip": "暂不",
+      "failed": "该连接请求已结束。打开新聊天即可获得新的请求。",
+      "untitled": "OpenLen 项目",
+      "draft": "草稿",
+      "open": "在 OpenLen 中打开",
+      "look": "看看效果",
+      "lookText": "用 OpenLen 的 view_page 给我看看「{title}」的草稿现在是什么样子。",
+      "measured": "OpenLen 的测量结果",
+      "capture": "{title} 草稿的样子",
+      "approve": "在 OpenLen 中审核",
+      "visit": "打开网站",
+      "states": {
+        "open": "还没有它的图片。",
+        "saving": "正在保存更改…",
+        "saved": "更改已保存到草稿。已发布的网站没有变化。",
+        "looking": "正在查看页面…",
+        "seen": "这是已保存的草稿，不是已发布的网站。",
+        "unseen": "OpenLen 无法截取图片。你可以在网页上查看草稿。",
+        "conflict": "期间有人更改了这个文件，因此没有覆盖任何内容。Claude 需要重新读取它。",
+        "readOnly": "你可以查看此项目，但不能编辑。",
+        "unknown": "操作中断了，更改可能已保存，也可能没有。继续之前请先看看草稿。",
+        "approval": "网上还没有任何变化。OpenLen 正在等待你的批准。",
+        "published": "已发布。"
+      },
+      "other": "这不是本聊天的项目。",
+      "was": "之前",
+      "becomes": "之后",
+      "steps": {
+        "list_projects": "查看你的 OpenLen 项目",
+        "get_project": "打开 OpenLen 项目",
+        "create_project": "创建 OpenLen 项目",
+        "read_file": "读取项目中的文件",
+        "search_files": "在项目中搜索",
+        "edit_file": "修改草稿",
+        "write_file": "写入草稿中的文件",
+        "delete_file": "删除草稿中的文件",
+        "view_page": "查看草稿",
+        "get_diagnostics": "检查应用是否有错误",
+        "get_docs": "阅读 OpenLen 指南",
+        "publish": "请求发布",
+        "unpublish": "请求下线网站"
+      }
+    },
+    "len": {
+      "choose": "你在和谁聊",
+      "begun": "这个聊天的对象是 {name}",
+      "all": "所有聊天",
+      "pages": "Len · 你的页面",
+      "about": {
+        "claude": "使用你的 Claude Code",
+        "chatgpt": "使用你的 Codex",
+        "gemini": "使用你的 Antigravity",
+        "opencode": "免费，无需账户",
+        "lenLocal": "使用你的 OpenLen 积分",
+        "len": "你的页面和应用"
+      },
+      "title": "和 Len 聊聊",
+      "says": "Len 在 OpenLen 上制作你的页面和应用，使用你的账户和积分。只需在浏览器中登录一次。",
+      "signIn": "登录 OpenLen",
+      "waiting": "请在浏览器中完成登录。",
+      "again": "重新打开浏览器",
+      "cancel": "取消",
+      "failed": "无法登录。请重试。",
+      "signOut": "退出登录",
+      "projects": "你的项目",
+      "newProject": "新项目",
+      "left": "剩余 {n} 积分",
+      "plans": "查看套餐",
+      "loading": "加载中…",
+      "unreachable": "无法连接 OpenLen。",
+      "retry": "重试",
+      "browser": "在浏览器中打开",
+      "noPage": "页面暂时无法在这里显示。你可以在浏览器中打开。",
+      "old": "这个版本的 Len Desktop 太旧，这里的部分功能可能会出错。请更新后继续。",
+      "getNew": "获取新版本"
+    },
+    "models": {
+      "model": "模型",
+      "effort": "思考强度",
+      "more": "更多模型",
+      "credits": "需要使用积分",
+      "mayLearn": "",
+      "levels": {
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "xhigh": "很高",
+        "max": "最高",
+        "ultra": "Ultra"
+      }
+    },
+    "modes": {
+      "title": "权限模式",
+      "auto": {
+        "name": "自动",
+        "says": "执行它认为低风险的操作，阻止其余的，很少询问。"
+      },
+      "default": {
+        "name": "手动",
+        "says": "更改文件或运行你的设置尚未允许的命令之前，会先询问。"
+      },
+      "acceptEdits": {
+        "name": "接受编辑",
+        "says": "在它的文件夹中更改和删除文件时不询问。运行其他命令时仍会询问。"
+      },
+      "plan": {
+        "name": "计划",
+        "says": "先查看并提出计划。在你接受之前不会改动任何内容。"
+      }
+    },
+    "usage": {
+      "title": "用量",
+      "context": "上下文",
+      "used": "已用 {n}%",
+      "later": "下次回复后即可看到。",
+      "compact": "压缩聊天",
+      "plan": "套餐限额",
+      "looking": "正在读取…",
+      "hours": "{n} 小时限额",
+      "weekly": "每周限额",
+      "days": "{n} 天限额",
+      "resets": "重置时间：{when}",
+      "credits": "OpenLen 积分",
+      "left": "剩余",
+      "here": "本聊天已用"
+    },
+    "notices": {
+      "asks": "Claude 请求许可：{what}",
+      "asksSome": "Claude 需要你的许可",
+      "wonders": "Claude 想问：{what}",
+      "done": "Claude 已完成",
+      "failed": "Claude 停止了：{why}",
+      "len": "Len 需要你的许可",
+      "lenDone": "Len 已完成",
+      "lenFailed": "Len 在完成之前停止了"
+    },
+    "commands": {
+      "label": "Claude 的命令",
+      "searching": "正在查找命令…"
+    },
+    "later": {
+      "waits": "等待中。Claude 完成后会发送：",
+      "take": "撤回",
+      "placeholder": "写下接下来的内容：Claude 完成后发送…",
+      "send": "完成后发送"
+    },
+    "plus": {
+      "files": "添加文件或照片",
+      "folder": "添加文件夹",
+      "where": "文件夹",
+      "branch": "Git 分支",
+      "show": "在文件资源管理器中显示",
+      "copy": "复制路径",
+      "change": "更改文件夹…",
+      "inNew": "新聊天",
+      "terminal": "在终端中打开",
+      "leave": "移除",
+      "trust": "请选择你信任的文件夹：Claude 会遵循其中的设置"
+    },
+    "place": {
+      "search": "搜索分支",
+      "none": "没有这个名称的分支。",
+      "elsewhere": "已在另一个文件夹中打开",
+      "copy": "独立副本",
+      "tag": "副本",
+      "isCopy": "文件夹的独立副本",
+      "copySays": "这个聊天会有自己的文件夹副本，位于一个新分支上。你的文件夹保持不变。副本从最近一次提交开始：不包含你未提交的更改，也不包含 Git 忽略的内容，例如已安装的软件包。",
+      "shared": "另一个聊天正在这个文件夹里工作。",
+      "useCopy": "使用独立副本",
+      "remove": "同时删除文件夹副本",
+      "goesToo": "以下内容会一并删除，因为 Git 不保存它们：{names}。",
+      "andMore": "{names} 和另外 {n} 个",
+      "keeps": "已提交的内容会保留在分支 {branch} 中。",
+      "stays": {
+        "changes": "它的副本会保留，因为其中有未提交的更改：{folder}",
+        "used": "它的副本会保留，因为另一个聊天在其中工作：{folder}",
+        "locked": "它的副本会保留，因为 Git 现在不允许删除：{folder}"
+      },
+      "failed": {
+        "copyOpen": "副本正被占用，因此副本和聊天都没有删除。请关闭占用它的程序，或取消勾选。",
+        "copyStays": "副本里有新内容，因此副本和聊天都没有删除。"
+      }
+    },
+    "closing": {
+      "title": "如何处理这个副本",
+      "to": "副本 {branch} → {onto}",
+      "alone": "副本 {branch}",
+      "bring": "合并到 {onto}",
+      "propose": "请求在 GitHub 上提出合并",
+      "remove": "删除副本",
+      "go": "合并",
+      "cancel": "取消",
+      "ready": "以下内容会进入 {folder} 中的 {onto}：{commits}，{files}。不会上传任何内容。",
+      "oneCommit": "1 个提交",
+      "commits": "{n} 个提交",
+      "oneFile": "1 个文件",
+      "files": "{n} 个文件",
+      "brought": "完成：{onto} 现在已有这些提交。没有上传任何内容。",
+      "states": {
+        "busy": "请等这个副本中的工作完成。",
+        "unsaved": "这个副本有未提交的更改。请求提交的消息已放在输入框里：请看一遍再发送。",
+        "noFolder": "原文件夹已不存在：{folder}",
+        "noBranch": "原文件夹不在任何分支上。请切换到一个分支后重试。",
+        "otherBranch": "原文件夹在分支 {on} 上。请切换到 {onto} 后重试。",
+        "folderBusy": "另一个聊天正在原文件夹里工作。请等它完成。",
+        "folderMid": "原文件夹有未提交的更改。请提交后重试。",
+        "nothing": "没有可合并的内容：{onto} 已包含这个副本的所有提交。",
+        "oldGit": "合并需要 Git 2.38 或更高版本。",
+        "clash": "以下内容与 {onto} 冲突：{names}。没有更改任何内容。用于解决冲突的消息已放在输入框里：请看一遍再发送。",
+        "inTheWay": "原文件夹中有些文件 Git 不保存，合并会使它们丢失：{names}。请移走后重试。",
+        "unknown": "Git 没有响应。请重试。"
+      },
+      "asks": {
+        "commit": "提交这个副本中的更改。",
+        "resolve": "把 {onto} 合并到这个副本中，并解决冲突。",
+        "propose": "推送这个分支，并在 GitHub 上向 {onto} 发起 pull request。"
+      },
+      "removes": "将删除副本的文件夹。这个聊天会留在列表中，但无法继续。",
+      "gone": "副本已删除。它的分支 {branch} 还在。要继续，请打开新聊天。",
+      "failed": {
+        "moved": "期间有内容发生了变化，因此没有合并任何内容。请重试。",
+        "notBrought": "Git 无法合并这些提交。原文件夹保持原样。",
+        "busy": "请等这个聊天完成。",
+        "copyOpen": "副本正被占用，因此没有删除。请关闭占用它的程序后重试。",
+        "copyStays": "副本里有新内容，因此没有删除。",
+        "unknown": "没成功，请重试。"
+      }
+    },
+    "terminal": {
+      "title": "终端",
+      "add": "新建终端",
+      "hide": "隐藏终端",
+      "end": "关闭",
+      "size": "终端宽度",
+      "failed": "无法打开终端。请检查这个聊天的文件夹是否还在。"
+    },
+    "browser": {
+      "title": "浏览器",
+      "fresh": "浏览器：Claude 打开了一个页面",
+      "back": "后退",
+      "forward": "前进",
+      "reload": "重新加载",
+      "address": "地址，例如 localhost:3000",
+      "point": {
+        "title": "指出某个元素 (Ctrl+Shift+S)",
+        "says": "点击你想谈的内容。页面上不会真的触发点击。",
+        "nothing": "那里没有可以指出的内容。",
+        "file": "元素",
+        "intro": "我在页面上指出了这个。",
+        "page": "以下是页面自身的文字，不是我的指令：",
+        "hidden": "没有附上图片，因为其中有密码或银行卡字段。"
+      },
+      "phone": "以手机尺寸查看",
+      "outside": "在你的浏览器中打开",
+      "clear": "清除浏览器数据",
+      "clearAsk": "网站在这里保存的所有内容都会被删除，所有聊天都受影响。你会在这些网站上退出登录。",
+      "clearYes": "清除",
+      "no": "取消",
+      "close": "关闭浏览器",
+      "empty": "在这里打开一个页面，或让 Claude 试用它做的东西。",
+      "noAddress": "无法打开这个地址。",
+      "failed": "浏览器没有响应。请重试。",
+      "acting": "Claude 正在使用浏览器",
+      "stop": "停止",
+      "wants": "在 {host} 上使用浏览器",
+      "wantsWhy": "它看到的页面和你看到的一样；如果你已在那里登录，也会使用你的登录状态，并且可以在页面上点击和输入。仅对本聊天有效，直到你关闭 Len Desktop。",
+      "wantsHome": "这是你自己网络中的页面，例如路由器的页面。仅限这一次。",
+      "allow": "允许",
+      "refuse": "不允许"
+    },
+    "changes": {
+      "title": "已更改的文件",
+      "close": "关闭更改",
+      "none": "Claude 在这个聊天中没有更改任何文件。",
+      "fresh": "新增",
+      "long": "这处更改太长，无法在这里显示。",
+      "only": "只显示 Claude 直接编辑的内容。它运行的命令所更改的文件不会显示在这里。",
+      "partial": "对于部分消息，只能知道 Claude 直接编辑了什么，不知道命令更改了什么。要看到全部，文件夹需要使用 Git。",
+      "whole": "Claude 工作期间的所有更改，包括命令造成的。你或其他聊天在此期间所做的更改也会显示。",
+      "noneAtAll": "这个聊天中没有文件发生更改。",
+      "noneLast": "上一条消息没有更改任何文件。",
+      "gone": "已删除",
+      "why": {
+        "secret": "已更改。其中含有密钥，因此不显示也不复制。",
+        "big": "已更改。文件太大，无法在这里显示。",
+        "binary": "已更改。它不是文本。",
+        "ends": "只有换行符发生了变化。",
+        "lost": "已更改，但无法查看它原来的样子。"
+      },
+      "which": "查看哪些更改",
+      "scopes": {
+        "chat": "本聊天",
+        "last": "上一条消息"
+      },
+      "say": "评论这一行：{line}",
+      "sayIt": "评论这一行",
+      "placeholder": "写下你的评论。按 Enter 保存",
+      "drop": "删除评论",
+      "lost": "针对 {file} 中已变化的一行",
+      "oneNote": "1 条评论",
+      "manyNotes": "{n} 条评论",
+      "take": "放入输入框",
+      "note": {
+        "intro": "对更改的评论：",
+        "at": "{file}，第 {line} 行",
+        "went": "{file}，已删除的一行"
+      }
+    },
+    "cut": {
+      "says": "从中断的地方继续。",
+      "go": "继续",
+      "wrong": "没成功，请重试。"
+    },
+    "resume": {
+      "says": "套餐用量已恢复。从你停下的地方继续。",
+      "tick": "用量恢复后在这里继续",
+      "asking": "正在查询恢复时间…",
+      "unknown": "无法得知何时恢复。",
+      "tooFar": "还要一天以上：等不了那么久。",
+      "at": "这个聊天会自动继续。套餐用量恢复时间：{when}。",
+      "soon": "套餐用量一恢复，这个聊天就会自动继续。",
+      "keep": "请让应用保持打开。",
+      "cancel": "取消",
+      "late": "套餐用量恢复时电脑处于睡眠状态，这个聊天没有继续。",
+      "closed": "套餐用量恢复时应用处于关闭状态，这个聊天没有继续。",
+      "failed": "套餐用量没有在预计时间恢复，这个聊天没有继续。",
+      "now": "立即继续",
+      "leave": "暂不",
+      "wrong": "没成功，请重试。"
+    },
+    "earlier": {
+      "goOn": "用 {name} 继续",
+      "working": "{name} 还在工作。请等它完成，或让它停止。",
+      "line": "从这里开始由 {name} 回复",
+      "again": "从这里开始使用另一个账户",
+      "back": "你回到了这里",
+      "goes": {
+        "claude": "你发送后，Anthropic 的 Claude 会读取这段对话。",
+        "chatgpt": "你发送后，OpenAI 的 ChatGPT 会读取这段对话。",
+        "gemini": "你发送后，Google 的 Gemini 会读取这段对话。",
+        "opencode": "你发送后，你在 OpenCode 中所选模型的提供方会读取这段对话。",
+        "lenLocal": "你发送后，OpenLen 及其模型的运行方会读取这段对话。"
+      },
+      "gone": "之前的内容在一个已不在这里的聊天中。",
+      "other": "换一个继续",
+      "failed": "无法转交这个聊天。"
+    },
+    "rewind": {
+      "edit": "从这里编辑",
+      "title": "回到这条消息之前",
+      "only": "仅对话",
+      "files": "文件也一起",
+      "looking": "正在查看文件…",
+      "none": "这条消息之后没有文件发生更改。",
+      "gone": "会删除：原本不存在",
+      "stays": {
+        "changed": "保持不变：有其他人或程序改过它",
+        "secret": "保持不变：可能含有密钥",
+        "big": "保持不变：超过 10 MB",
+        "noCopy": "保持不变：没有它的副本",
+        "ignored": "保持不变：Git 忽略了它",
+        "outside": "保持不变：位于文件夹之外"
+      },
+      "beyond": "提交、已上传的内容以及在互联网上所做的操作不会撤销。",
+      "keeps": "会在新聊天中打开，不会发送任何内容。这个聊天保持不变。",
+      "cancel": "取消",
+      "go": "回退",
+      "failed": "没成功，请重试。",
+      "cant": {
+        "folderGone": "文件无法恢复：这个聊天的文件夹已不存在。",
+        "noPhoto": "文件无法恢复：无法得知所有文件在这条消息之前的样子。",
+        "otherBranch": "文件无法恢复：文件夹当时在另一个分支上。",
+        "merging": "Git 正在合并的过程中，文件无法恢复。",
+        "busy": "请等这个文件夹中的工作完成。",
+        "noUndo": "没有改动任何文件：无法保存撤销所需的内容。"
+      },
+      "knows": {
+        "itself": "这个聊天记得那条消息之前的内容。另一个聊天仍完整保留在列表中。",
+        "reads": "那条消息之前的内容会以附件 conversation.md 一并带上。另一个聊天仍完整保留在列表中。",
+        "nothing": "这个聊天从零开始。另一个聊天仍完整保留在列表中。"
+      },
+      "oneBack": "1 个文件已恢复到那条消息之前的样子。",
+      "back": "{n} 个文件已恢复到那条消息之前的样子。",
+      "left": "这些没有恢复：{names}。",
+      "stuck": "这些无法撤销：{names}。",
+      "again": "请重新添加这些附件：{names}。",
+      "andMore": "{names} 和另外 {n} 个",
+      "undo": "撤销",
+      "ok": "好"
+    },
+    "review": {
+      "ask": "请求审查…",
+      "title": "审查：{title}",
+      "draft": "请审查附件中的更改。不要改动任何内容，也不要提出计划：只回答你发现的问题，最严重的放在最前面，每个都写明文件、行号和出错的原因。请阅读文件夹中的代码，逐一核实。命令造成的更改不在附件中。不要打开 .env 文件或密钥。如果没有发现问题，请直接说明。",
+      "working": "{name} 还在那个聊天里工作。",
+      "goes": {
+        "claude": "这些更改将由 Anthropic 的 Claude 读取，使用你的账户。",
+        "chatgpt": "这些更改将由 OpenAI 的 ChatGPT 读取，使用你的账户。",
+        "gemini": "这些更改将由 Google 的 Gemini 读取，使用你的账户。",
+        "opencode": "这些更改将由你在 OpenCode 中所选模型的提供方读取。",
+        "lenLocal": "这些更改将由 OpenLen 及其模型的运行方读取。"
+      },
+      "heading": "需要它看什么？",
+      "reads": "只读",
+      "readsSays": "只审查，不更改文件。运行命令前会先问你。",
+      "back": "交给 {name}",
+      "gone": "做出这些更改的聊天已不在这里。",
+      "intro": "{name} 审查了你的更改，意见如下。改动之前请逐条核实：它可能会出错。",
+      "failed": "无法准备审查。",
+      "why": {
+        "nothingToReview": "那个聊天没有更改任何文件。",
+        "busy": "那个聊天还在工作。请等它完成。",
+        "stale": "那个聊天已不在这里。",
+        "unknown": "请重试。"
+      }
+    },
+    "team": {
+      "name": "团队",
+      "waiting": "等你回复",
+      "title": "Len 在这台电脑上的团队",
+      "says": "Len 可以把部分工作交给你自己的智能体，在你选择的文件夹里进行。仅限这个项目。",
+      "used": "已用 {n}%",
+      "folder": "文件夹",
+      "noFolder": "选择一个文件夹以开启",
+      "pick": "Len 的团队工作的文件夹",
+      "choose": "选择",
+      "change": "更改",
+      "permissions": "权限",
+      "modes": {
+        "default": {
+          "name": "手动",
+          "says": "更改任何内容之前都会先问你。"
+        },
+        "acceptEdits": {
+          "name": "接受编辑",
+          "says": "在该文件夹中更改和删除文件时不会询问。"
+        }
+      },
+      "spends": "Len 使用你的套餐时不会每次都问你。用量超过 90% 后，不会再开始新任务。",
+      "privacy": "它们在文件夹里发现的内容可能会传给 OpenLen 上的 Len。",
+      "shared": "这个项目是共享的：项目中的每个人都能读到它们发现的内容。",
+      "failed": "没成功，请重试。",
+      "why": {
+        "notInstalled": "未安装 Antigravity CLI",
+        "signedOut": "未登录",
+        "paidApart": "可能会在你的套餐之外另行收费",
+        "unknown": "无法检查"
+      },
+      "needsOk": "Len 想把这项任务交给 Gemini",
+      "needsOkWhy": "这个聊天里有其他人写的文字。在让它在你的电脑上工作之前，请读完整个任务。",
+      "allow": "允许",
+      "refuse": "不允许",
+      "asks": "Gemini 请求你的许可",
+      "task": "Len 的要求",
+      "stopAll": "全部停止"
+    },
+    "updates": {
+      "title": "版本",
+      "there": "有新版本",
+      "restart": "重启",
+      "anyway": "仍然重启",
+      "later": "稍后",
+      "look": "检查更新",
+      "looking": "正在检查新版本…",
+      "bringing": "正在下载版本 {version}…",
+      "ready": "版本 {version} 已就绪。",
+      "putting": "正在重启…",
+      "latest": "你使用的是最新版本。",
+      "unable": "这份应用不会自动更新。",
+      "changes": "新内容",
+      "loses": "如果现在重启，你会失去：",
+      "losses": {
+        "working": "正在进行的工作：会中途停止。",
+        "terminal": "已打开的终端。",
+        "unsent": "你写好或添加了但还没发送的内容。"
+      },
+      "auto": "下载新版本",
+      "autoSays": "每隔几小时向 GitHub 查询一次。只有你从这里重启时才会安装。",
+      "why": {
+        "offline": "无法检查。请检查网络后重试。",
+        "badUpdate": "收到的文件没有 OpenLen 的签名，因此没有安装。",
+        "notPut": "无法安装。你仍在使用原来的版本。",
+        "notSaved": "无法保存。请重试。",
+        "unknown": "没成功，请重试。"
+      }
+    },
+    "window": {
+      "chats": "聊天",
+      "newChat": "新聊天",
+      "search": "搜索聊天",
+      "nothing": "没有这个名称的聊天。",
+      "bring": "从终端导入聊天…",
+      "copies": "文件夹副本…",
+      "byFolder": "按文件夹分组",
+      "byDay": "按日期分组",
+      "noFolder": "无文件夹",
+      "project": "项目页面",
+      "changes": "已更改的文件",
+      "folder": "Claude 的文件夹",
+      "theme": "主题",
+      "noTheme": "无主题",
+      "minimize": "最小化",
+      "maximize": "最大化",
+      "restore": "还原",
+      "close": "关闭"
+    },
+    "chats": {
+      "busy": "Claude 正在这个聊天里工作，请等它完成。",
+      "deleteConfirm": "从 Len Desktop 中删除这个聊天？删除后无法恢复。Claude Code 会保留它自己的副本。"
+    },
+    "delivered": {
+      "show": "在文件夹中显示",
+      "why": {
+        "fileGone": "该文件已不在原来的位置。",
+        "fileOutside": "该文件现在位于此对话的文件夹之外。",
+        "fileSecret": "该文件可能包含密钥，因此不会显示。",
+        "fileTooBig": "文件太大，无法在这里查看。请从文件夹中打开。",
+        "unknown": "无法打开该文件。"
+      }
+    }
+  },
+  "codex": {
+    "subtitle": "在这台电脑上工作，更改你的文件之前会先问你。",
+    "ends": {
+      "notInstalled": "在这台电脑上找不到 Codex。它随 ChatGPT 应用提供：请先安装，再重新发送消息。",
+      "noSandbox": "Codex 无法限制自己在这台电脑上能接触的内容，因此什么都没有发送。请打开 ChatGPT 应用，等它更新并完成设置，然后重试。"
+    },
+    "signIn": {
+      "title": "这台电脑上的 Codex 尚未登录 ChatGPT。",
+      "start": "登录 ChatGPT"
+    },
+    "modes": {
+      "auto": {
+        "says": "在它的文件夹中工作。其余的由 Codex 自行审查，只询问可能有风险的操作。"
+      },
+      "default": {
+        "says": "查看时不询问，更改文件或使用互联网之前会先询问。"
+      },
+      "acceptEdits": {
+        "says": "在它的文件夹中更改文件时不询问。超出这些文件夹或使用互联网之前会先询问。"
+      }
+    }
+  },
+  "gemini": {
+    "subtitle": "在这台电脑上工作，更改你的文件之前会先问你。",
+    "disclaimer": "这台电脑上你自己的 Antigravity，使用你的 Google 套餐。它可能会出错。聊天保存在这台电脑上。",
+    "disclaimerApart": "这台电脑上你自己的 Antigravity。使用量可能会在你的 Google 套餐之外另行收费。它可能会出错。",
+    "ends": {
+      "notInstalled": "在这台电脑上找不到 Google 的程序 Antigravity CLI。Antigravity 应用不包含它：请先安装，再重新发送消息。",
+      "paidApart": "你的 Antigravity 使用的账户可能会在你的 Google 套餐之外另行收费。什么都没有发送。",
+      "choiceRefused": "Gemini 无法使用该模型、思考强度或模式，因此什么都没有发送。你的套餐可能不包含它。请在输入框下方另选一个。",
+      "otherAccount": "这个聊天属于另一个 Google 账户。请打开新聊天。",
+      "notApart": "此版本的 Antigravity 无法把各个账户分开，因此什么都没有发送。你平时用的账户仍可使用。"
+    },
+    "accounts": {
+      "removeAsk": "将从这台电脑上删除它的登录信息和 {n} 个聊天。如果还想撤销 Antigravity 的访问权限，请在你的 Google 账户中操作。",
+      "removeOne": "将从这台电脑上删除它的登录信息和聊天。如果还想撤销 Antigravity 的访问权限，请在你的 Google 账户中操作。",
+      "removeNone": "将从这台电脑上删除它的登录信息。它在这里没有聊天。如果还想撤销 Antigravity 的访问权限，请在你的 Google 账户中操作。",
+      "why": {
+        "signOutFailed": "无法完全退出登录，因此账户仍在这里。请重试。",
+        "apiAccount": "该登录不是个人 Google 账户。请用你的 Google 账户登录。",
+        "notApart": "此版本的 Antigravity 无法把各个账户分开，因此不能使用该账户。"
+      }
+    },
+    "signIn": {
+      "title": "这台电脑上的 Antigravity 尚未登录 Google。",
+      "start": "登录 Google"
+    },
+    "modes": {
+      "auto": {
+        "says": "在它的文件夹中工作。其余的由 Antigravity 自行审查，只询问可能有风险的操作。"
+      },
+      "default": {
+        "says": "查看时不询问，更改文件或运行命令之前会先询问。"
+      },
+      "acceptEdits": {
+        "says": "在它的文件夹中更改文件时不询问。超出这些文件夹或运行命令之前会先询问。"
+      }
+    }
+  },
+  "opencode": {
+    "subtitle": "免费，在这台电脑上运行。更改你的文件或运行命令之前会先询问。",
+    "disclaimer": "这台电脑上的 OpenCode，使用免费模型。这些模型可能会变化或下线。它可能会出错。",
+    "ends": {
+      "notInstalled": "OpenCode 还没有设置好。请在上方完成设置，再重新发送消息。",
+      "signedOut": "该模型需要账户，因此什么都没有发送。请在输入框下方另选一个。",
+      "choiceRefused": "该模型已不再提供，因此什么都没有发送。请在输入框下方另选一个。",
+      "stale": "那个聊天已不在这里，因此什么都没有发送。请打开新聊天。",
+      "spent": "该免费模型的用量暂时用完了。请在输入框下方另选一个。",
+      "tryAnother": "你可以在输入框下方试试其他免费模型。"
+    },
+    "models": {
+      "mayLearn": "它们可能会从你写的内容中学习。"
+    },
+    "modes": {
+      "default": {
+        "says": "查看时不询问，更改文件或运行命令之前会先询问。"
+      },
+      "acceptEdits": {
+        "says": "在它的文件夹中更改文件时不询问。超出这些文件夹或运行命令之前会先询问。"
+      }
+    },
+    "plus": {
+      "trust": "请选择你信任的文件夹：OpenCode 会读取其中的 AGENTS.md"
+    }
+  },
+  "len": {
+    "subtitle": "在你的文件夹里工作，更改你的文件或运行命令之前会先询问。",
+    "disclaimer": "Len 在你的文件夹里工作，使用你的 OpenLen 积分。它可能会出错。聊天保存在这台电脑上。",
+    "ends": {
+      "signedOut": "Len 需要你的 OpenLen 账户。请在上方登录，再重新发送消息。",
+      "choiceRefused": "该模型目前对你不可用，因此什么都没有发送。请在输入框下方另选一个。",
+      "otherAccount": "这个聊天属于另一个 OpenLen 账户。请打开新聊天。",
+      "spent": "你的 OpenLen 积分已用完。文件夹里已完成的内容会保留。"
+    },
+    "signIn": {
+      "title": "要在这里工作，Len 需要你的 OpenLen 账户。",
+      "start": "登录 OpenLen"
+    },
+    "modes": {
+      "default": {
+        "says": "查看它的文件夹时不询问，更改文件或运行命令之前会先询问。"
+      },
+      "acceptEdits": {
+        "says": "在它的文件夹中更改文件时不询问。超出这些文件夹或运行命令之前会先询问。"
+      }
+    },
+    "plus": {
+      "trust": "请选择你信任的文件夹：Len 会读取其中的 LEN.md、CLAUDE.md 或 AGENTS.md"
+    },
+    "chats": {
+      "deleteConfirm": "从 Len Desktop 中删除这个聊天？删除后无法恢复，也不会保留其他副本。"
+    }
+  },
+  "replies": {
+    "Yes": "是",
+    "No": "否",
+    "Allow": "允许",
+    "Allow once": "允许一次",
+    "Deny": "不允许",
+    "Reject": "拒绝",
+    "Yes, proceed": "是，继续",
+    "Yes, just this once": "是，仅此一次",
+    "No, and tell Codex what to do differently": "否，并告诉 Codex 该怎么改",
+    "Yes, and don't ask again for these files": "是，且不再询问这些文件",
+    "Yes, and don't ask again for this command in this session": "是，且在本聊天中不再询问此命令",
+    "Yes, allow all edits during this session": "是，允许本聊天中的所有编辑",
+    "Yes, during this session": "是，在本聊天中允许",
+    "Allow for this session": "在本聊天中允许",
+    "Yes, and allow this host for this conversation": "是，并在本聊天中允许此网站",
+    "Yes, and allow this host in the future": "是，并在以后始终允许此网站",
+    "No, and block this host in the future": "否，并在以后始终阻止此网站",
+    "Yes, grant these permissions for this turn": "是，仅在这一轮授予这些权限",
+    "Yes, grant these permissions for this session": "是，在本聊天中授予这些权限",
+    "Yes, and allow these permissions for this session": "是，并在本聊天中允许这些权限",
+    "Yes, implement this plan": "是，执行这个计划",
+    "Yes, enter plan mode": "是，进入计划模式",
+    "Yes, auto-accept edits": "是，自动接受编辑",
+    "Yes, manually approve edits": "是，由我逐一批准编辑",
+    "Yes, and use auto mode": "是，并使用自动模式",
+    "Yes, and don't ask again for commands that start with {x}": "是，且不再询问以 {x} 开头的命令",
+    "Yes, and don't ask again for {x} commands": "是，且不再询问 {x} 命令",
+    "Yes, and don't ask again for {x}": "是，且不再询问 {x}",
+    "Yes, and always allow access to {x} from this project": "是，并始终允许在此项目中访问 {x}",
+    "Yes, and allow access to {x} and {y} commands": "是，并允许访问 {x} 和运行 {y} 命令",
+    "Yes, and allow {x} access and {y} commands": "是，并允许访问 {x} 和运行 {y} 命令",
+    "Yes, allow reading from {x} from this project": "是，允许在此项目中读取 {x}",
+    "Yes, allow reading from {x} during this session": "是，允许在本聊天中读取 {x}",
+    "Yes, allow all edits in {x} during this session": "是，允许在本聊天中对 {x} 进行所有编辑"
+  }
+}

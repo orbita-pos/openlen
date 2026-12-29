@@ -9,10 +9,10 @@ import { RUTAS_DE_LA_APP } from "./rutas-de-la-app";
 const leer = (f: string) => fs.readFileSync(path.join(process.cwd(), f), "utf8");
 
 // Who reads the phone's key. A route takes it by calling `usuarioDeLaPeticion` itself or through one of the helpers that
-// calls it for the route (`whoMay` — Len Watch's, `readDeliveredFile` — the deliveries'): a wrapper must not let a route
+// calls it for the route (`whoMay` — Len Watch's, `readDeliveredFile` — the deliveries', `whoInProject` — the team's chat): a wrapper must not let a route
 // escape the guard (G4+G5 review, minor 8). A NEW helper that wraps it joins this list.
-const TAKES_THE_KEY = /usuarioDeLaPeticion|\bwhoMay\b|\breadDeliveredFile\b/;
-const TAKES_THE_KEY_CALL = /usuarioDeLaPeticion\(req\)|\bwhoMay\(req\b|\breadDeliveredFile\(req\b/;
+const TAKES_THE_KEY = /usuarioDeLaPeticion|\bwhoMay\b|\breadDeliveredFile\b|\bwhoInProject\b/;
+const TAKES_THE_KEY_CALL = /usuarioDeLaPeticion\(req\)|\bwhoMay\(req\b|\breadDeliveredFile\(req\b|\bwhoInProject\(req\b/;
 
 describe("las rutas de la app", () => {
   for (const r of RUTAS_DE_LA_APP) {
@@ -60,8 +60,6 @@ describe("las rutas de la app", () => {
     "app/api/agent/subagents/route.ts",
     "app/api/movil/canvas/route.ts",
     "app/api/projects/[id]/backend/environments/route.ts",
-    "app/api/projects/[id]/event-cards/[cardId]/route.ts",
-    "app/api/projects/[id]/event-cards/route.ts",
     "app/api/projects/[id]/security-review/route.ts",
   ];
 
@@ -85,15 +83,19 @@ describe("las rutas de la app", () => {
     expect(PRE_EXISTING_UNLISTED.filter((f) => listed.has(f) || !using.includes(f))).toEqual([]);
   });
 
-  it("🔴 the A/B routes the phone doesn't call are web-session only: no phone key, no app CORS", () => {
+  it("🔴 launching and comparing an A/B test are web-session only: no app key, no app CORS; nor does making one take the key", () => {
     const listed = new Map(RUTAS_DE_LA_APP.map((r) => [r.fichero, r.metodos]));
     // What the phone calls: the assistant's decision cards, and the decision itself.
     expect(listed.get("app/api/assistants/[id]/ab-decisions/route.ts")).toEqual(["GET"]);
     expect(listed.get("app/api/projects/[id]/ab/[expId]/decide/route.ts")).toEqual(["POST"]);
+    // And what Len Desktop does over the chat.
+    expect(listed.get("app/api/projects/[id]/ab/route.ts")).toEqual(["GET"]);
+    expect(listed.get("app/api/projects/[id]/ab/[expId]/bring/route.ts")).toEqual(["POST"]);
+    const making = leer("app/api/projects/[id]/ab/route.ts").split("export async function POST(")[1];
+    expect(making).toContain("await auth()");
+    expect(making).not.toMatch(TAKES_THE_KEY);
     for (const f of [
-      "app/api/projects/[id]/ab/route.ts",
       "app/api/projects/[id]/ab/[expId]/launch/route.ts",
-      "app/api/projects/[id]/ab/[expId]/bring/route.ts",
       "app/api/projects/[id]/ab/[expId]/preview/route.ts",
     ]) {
       const src = leer(f);
@@ -123,6 +125,23 @@ describe("las rutas de la app", () => {
       expect(src, f).not.toContain("paraLaApp");
       expect(src, f).not.toMatch(/export const OPTIONS/);
       expect(src, f).toContain("await auth()");
+    }
+  });
+
+  // Len Desktop's panel saves, reads and writes with the key; what it has no button for stays the web's.
+  it("🔴 deleting a secret, disconnecting a domain and managing members take no app key", () => {
+    for (const [f, methods] of [
+      ["app/api/projects/[id]/function-secrets/route.ts", ["DELETE"]],
+      ["app/api/projects/[id]/email/route.ts", ["DELETE"]],
+      ["app/api/projects/[id]/miembros/route.ts", ["POST", "PATCH", "DELETE"]],
+    ] as const) {
+      const src = leer(f);
+      for (const m of methods) {
+        const body = src.split(`export async function ${m}(`)[1]?.split(/\nexport /)[0];
+        expect(body, `${f} ${m}`).toBeTruthy();
+        expect(body, `${f} ${m}`).not.toMatch(TAKES_THE_KEY);
+        expect(body, `${f} ${m}`).toMatch(/auth\(\)|await quien\(ctx\)/);
+      }
     }
   });
 

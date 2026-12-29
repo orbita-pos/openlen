@@ -23,6 +23,19 @@ pub fn open_folder(folder: &Path) {
     }
 }
 
+/// A file, picked out in the file explorer and not opened.
+#[cfg(windows)]
+pub fn show_file(file: &Path) {
+    use std::os::windows::process::CommandExt;
+    // Its own way of reading it: the quotes go only around the path, which can't have any.
+    let its = format!("/select,\"{}\"", file.display());
+    let _ = std::process::Command::new("explorer.exe")
+        .raw_arg(its)
+        .spawn();
+}
+#[cfg(not(windows))]
+pub fn show_file(_file: &Path) {}
+
 #[cfg(windows)]
 fn shell_open(target: &str) {
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};

@@ -15,7 +15,8 @@ vi.mock("next-intl", () => ({
   useLocale: () => "es",
 }));
 
-import { SubagentCard, SubagentCards } from "./subagent-card";
+import { LocalHelpers, SubagentCard, SubagentCards } from "./subagent-card";
+import { localActions, type LocalStep } from "./local-steps";
 import { subagentsLive, type SubagentRunView } from "./subagents-live";
 import { LiveBar } from "./live-bar";
 import { UserMessage } from "./chat-turn";
@@ -281,4 +282,40 @@ it("a skill launch shows a subagent card instead of a tool step, including long 
   expect(visibleSteps([action])).toEqual([]);
   const host = paint(<SubagentCards actions={[action]} projectId="p1" rowId="row1" />);
   expect(host.querySelector("[data-subagent-card]")).not.toBeNull();
+});
+
+describe("the helpers of an agent of this computer", () => {
+  const steps: LocalStep[] = [
+    { id: "a", label: "Read menu.ts", state: "done" },
+    { id: "h", label: "Look at the menu", state: "running", helper: true },
+    { id: "s1", label: "npm test", state: "failed", output: "2 failed", of: "h" },
+    { id: "s2", label: "Read shop.ts", state: "running", of: "h" },
+  ];
+  const card = (all: LocalStep[], over = false) => paint(<LocalHelpers actions={localActions(all, [], [], over)} />);
+  const status = (host: HTMLElement) => host.querySelector("[data-subagent-status]")!.getAttribute("data-subagent-status");
+
+  it("a card with its steps under it, that aren't the agent's, and no ■", () => {
+    expect(visibleSteps(localActions(steps, [], [], false)).map((a) => a.label)).toEqual(["Read menu.ts"]);
+    const host = card(steps);
+    expect(host.textContent).toContain("Look at the menu");
+    expect(status(host)).toBe("running");
+    expect(host.querySelector('button[aria-label="subagent.stop"]')).toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    for (const said of ["npm test", "2 failed", "Read shop.ts"]) expect(host.textContent).toContain(said);
+  });
+
+  it("done, with what it answered; cut by its turn, stopped; and failed, why", () => {
+    const but = (more: Partial<LocalStep>) => steps.map((s) => (s.id === "h" ? { ...s, ...more } : s));
+    const done = card(but({ state: "done", output: "The menu is fine" }));
+    expect(status(done)).toBe("completed");
+    act(() => done.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    expect(done.textContent).toContain("subagent.report");
+    expect(done.textContent).toContain("The menu is fine");
+    expect(status(card(steps, true))).toBe("aborted");
+    expect(status(card(but({ state: "failed", output: "No such agent" })))).toBe("error");
+  });
+
+  it("a step whose launch nobody saw is a step like the others", () => {
+    expect(visibleSteps(localActions([steps[2]!], [], [], false))).toHaveLength(1);
+  });
 });

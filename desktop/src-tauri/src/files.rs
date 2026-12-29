@@ -20,6 +20,8 @@ const PDF: u64 = 10_000_000;
 const TEXT: u64 = 200_000;
 /// What is pasted has no place of its own, so a copy is kept.
 const PASTED: usize = 30_000_000;
+/// The most a file of a message to Len may take (`MAX_VIDEO_BYTES`).
+const UPLOADED: u64 = 50 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attached {
@@ -132,6 +134,17 @@ impl Files {
         Ok(path)
     }
 
+    /// Only those the person attached or dropped. A longer one is not taken by OpenLen either.
+    pub fn read(&self, id: &str) -> Result<Vec<u8>, Code> {
+        let held = self.held.lock().unwrap().get(id).cloned();
+        let path = held.ok_or("fileGone")?.path;
+        let about = fs::metadata(&path).map_err(|_| "fileGone")?;
+        if !about.is_file() || about.len() > UPLOADED {
+            return Err("notAttached");
+        }
+        fs::read(&path).map_err(|_| "fileGone")
+    }
+
     pub fn find(&self, ids: &[String]) -> Result<Vec<Attached>, Code> {
         let held = self.held.lock().unwrap();
         ids.iter()
@@ -224,6 +237,25 @@ pub(crate) fn uri(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_was_given_can_be_read() {
+        let folder = std::env::temp_dir().join(format!("len-read-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("menu.pdf");
+        fs::write(&path, b"%PDF-1.4").unwrap();
+        let files = Files::new(folder.join("pasted"));
+        let shown = files.admit(vec![path.clone()]).remove(0);
+        assert_eq!(files.read(&shown.id).unwrap(), b"%PDF-1.4");
+        assert_eq!(files.read(&path.to_string_lossy()), Err("fileGone"));
+        fs::File::create(&path)
+            .unwrap()
+            .set_len(UPLOADED + 1)
+            .unwrap();
+        assert_eq!(files.read(&shown.id), Err("notAttached"));
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(files.read(&shown.id), Err("fileGone"));
+    }
 
     #[test]
     fn a_text_goes_as_each_one_reads_it() {

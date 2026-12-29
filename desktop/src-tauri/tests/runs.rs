@@ -8,8 +8,10 @@ use len_desktop::{
         Change, Edit, Ending, Folders, History, Origin, Peer, PeerKind, Review, Turn as Kept,
     },
     models::Pick,
+    questions::Said,
     runs::{Event, Key, Message, Runs, Update},
 };
+use serde_json::json;
 use std::{
     path::PathBuf,
     sync::{
@@ -199,6 +201,24 @@ fn first_event_before_ready() {
 }
 
 #[test]
+fn a_step_tells_why_it_failed_and_it_is_kept() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "runs");
+    t.end();
+    let told: Vec<_> =
+        t.2.iter()
+            .filter_map(|u| match &u.event {
+                Event::Tool { state, output, .. } => Some((*state, output.as_deref())),
+                _ => None,
+            })
+            .collect();
+    assert_eq!(
+        told,
+        [("running", None), ("failed", Some("Exit code 1\n2 failed"))]
+    );
+}
+
+#[test]
 fn asks_before_acting_and_keeps_the_session() {
     let runs = runs(&[]);
     Turn::start(&runs, "a", "1", "hello").end();
@@ -288,6 +308,128 @@ fn a_withdrawn_permission_closes() {
     t.until(|e| matches!(e, Event::Settled { id: x, .. } if *x == id));
     assert!(runs.decide("main", &t.0, &id, "once").is_err());
     assert_eq!(t.end(), ended("ok", None));
+}
+
+fn question(t: &mut Turn) -> String {
+    match t.until(|e| matches!(e, Event::Permission { .. })) {
+        Event::Permission { id, questions, .. } => {
+            assert_eq!(questions.unwrap()[0].question, "Which colour?");
+            id
+        }
+        _ => unreachable!(),
+    }
+}
+fn said(selected: &[&str], custom: Option<&str>) -> [Said; 1] {
+    let selected = selected.iter().map(|s| s.to_string()).collect();
+    let (id, custom) = ("question_0".into(), custom.map(Into::into));
+    [Said {
+        id,
+        selected,
+        custom,
+    }]
+}
+
+#[test]
+fn a_question_is_answered_skipped_or_goes_with_the_turn() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "question");
+    let id = question(&mut t);
+    let answer = |said: &[Said]| runs.answer("main", &t.0, &id, "answer", said);
+    // What wasn't offered, or nothing, leaves it there to be answered.
+    assert!(answer(&said(&["Green"], None)).is_err());
+    assert!(answer(&[]).is_err());
+    assert!(runs.decide("other", &t.0, &id, "skip").is_err());
+    answer(&said(&["Blue"], None)).unwrap();
+    assert!(answer(&said(&["Red"], None)).is_err());
+    assert_eq!(t.end(), ended("ok", None));
+    assert_eq!(
+        t.text(),
+        r#"{"action":"accept","content":{"question_0":"Blue"}}"#
+    );
+
+    let mut t = Turn::start(&runs, "a", "2", "question");
+    let id = question(&mut t);
+    runs.decide("main", &t.0, &id, "skip").unwrap();
+    t.end();
+    assert_eq!(t.text(), r#"{"action":"decline"}"#);
+
+    let mut t = Turn::start(&runs, "a", "3", "unquestion");
+    let id = question(&mut t);
+    t.until(|e| matches!(e, Event::Settled { id: x, allowed: None } if *x == id));
+    assert_eq!(t.end(), ended("ok", None));
+
+    let mut t = Turn::start(&runs, "a", "4", "question");
+    question(&mut t);
+    runs.cancel("main", &t.0);
+    assert_eq!(t.end(), ended("cancelled", None));
+}
+
+#[test]
+fn each_agent_is_answered_in_its_own_way() {
+    let of = |dialect| {
+        let mut l = launch(&[]);
+        l.dialect = dialect;
+        with(l, Duration::from_millis(400))
+    };
+    let said = |id: &str, selected: &[&str], custom: Option<&str>| {
+        [Said {
+            id: id.into(),
+            selected: selected.iter().map(|s| s.to_string()).collect(),
+            custom: custom.map(Into::into),
+        }]
+    };
+    let runs = of(Dialect::Codex);
+    let mut t = Turn::start(&runs, "a", "1", "codex question");
+    let id = question(&mut t);
+    let green = said("colour", &[], Some("Green"));
+    runs.answer("main", &t.0, &id, "answer", &green).unwrap();
+    t.end();
+    assert_eq!(
+        t.text(),
+        r#"{"action":"accept","content":{"colour":"None of the above","colour_note":"Green"}}"#
+    );
+    // The ones it asks while it goes on working.
+    let mut t = Turn::start(&runs, "a", "2", "codex aside");
+    let id = question(&mut t);
+    let red = said("question_0", &["Red"], None);
+    runs.answer("main", &t.0, &id, "answer", &red).unwrap();
+    t.end();
+    assert_eq!(
+        t.text(),
+        r#"{"action":"accept","content":{"question_0":"Red"}}"#
+    );
+    // It may be over before they answer: nothing is said in the person's name, then or when they stop it.
+    let mut t = Turn::start(&runs, "a", "3", "codex left");
+    let id = question(&mut t);
+    assert_eq!(t.end(), ended("ok", None));
+    assert!(runs.answer("main", &t.0, &id, "answer", &red).is_err());
+    let mut t = Turn::start(&runs, "a", "4", "codex aside");
+    question(&mut t);
+    runs.cancel("main", &t.0);
+    t.end();
+    let mut t = Turn::start(&runs, "a", "5", "late");
+    t.end();
+    assert_eq!(t.text(), r#"["error","error"]"#);
+
+    let runs = of(Dialect::Gemini);
+    let mut t = Turn::start(&runs, "a", "1", "gemini question");
+    let id = question(&mut t);
+    let blue = said("q1", &["Blue"], None);
+    runs.answer("main", &t.0, &id, "answer", &blue).unwrap();
+    t.end();
+    assert_eq!(t.text(), r#"{"action":"accept","content":{"q1":"2"}}"#);
+}
+
+#[test]
+fn a_form_of_a_servers_is_never_shown() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "password");
+    t.end();
+    assert_eq!(t.text(), r#"{"action":"cancel"}"#);
+    assert!(!t
+        .2
+        .iter()
+        .any(|u| matches!(u.event, Event::Permission { .. })));
 }
 
 #[test]
@@ -668,6 +810,7 @@ fn openlen_is_there_without_touching_anybodys_settings() {
     assert_eq!(said["servers"][0]["name"], "openlen");
     assert_eq!(said["servers"][0]["headers"], serde_json::json!([]));
     assert!(said["client"]["elicitation"]["url"].is_object());
+    assert!(said["client"]["elicitation"]["form"].is_object());
 }
 
 #[test]
@@ -1934,4 +2077,96 @@ fn the_browser_asks_in_the_turn_and_never_after_it() {
     t.end();
     assert!(hears.recv().is_err());
     assert!(runs.ask_site("a", site()).is_none());
+}
+
+#[test]
+fn a_helper_works_under_the_step_that_launched_it() {
+    let runs = runs(&[]);
+    let mut t = Turn::start(&runs, "a", "1", "helpers");
+    t.end();
+    // What they say is theirs.
+    assert_eq!(t.text(), "Meanwhile");
+    let turns = runs.history().read(&runs.whose("a").unwrap(), "a").unwrap();
+    let kept: Vec<_> = turns[0]
+        .tools
+        .iter()
+        .map(|s| {
+            let (of, output) = (s.of.as_deref(), s.output.as_deref());
+            (s.id.as_str(), s.state.as_str(), s.helper, of, output)
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("h1", "done", true, None, Some("The menu is fine")),
+            ("s1", "done", false, Some("h1"), None),
+            ("h1b", "done", false, Some("h1"), None),
+            ("s2", "failed", false, Some("h1"), Some("2 failed")),
+            ("h2", "done", true, None, Some("There are 3")),
+            ("s3", "done", false, Some("h2"), None),
+        ]
+    );
+    // Its launch being over isn't its end.
+    let h2 = t.2.iter().filter_map(|u| match &u.event {
+        Event::Tool { id, state, .. } if id == "h2" => Some(*state),
+        _ => None,
+    });
+    assert_eq!(h2.collect::<Vec<_>>(), ["running", "done"]);
+}
+
+#[test]
+fn a_file_is_given_from_the_folder_and_from_nowhere_else() {
+    let runs = runs(&[]);
+    let none = runs.present("a", &json!({"files": [{"path": "a.pdf"}]}));
+    assert!(none.is_err());
+    let place = Folder::new();
+    let out = Folder::new();
+    std::fs::create_dir_all(&place.0).unwrap();
+    std::fs::create_dir_all(&out.0).unwrap();
+    std::fs::write(place.0.join("a.pdf"), "one").unwrap();
+    std::fs::write(place.0.join(".env"), "KEY=1").unwrap();
+    std::fs::write(out.0.join("b.pdf"), "two").unwrap();
+    runs.add_folder("a", place.0.clone());
+    let mut t = Turn::start(&runs, "a", "1", "hang");
+    t.until(|e| matches!(e, Event::Delta { .. }));
+    let give = |path: &str| {
+        runs.present(
+            "a",
+            &json!({"files": [{"path": path, "description": " The menu "}]}),
+        )
+    };
+    give("a.pdf").unwrap();
+    // Again, it is the same card.
+    give(&place.0.join("a.pdf").to_string_lossy()).unwrap();
+    for no in [
+        ".env",
+        "gone.pdf",
+        "",
+        ".",
+        &out.0.join("b.pdf").to_string_lossy(),
+    ] {
+        assert!(give(no).is_err(), "{no}");
+    }
+    assert!(runs.present("a", &json!({"files": []})).is_err());
+    let given = t.until(|e| matches!(e, Event::Delivered { .. }));
+    let Event::Delivered { files } = given else {
+        unreachable!()
+    };
+    let one = &files[0];
+    assert_eq!((one.name.as_str(), one.size), ("a.pdf", 3));
+    assert_eq!(one.description.as_deref(), Some("The menu"));
+    assert_eq!(
+        std::fs::read(runs.delivered("a", &one.id).unwrap()).unwrap(),
+        b"one"
+    );
+    runs.cancel("main", &t.0);
+    t.end();
+    assert!(give("a.pdf").is_err());
+    // It is kept, once, and looked at again when it is opened.
+    let turns = runs.history().read(&runs.whose("a").unwrap(), "a").unwrap();
+    assert_eq!(turns[0].delivered, files);
+    assert!(runs.delivered("a", &one.id).is_ok());
+    assert_eq!(runs.delivered("a", "another"), Err("stale"));
+    std::fs::remove_file(place.0.join("a.pdf")).unwrap();
+    assert_eq!(runs.delivered("a", &one.id), Err("fileGone"));
 }

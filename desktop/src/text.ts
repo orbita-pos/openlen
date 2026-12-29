@@ -1,11 +1,14 @@
 import type { AbstractIntlMessages } from "next-intl";
 import type { LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import { ES } from "./replies";
 
-/** What only the desktop says; everything else is the web's own catalog. */
+/** What only the desktop says; everything else is the web's own catalog. The other languages are in `texts/`, with the
+ *  same keys: what is added or changed here goes there too (`text.test.ts` says which one is missing). */
 const OWN = {
   en: {
     agent: "Claude",
     asks: "Claude asks for your permission",
+    wonders: "Claude is asking you",
     placeholder: "Write to Claude…",
     disclaimer: "Your Claude Code, on this computer. It can make mistakes. The chats are kept on this computer.",
     disclaimerApart: "Your Claude Code, on this computer. What you use may be charged apart from your Claude plan. It can make mistakes.",
@@ -322,7 +325,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", upload_to_openlen: "Prepare the upload to OpenLen", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
+      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", upload_to_openlen: "Prepare the upload to OpenLen", present: "Hand over a file", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
       suggestion: "My OpenLen projects",
       suggestionText: "Show me my OpenLen projects.",
       title: "Connect OpenLen",
@@ -388,11 +391,15 @@ const OWN = {
       signOut: "Sign out",
       projects: "Your projects",
       newProject: "New project",
+      left: "{n} credits left",
+      plans: "See plans",
       loading: "Loading…",
       unreachable: "OpenLen can't be reached.",
       retry: "Try again",
       browser: "Open in the browser",
       noPage: "The page can't be shown here yet. You can open it in the browser.",
+      old: "This version of Len Desktop is too old, and some things here may fail. Update it to go on.",
+      getNew: "Get the new one",
     },
     models: { model: "Model", effort: "Effort", more: "More models", credits: "Requires usage credits", mayLearn: "", levels: { low: "Low", medium: "Medium", high: "High", xhigh: "Very high", max: "Max", ultra: "Ultra" } },
     modes: {
@@ -422,6 +429,7 @@ const OWN = {
     notices: {
       asks: "Claude wants permission: {what}",
       asksSome: "Claude wants your permission",
+      wonders: "Claude asks: {what}",
       done: "Claude finished",
       failed: "Claude stopped: {why}",
       len: "Len needs your permission",
@@ -433,6 +441,7 @@ const OWN = {
       label: "Claude's commands",
       searching: "Looking for commands…",
     },
+    delivered: { show: "Show in folder", why: { fileGone: "That file isn't where it was any more.", fileOutside: "That file is outside this chat's folder now.", fileSecret: "That file can hold keys, so it isn't shown.", fileTooBig: "It is too big to see here. Open it from its folder.", unknown: "That file couldn't be opened." } },
     later: {
       waits: "Waiting. It will be sent when Claude finishes:",
       take: "Take back",
@@ -798,6 +807,7 @@ const OWN = {
   es: {
     agent: "Claude",
     asks: "Claude te pide permiso",
+    wonders: "Claude te pregunta",
     placeholder: "Escribe a Claude…",
     disclaimer: "Tu Claude Code, en este ordenador. Puede equivocarse. Los chats se guardan en este ordenador.",
     disclaimerApart: "Tu Claude Code, en este ordenador. Lo que uses puede cobrarse aparte de tu plan de Claude. Puede equivocarse.",
@@ -1104,7 +1114,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", upload_to_openlen: "Preparar la subida a OpenLen", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
+      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", upload_to_openlen: "Preparar la subida a OpenLen", present: "Entregar un archivo", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
       suggestion: "Mis proyectos de OpenLen",
       suggestionText: "Enséñame mis proyectos de OpenLen.",
       title: "Conecta OpenLen",
@@ -1170,11 +1180,15 @@ const OWN = {
       signOut: "Cerrar sesión",
       projects: "Tus proyectos",
       newProject: "Proyecto nuevo",
+      left: "Te quedan {n} créditos",
+      plans: "Ver planes",
       loading: "Cargando…",
       unreachable: "No se puede conectar con OpenLen.",
       retry: "Reintentar",
       browser: "Abrir en el navegador",
       noPage: "La página todavía no se puede ver aquí. Puedes abrirla en el navegador.",
+      old: "Esta versión de Len Desktop es demasiado antigua y algunas cosas pueden fallar aquí. Actualízala para seguir.",
+      getNew: "Descargar la nueva",
     },
     models: { model: "Modelo", effort: "Esfuerzo", more: "Más modelos", credits: "Requiere créditos de uso", mayLearn: "", levels: { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo", ultra: "Ultra" } },
     modes: {
@@ -1203,6 +1217,7 @@ const OWN = {
     notices: {
       asks: "Claude quiere permiso: {what}",
       asksSome: "Claude quiere tu permiso",
+      wonders: "Claude pregunta: {what}",
       done: "Claude terminó",
       failed: "Claude se paró: {why}",
       len: "Len necesita tu permiso",
@@ -1213,6 +1228,7 @@ const OWN = {
       label: "Comandos de Claude",
       searching: "Buscando comandos…",
     },
+    delivered: { show: "Mostrar en la carpeta", why: { fileGone: "Ese archivo ya no está donde estaba.", fileOutside: "Ese archivo está ahora fuera de la carpeta de este chat.", fileSecret: "Ese archivo puede tener claves, así que no se enseña.", fileTooBig: "Es demasiado grande para verlo aquí. Ábrelo desde su carpeta.", unknown: "No se pudo abrir ese archivo." } },
     later: {
       waits: "En espera. Se enviará cuando Claude termine:",
       take: "Recuperar",
@@ -1574,16 +1590,27 @@ const OWN = {
 } as const;
 
 export interface DesktopText {
-  readonly locale: keyof typeof OWN;
+  readonly locale: Locale;
   readonly messages: AbstractIntlMessages;
   /** The web's own, as they are: Len speaks there too. */
   readonly lenMessages: AbstractIntlMessages;
-  readonly own: Said<(typeof OWN)[keyof typeof OWN]>;
+  readonly own: Own;
+  /** What is said another way of each of the others. */
+  readonly apart: Apart;
+  /** The buttons of a permission: `replies.ts`. */
+  readonly replies: Readonly<Record<string, string>>;
   /** How a turn of each of them ended, for a chat that another one goes on with. */
-  readonly ends: Readonly<Record<LocalRuntime["kind"], Said<(typeof OWN)[keyof typeof OWN]["ends"]>>>;
+  readonly ends: Readonly<Record<LocalRuntime["kind"], Own["ends"]>>;
 }
+export type Locale = (typeof LOCALES)[number];
+type Own = Said<(typeof OWN)["en"]>;
+type Apart = Readonly<Record<"codex" | "gemini" | "opencode" | "len", Partly<Own>>>;
+/** A language of `texts/`. */
+type Told = Apart & Pick<DesktopText, "own" | "replies">;
 type Said<T> = { readonly [K in keyof T]: T[K] extends string ? string : Said<T[K]> };
 type Partly<T> = { readonly [K in keyof T]?: T[K] extends string ? string : Partly<T[K]> };
+
+export const LOCALES = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "nl"] as const;
 
 /** What is not the same with their Codex as with their Claude Code. */
 const CODEX: Readonly<Record<keyof typeof OWN, Partly<DesktopText["own"]>>> = {
@@ -1731,7 +1758,7 @@ const LEN = {
       default: { says: "It looks in its folders without asking, and asks before changing files or running commands." },
       acceptEdits: { says: "It changes files in its folders without asking. It asks before leaving them or running commands." },
     },
-    plus: { trust: "Choose a folder you trust: Len will read its CLAUDE.md or its AGENTS.md" },
+    plus: { trust: "Choose a folder you trust: Len will read its LEN.md, CLAUDE.md or AGENTS.md" },
     chats: { deleteConfirm: "Delete this chat from Len Desktop? This can't be undone. No other copy is kept." },
   },
   es: {
@@ -1748,47 +1775,64 @@ const LEN = {
       default: { says: "Mira en sus carpetas sin preguntar, y pregunta antes de cambiar archivos o ejecutar comandos." },
       acceptEdits: { says: "Cambia archivos de sus carpetas sin preguntar. Pregunta antes de salir de ellas o ejecutar comandos." },
     },
-    plus: { trust: "Elige una carpeta en la que confíes: Len leerá su CLAUDE.md o su AGENTS.md" },
+    plus: { trust: "Elige una carpeta en la que confíes: Len leerá su LEN.md, CLAUDE.md o AGENTS.md" },
     chats: { deleteConfirm: "¿Borrar este chat de Len Desktop? No se puede deshacer. No queda otra copia." },
   },
 };
 
 /** The same words, about their ChatGPT. */
-export const aboutChatGPT = (text: DesktopText) => about(text, "ChatGPT", "Codex", CODEX);
+export const aboutChatGPT = (text: DesktopText) => about(text, "ChatGPT", "Codex", text.apart.codex);
 /** The same words, about their Gemini. */
-export const aboutGemini = (text: DesktopText) => about(text, "Gemini", "Antigravity", GEMINI);
+export const aboutGemini = (text: DesktopText) => about(text, "Gemini", "Antigravity", text.apart.gemini);
 /** The same words, about OpenCode. */
-export const aboutOpenCode = (text: DesktopText) => about(text, "OpenCode", "OpenCode", OPENCODE);
+export const aboutOpenCode = (text: DesktopText) => about(text, "OpenCode", "OpenCode", text.apart.opencode);
 
 /** The same words, about Len in a folder. */
-export const aboutLen = (text: DesktopText) => about(text, "Len", "Len", LEN);
+export const aboutLen = (text: DesktopText) => about(text, "Len", "Len", text.apart.len);
 
-function about(text: DesktopText, name: string, program: string, own: { readonly en: object; readonly es: object }): DesktopText {
+/** What another name changes around it: Korean's particles after a consonant, and French's «de» before a vowel. */
+const BATCHIM: Readonly<Record<string, string>> = { 가: "이", 를: "을", 는: "은", 와: "과", 로: "으로" };
+function fitted(locale: Locale, said: string): string {
+  if (locale === "ko") return said.replace(/(?<=Len)[가를는와로]/g, (p) => BATCHIM[p]!);
+  if (locale === "fr") return said.replace(/(?<![\p{L}])(d|qu|jusqu|lorsqu|puisqu)e (?=Antigravity|OpenCode)/giu, "$1’");
+  return said;
+}
+
+function about(text: DesktopText, name: string, program: string, own: Partly<Own>): DesktopText {
   const said = <T,>(value: T, apart: unknown = {}): T => {
-    if (typeof value === "string") return (typeof apart === "string" ? apart : value.replaceAll("Claude Code", program).replaceAll("Claude", name)) as T;
+    if (typeof value === "string") return (typeof apart === "string" ? apart : fitted(text.locale, value.replaceAll("Claude Code", program).replaceAll("Claude", name))) as T;
     return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, said(v, (apart as Record<string, unknown>)[k])])) as T;
   };
   const panel = text.messages.panelsChat as { chats: Record<string, string> };
   return {
     ...text,
     // The cards name each agent by itself.
-    own: { ...said(text.own, own[text.locale]), family: text.own.family, upload: text.own.upload },
-    messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(OWN[text.locale].chats, (own[text.locale] as { chats?: object }).chats) } } },
+    own: { ...said(text.own, own), family: text.own.family, upload: text.own.upload },
+    messages: { ...text.messages, panelsChat: { ...panel, chats: { ...panel.chats, ...said(text.own.chats, own.chats) } } },
   };
 }
 
 // The web's catalogs, one file per namespace; only the reader's language is loaded.
-const FILES = import.meta.glob<{ default: AbstractIntlMessages }>("../../messages/{en,es}/*.json");
+const FILES = import.meta.glob<{ default: AbstractIntlMessages }>("../../messages/*/*.json");
 
+const TOLD = import.meta.glob<{ default: Told }>("./texts/*.json");
+
+async function toldIn(locale: Locale): Promise<Told> {
+  if (locale !== "en" && locale !== "es") return (await TOLD[`./texts/${locale}.json`]!()).default;
+  return { own: OWN[locale], codex: CODEX[locale], gemini: GEMINI[locale], opencode: OPENCODE[locale], len: LEN[locale], replies: locale === "es" ? ES : {} };
+}
+
+/** In the computer's language, or in English if it isn't one of these. */
 export async function loadText(language: string): Promise<DesktopText> {
-  const locale = language.toLowerCase().startsWith("es") ? "es" : "en";
+  const locale = LOCALES.find((l) => language.toLowerCase().split(/[-_]/)[0] === l) ?? "en";
+  const { own: told, replies, ...apart } = await toldIn(locale);
   const own = Object.entries(FILES).filter(([path]) => path.includes(`/messages/${locale}/`));
   const messages = Object.fromEntries(
     await Promise.all(own.map(async ([path, load]) => [path.replace(/^.*\/|\.json$/g, ""), (await load()).default] as const)),
   );
   // The chats' list speaks of Len on the web; here somebody else answers and keeps them.
   const panel = messages.panelsChat as { chats: Record<string, string> };
-  const claudes = { ...messages, panelsChat: { ...panel, chats: { ...panel.chats, ...OWN[locale].chats } } };
-  const text: DesktopText = { locale, messages: claudes, lenMessages: messages, own: OWN[locale], ends: {} as DesktopText["ends"] };
+  const claudes = { ...messages, panelsChat: { ...panel, chats: { ...panel.chats, ...told.chats } } };
+  const text: DesktopText = { locale, messages: claudes, lenMessages: messages, own: told, apart, replies, ends: {} as DesktopText["ends"] };
   return { ...text, ends: { claude: text.own.ends, codex: aboutChatGPT(text).own.ends, gemini: aboutGemini(text).own.ends, opencode: aboutOpenCode(text).own.ends, len: aboutLen(text).own.ends } };
 }

@@ -360,6 +360,7 @@ export default defineConfig({
       // F2 de las apps web: deshacer un turno entero, todo o nada (el plan, puro;
       // la sentencia, contra Postgres).
       "lib/projects/deshacer-turno-plan.test.ts",
+      "lib/projects/rewind-plan.test.ts",
       "lib/projects/deshacer-turno.pg.test.ts",
       // Len's subagents: a child's changes join the launching turn's undo (PGlite). LISTA BLANCA.
       "lib/projects/add-turn-changes.pglite.test.ts",

@@ -1,11 +1,13 @@
 // LEN AS THE APP'S FIFTH AGENT: what it answers of the ACP.
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import type { LocalOffer } from "@/lib/agent/local/contract";
 import { AppTools } from "./app-tools";
 import { realOf } from "./paths";
 import { connect, RpcError } from "./rpc";
-import { CODES, Session, type Block, type Computer } from "./session";
+import { CODES, LIST_MS, Session, until, type Block, type Computer } from "./session";
+import { Skills, type GivenSkill } from "./skills";
 import { Store } from "./store";
 import type { Refusal } from "./brain";
 
@@ -28,13 +30,16 @@ export function serve(o: { input: Readable; output: Writable; home: string; vers
     const kept = store();
     if (!kept) throw new RpcError(-32002, "There is no such conversation.");
     const apps = new AppTools();
-    await apps.open(params.mcpServers);
+    const listed = host.request<{ body?: { response?: { skills?: GivenSkill[] } } }>("_openlen/web", { body: { tool: "skills", args: {}, turn: randomUUID() } }).catch(() => null);
+    const [its] = await Promise.all([until(listed, AbortSignal.timeout(LIST_MS)), apps.open(params.mcpServers)]);
+    const given = its?.body?.response?.skills;
+    const skills = new Skills(cwd, (Array.isArray(given) ? given : []).filter((s) => typeof s?.name === "string" && typeof s.text === "string"), join(kept.folder, "outputs", "skills"));
     const more = Array.isArray(params.additionalDirectories) ? params.additionalDirectories.map(String) : [];
-    const session = new Session(id, cwd, more, { host, offer: said.body, store: kept, computer: o.computer, apps, version: o.version });
+    const session = new Session(id, cwd, more, { host, offer: said.body, store: kept, computer: o.computer, apps, skills, version: o.version });
     sessions.set(id, session);
     host.notify("session/update", {
       sessionId: id,
-      update: { sessionUpdate: "available_commands_update", availableCommands: [{ name: "compact", description: "Summarize the conversation to make room", input: { hint: "what to keep" } }] },
+      update: { sessionUpdate: "available_commands_update", availableCommands: [{ name: "compact", description: "Summarize the conversation to make room", input: { hint: "what to keep" } }, ...skills.commands.filter((c) => c.name !== "compact")] },
     });
     return { sessionId: id, configOptions: session.options };
   };
@@ -67,8 +72,9 @@ export function serve(o: { input: Readable; output: Writable; home: string; vers
           its(params).setMode(params.modeId);
           return {};
         case "session/set_config_option":
-          if (params.configId !== "model") throw new RpcError(-32602, "unknown option");
-          its(params).setModel(params.value);
+          if (params.configId === "model") its(params).setModel(params.value);
+          else if (params.configId === "effort") its(params).setEffort(params.value);
+          else throw new RpcError(-32602, "unknown option");
           return { configOptions: its(params).options };
         case "_session/steering":
           return { outcome: its(params).steer(params.prompt as Block[]) ? "injected" : "promptRequired" };

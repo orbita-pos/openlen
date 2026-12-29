@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CalendarDays, Folder, FolderGit2, Import, Search, SquarePen, X } from "lucide-react";
 import { ChatRows, type ChatSessionsListProps, type RowOwner } from "@/components/workspace-v2/chat/chat-sessions-list";
+import { chatsNamed } from "@/components/workspace-v2/chat/find-chats";
 import type { Board, LocalEngine, Row } from "./board";
 import { BackToChats, ToLen } from "./engine";
 import { byFolder, useGrouping } from "./grouping";
@@ -8,7 +9,6 @@ import { ProjectPicker } from "./len-projects";
 import type { Words } from "./title-bar";
 import { UpdateFoot } from "./update-foot";
 
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** What can be done with the chats of all of them, from any. */
 export interface AllChats {
@@ -68,7 +68,7 @@ function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerO
 }) {
   // Null: not searching.
   const [search, setSearch] = useState<string | null>(null);
-  const found = search?.trim() ? (sessions ?? []).filter((s) => plain(s.title).includes(plain(search.trim()))) : sessions;
+  const found = search?.trim() ? chatsNamed(sessions ?? [], search) : sessions;
   const grouping = useGrouping();
   const folders = !len && grouping.by === "folder";
   // Looking for one, none is folded.

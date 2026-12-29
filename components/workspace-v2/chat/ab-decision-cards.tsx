@@ -29,10 +29,13 @@ export function AbDecisionCards({
   projectId,
   soloLectura,
   busy,
+  onCompare,
 }: {
   projectId: string;
   soloLectura?: boolean;
   busy: boolean;
+  /** Where a draft is compared and launched. Absent: over the chat itself. */
+  onCompare?: () => void;
 }) {
   const highlight = readAbQueryParam();
   // Asked once (GET /api/ab): with A/B testing off nothing below runs — no request per project, no timer.
@@ -83,7 +86,7 @@ export function AbDecisionCards({
     <div className="mx-4 mt-3 flex shrink-0 flex-col gap-2" role="status">
       {visible.map((exp) =>
         exp.status === "draft" && !soloLectura ? (
-          <AbExperimentCard key={exp.id} experiment={exp} onUpdated={() => void load()} />
+          <AbExperimentCard key={exp.id} experiment={exp} onUpdated={() => void load()} onCompare={onCompare} />
         ) : (
           <AbDecisionCard
             key={exp.id}

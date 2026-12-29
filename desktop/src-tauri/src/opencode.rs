@@ -71,6 +71,8 @@ pub fn config(folder: &Path) -> Value {
             rule("execute", "*", "deny"),
             // It only writes its own list of things to do.
             rule("todowrite", "*", "allow"),
+            // It asks the person: that isn't asked for first.
+            rule("question", "*", "allow"),
         ],
         "instructions": instructions(folder),
         // They run later by themselves, even commands, with nobody there.

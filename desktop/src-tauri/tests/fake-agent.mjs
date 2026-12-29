@@ -53,6 +53,24 @@ const turns = {
   began() { say(JSON.stringify({ forked, seen, files: words.slice(1).map((p) => p.resource?.uri ?? p.uri) })); end(); },
   seen() { say(JSON.stringify({ seen, mode })); end(); },
 };
+// Claude's questions, as its adapter sends them; and a form of a server's.
+const form = (id, properties, more) => send({ id, method: "elicitation/create", params: { mode: "form", sessionId: session, message: "Which colour?", requestedSchema: { type: "object", properties, required: Object.keys(properties).slice(0, 1) }, ...more } });
+turns.question = () => form("q1", { question_0: { type: "string", title: "Colour", oneOf: [{ const: "Red", title: "Red" }, { const: "Blue", title: "Blue" }] }, question_0_custom: { type: "string", title: "Other" } }, { toolCallId: "ask" });
+// The others' ways of filling it, and one that Codex asks while it goes on working.
+turns["codex question"] = () => form("q1", { colour: { type: "string", title: "Which colour?", _meta: { codex: { isOther: true, isSecret: false } }, oneOf: [{ const: "Red", title: "Red" }, { const: "None of the above", title: "None of the above" }] }, colour_note: { type: "string", title: "Additional answer or note", _meta: { codex: { questionId: "colour", role: "user_note", isSecret: false } } } }, { toolCallId: "ask" });
+turns["codex aside"] = () => form("q1", { question_0: { type: "string", title: "Which colour?", _meta: { codex: { isOther: true, isSecret: false } }, oneOf: [{ const: "Red", title: "Red" }, { const: "None of the above", title: "None of the above" }] }, question_0_note: { type: "string", _meta: { codex: { questionId: "question_0", role: "user_note", isSecret: false } } } }, { _meta: { codex: { delivery: "async" } } });
+turns["codex left"] = () => { turns["codex aside"](); end(); };
+// What its questions were told once the turn was over.
+const late = [];
+turns.late = () => { say(JSON.stringify(late)); end(); };
+turns["gemini question"] = () => form("q1", { q1: { type: "string", title: "Which colour?", oneOf: [{ const: "1", title: "Red" }, { const: "2", title: "Blue" }] }, q1_other: { type: "string", title: "Other" } });
+turns.unquestion = () => { turns.question(); setTimeout(() => { send({ method: "$/cancel_request", params: { requestId: "q1" } }); end(); }, 100); };
+turns.runs = () => {
+  update({ sessionUpdate: "tool_call", toolCallId: "c", title: "npm test", kind: "execute", status: "pending", rawInput: { command: "npm test" }, content: [{ type: "content", content: { type: "text", text: "Runs the tests" } }] });
+  update({ sessionUpdate: "tool_call_update", toolCallId: "c", status: "failed", content: [{ type: "content", content: { type: "text", text: "```console\nExit code 1\n2 failed\n```" } }] });
+  end();
+};
+turns.password = () => form("q1", { password: { type: "string" } });
 // OpenLen's tools, as Claude Code's adapter reports them.
 const openlen = (tool, id, more) => update({ sessionUpdate: "tool_call_update", _meta: { claudeCode: { toolName: `mcp__openlen__${tool}` } }, toolCallId: id, title: `openlen: ${tool}`, ...more });
 const edit = { project_id: "p1", path: "/index.html", old_string: "a", new_string: "b" };
@@ -82,6 +100,25 @@ turns.edit = () => {
   step("e2", "failed");
   step("e3", "completed", [["C:/w/new.txt", null, "hi"]], { _meta: { claudeCode: { parentToolUseId: "e1" } } });
   step("e4", "completed", [["C:/w/big.txt", "o".repeat(200_000), "n"]]);
+  end();
+};
+// Claude's subagents: one it waits for, with another of its own, and one it doesn't wait for.
+turns.helpers = () => {
+  const does = (toolCallId, more, parentToolUseId, toolName = "Bash") => update({ sessionUpdate: "tool_call_update", toolCallId, ...more, _meta: { claudeCode: { toolName, ...(parentToolUseId ? { parentToolUseId } : {}) } } });
+  const text = (t) => [{ type: "content", content: { type: "text", text: t } }];
+  does("h1", { title: "Look at the menu", kind: "think", status: "pending" }, null, "Agent");
+  does("s1", { title: "Read menu.ts", kind: "read", status: "pending" }, "h1");
+  does("s1", { status: "completed", content: text("all of it") }, "h1");
+  does("h1b", { title: "Look deeper", kind: "think", status: "pending" }, "h1", "Agent");
+  does("s2", { title: "npm test", kind: "execute", status: "failed", content: text("2 failed") }, "h1b");
+  say("to itself", { _meta: { claudeCode: { parentToolUseId: "h1" } } });
+  does("h1b", { status: "completed" }, "h1", "Agent");
+  does("h1", { status: "completed", content: text("The menu is fine") }, null, "Agent");
+  does("h2", { title: "Count the files", kind: "think", status: "pending", rawInput: { run_in_background: true } }, null, "Agent");
+  does("h2", { status: "completed", content: text("Async agent launched") }, null, "Agent");
+  say("Meanwhile");
+  does("s3", { title: "ls", status: "completed" }, "h2");
+  for (const [messageId, t] of [["m1", "Counting"], ["m2", "There are "], ["m2", "3"]]) update({ sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text: t }, _meta: { claudeCode: { parentToolUseId: "h2" } } });
   end();
 };
 turns.fetches = () => { update({ sessionUpdate: "tool_call", toolCallId: "f", title: "Reading a page", kind: "fetch", status: "in_progress" }); update({ sessionUpdate: "tool_call_update", toolCallId: "f", status: "completed" }); end(); };
@@ -223,6 +260,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     end("cancelled");
     return say("LATE");
   }
+  if (m.id === "q1" && prompt === null) return late.push(m.result ?? "error");
+  if (m.id === "q1") { say(JSON.stringify(m.result ?? "error")); return end(); }
   if (m.id === 78) { say(`other ${m.result.action} `); return end(); }
   if (m.id === 77) { send({ method: "elicitation/complete", params: { elicitationId: "mcp-oauth-1" } }); return say(m.result.action); }
   if (m.id === "gemini" && prompt !== null && m.result.outcome.optionId === "allow") return written();

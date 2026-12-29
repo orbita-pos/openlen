@@ -13,10 +13,11 @@
 // 401 without a session, 404 if you can't open the project, 403 for a viewer, 400 without files, 429 over
 // the upload budget shared with the other upload routes.
 
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { uploadProjectFile } from "@/lib/files/upload";
 import { folderFor, imagePathFor } from "@/lib/files/image-paths";
-import { conAutorDeLaPeticion, quienDeLaSesion } from "@/lib/projects/autor-del-cambio";
+import { conAutorDeLaPeticion } from "@/lib/projects/autor-del-cambio";
 import { exigirAcceso } from "@/lib/projects/acceso";
 import { consumeToken, RATE_LIMITS, rateLimitedResponse } from "@/lib/rate-limit";
 
@@ -33,9 +34,8 @@ function nombreRelativo(nombre: string): string | null {
   return partes.every((p) => p !== "" && p !== "." && p !== ".." && !p.includes("\\")) ? partes.join("/") : null;
 }
 
-export const POST = conAutorDeLaPeticion(quienDeLaSesion, async function POST(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
-  const session = await auth();
-  const quien = session?.user?.id;
+export const POST = paraLaApp(conAutorDeLaPeticion((req: Request, _ctx: { params: Promise<{ id: string }> }) => usuarioDeLaPeticion(req), async function POST(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+  const quien = await usuarioDeLaPeticion(req);
   if (!quien) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
   const acceso = await exigirAcceso(id, quien, "editar");
@@ -84,4 +84,6 @@ export const POST = conAutorDeLaPeticion(quienDeLaSesion, async function POST(re
     else rechazados.push({ ruta, motivo: r.motivo });
   }
   return json({ guardados, rechazados });
-});
+}));
+
+export const OPTIONS = respuestaPrevia;

@@ -123,6 +123,9 @@ body {
 .below-note { padding: 2px 14px 0; font-size: 12.5px; line-height: 1.45; color: var(--fg-muted); }
 .below-note button { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
 .below-note button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+/* The home paints it over its own page; here it can be over any scene. */
+[data-under-len] button[aria-haspopup="menu"] { color: var(--fg-muted); }
+[data-under-len] button[aria-haspopup="menu"]:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 .model-btn { color: var(--fg); }
 .model-btn > svg, .model-effort { color: var(--fg-muted); }
 .nc .below-left { right: auto; left: 0; }
@@ -351,7 +354,17 @@ body {
 .review-back { display: flex; flex-wrap: wrap; margin: 0; align-items: center; gap: 10px; font-size: 13px; }
 .who-pop .engine-row:disabled { opacity: 0.55; }
 /* What is said over a chat. A card of its own: no line across the window under it. */
-[data-chat-notices]:not(:empty) { border-bottom: 0; padding-bottom: 0; }
+[data-chat-notices]:not(:empty) { border-bottom: 0; padding-bottom: 6px; }
+/* As wide as the box they are over. */
+[data-chat-notices] > .mx-4 { width: min(760px, 100% - 32px); margin-inline: auto; }
+/* An empty chat gives them its room: the box goes down, and what Len says there goes when it doesn't fit, his face first. */
+@media (min-height: 640px) {
+  [data-chat-notices]:not(:empty) { flex-shrink: 0; }
+  [data-chat-empty] > [data-chat-notices]:not(:empty) ~ .nice-scroll { min-height: 0; container-type: size; }
+  [data-chat-empty] > [data-chat-notices]:not(:empty) ~ .nc-dock { flex: 0 0 auto; }
+  @container (max-height: 410px) { [data-chat-empty] > [data-chat-notices]:not(:empty) ~ .nice-scroll > .nc-up > :first-child { display: none; } }
+  @container (max-height: 310px) { [data-chat-empty] > [data-chat-notices]:not(:empty) ~ .nice-scroll > .nc-up { display: none; } }
+}
 .notice { max-width: 760px; margin: 0 auto; border-radius: 16px; padding: 10px 12px; background: var(--bg-elev); color: var(--fg); box-shadow: 0 0 0 1px var(--nc-line), 0 1px 3px rgb(0 0 0 / 0.05); font-size: 14px; line-height: 1.45; }
 .notice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 .notice-face { display: grid; flex: none; }
@@ -366,6 +379,8 @@ body {
 /* The other accounts, inside the notice that one is spent: a menu over it would be cut. */
 .spent-wait { display: flex; width: fit-content; align-items: center; gap: 8px; margin: 8px 0 0 38px; font-size: 13.5px; }
 .notice > p.nc-bad { margin: 6px 0 0 38px; font-size: 13px; color: var(--nc-bad); }
+.notice > [data-losses] { margin: 8px 0 0 38px; font-size: 13px; }
+.notice > [data-losses] ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
 .spent-list { margin-top: 8px; border-top: 1px solid var(--nc-line); padding-top: 6px; }
 .spent-list p { padding: 6px 10px 0; font-size: 12.5px; color: var(--fg-muted); }
 .spent-list p.nc-bad { color: var(--nc-bad); }

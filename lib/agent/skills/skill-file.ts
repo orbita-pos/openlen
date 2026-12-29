@@ -39,7 +39,7 @@ function template(name: string): string {
 
 const unquote = (v: string) => (/^(["']).*\1$/.test(v) ? v.slice(1, -1) : v);
 
-export function parseSkillFile(text: string, expectedName: string | null): { ok: true; skill: SkillDefinition } | { ok: false; error: string } {
+export function parseSkillFile(text: string, expectedName: string | null, { bodyMax = SKILL_BODY_MAX }: { readonly bodyMax?: number } = {}): { ok: true; skill: SkillDefinition } | { ok: false; error: string } {
   const t = text.replace(/^﻿/, "").replace(/\r\n/g, "\n");
   const shown = expectedName ?? "my-skill";
   const fail = (why: string) => ({ ok: false as const, error: `${why} A skill looks like this:\n${template(shown)}` });
@@ -70,7 +70,7 @@ export function parseSkillFile(text: string, expectedName: string | null): { ok:
   if (!fields.get("description")) return fail("description is required: one line on what the skill does and when to use it.");
   const body = t.slice(end + "\n---\n".length).trim();
   if (!body) return fail("The skill has no instructions after the frontmatter.");
-  if (body.length > SKILL_BODY_MAX) return fail(`The instructions are longer than ${SKILL_BODY_MAX} characters.`);
+  if (body.length > bodyMax) return fail(`The instructions are longer than ${bodyMax} characters.`);
   const secret = findSecret(`${description}\n${body}`);
   if (secret) return { ok: false, error: `The skill seems to contain a ${secret}. Never save credentials in a skill.` };
   const fork = fields.get("context") === "fork" ? { agent: fields.get("agent") || "general-purpose" } : null;

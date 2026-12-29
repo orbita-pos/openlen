@@ -1,11 +1,12 @@
 //! The chats that the person has with that agent out of this app, as in the terminal, and bringing one here: a copy that
 //! the agent makes and tells. The app never opens their files, and the one they had stays as it was.
 
-use super::{edits_of, explain, millis, outcome, Runs, CLOSE};
+use super::{edits_of, explain, is_launch, millis, outcome, Runs, CLOSE};
 use crate::{
     accounts::Home,
     acp::{Code, Conn},
     history::{is_name, now, Change, Ending, Folders, Mark, Step, Turn},
+    outputs::Output,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -50,6 +51,7 @@ struct Told {
     /// A step came after what was last said.
     gap: bool,
     changing: HashMap<String, (Vec<crate::history::Edit>, bool)>,
+    outputs: HashMap<String, Output>,
 }
 
 impl Told {
@@ -140,6 +142,10 @@ impl Told {
             _ => None,
         };
         self.gap = true;
+        let output = self.outputs.entry(id.to_owned()).or_default();
+        output.hear(update);
+        let output = output.told();
+        let helper = is_launch(update);
         let tools = &mut self.now().tools;
         match (tools.iter_mut().find(|t| t.id == id), label) {
             (Some(step), label) => {
@@ -149,12 +155,17 @@ impl Told {
                 if let Some(state) = state {
                     state.clone_into(&mut step.state);
                 }
+                step.output = output;
+                step.helper |= helper;
             }
             (None, Some(label)) => tools.push(Step {
                 id: id.to_owned(),
                 label: label.to_owned(),
                 // One that never said how it ended was cut short.
                 state: state.unwrap_or("failed").to_owned(),
+                output,
+                helper,
+                of: None,
             }),
             (None, None) => {}
         }

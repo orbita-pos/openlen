@@ -27,6 +27,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { McpApprovalCard } from "@/lib/mcp-connectors/approval-card";
 
+import { useChatHost } from "./chat-host";
 import { openSignIn, postStart, SignInError } from "./open-sign-in";
 import { showsDetail, signInAskFrom, signInErrorKey } from "./sign-in-errors";
 
@@ -43,6 +44,8 @@ type State =
 
 export function McpApprovalCardView({ card }: { card: McpApprovalCard }) {
   const t = useTranslations("panelsChat");
+  const host = useChatHost();
+  const openOutside = host?.kind === "web" ? host.openOutside : undefined;
   const [state, setState] = useState<State>({ kind: "idle" });
   // The approval went through (the file's version moved on with it): a retry goes straight to the sign-in, and the keys
   // typed here were sent with it.
@@ -86,6 +89,7 @@ export function McpApprovalCardView({ card }: { card: McpApprovalCard }) {
       // Open the popup synchronously on the click before any state update or await.
       const signIn = openSignIn(card.server, {
         signal: controller.signal,
+        ...(openOutside ? { openOutside } : {}),
         // The person closed the window and the sign-in came through anyway.
         onLate: () => setState({ kind: "oauth-connected" }),
         // The host this card named is what the start checks (the directory's route checks its own).

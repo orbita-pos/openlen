@@ -24,6 +24,8 @@ import {
   quitarMiembro,
   topeDelProyecto,
 } from "@/lib/projects/miembros";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { sendProjectInviteEmail } from "@/lib/email";
 import { chatCarriesConnectorResults } from "@/lib/projects/chat";
 import { lenEmailAddress } from "@/lib/len-email/address";
@@ -55,9 +57,14 @@ async function quien(ctx: Ctx): Promise<Quien> {
 
 const soloDueno = () => json({ error: "solo_dueno", message: "Only the project owner can manage members." }, 403);
 
-export async function GET(_req: Request, ctx: Ctx): Promise<Response> {
-  const q = await quien(ctx);
-  if (!q.ok) return q.respuesta;
+// Also with the app's key (Len Desktop's chat asks who can be written to). Inviting, roles, the cap and removing: only the web's session.
+export const GET = paraLaApp(async (req: Request, ctx: Ctx): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
+  const { id } = await ctx.params;
+  const acceso = await accesoAlProyecto(id, userId);
+  if (!acceso) return json({ error: "not_found" }, 404);
+  const q = { id, userId, acceso };
   const [dueno] = await db
     .select({
       id: schema.users.id,
@@ -94,7 +101,9 @@ export async function GET(_req: Request, ctx: Ctx): Promise<Response> {
         }
       : {}),
   });
-}
+});
+
+export const OPTIONS = respuestaPrevia;
 
 const Invitar = z.object({
   email: z.string().trim().email().max(320),

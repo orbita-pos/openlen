@@ -1,6 +1,7 @@
 // @vitest-environment node
-// THE A/B ROUTES THE PHONE DOESN'T CALL TAKE THE WEB SESSION ONLY (review item 27): a phone key in `Authorization` means
-// nothing to them (they used to accept it, with an app CORS nobody had listed).
+// MAKING, LAUNCHING AND COMPARING AN A/B TEST TAKE THE WEB SESSION ONLY (review item 27): an app's key in `Authorization`
+// means nothing to them (they used to accept it, with an app CORS nobody had listed). Reading the list and bringing a
+// winner take it: Len Desktop shows those cards over the chat.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -40,13 +41,11 @@ const preview = await import("./[expId]/preview/route");
 
 const PROJECT = { params: Promise.resolve({ id: "p1" }) };
 const EXP = { params: Promise.resolve({ id: "p1", expId: "ab_1234abcd" }) };
-const withKey = (method: string) => new Request("https://openlen.com/api/x", { method, headers: { authorization: "Bearer olk_phone_key" } });
+const withKey = (method: string) => new Request("https://openlen.com/api/x", { method, headers: { authorization: `Bearer ${"k".repeat(43)}` } });
 
 const CALLS: [string, () => Promise<Response>][] = [
-  ["GET /ab", () => ab.GET(withKey("GET"), PROJECT)],
   ["POST /ab", () => ab.POST(withKey("POST"), PROJECT)],
   ["POST /launch", () => launch.POST(withKey("POST"), EXP)],
-  ["POST /bring", () => bring.POST(withKey("POST"), EXP)],
   ["GET /preview", () => preview.GET(withKey("GET"), EXP)],
 ];
 
@@ -56,7 +55,7 @@ beforeEach(() => {
   m.exigirAcceso.mockResolvedValue(new Response("forbidden", { status: 403 }));
 });
 
-describe("the A/B routes the phone doesn't call", () => {
+describe("the A/B routes no app calls", () => {
   for (const [name, call] of CALLS) {
     it(`🔴 ${name}: a phone key with no web session is 401, and the key is never even looked up`, async () => {
       const res = await call();
@@ -74,7 +73,18 @@ describe("the A/B routes the phone doesn't call", () => {
     });
   }
 
+  for (const [name, call] of [
+    ["GET /ab", () => ab.GET(withKey("GET"), PROJECT)],
+    ["POST /bring", () => bring.POST(withKey("POST"), EXP)],
+  ] as const) {
+    it(`${name}: Len Desktop's key says who it is, and the project's access is still asked`, async () => {
+      const res = await call();
+      expect(res.status).toBe(403);
+      expect(m.exigirAcceso).toHaveBeenCalledWith("p1", "u-from-the-key", expect.any(String));
+    });
+  }
+
   it("they export no OPTIONS: the app's preflight finds nothing", () => {
-    for (const mod of [ab, launch, bring, preview]) expect("OPTIONS" in mod).toBe(false);
+    for (const mod of [launch, preview]) expect("OPTIONS" in mod).toBe(false);
   });
 });

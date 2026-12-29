@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createClaudeHistory, createClaudeRuntime } from "./claude-runtime";
+import { createClaudeHistory, createClaudeRuntime, createDelivered } from "./claude-runtime";
 import type { LocalEvent, Run } from "@/components/workspace-v2/chat/runtime/types";
 
 const native = vi.hoisted(() => ({
@@ -87,15 +87,28 @@ it("stops after the start has arrived, and decides with the exact option", async
   expect(native.invoke).toHaveBeenLastCalledWith("decide_permission", { key, id: "p1", option: "allow_once" });
 });
 
+it("a question goes to the panel as it came, and its answer with what was said", async () => {
+  const asked = vi.fn();
+  const run = createClaudeRuntime(words, { notices: { began() {}, asked, settled() {}, ended() {} }, reply: () => "other" }).start(key, "hi");
+  const questions = [{ id: "question_0", question: "Which colour?", options: [{ label: "Red" }], multiSelect: false }];
+  update(0, { kind: "permission", id: "p1", title: "Which colour?", detail: null, options: [], openlen: null, site: null, questions });
+  update(1, ok);
+  expect((await all(run))[0]).toMatchObject({ kind: "permission", id: "p1", questions });
+  expect(asked).toHaveBeenCalledWith("a", "p1", "Which colour?", true);
+  const answers = [{ id: "question_0", selected: ["Red"] }];
+  await run.decide("p1", "answer", answers);
+  expect(native.invoke).toHaveBeenLastCalledWith("decide_permission", { key, id: "p1", option: "answer", answers });
+});
+
 it("paints what was kept: whole, stopped, failed or cut by a sudden close", async () => {
-  const kept = (id: string, end: unknown) => ({ id, text: `q${id}`, answer: `a${id}`, tools: [{ id: "t", label: "Read a", state: "running" }], started: 1000, ended: end ? 3000 : null, end });
+  const kept = (id: string, end: unknown) => ({ id, text: `q${id}`, answer: `a${id}`, tools: [{ id: "t", label: "Read a", state: "running" }, { id: "u", label: "npm test", state: "failed", output: "Exit code 1" }], started: 1000, ended: end ? 3000 : null, end });
   native.invoke.mockImplementation(async (command: string) =>
     command === "read_thread"
       ? [kept("1", { reason: "ok", code: null, detail: null }), kept("2", { reason: "cancelled", code: null, detail: null }), kept("3", { reason: "failed", code: "exited", detail: null }), kept("4", null)]
       : undefined);
   const turns = await createClaudeHistory({ unknown: "?", exited: "Closed", interrupted: "Cut" }, "Stopped").read("a");
   expect(turns.map((t) => [t.status, t.errorText])).toEqual([["applied", undefined], ["error", "Stopped"], ["error", "Closed"], ["error", "Cut"]]);
-  expect(turns[0]).toMatchObject({ userText: "q1", assistantReasoning: "a1", durationMs: 2000, actions: [{ tool: "local", label: "Read a", status: "error" }] });
+  expect(turns[0]).toMatchObject({ userText: "q1", assistantReasoning: "a1", durationMs: 2000, actions: [{ tool: "local", label: "Read a", status: "error" }, { label: "npm test", output: "Exit code 1" }] });
 });
 
 it("says why the chats can't be listed, and that one at work isn't deleted", async () => {
@@ -146,4 +159,27 @@ it("reads again what was added and the list as it was", async () => {
   const [turn] = await createClaudeHistory(words, "Stopped").read("a");
   expect(turn!.userText).toBe("paint\n↳ blue\n↳ matte");
   expect(turn!.actions).toEqual([{ tool: "todo_write", status: "done", summary: "", todos: [{ content: "Door", status: "completed" }] }]);
+});
+
+it("a helper and the files it gives are told live and kept, and Rust is asked for a file by its name", async () => {
+  const file = { id: "1-0", path: "C:\\w\\menu.pdf", name: "menu.pdf", size: 9, description: "The menu" };
+  const url = "len-given:codex/a/1-0";
+  const run = createClaudeRuntime(words, {}, native.invoke, "codex").start(key, "hi");
+  update(0, { kind: "tool", id: "h", label: "Look", state: "running", does: "think", helper: true });
+  update(1, { kind: "tool", id: "s", label: "Read", state: "done", does: "read", of: "h" });
+  update(2, { kind: "delivered", files: [file] });
+  update(3, ok);
+  expect(await all(run)).toMatchObject([{ id: "h", helper: true }, { id: "s", of: "h" }, { kind: "delivered", files: [{ url, name: "menu.pdf", size: 9, description: "The menu" }] }, { kind: "end" }]);
+
+  const tools = [{ id: "h", label: "Look", state: "done", helper: true, output: "Fine" }, { id: "s", label: "Read", state: "done", of: "h" }];
+  native.invoke.mockImplementation(async (command: string) => (command === "read_thread" ? [{ id: "1", text: "q", answer: "a", tools, delivered: [file], started: 1, ended: 2, end: { reason: "ok", code: null, detail: null } }] : new ArrayBuffer(9)));
+  const none = async () => () => undefined;
+  const [turn] = await createClaudeHistory(words, "Stopped", undefined, undefined, undefined, native.invoke, undefined, none, undefined, undefined, "codex").read("a");
+  expect(turn!.actions).toMatchObject([{ label: "Look", output: "Fine", helper: { steps: [{ label: "Read" }] } }, { delivered: [{ url }] }]);
+
+  const given = createDelivered({ show: "Show", why: { unknown: "?", fileGone: "Gone" } }, native.invoke);
+  expect((await given.load(url)).size).toBe(9);
+  expect(native.invoke).toHaveBeenLastCalledWith("read_delivered", { agent: "codex", id: "a", file: "1-0" });
+  native.invoke.mockRejectedValue("fileGone");
+  await expect(given.show(url)).rejects.toBe("Gone");
 });

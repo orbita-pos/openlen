@@ -1,5 +1,5 @@
 /** What the agents write on the buttons of a permission, always in English. The first that fits. */
-const ES: Readonly<Record<string, string>> = {
+export const ES: Readonly<Record<string, string>> = {
   "Yes": "Sí",
   "No": "No",
   "Allow": "Permitir",
@@ -35,16 +35,14 @@ const ES: Readonly<Record<string, string>> = {
   "Yes, allow reading from {x} during this session": "Sí, y permitir leer en {x} en este chat",
   "Yes, allow all edits in {x} during this session": "Sí, y permitir todas las ediciones en {x} en este chat",
 };
-const IN = { en: {}, es: ES } as const;
 const SPOT = /\{(\w)\}/;
 const plain = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const fits = (said: string) => new RegExp(`^${said.split(SPOT).map((p, i) => (i % 2 ? `(?<${p}>.+)` : plain(p))).join("")}$`, "s");
-const RULES = Object.fromEntries(Object.entries(IN).map(([locale, all]) => [locale, Object.entries<string>(all).map(([said, ours]) => [fits(said), ours] as const)]));
 
 /** In the reader's words. What isn't known stays as it came: a yes is never told as another one. */
-export function sayReply(locale: keyof typeof IN, label: string): string {
-  for (const [said, ours] of RULES[locale] ?? []) {
-    const found = said.exec(label);
+export function sayReply(replies: Readonly<Record<string, string>>, label: string): string {
+  for (const [said, ours] of Object.entries(replies)) {
+    const found = fits(said).exec(label);
     if (found) return ours.replace(new RegExp(SPOT, "g"), (_, spot: string) => found.groups?.[spot] ?? "");
   }
   return label;

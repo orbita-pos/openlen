@@ -129,6 +129,20 @@ fn only_openlens_own_requests_leave() {
 }
 
 #[test]
+fn signs_in_in_the_windows_language_or_in_english() {
+    let len = Len::new(server(vec![]).0, Box::new(Memory::default()));
+    for (said, path) in [
+        ("de", "/de/"),
+        ("zh", "/zh/"),
+        ("ru", "/en/"),
+        ("../x", "/en/"),
+    ] {
+        let url = len.sign_in(said).unwrap();
+        assert_eq!(url.path(), format!("{path}movil/entrar"));
+    }
+}
+
+#[test]
 fn a_sign_in_ends_only_with_the_word_this_app_gave_out() {
     let (home, asked) = server(vec![NO, KEY, OK]);
     let vault = Memory::default();

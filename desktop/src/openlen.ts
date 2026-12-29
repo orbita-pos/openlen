@@ -26,7 +26,7 @@ export type OpenLenWords = DesktopText["own"]["openlen"];
 
 const nameOf = (words: OpenLenWords, tool: string) => (Object.hasOwn(words.steps, tool) ? words.steps[tool as keyof OpenLenWords["steps"]] : null);
 
-const OWN = /start_chat|message_chat|upload_to_openlen|navigate|read_page|computer|form_input|javascript_tool|read_console_messages|read_network_requests|resize_window/;
+const OWN = /start_chat|message_chat|upload_to_openlen|present|navigate|read_page|computer|form_input|javascript_tool|read_console_messages|read_network_requests|resize_window/;
 
 /** One of OpenLen's steps in the reader's words; anybody else's, as it came. */
 export function sayStep(words: OpenLenWords, label: string): string {

@@ -26,6 +26,7 @@ use crate::{
     opencode::OpenCode,
     opencode_setup::Setup,
     openlen::Project,
+    questions::Said,
     resumes::{self, Resumes},
     review,
     runs::{Key, Message, Outside, Runs, Update, Where},
@@ -47,7 +48,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tauri::{
-    ipc::{Channel, InvokeResponseBody},
+    ipc::{Channel, InvokeResponseBody, Response},
     AppHandle, Manager, State, WebviewWindow,
 };
 
@@ -382,9 +383,11 @@ pub fn decide_permission(
     key: Key,
     id: String,
     option: String,
+    answers: Option<Vec<Said>>,
 ) -> Result<(), Code> {
     let runs = &agents.of(agent).runs;
-    runs.decide(window.label(), &key, &id, &option)
+    let said = answers.unwrap_or_default();
+    runs.answer(window.label(), &key, &id, &option, &said)
 }
 
 /// The models of the person's agent, once their account is one that serves.
@@ -605,6 +608,38 @@ pub fn read_thread(
 ) -> Result<Vec<Turn>, Code> {
     let runs = &agents.of(agent).runs;
     runs.history().read(&runs.whose(&id)?, &id).ok_or("stale")
+}
+
+/// The longest file that is looked at in the window.
+const LOOKED_AT: u64 = 50 * 1024 * 1024;
+
+/// What a file that an agent gave the person holds. The page says which one, never where it is.
+#[tauri::command(async)]
+pub fn read_delivered(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    file: String,
+) -> Result<tauri::ipc::Response, Code> {
+    let path = agents.of(agent).runs.delivered(&id, &file)?;
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    if size > LOOKED_AT {
+        return Err("fileTooBig");
+    }
+    let bytes = std::fs::read(path).map_err(|_| "fileGone")?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// The same, picked out in the file explorer. It isn't opened: it could be a program.
+#[tauri::command(async)]
+pub fn show_delivered(
+    agents: State<'_, Agents>,
+    agent: Option<Who>,
+    id: String,
+    file: String,
+) -> Result<(), Code> {
+    links::show_file(&agents.of(agent).runs.delivered(&id, &file)?);
+    Ok(())
 }
 
 /// The OpenLen project that conversation was about.
@@ -943,6 +978,12 @@ pub fn paste_file(
     data: String,
 ) -> Result<Shown, Code> {
     held.paste(&id, &name, &data)
+}
+
+/// What one of them holds: Len works on OpenLen's server, so the chat with him uploads it.
+#[tauri::command(async)]
+pub fn read_file(held: State<'_, Files>, id: String) -> Result<Response, Code> {
+    held.read(&id).map(Response::new)
 }
 
 /// What the box of that conversation holds and hasn't been sent. Without anything, it is forgotten.

@@ -20,7 +20,8 @@ export interface Eyes {
 /** What an agent's turns say, for whoever isn't looking. */
 export interface TurnNotices {
   began(chat: string, text: string): void;
-  asked(chat: string, id: string, what: string): void;
+  /** `wonders`: it isn't a permission, but a question. */
+  asked(chat: string, id: string, what: string, wonders?: boolean): void;
   settled(chat: string, id: string): void;
   ended(chat: string, reason: "ok" | "cancelled" | "failed" | "limit", why: string): void;
 }
@@ -93,17 +94,17 @@ export function createNotices(flash: () => void, call: Call = invoke) {
     },
     of(kind: Kind, words: NoticeWords): TurnNotices {
       const its = (chat: string): Whose => ({ kind, chat });
-      const waits = (chat: string, what: string) => show(its(chat), what.trim() ? words.asks.replace("{what}", () => what) : words.asksSome, true);
       return {
         began(chat, text) {
           if (text) said.set(nameOf(its(chat)), text.trim().split("\n")[0]!.slice(0, 80));
           asks.delete(nameOf(its(chat)));
           drop(its(chat));
         },
-        asked(chat, id, what) {
+        asked(chat, id, what, wonders) {
           const name = nameOf(its(chat));
-          asks.set(name, (asks.get(name) ?? new Map<string, string>()).set(id, what));
-          waits(chat, what);
+          const body = what.trim() ? (wonders ? words.wonders : words.asks).replace("{what}", () => what) : words.asksSome;
+          asks.set(name, (asks.get(name) ?? new Map<string, string>()).set(id, body));
+          show(its(chat), body, true);
         },
         settled(chat, id) {
           const name = nameOf(its(chat));
@@ -111,7 +112,7 @@ export function createNotices(flash: () => void, call: Call = invoke) {
           if (!all?.delete(id) || !shown.has(name)) return;
           const left = [...all.values()].at(-1);
           if (left === undefined) drop(its(chat));
-          else waits(chat, left);
+          else show(its(chat), left, true);
         },
         ended(chat, reason, why) {
           const whose = its(chat);

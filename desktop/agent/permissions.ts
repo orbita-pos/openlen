@@ -18,6 +18,8 @@ export interface Where {
   readonly cwd: string;
   /** What the person has said yes to for the whole chat. */
   readonly always: ReadonlySet<string>;
+  /** The tools of the person's connectors. */
+  readonly connectors?: ReadonlySet<string>;
 }
 export interface Verdict {
   readonly say: "allow" | "ask" | "deny";
@@ -31,7 +33,7 @@ const ALLOW: Verdict = { say: "allow" };
 const FREE = new Set(["bash_output", "kill_shell", "todo_write", "ask_user_question", "exit_plan_mode"]);
 const EDITS = new Set(["Edit", "MultiEdit", "Write"]);
 /** What other programs run or obey without asking. */
-const GUARDED = new Set([".git", ".claude", ".codex", ".gemini", ".opencode", ".agents", ".vscode", ".idea", ".husky", ".mcp.json", ".gitmodules", ".gitconfig", ".bashrc", ".bash_profile", ".profile", "opencode.json"]);
+const GUARDED = new Set([".git", ".len", ".claude", ".codex", ".gemini", ".opencode", ".agents", ".vscode", ".idea", ".husky", ".mcp.json", ".gitmodules", ".gitconfig", ".bashrc", ".bash_profile", ".profile", "opencode.json"]);
 
 export function decide(call: { readonly tool: string; readonly args: Readonly<Record<string, unknown>> }, at: Where): Verdict {
   const { tool, args } = call;
@@ -71,6 +73,8 @@ export function decide(call: { readonly tool: string; readonly args: Readonly<Re
       return ALLOW;
     }
   }
+  // A service of the person's: what goes there leaves this computer, and it may change something of theirs.
+  if (at.connectors?.has(tool)) return ask(tool);
   // The app's own: the browser and the other chats ask for theirs, in Rust.
   if (tool.startsWith("mcp__")) return at.mode === "plan" ? ask(tool) : ALLOW;
   return ask();

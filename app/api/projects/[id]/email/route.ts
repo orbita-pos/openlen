@@ -8,6 +8,8 @@
 //   DELETE                                           → disconnect, then the panel
 
 import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
 import { emailEnabledIn } from "@/lib/project-email/enabled";
 
@@ -20,8 +22,7 @@ function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-async function ownerOnly(projectId: string): Promise<true | Response> {
-  const userId = (await auth())?.user?.id;
+async function ownerOnly(projectId: string, userId: string | null | undefined): Promise<true | Response> {
   if (!userId) return json({ error: "unauthorized" }, 401);
   const access = await exigirAcceso(projectId, userId, "ver");
   if (access instanceof Response) return access;
@@ -34,19 +35,19 @@ async function panel(projectId: string): Promise<Response> {
   return json(await emailPanel(projectId, realPanelDeps()), 200);
 }
 
-export async function GET(_req: Request, { params }: Ctx): Promise<Response> {
+export const GET = paraLaApp(async (req: Request, { params }: Ctx): Promise<Response> => {
   const { id } = await params;
-  const who = await ownerOnly(id);
+  const who = await ownerOnly(id, await usuarioDeLaPeticion(req));
   if (who !== true) return who;
   if (!emailEnabledIn()) return json({ available: false }, 200);
   return panel(id);
-}
+});
 
 const CONNECT_STATUS = { free_plan: 402, invalid_domain: 400, host_taken: 409, provider_error: 502 } as const;
 
-export async function POST(req: Request, { params }: Ctx): Promise<Response> {
+export const POST = paraLaApp(async (req: Request, { params }: Ctx): Promise<Response> => {
   const { id } = await params;
-  const who = await ownerOnly(id);
+  const who = await ownerOnly(id, await usuarioDeLaPeticion(req));
   if (who !== true) return who;
   if (!emailEnabledIn()) return json({ error: "email_unavailable" }, 503);
   const body = (await req.json().catch(() => null)) as { action?: unknown; domain?: unknown; showAsRoot?: unknown; address?: unknown } | null;
@@ -66,14 +67,17 @@ export async function POST(req: Request, { params }: Ctx): Promise<Response> {
     return panel(id);
   }
   return json({ error: "invalid_body" }, 400);
-}
+});
 
+// Disconnecting is the Database view's, on the web: no app key.
 export async function DELETE(_req: Request, { params }: Ctx): Promise<Response> {
   const { id } = await params;
-  const who = await ownerOnly(id);
+  const who = await ownerOnly(id, (await auth())?.user?.id);
   if (who !== true) return who;
   if (!emailEnabledIn()) return json({ error: "email_unavailable" }, 503);
   const [{ disconnectDomain }, { realPanelDeps }] = await Promise.all([import("@/lib/project-email/domain"), import("@/lib/project-email/real")]);
   await disconnectDomain(id, realPanelDeps());
   return panel(id);
 }
+
+export const OPTIONS = respuestaPrevia;

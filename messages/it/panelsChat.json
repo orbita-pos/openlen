@@ -183,7 +183,9 @@
     "pointLabel": "Indica",
     "modeDynamisPlanBadge": "Max",
     "modeDynamisUpgradeDesc": "Per grandi progetti, app complesse e 3D. Incluso dal piano Max — clicca per passare a Max",
-    "removeQuote": "Rimuovi citazione"
+    "removeQuote": "Rimuovi citazione",
+    "waits": "Verrà inviato quando {name} avrà finito",
+    "takeBack": "Rimetti nella casella"
   },
   "equipo": {
     "paraLen": "A Len",
@@ -327,6 +329,7 @@
       "answered": "Hai risposto: {answer}",
       "cancelled": "Annullata senza inviare una risposta",
       "send": "Rispondi",
+      "skip": "Salta",
       "other": "Un'altra risposta",
       "otherPlaceholder": "Scrivi la tua risposta",
       "pickMany": "Puoi sceglierne più di una",
@@ -627,6 +630,7 @@
     },
     "steps": "{n, plural, one {# passo} other {# passi}}",
     "closing": "Cosa ha detto a Len",
+    "report": "La sua risposta",
     "stop": "Ferma questo subagente",
     "liveBar": "{n, plural, one {# subagente al lavoro} other {# subagenti al lavoro}}",
     "forked": "Biforcato",
@@ -1146,7 +1150,33 @@
     "waiting": "Ti aspetta",
     "done": "Pronto",
     "stopped": "Si è fermata",
-    "openedFrom": "Aperta da «{chat}»"
+    "openedFrom": "Aperta da «{chat}»",
+    "search": "Cerca chat",
+    "searchClose": "Chiudi la ricerca",
+    "searchNone": "Nessuna chat con quel nome."
+  },
+  "rewind": {
+    "edit": "Modifica da qui",
+    "title": "Torna a prima di questo messaggio",
+    "only": "Solo la conversazione",
+    "files": "Annulla anche le modifiche",
+    "looking": "Controllo delle modifiche…",
+    "none": "Da questo messaggio non è cambiato nulla che si possa annullare.",
+    "removed": "Viene rimosso",
+    "stays": "Non torna",
+    "clash": "Le modifiche non si possono annullare: dopo, a mano o da un'altra chat, è stato toccato {names}.",
+    "unknown": "Le modifiche non si possono annullare: non si conserva più com'era tutto prima di questo messaggio.",
+    "keeps": "Si apre in una nuova chat e non viene inviato nulla. Questa resta com'è.",
+    "beyond": "Ciò che è pubblicato, le e-mail inviate e i dati salvati non si annullano.",
+    "cancel": "Annulla",
+    "go": "Torna indietro",
+    "failed": "Non è andata. Riprova.",
+    "busy": "Aspetta che finisca il lavoro in questa chat.",
+    "done": "È tutto come prima di quel messaggio.",
+    "undo": "Annulla",
+    "undone": "Le modifiche sono tornate.",
+    "undoFailed": "Non è andata: dopo è cambiato qualcos'altro.",
+    "ok": "OK"
   },
   "chatProposal": {
     "open": "Apri chat",

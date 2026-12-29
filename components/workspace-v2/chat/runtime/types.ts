@@ -1,6 +1,9 @@
 import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { StoredChatTurn } from "@/lib/projects/types";
+import type { QuestionAnswer, UserQuestion } from "@/lib/agent/ask-user-question";
 import type { TodoItem } from "@/lib/agent/todo-list";
+import type { DeliveredFile } from "@/lib/agent/skills/present";
+import type { LocalStep } from "../local-steps";
 import type { EarlierPart } from "../chat-host";
 import type { ChatSessionView } from "../use-chat-sessions";
 
@@ -12,10 +15,15 @@ export interface PermissionAsked {
   readonly title?: string;
   readonly detail?: string | null;
   readonly options: readonly { readonly id: string; readonly label: string }[];
+  /** It isn't a permission: the agent asks these, and is answered with `answer` and what was said, or `skip`. */
+  readonly questions?: readonly UserQuestion[];
 }
 
+/** The person's answer. `answers`, when it was a question. */
+export type Decide = (id: string, optionId: string, answers?: readonly QuestionAnswer[]) => Promise<void>;
+
 export type Activity =
-  | { kind: "tool"; id: string; label: string; state: "running" | "done" | "failed" }
+  | ({ kind: "tool" } & LocalStep)
   | ({ kind: "permission" } & PermissionAsked)
   /** That permission no longer waits for anybody. */
   | { kind: "settled"; id: string };
@@ -36,6 +44,8 @@ export type LocalEvent =
   | { kind: "from"; peers: readonly LocalPeer[] }
   | { kind: "delta"; text: string }
   | Activity
+  /** Every file it has given the person in this turn. */
+  | { kind: "delivered"; files: readonly DeliveredFile[] }
   /** The agent's list of things to do, whole each time. */
   | { kind: "tasks"; tasks: readonly TodoItem[] }
   | { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; message?: string; /** It never began, and there is nothing to say of it. */ nothing?: true };
@@ -45,7 +55,7 @@ export interface Run {
   cancel(): Promise<void>;
   /** Something more, while it works. False when it can't be taken in now: it is for another message. */
   add?(text: string, files: readonly string[], mentions?: readonly string[]): Promise<boolean>;
-  decide(id: string, optionId: string): Promise<void>;
+  decide: Decide;
 }
 
 /** What is written and attached, and hasn't been sent. */

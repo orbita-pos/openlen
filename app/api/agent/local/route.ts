@@ -11,6 +11,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Message } from "@/lib/ai-gateway";
 import { AGENT_MODES, DYNAMIS_MAX_OUTPUT_TOKENS, dynamisAvailable, odysseyUserAllowed, type AgentMode } from "@/lib/agent/dynamis";
+import { capacidadDeEsfuerzo, caparEsfuerzo, NIVELES, resolverEsfuerzo } from "@/lib/agent/esfuerzo";
+import { operatorEffort } from "@/lib/agent/esfuerzo-efectivo";
 import { getEsfuerzoGuardado } from "@/lib/agent/esfuerzo-guardado";
 import { resolveCompaction } from "@/lib/agent/compaction/policy";
 import { MINI_COMPACTION_POLICY, miniAvailable } from "@/lib/agent/len-mini";
@@ -19,18 +21,22 @@ import {
   EXTRA_NAME,
   LOCAL_CONTRACT,
   MAX_CALL_BYTES,
+  MAX_CONNECTOR_TOOLS,
   MAX_EXTRAS,
   MAX_EXTRAS_CHARS,
   MAX_INSTRUCTIONS_CHARS,
+  MAX_SKILLS_CHARS,
   type LocalCall,
   type LocalOffer,
   type LocalRefusal,
 } from "@/lib/agent/local/contract";
+import { declaredConnectors } from "@/lib/agent/local/connectors";
 import { localLenEnabled } from "@/lib/agent/local/enabled";
 import { runLocalStep } from "@/lib/agent/local/step";
 import { getUserMemoryBounded } from "@/lib/agent/user-memory";
 import { getCreditState } from "@/lib/credits";
 import { getUserPlan } from "@/lib/limits";
+import { modelIdForRole } from "@/lib/generation/model-policy";
 import { accountMark } from "@/lib/movil/account-mark";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
@@ -59,13 +65,15 @@ const CallSchema = z.object({
   kind: z.enum(["step", "close"]),
   plan: z.boolean(),
   shell: z.enum(["bash", "powershell"]),
-  place: z.object({ cwd: line, platform: line, instructions: z.string().max(MAX_INSTRUCTIONS_CHARS).nullable() }),
+  place: z.object({ cwd: line, platform: line, instructions: z.string().max(MAX_INSTRUCTIONS_CHARS).nullable(), skills: z.string().max(MAX_SKILLS_CHARS).nullish() }),
   extras: z
     .array(z.object({ name: z.string().regex(EXTRA_NAME), description: z.string(), parameters: args }))
     .max(MAX_EXTRAS)
     .refine((all) => JSON.stringify(all).length <= MAX_EXTRAS_CHARS),
   messages: z.array(MessageSchema).min(1),
   unlock: z.literal("high").optional(),
+  effort: z.enum(NIVELES).optional(),
+  connectors: z.array(z.string().regex(EXTRA_NAME)).max(MAX_CONNECTOR_TOOLS).optional(),
 });
 
 const STATUS: Readonly<Record<LocalRefusal, number>> = {
@@ -112,11 +120,15 @@ async function offered(userId: string): Promise<AgentMode[]> {
 export const GET = paraLaApp(async (req: Request): Promise<Response> => {
   const me = await who(req);
   if (me instanceof Response) return me;
-  const [modes, credits] = await Promise.all([offered(me.userId), getCreditState(me.userId)]);
+  const [modes, credits, saved] = await Promise.all([offered(me.userId), getCreditState(me.userId), getEsfuerzoGuardado(me.userId).catch(() => null)]);
+  const can = capacidadDeEsfuerzo(modelIdForRole("agent"));
+  // The other two have theirs fixed, and the operator's is over everybody's.
+  const efforts = operatorEffort(process.env.OPENLEN_AGENT_EFFORT) === null ? can.niveles : [];
   const offer: LocalOffer = {
     v: LOCAL_CONTRACT,
     who: accountMark(me.userId),
-    modes: modes.map((id) => ({ id, name: NAMES[id], compaction: id === "mini" ? MINI_COMPACTION_POLICY : POLICY })),
+    modes: modes.map((id) => ({ id, name: NAMES[id], compaction: id === "mini" ? MINI_COMPACTION_POLICY : POLICY, efforts: id === "len" ? efforts : [] })),
+    effort: resolverEsfuerzo(caparEsfuerzo(saved ?? "auto", can)),
     balance: credits.balance,
     allotment: credits.allotment,
   };
@@ -150,17 +162,18 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   const known = calls.known(userId, call.id);
   if (known !== null) return known === digest ? follow() : refuse("id_reused");
 
-  const [modes, credits, personal, effort] = await Promise.all([
+  const [modes, credits, personal, effort, connectors] = await Promise.all([
     offered(userId),
     getCreditState(userId),
     getUserMemoryBounded(userId).catch(() => null),
     getEsfuerzoGuardado(userId).catch(() => null),
+    declaredConnectors(userId, call.connectors).catch(() => null),
   ]);
   if (!modes.includes(call.mode)) return refuse("plan");
   if (credits.balance < 1) return refuse("no_credits");
   // Asked for twice at the same time.
   if (calls.known(userId, call.id) !== null) return calls.known(userId, call.id) === digest ? follow() : refuse("id_reused");
-  const began = calls.start(userId, call.id, digest, (say, signal) => runLocalStep({ userId, call, personal, effort }, say, signal));
+  const began = calls.start(userId, call.id, digest, (say, signal) => runLocalStep({ userId, call, personal, effort, connectors }, say, signal));
   return began ? follow() : refuse("busy");
 });
 

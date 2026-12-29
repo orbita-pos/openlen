@@ -77,7 +77,7 @@ async function paint(cards: EventCard[], o: { soloLectura?: boolean; onFollowTur
   const root = createRoot(host);
   roots.push(root);
   const onFollowTurn = o.onFollowTurn ?? vi.fn();
-  await act(async () => root.render(<EventCards projectId="p1" soloLectura={o.soloLectura ?? false} busy={false} onFollowTurn={onFollowTurn} />));
+  await act(async () => root.render(<EventCards highlight={search.card} projectId="p1" soloLectura={o.soloLectura ?? false} busy={false} onFollowTurn={onFollowTurn} />));
   return { host, onFollowTurn };
 }
 

@@ -1,17 +1,20 @@
 // The chat with Len: the web's panel, whose requests leave through the app.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Piece = ArrayBuffer | Record<string, unknown>;
 const { invoke, FakeChannel } = vi.hoisted(() => ({ invoke: vi.fn(), FakeChannel: class { onmessage: (piece: Piece) => void = () => {}; } }));
 type FakeChannel = InstanceType<typeof FakeChannel>;
 vi.mock("@tauri-apps/api/core", () => ({ invoke, Channel: FakeChannel }));
 
+import { DESKTOP_CONTRACT } from "@/lib/movil/desktop-contract";
 import { DesktopApp } from "./App";
 import { createFakeRuntime } from "./fake";
+import { createFiles } from "./files";
 import { bridgeFetch, createLen } from "./len";
 import { loadText } from "./text";
+import { createUpdates, type Update } from "./updates";
 import { createUsage } from "./usage";
 
 interface Asked { id: number; method: string; path: string; headers: [string, string][]; body: string; answer: FakeChannel }
@@ -236,3 +239,252 @@ it("the team is offered only in a project of the person's whose server has it", 
   expect(problems).toEqual([]);
 });
 const NONE: readonly never[] = [];
+
+it("the chat with Len offers what works here: OpenLen's photos, uploading one, and no side question", async () => {
+  localStorage.setItem("len:engine", "len");
+  web = {
+    "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] },
+    "GET /api/projects/p1": project("p1", "Bakery", ""),
+    "GET /api/projects/p1/skills": { skills: [{ name: "schedule", description: "Tasks", scope: "bundled" }] },
+    "GET /api/chats": { sessions: [] },
+  };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  const box = host.querySelector<HTMLTextAreaElement>('[data-stage="len"] textarea')!;
+  await act(async () => {
+    box.focus();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, "/");
+    box.setSelectionRange(1, 1);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => void box.dispatchEvent(new KeyboardEvent("keyup", { key: "/", bubbles: true })));
+  await settle();
+  expect(document.body.textContent).toContain("schedule");
+  expect(document.body.textContent).not.toContain("btw");
+
+  const { default: list } = await import("../../public/openlen-images/manifest.json");
+  const got = await (await fetch("/openlen-images/manifest.json")).json();
+  expect(got.images).toHaveLength(list.images.length);
+  // The window's policy only lets pictures of these hosts in.
+  expect(got.images.every((i: { src: Record<string, string> }) => Object.values(i.src).every((u) => u.startsWith("https://images.openlen.com/")))).toBe(true);
+});
+
+const ACCOUNT = { balance: 1250, paid: false, kinds: { unified: true, game: true, tool: true } };
+const blankOne = { "GET /api/projects": { projects: [] }, "POST /api/projects": { id: "b" }, "GET /api/projects/b": project("b", "Untitled page", ""), "GET /api/chats": { sessions: [] } };
+const under = () => host.querySelector<HTMLElement>("[data-under-len]");
+const choices = () => [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+const write = async (text: string) => {
+  const box = host.querySelector<HTMLTextAreaElement>('[data-stage="len"] textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, text);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => void box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+  await settle();
+};
+
+it("a new project is born as what was chosen, and only while it is blank", async () => {
+  localStorage.setItem("len:engine", "len");
+  web = { ...blankOne, "GET /api/movil/account": ACCOUNT };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  await act(async () => button("What do you want to make? Web").click());
+  expect(choices().map((c) => c.querySelector("b")!.textContent)).toEqual(["Web", "Game", "Tool"]);
+  // Tools are for paid plans.
+  expect(choices().map((c) => c.disabled)).toEqual([false, false, true]);
+  await act(async () => choices()[1]!.click());
+  expect(host.querySelector('[data-stage="len"]')!.textContent).toContain("What do you want to play?");
+  expect(host.querySelector<HTMLTextAreaElement>('[data-stage="len"] textarea')!.placeholder).toBe("A spaceship that dodges asteroids…");
+  await write("a snake");
+  const sent = asked().filter((a) => a.path === "/api/agent");
+  expect(sent).toHaveLength(1);
+  expect(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(sent[0]!.body), (c) => c.charCodeAt(0))))).toMatchObject({ naceComo: "game", idioma: "en" });
+
+  web["POST /api/projects"] = { id: "c" };
+  web["GET /api/projects/c"] = project("c", "Untitled page", "");
+  await act(async () => button("Your projects").click());
+  await act(async () => button("New project").click());
+  await settle();
+  // Another blank one begins as a page.
+  expect(button("What do you want to make? Web")).toBeDefined();
+  expect(button("What do you want to make? Game")).toBeUndefined();
+});
+
+it("the credits that are left are under the box, and lead to the plans", async () => {
+  localStorage.setItem("len:engine", "len");
+  web = { "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] }, "GET /api/projects/p1": project("p1", "Bakery", ""), "GET /api/chats": { sessions: [] }, "GET /api/movil/account": ACCOUNT };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  // It is something already: there is nothing to choose.
+  expect(under()!.textContent).toBe("12.5 credits left");
+  await act(async () => button("12.5 credits left").click());
+  expect(invoke).toHaveBeenCalledWith("open_len", { path: "/en/pricing" });
+  web["GET /api/movil/account"] = { ...ACCOUNT, balance: 100 };
+  await act(async () => void window.dispatchEvent(new Event("focus")));
+  await settle();
+  expect(under()!.textContent).toBe("1 credits left");
+});
+
+describe("an app that OpenLen has left behind", () => {
+  const start = async (desktop: number, first?: Partial<Update>) => {
+    localStorage.setItem("len:engine", "len");
+    web = { ...blankOne, "GET /api/movil/account": { ...ACCOUNT, desktop } };
+    let news: { onmessage(update: Update): void } | undefined;
+    const call = vi.fn(async (command: string, args?: Record<string, unknown>) => {
+      if (command === "watch_updates") news = args!.news as typeof news;
+      return command === "read_going_on" ? { working: true, terminal: false } : undefined;
+    });
+    await mount(first ? { updates: createUpdates((await loadText("en")).own.updates, call as never) } : {});
+    const say = (now: Partial<Update>) => act(async () => news!.onmessage({ able: true, version: "0.2.0", on: true, state: "still", next: null, looked: false, trouble: null, ...now }));
+    if (first) await say(first);
+    await act(async () => tell("in"));
+    await settle();
+    return { call, say };
+  };
+  const old = () => host.querySelector<HTMLElement>("[data-old-version]");
+
+  it("isn't told while it is in step", async () => {
+    await start(DESKTOP_CONTRACT);
+    expect(under()).not.toBeNull();
+    expect(old()).toBeNull();
+  });
+
+  it("brings the new one from there, and says first what would be lost", async () => {
+    const { call, say } = await start(DESKTOP_CONTRACT + 1, {});
+    expect(old()!.textContent).toContain("too old");
+    await act(async () => button("Check for updates", old()!).click());
+    expect(call).toHaveBeenCalledWith("look_for_update");
+    await say({ state: "bringing", next: "0.3.0" });
+    expect(old()!.textContent).toContain("Downloading version 0.3.0");
+    await say({ state: "ready", next: "0.3.0", looked: true });
+    await act(async () => button("Restart", old()!).click());
+    expect(old()!.querySelector("[data-losses]")!.textContent).toContain("stops halfway");
+    expect(call).not.toHaveBeenCalledWith("put_update");
+    await act(async () => button("Restart anyway", old()!).click());
+    expect(call).toHaveBeenCalledWith("put_update");
+  });
+
+  it("leads to where it is when it can't bring it", async () => {
+    await start(DESKTOP_CONTRACT + 1);
+    await act(async () => button("Get the new one", old()!).click());
+    expect(invoke).toHaveBeenCalledWith("open_outside", { url: "https://github.com/orbita-pos/openlen/releases" });
+  });
+});
+
+it("a server that doesn't say it shows neither, and in somebody else's project not the credits", async () => {
+  localStorage.setItem("len:engine", "len");
+  web = blankOne;
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  expect(host.querySelector('[data-stage="len"] textarea')).not.toBeNull();
+  expect(under()).toBeNull();
+  act(() => root!.unmount());
+  const theirs = project("s", "Shop", "");
+  web = { "GET /api/projects": { projects: [], shared: [{ id: "s", title: "Shop" }] }, "GET /api/projects/s": { project: { ...theirs.project, rol: "editor" } }, "GET /api/chats": { sessions: [] }, "GET /api/movil/account": ACCOUNT };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  expect(under()!.textContent).toBe("");
+});
+
+it("the project's notices are over the chat; what isn't done here opens the web", async () => {
+  localStorage.setItem("len:engine", "len");
+  const p1 = "/api/projects/p1";
+  web = {
+    "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] },
+    [`GET ${p1}`]: project("p1", "Bakery", "<h1>Hi</h1>"),
+    "GET /api/chats": { sessions: [] },
+    "POST /api/movil/canvas": { url: "https://lienzo-x.openlen.app/", desktop: true },
+    "GET /api/ab": { available: true },
+    [`GET ${p1}/len-watch`]: { enabled: true, isOwner: true, settings: {}, incident: null, pendingFix: { incidentId: "i1", branch: "fix" } },
+    [`POST ${p1}/len-watch/bring`]: { status: "brought" },
+    [`GET ${p1}/event-cards`]: { repliesTo: null, cards: [{ id: "c1", taskId: "e1", taskTitle: "Bookings", title: "Two bookings at once", summary: "Ana and Luis", proposedAction: "Write to Luis", status: "pending", acceptedRowId: null, createdAt: "2026-12-28T10:00:00.000Z", actions: null, dismissNote: null, subjectKey: null, lookedAgain: null }] },
+    [`POST ${p1}/event-cards/c1`]: { status: "dismissed" },
+    [`GET ${p1}/assistant-requests`]: { cards: [{ id: "r1", assistantId: "a1", assistantName: "Lucía", projectId: "p1", title: "Home delivery", visitors: 5, status: "pending", failure: null, acceptedRowId: null, createdAt: "2026-12-28T10:00:00.000Z", lastAt: "2026-12-28T10:00:00.000Z", decidedAt: null }] },
+    [`GET ${p1}/ab`]: { enabled: true, experiments: [{ id: "ab_1", projectId: "p1", name: "Bigger button", hypothesis: "", targetPath: "/", status: "draft", decisionStatus: "none", bringState: null, winnerVariant: null, endedAt: null, metrics: null }] },
+  };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  const over = host.querySelector<HTMLElement>('[data-stage="len"] [data-chat-notices]')!;
+  for (const text of ["Two bookings at once", "Home delivery", "Bigger button"]) expect(over.textContent).toContain(text);
+
+  const sent = () => asked().filter((a) => a.method === "POST").map((a) => a.path);
+  await act(async () => over.querySelector<HTMLButtonElement>('[data-len-watch-banner="bring"] button')!.click());
+  await settle();
+  expect(sent()).toContain(`${p1}/len-watch/bring`);
+  // The page changed on the server, without a turn: the picture beside is asked for again.
+  await act(async () => void (await new Promise((r) => setTimeout(r, 1000))));
+  expect(sent().filter((path) => path === "/api/movil/canvas").length).toBeGreaterThan(1);
+
+  await act(async () => over.querySelector<HTMLButtonElement>("[data-ab-open-compare]")!.click());
+  expect(invoke).toHaveBeenCalledWith("open_len", { path: "/en/new?project=p1" });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("what is dropped on the window goes up to Len, only while he is in it", async () => {
+  localStorage.setItem("len:engine", "len");
+  web = { "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] }, "GET /api/projects/p1": project("p1", "Bakery", ""), "GET /api/chats": { sessions: [] }, "POST /api/upload": { url: "https://images.openlen.com/menu.pdf", size: 4 } };
+  let drag: (d: unknown) => void = () => {};
+  const plain = invoke.getMockImplementation()!;
+  invoke.mockImplementation(async (command: string, args: never) => {
+    if (command === "watch_drags") drag = (d) => (args as { updates: FakeChannel }).updates.onmessage(d as Piece);
+    if (command === "read_file") {
+      if ((args as { id: string }).id === "2") throw "fileGone";
+      return bytes("%PDF");
+    }
+    return plain(command, args);
+  });
+  const files = createFiles();
+  await mount({ len: createLen(files) });
+  await act(async () => tell("in"));
+  await settle();
+  const stage = () => host.querySelector('[data-stage="len"]')!.textContent;
+  await act(async () => drag({ kind: "over" }));
+  expect(stage()).toContain("Drop");
+  const some = [{ id: "1", name: "menu.pdf", size: 4, image: null }, { id: "2", name: "gone.pdf", size: 4, image: null }, { id: "3", name: "film.mp4", size: 60 * 1024 * 1024, image: null }];
+  await act(async () => drag({ kind: "dropped", files: some }));
+  await settle();
+  await settle();
+  // The long one isn't even read.
+  expect(invoke.mock.calls.filter(([c]) => c === "read_file").map(([, a]) => (a as { id: string }).id)).toEqual(["1", "2"]);
+  expect(asked().filter((a) => a.path === "/api/upload")).toHaveLength(1);
+  expect(stage()).toContain("menu.pdf");
+  expect(document.body.textContent).toContain("gone.pdf");
+  expect(document.body.textContent).toContain("film.mp4");
+  // With another chat in front it is for that one.
+  await act(async () => host.querySelector<HTMLElement>("[data-to-chats]")!.click());
+  await act(async () => drag({ kind: "dropped", files: [some[0]!] }));
+  await settle();
+  expect(invoke.mock.calls.filter(([c]) => c === "read_file")).toHaveLength(2);
+});
+
+it("the logos of the pages Len looked at come through the app, once each; one that has none is its initial", async () => {
+  localStorage.setItem("len:engine", "len");
+  URL.createObjectURL = vi.fn((b: Blob) => `blob:${b.type}/${b.size}`);
+  const sources = [{ url: "https://a.example/one", title: "One" }, { url: "https://b.example/", title: "Two" }];
+  const turn = { id: "r1", userText: "Look", assistantReasoning: "Here", status: "applied", appliedAt: 1, actions: [{ tool: "web_search", status: "done", summary: "", sources }] };
+  const { project: shop } = project("p1", "Shop", "<h1>x</h1>");
+  web = { "GET /api/projects": { projects: [{ id: "p1", title: "Shop" }] }, "GET /api/projects/p1": { project: { ...shop, chatHistory: [turn] } } };
+  const answers = invoke.getMockImplementation()!;
+  invoke.mockImplementation(async (command: string, args: Asked) => {
+    if (command !== "ask_len" || !args.path.startsWith("/api/site-logo")) return answers(command, args);
+    const found = args.path.endsWith("a.example");
+    args.answer.onmessage({ kind: "head", status: found ? 200 : 404, headers: found ? [["content-type", "image/png"]] : [] });
+    if (found) args.answer.onmessage(new Uint8Array(3).buffer);
+    args.answer.onmessage({ kind: "end", ok: true });
+    return null;
+  });
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  const logo = (site: string) => [...host.querySelectorAll<HTMLElement>(`[data-site-logo="${site}"]`)];
+  expect(logo("a.example").length).toBeGreaterThan(0);
+  for (const l of logo("a.example")) expect(l.querySelector("img")?.getAttribute("src")).toBe("blob:image/png/3");
+  for (const l of logo("b.example")) expect([l.querySelector("img"), l.textContent]).toEqual([null, "B"]);
+  expect(asked().filter((a) => a.path.startsWith("/api/site-logo")).map((a) => a.path)).toEqual(["/api/site-logo?host=a.example", "/api/site-logo?host=b.example"]);
+});

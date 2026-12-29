@@ -183,7 +183,9 @@
     "pointLabel": "Apontar",
     "modeDynamisPlanBadge": "Max",
     "modeDynamisUpgradeDesc": "Para grandes projetos, apps complexos e 3D. Incluído a partir do plano Max — clique para fazer upgrade",
-    "removeQuote": "Remover citação"
+    "removeQuote": "Remover citação",
+    "waits": "Será enviado quando {name} terminar",
+    "takeBack": "Voltar para a caixa"
   },
   "equipo": {
     "paraLen": "Para o Len",
@@ -327,6 +329,7 @@
       "answered": "Você respondeu: {answer}",
       "cancelled": "Cancelada sem enviar resposta",
       "send": "Responder",
+      "skip": "Pular",
       "other": "Outra resposta",
       "otherPlaceholder": "Escreva sua resposta",
       "pickMany": "Você pode escolher mais de uma",
@@ -627,6 +630,7 @@
     },
     "steps": "{n, plural, one {# passo} other {# passos}}",
     "closing": "O que disse ao Len",
+    "report": "O que respondeu",
     "stop": "Parar este subagente",
     "liveBar": "{n, plural, one {# subagente trabalhando} other {# subagentes trabalhando}}",
     "forked": "Bifurcado",
@@ -1146,7 +1150,33 @@
     "waiting": "Esperando você",
     "done": "Pronto",
     "stopped": "Parou",
-    "openedFrom": "Aberto a partir de «{chat}»"
+    "openedFrom": "Aberto a partir de «{chat}»",
+    "search": "Buscar chats",
+    "searchClose": "Fechar a busca",
+    "searchNone": "Nenhum chat com esse nome."
+  },
+  "rewind": {
+    "edit": "Editar a partir daqui",
+    "title": "Voltar para antes desta mensagem",
+    "only": "Só a conversa",
+    "files": "Desfazer também as mudanças",
+    "looking": "Vendo as mudanças…",
+    "none": "Desde esta mensagem não mudou nada que se possa desfazer.",
+    "removed": "É removido",
+    "stays": "Não volta",
+    "clash": "As mudanças não podem ser desfeitas: depois alguém mexeu à mão, ou em outro chat, em {names}.",
+    "unknown": "As mudanças não podem ser desfeitas: já não se guarda como tudo estava antes desta mensagem.",
+    "keeps": "Abre em um chat novo e nada é enviado. Este fica como está.",
+    "beyond": "O que foi publicado, os e-mails enviados e os dados salvos não são desfeitos.",
+    "cancel": "Cancelar",
+    "go": "Voltar",
+    "failed": "Não deu certo. Tente de novo.",
+    "busy": "Espere terminar o trabalho neste chat.",
+    "done": "Está tudo como antes dessa mensagem.",
+    "undo": "Desfazer",
+    "undone": "As mudanças estão de volta.",
+    "undoFailed": "Não deu certo: depois mudou mais alguma coisa.",
+    "ok": "OK"
   },
   "chatProposal": {
     "open": "Abrir chat",

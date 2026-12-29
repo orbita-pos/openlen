@@ -1,4 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { HostDrop } from "@/components/workspace-v2/chat/chat-host";
+import type { LocalFiles } from "@/components/workspace-v2/chat/runtime/types";
+import { dropsOf } from "./files";
 
 /** `len.rs`'s other half: Len works on OpenLen's server, and this window's requests go there through the app. */
 
@@ -11,6 +14,10 @@ export interface LenLink {
   signOut(): Promise<void>;
   /** A page of OpenLen's, in the person's browser. */
   open(path: string): Promise<void>;
+  /** Any web page, in the person's browser. */
+  outside(url: string): Promise<void>;
+  /** Hears what is dropped on the window. */
+  onDrops?(hears: (now: HostDrop) => void): () => void;
 }
 
 type Said = { kind: "head"; status: number; headers: [string, string][] } | { kind: "end"; ok: boolean };
@@ -65,12 +72,35 @@ export async function askLen(path: string, init?: RequestInit): Promise<Response
   });
 }
 
+/** The list of OpenLen's own photos: on the web a file of the site's, here one of the app's. */
+const PHOTOS = "/openlen-images/manifest.json";
+const photos = async () => Response.json((await import("../../public/openlen-images/manifest.json")).default);
+
 /** Only what the shared chat asks of its own server changes road. */
 export function bridgeFetch(real: typeof fetch): typeof fetch {
-  return (input, init) => (typeof input === "string" && input.startsWith("/api/") ? askLen(input, init) : real(input, init));
+  return (input, init) => (input === PHOTOS ? photos() : typeof input === "string" && input.startsWith("/api/") ? askLen(input, init) : real(input, init));
 }
 
-export function createLen(): LenLink {
+const logos = new Map<string, Promise<string | null>>();
+/** The logo of a site Len looked at: an <img> can't go through the app. Asked once while it is open, unless it failed on the way. */
+export function logoOf(site: string): Promise<string | null> {
+  const known = logos.get(site);
+  if (known) return known;
+  const asked = askLen(`/api/site-logo?host=${encodeURIComponent(site)}`)
+    .then(async (r) => {
+      if (r.ok) return URL.createObjectURL(await r.blob());
+      if (r.status !== 404) logos.delete(site);
+      return null;
+    })
+    .catch(() => {
+      logos.delete(site);
+      return null;
+    });
+  logos.set(site, asked);
+  return asked;
+}
+
+export function createLen(files?: Pick<LocalFiles, "onDrag">): LenLink {
   let state: SignedIn | null = null;
   const hears = new Set<(state: SignedIn) => void>();
   return {
@@ -91,5 +121,7 @@ export function createLen(): LenLink {
     cancel: () => invoke("cancel_len"),
     signOut: () => invoke("sign_out_len"),
     open: (path) => invoke("open_len", { path }),
+    outside: (url) => invoke("open_outside", { url }),
+    ...(files ? { onDrops: dropsOf(files) } : {}),
   };
 }

@@ -17,7 +17,6 @@
 import { changeValueText } from "@/lib/backend/change-value-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 
 import { EXPIRED, INTERRUPTED, NOT_SENT_CHANGE, WITHDRAWN, type CardActionRecord } from "@/lib/event-tasks/actions/types";
 import type { EventTaskOrigin } from "@/lib/projects/types";
@@ -223,15 +222,17 @@ export function EventCards({
   projectId,
   soloLectura,
   busy,
+  highlight = null,
   onFollowTurn,
 }: {
   projectId: string;
   soloLectura?: boolean;
   busy: boolean;
+  /** The card a notice's link names. */
+  highlight?: string | null;
   onFollowTurn: (turn: AcceptedTurn) => void;
 }) {
   const t = useTranslations("panelsChat");
-  const highlight = useSearchParams()?.get("card") ?? null;
   const { cards, repliesTo, decide } = useEventCards(projectId, busy);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ card: string; error?: string } | null>(null);

@@ -49,6 +49,8 @@ import { isOtherFile } from "@/lib/workspace-v2/step-file";
 import { TODO_WRITE } from "@/lib/agent/todo-list";
 import { READ_ME, SHOW_WIDGET } from "@/lib/agent/visuals/widget";
 import { SUBAGENT_CARD_TOOLS } from "@/lib/agent/subagents/card";
+
+import { LOCAL_FILES } from "./local-steps";
 import type { DesignTurn } from "./use-agent-chat";
 
 const ICON_OF: Readonly<Record<Activity, LucideIcon>> = {
@@ -91,7 +93,9 @@ export function visibleSteps(actions: readonly AgentAction[] | undefined): Agent
       a.tool !== TODO_WRITE &&
       a.tool !== READ_ME &&
       a.tool !== SHOW_WIDGET &&
-      !(SUBAGENT_CARD_TOOLS.has(a.tool) && a.subagent),
+      !(SUBAGENT_CARD_TOOLS.has(a.tool) && a.subagent) &&
+      !a.helper &&
+      a.tool !== LOCAL_FILES,
   );
 }
 
@@ -338,7 +342,13 @@ function stepLabel(action: AgentAction, t: ReturnType<typeof useTranslations<"ws
       : t(`agent.tool.${tool}`);
 }
 
-function StepRow({
+/** Why it failed, in the line itself. Its number says little when something else was said. */
+function firstLine(output: string | undefined): string | undefined {
+  const lines = (output ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  return lines.find((l) => !/^Exit code \d+$/.test(l)) ?? lines[0];
+}
+
+export function StepRow({
   action,
   terminal,
   onOpenFile,
@@ -362,7 +372,7 @@ function StepRow({
   // Lo que se despliega: la salida del comando, el motivo entero o qué cubre
   // la comprobación. Un fallo NUNCA se esconde detrás de un clic: su motivo
   // va también en la línea.
-  const expandable = isTerminal || Boolean(reason) || Boolean(coverage);
+  const expandable = isTerminal || Boolean(action.output) || Boolean(reason) || Boolean(coverage);
   const path = action.status !== "running" ? rutaDeLaTarjeta(action) : null;
 
   const row = (
@@ -370,7 +380,7 @@ function StepRow({
       <Icon size={16} className={`shrink-0 ${tone === "bad" ? "nc-bad" : tone === "warn" ? "nc-warn" : ""}`} />
       <span className={`${action.label ? "min-w-0 truncate" : "max-w-full shrink-0 break-words"} ${action.status === "running" ? "nc-shimmer" : "fg"}`}>{label}</span>
       <span className={`min-w-0 flex-1 truncate ${tone === "warn" ? "nc-warn" : "fg-muted"}${action.tool === "bash" ? " font-mono text-[12px]" : ""}`}>
-        {action.status === "error" && action.tool !== "bash" ? [t("agent.failed"), reason].filter(Boolean).join(" · ") : detail}
+        {action.status === "error" && action.tool !== "bash" ? [t("agent.failed"), reason ?? firstLine(action.output)].filter(Boolean).join(" · ") : detail}
       </span>
       {/* LA TERMINAL QUE FALLA ENSEÑA SU COMANDO, como Claude Code (`Bash(ls /x)`
           y debajo «Exit code 2»): sólo «falló» no decía QUÉ falló, y un `ls` de
@@ -442,6 +452,11 @@ function StepRow({
                     onAbrirFichero={onOpenFile}
                   />
                 </div>
+              ) : null}
+              {action.output ? (
+                <pre tabIndex={0} className="rounded-[12px] bg-elev ring-1 ring-[color:var(--nc-line)] nice-scroll max-h-[22rem] overflow-auto whitespace-pre-wrap break-words px-3.5 py-2.5 font-mono text-[12px] leading-[1.5] fg-muted">
+                  {action.output}
+                </pre>
               ) : null}
               {reason ? (
                 <div className="mt-1 break-words text-[13px] leading-snug fg-muted">

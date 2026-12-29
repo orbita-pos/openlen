@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Key, LocalEvent, LocalHistory, LocalPeer, LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
 import type { StoredChatTurn } from "@/lib/projects/types";
-import { taskCard } from "@/components/workspace-v2/chat/task-card";
+import { localActions, type LocalStep } from "@/components/workspace-v2/chat/local-steps";
 import type { TodoItem } from "@/lib/agent/todo-list";
 import { LOCAL_FILE } from "@/lib/projects/chat-files";
 import type { Change } from "./changes";
@@ -17,7 +17,7 @@ import type { Context } from "./usage";
 type End = { kind: "end"; reason: "ok" | "cancelled" | "failed" | "limit"; code: string | null; detail: string | null };
 type Asked = Extract<LocalEvent, { kind: "permission" }>;
 type NativeEvent =
-  | Exclude<LocalEvent, { kind: "end" } | { kind: "permission" } | { kind: "from" }>
+  | Exclude<LocalEvent, { kind: "end" } | { kind: "permission" } | { kind: "from" } | { kind: "delivered" }>
   | { kind: "from"; peers: readonly LocalPeer[]; pick: Given }
   | (Asked & { readonly openlen?: About | null; readonly site?: SiteAsk | null })
   | { kind: "project"; draft: Draft }
@@ -26,6 +26,7 @@ type NativeEvent =
   | { kind: "retry"; waiting: boolean; at: number | null }
   | ({ kind: "context" } & Context)
   | { kind: "spent"; spent: number; balance: number }
+  | { kind: "delivered"; files: readonly GivenFile[] }
   | End;
 /** `browser.rs`'s SiteAsk: where the browser wants to be. `home`: in the person's own network. */
 export interface SiteAsk { readonly host: string; readonly home: boolean }
@@ -33,6 +34,29 @@ export interface SiteAsk { readonly host: string; readonly home: boolean }
 export interface Given { readonly model: string | null; readonly effort: string | null; readonly mode: Mode | null }
 /** `runs.rs`'s Update: whose it is, its place in the turn and what happened. */
 interface Update { readonly key: Key; readonly seq: number; readonly event: NativeEvent }
+
+/** `history.rs`'s Delivered: a file that an agent gave. Where it is stays in Rust. */
+export interface GivenFile { readonly id: string; readonly name: string; readonly size: number; readonly description?: string }
+const GAVE = "len-given:";
+const given = (kind: LocalRuntime["kind"], chat: string, files: readonly GivenFile[]) =>
+  files.map(({ id, name, size, description }) => ({ url: `${GAVE}${[kind, chat, id].join("/")}`, name, size, ...(description ? { description } : {}) }));
+/** The files that the agents gave, whoever's they are: a chat may show what another one gave before it. */
+export function createDelivered(words: { readonly show: string; readonly why: Words }, call: Call = invoke) {
+  const say = sayer(words.why);
+  const ask = async <T,>(command: string, url: string) => {
+    const [agent, id, file] = url.slice(GAVE.length).split("/");
+    try {
+      return await call<T>(command, { agent, id, file });
+    } catch (code) {
+      throw say(code);
+    }
+  };
+  return {
+    word: words.show,
+    load: async (url: string) => new Blob([await ask<ArrayBuffer>("read_delivered", url)]),
+    show: (url: string) => ask<void>("show_delivered", url),
+  };
+}
 
 /** Each of Rust's codes in the reader's language. */
 export type Words = Readonly<Record<string, string>> & { readonly unknown: string };
@@ -115,16 +139,17 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           if (delivery !== undefined) onGiven?.(key.threadId, event.pick);
           return push({ kind: "from", peers: heard(words, event.peers) });
         }
+        if (event.kind === "delivered") return push({ kind: "delivered", files: given(kind, key.threadId, event.files) });
         if (event.kind === "tool") return push({ ...event, label: label(event.label) });
         if (event.kind === "permission") {
           const { openlen, site, ...asked } = event;
           const its = site && siteOf?.(site);
-          const shown = its
+          const shown = asked.questions ? asked : its
             ? { ...asked, title: its.title, detail: its.detail, options: asked.options.map((o) => ({ ...o, label: its.options[o.id] ?? o.label })) }
             : openlen && about ? { ...asked, ...about(openlen), options: asked.options.map((o) => ({ ...o, label: reply?.(o.label) ?? o.label })) }
             : answers ? { ...asked, ...(planned && asked.options.some((o) => o.id === "plan_edits") ? { title: planned } : {}), options: asked.options.map((o) => ({ ...o, label: answers[o.id] ?? o.label })) }
             : reply ? { ...asked, options: asked.options.map((o) => ({ ...o, label: reply(o.label) })) } : asked;
-          notices?.asked(key.threadId, shown.id, shown.title ?? "");
+          notices?.asked(key.threadId, shown.id, shown.title ?? "", !!shown.questions);
           return push(shown);
         }
         if (event.kind === "settled") notices?.settled(key.threadId, event.id);
@@ -165,7 +190,7 @@ export function createClaudeRuntime(words: Words, { onEnd, onProject, onChange, 
           await started;
           return over ? false : call<boolean>("add_to_run", { key, text: more, files: attached.map(idOf), ...(said.length > 0 ? { mentions: said } : {}) });
         },
-        decide: (id, option) => call("decide_permission", { key, id, option }),
+        decide: (id, option, answers) => call("decide_permission", { key, id, option, ...(answers ? { answers } : {}) }),
       };
     },
   };
@@ -181,7 +206,8 @@ export interface Kept {
   readonly added?: readonly string[];
   readonly files?: readonly { readonly name: string; readonly size: number }[];
   readonly answer: string;
-  readonly tools: readonly { readonly id: string; readonly label: string; readonly state: "running" | "done" | "failed" }[];
+  readonly tools: readonly LocalStep[];
+  readonly delivered?: readonly GivenFile[];
   readonly changes?: readonly Change[];
   readonly tasks?: readonly TodoItem[];
   readonly context?: Context | null;
@@ -197,10 +223,10 @@ export interface Listed { readonly id: string; readonly home?: string | null; re
 /** What the list says of a chat's family, and of where it works. */
 export const familyOf = ({ parent, state, folder }: Listed) => ({ ...(parent ? { parentId: parent.id } : {}), ...(state ? { state } : {}), ...(folder ? { folder } : {}) });
 
-/** A turn as the panel paints it. `words`: those of the agent that answered it. */
-export const restorer = (words: Words, cancelled: string, label: (label: string) => string) => {
+/** A turn as the panel paints it. `words`: those of the agent that answered it, in that chat. */
+export const restorer = (words: Words, cancelled: string, label: (label: string) => string, kind: LocalRuntime["kind"], chat: string) => {
   const say = sayer(words);
-  return ({ id, text, from = [], added = [], files = [], answer, tools, tasks = [], started, ended, end }: Kept): StoredChatTurn => ({
+  return ({ id, text, from = [], added = [], files = [], answer, tools, tasks = [], delivered = [], started, ended, end }: Kept): StoredChatTurn => ({
     id,
     userText: [text, ...added].join("\n↳ "),
     ...(from.length > 0 ? { peerMessages: heard(words, from).map((p) => ({ fromChatId: p.id, fromTitle: p.title, ...(p.kind === "message" ? {} : { kind: p.kind }), text: p.text })) } : {}),
@@ -209,14 +235,7 @@ export const restorer = (words: Words, cancelled: string, label: (label: string)
     assistantReasoning: answer,
     appliedAt: ended ?? started,
     ...(ended === null ? {} : { durationMs: ended - started }),
-    ...(tools.length + tasks.length === 0
-      ? {}
-      : {
-          actions: [
-            ...tools.map((t) => ({ tool: "local", label: label(t.label), status: t.state === "done" ? ("done" as const) : ("error" as const), summary: "" })),
-            ...(tasks.length > 0 ? [taskCard(tasks)] : []),
-          ],
-        }),
+    ...(tools.length + tasks.length + delivered.length === 0 ? {} : { actions: localActions(tools.map((t) => ({ ...t, label: label(t.label) })), tasks, given(kind, chat, delivered), true) }),
     ...(end?.reason === "ok"
       ? { status: "applied", noDocChange: true }
       : { status: "error", errorText: end === null ? say("interrupted") : end.reason === "cancelled" ? cancelled : end.detail ? inFull(words, end.code, end.detail) : say(end.code) }),
@@ -224,8 +243,7 @@ export const restorer = (words: Words, cancelled: string, label: (label: string)
 };
 
 /** The conversations Rust keeps on this computer. `note` says whose one is, where that isn't plain. `onList` hears why they can't be listed, or null. */
-export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined, copies?: Copies, onSpent: (id: string, turn: string, spent: number) => void = () => {}): LocalHistory {
-  const restore = restorer(words, cancelled, label);
+export function createClaudeHistory(words: Words, cancelled: string, onList: (code: string | null) => void = () => {}, label: (label: string) => string = (l) => l, onChange: Ears["onChange"] = () => {}, call: Call = invoke, onContext: (id: string, context: Context) => void = () => {}, note: (list: readonly Listed[]) => Promise<(chat: Listed) => string | undefined> = async () => () => undefined, copies?: Copies, onSpent: (id: string, turn: string, spent: number) => void = () => {}, kind: LocalRuntime["kind"] = "claude"): LocalHistory {
   return {
     async list() {
       try {
@@ -247,7 +265,7 @@ export function createClaudeHistory(words: Words, cancelled: string, onList: (co
       for (const t of turns) if (t.spent) onSpent(id, t.id, t.spent);
       const last = turns.findLast((t) => t.context)?.context;
       if (last) onContext(id, last);
-      return turns.map(restore);
+      return turns.map(restorer(words, cancelled, label, kind, id));
     },
     rename: (id, title) => call("rename_thread", { id, title }),
     remove: (id) => call("delete_thread", { id, ...(copies?.goes(id) ? { copy: true } : {}) }).then(() => "ok" as const, (code) => { copies?.failed(id, code); return code === "busy" ? "busy" : "error"; }),

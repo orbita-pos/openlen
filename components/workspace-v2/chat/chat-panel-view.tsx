@@ -74,7 +74,11 @@ import { destinoDe, permitido } from "@/lib/workspace-v2/destino-del-mensaje";
 import { colorDePersona } from "@/lib/workspace-v2/menciones";
 import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
 import { ChatHostProvider, useChatHost, type ChatHost, type EarlierPart, type LocalBelowProps } from "./chat-host";
+import type { PideNacer } from "./nace-como";
+import { useHostDrops } from "./use-host-drops";
 import { useChatProposals } from "./use-chat-proposals";
+import { canEdit, EditMessage, WentBackNote } from "./edit-message";
+import { useUnsent } from "./unsent";
 import { useToolCards } from "../tools/use-tool-cards";
 import type { AssistantView } from "@/lib/assistants/view";
 import { activityOf } from "../assistant/activity";
@@ -156,6 +160,10 @@ export interface NewChatPanelProps {
    *  (the person’s space: agents). An assistant’s place keeps hers. */
   placeholder?: string;
   emptyState?: EmptyContent;
+  /** Under the box, over its last line. */
+  underBox?: ReactNode;
+  /** Ver `AgentChatOptions.birth`. */
+  birth?: PideNacer | undefined;
   /** No page here (the person's space): an answer that changed nothing doesn't say «the page didn't change». An
    *  assistant's place is the same without it. */
   noPage?: boolean;
@@ -340,6 +348,8 @@ function AgentChatView({
   disclaimer,
   placeholder,
   emptyState,
+  underBox,
+  birth,
   noPage = false,
   chats,
   earlier = [],
@@ -384,13 +394,13 @@ function AgentChatView({
     };
   }, [serverProjectId]);
   const skillsWithCommands = useMemo<readonly MenuSkill[]>(() => {
-    if (soloLectura || local) return skills;
+    if (soloLectura || !asides) return skills;
     if (skills.some((s) => s.name === "btw")) return skills;
     return [
       ...skills,
       { name: "btw", description: t("composer.skillDescriptions.btw"), scope: "bundled" },
     ];
-  }, [skills, soloLectura, local, t]);
+  }, [skills, soloLectura, asides, t]);
   // `@Len` DESDE UN HILO DEL CÓDIGO: el servidor ya empezó el turno; aquí se
   // pinta en marcha y se sigue (lib/workspace-v2/turnos-del-hilo.ts).
   const turnoDelHilo = useSyncExternalStore(
@@ -420,6 +430,7 @@ function AgentChatView({
   const chat = useAgentChat({
     runtime: local?.runtime,
     teamBody: web?.localTeam?.body,
+    birth,
     page: flatProjectPage,
     projectId,
     projectHtml: flatProjectHtml,
@@ -516,6 +527,7 @@ function AgentChatView({
     messages: attachMessages,
   });
   const drop = useFileDrop({ enabled: !soloLectura && !local, onFiles: attach.addFiles });
+  const dragged = useHostDrops({ onDrops: soloLectura ? undefined : web?.onDrops, onFiles: attach.addFiles, notify: toast.error, messages: attachMessages });
   const Plus = local?.Plus;
   const localFiles = useLocalFiles({
     host: local?.files,
@@ -659,6 +671,24 @@ function AgentChatView({
     files: [...(waits?.files ?? []), ...withFiles],
     images: [...(waits?.images ?? []), ...withImages],
   } : null), [boxFilled, waits, written, withFiles, withImages]);
+  useUnsent(
+    local || soloLectura ? null : (assistant?.id ?? projectId),
+    chats.open.id,
+    useMemo(() => ({
+      draft: [waits?.text, written].filter((s) => s?.trim()).join("\n\n"),
+      files: [...(waits?.files ?? []), ...withFiles],
+      images: [...(waits?.images ?? []), ...withImages],
+      mentions: [...(waits?.mentions ?? []), ...chat.mentions],
+    }), [waits, written, withFiles, withImages, chat.mentions]),
+    (its) => {
+      // What came with the opening of the chat is what the person asked for last.
+      if (pendingDraft || chat.draft.trim()) return;
+      chat.setDraft(its.draft);
+      chat.setAttachedFiles([...its.files]);
+      chat.setAttachedImages([...its.images]);
+      chat.setMentions([...its.mentions]);
+    },
+  );
   const listed = !local || local.history !== undefined;
   const sidebarShown = !plegado && listed && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
   const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
@@ -821,7 +851,7 @@ function AgentChatView({
       {...(assistant ? { style: tintStyle(assistant.color) as React.CSSProperties } : {})}
       {...drop.handlers}
     >
-      {(drop.dragging || localFiles.dragging) && <DropOverlay label={t("composer.dropHere")} />}
+      {(drop.dragging || localFiles.dragging || dragged) && <DropOverlay label={t("composer.dropHere")} />}
       {assistant ? (
         // Its place: its figure and its name; no conversations and no floating (they are Len's). Her clock is hers: it lists
         // only what she scheduled (spec local 2026-11-19-agentes-para-todos, §6.4), and shows only when there is something.
@@ -897,6 +927,7 @@ function AgentChatView({
           />
         </div>
       )}
+      {!plegado && !local && <WentBackNote chat={chats.open.id} projectId={projectId} paint={onLocalUpdate} onChanged={() => onChatChange?.()} />}
       {/* The notices scroll on their own: several at once must never push the composer off the screen. */}
       <div data-chat-notices="" className="nice-scroll min-h-0 max-h-[40vh] overflow-y-auto bd [&:not(:empty)]:border-b [&:not(:empty)]:pb-3">
       {!plegado && !assistant && web && (
@@ -946,7 +977,24 @@ function AgentChatView({
                 colorDe={colorDe}
                 yo={equipo.yo}
                 projectId={projectId}
-                below={local?.Rewind && !chat.busy && <local.Rewind chat={chats.open.id} turn={turn} />}
+                below={
+                  local
+                    ? local.Rewind && !chat.busy && <local.Rewind chat={chats.open.id} turn={turn} />
+                    : chats.open.id && !soloLectura && !chat.busy && canEdit(turn) && (
+                        <EditMessage
+                          chat={chats.open.id}
+                          owner={assistant?.id ?? projectId}
+                          projectId={projectId}
+                          turn={turn}
+                          onlyChat={Boolean(assistant)}
+                          paint={onLocalUpdate}
+                          onWent={(id) => void chats.openChat(id).then(() => {
+                            void chats.reload();
+                            onChatChange?.();
+                          })}
+                        />
+                      )
+                }
               />
               <LenTurn
                 onOpenChat={openPeerChat}
@@ -1038,13 +1086,13 @@ function AgentChatView({
         )}
         {/* For the host: closing its window would lose it. */}
         {host && boxFilled && !onKeep && <span hidden data-box-filled="" />}
-        {local?.later && chat.waiting && (
+        {(!local || local.later) && chat.waiting && (
           <div role="status" data-waiting="" className="nc-soft mb-2 flex items-center gap-2 px-3.5 py-2 text-[13.5px]">
             <span className="min-w-0 flex-1">
-              <span className="block fg-muted">{local.later.waits}</span>
+              <span className="block fg-muted">{local?.later?.waits ?? t("composer.waits", { name: assistant?.name ?? "Len" })}</span>
               <span className="line-clamp-2 fg" title={chat.waiting.text}>{chat.waiting.text}</span>
             </span>
-            <button type="button" className="nc-btn nc-btn-sm shrink-0" onClick={chat.takeBack}>{local.later.take}</button>
+            <button type="button" className="nc-btn nc-btn-sm shrink-0" onClick={chat.takeBack}>{local?.later?.take ?? t("composer.takeBack")}</button>
           </div>
         )}
         {soloLectura && !equipo.compartido ? (
@@ -1074,6 +1122,7 @@ function AgentChatView({
             attachedImage={chat.attachedImage}
             {...(Plus ? { plus: (close: () => void) => <Plus chat={chats.open.id} onFiles={localFiles.pick} onClose={close} /> } : {})}
             {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} look={() => boxNow.current} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
+            {...(underBox ? { debajo: underBox } : {})}
             sideQuestions={asides}
             {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
@@ -1117,6 +1166,7 @@ function AgentChatView({
                   bloqueado: enviandoEquipo || !permitido(destino, equipo.puedeLen),
                   debajo: (
                     <>
+                      {underBox}
                       <LineaDeDestino destino={destino} puedeLen={equipo.puedeLen} colorDe={colorDe} />
                       {errorEquipo && <p className="px-3 pb-1 text-[11.5px] text-accent">{t("equipo.error")}</p>}
                     </>

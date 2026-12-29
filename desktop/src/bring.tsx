@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { plain } from "@/components/workspace-v2/chat/find-chats";
 import type { Agents, LocalEngine } from "./board";
 import { Card } from "./card";
 import { FACES, NAMES } from "./engine";
@@ -8,7 +9,6 @@ import type { DesktopText } from "./text";
 
 type Row = OutsideChat & { readonly engine: LocalEngine };
 const keyOf = (r: Row) => `${r.engine} ${r.session}`;
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** With fewer there is nothing to look for. */
 const MANY = 8;
 

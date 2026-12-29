@@ -4,7 +4,7 @@
 use crate::{
     browser,
     family::{self, ChatRef},
-    uploads,
+    runs, uploads,
 };
 use serde_json::{json, Value};
 use std::{
@@ -310,6 +310,7 @@ impl Shared {
             "tools/list" => {
                 let mut all = family::tools().as_array().cloned().unwrap_or_default();
                 all.push(uploads::tool());
+                all.push(runs::present_tool());
                 all.extend(browser::tools());
                 Ok(json!({"tools": all}))
             }

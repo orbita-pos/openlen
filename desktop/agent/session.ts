@@ -13,7 +13,8 @@ import { POST_COMPACT_MAX_FILES, restoredFilesMessage } from "@/lib/agent/compac
 import { SPILL_MAX_INLINE_TOKENS } from "@/lib/agent/compaction/spill";
 import { CLAVE_TOOL_RESULT } from "@/lib/agent/ficheros/resultado";
 import { runAgentLoop, type AgentStreamEvent } from "@/lib/agent/loop";
-import { LOCAL_CONTRACT, type LocalOffer } from "@/lib/agent/local/contract";
+import { NIVELES, type NivelEsfuerzo } from "@/lib/agent/esfuerzo";
+import { EXTRA_NAME, LOCAL_CONTRACT, MAX_CONNECTOR_TOOLS, type LocalOffer } from "@/lib/agent/local/contract";
 import { EXIT_PLAN_MODE } from "@/lib/agent/plan-mode";
 import { TODO_WRITE } from "@/lib/agent/todo-list";
 import { toolTodoWrite } from "@/lib/agent/todo-write";
@@ -28,7 +29,8 @@ import { RpcError, type Host } from "./rpc";
 import type { Search } from "./search";
 import type { Resultado } from "@/lib/agent/ficheros/resultado";
 import { Shells, type Shell } from "./shell";
-import { changeOf, saidBy, stepOf } from "./steps";
+import type { Skills } from "./skills";
+import { changeOf, saidBy, serviceTitle, stepOf } from "./steps";
 import type { Store } from "./store";
 
 export interface Computer {
@@ -59,6 +61,8 @@ export const CODES: Readonly<Record<Refusal, number>> = {
 /** The server is who declares them (`lib/agent/local/tools.ts`): here only how they are called. */
 export const toolNames = (shell: "bash" | "powershell"): string[] => [...FILE_TOOLS, shell, "bash_output", "kill_shell", ASK_USER_QUESTION, EXIT_PLAN_MODE, TODO_WRITE, "web_search", "web_fetch"];
 const STOPPED: Message = { role: "user", content: "[Request interrupted by user]" };
+/** What is waited for what the person has in OpenLen: the chat goes on without it. */
+export const LIST_MS = 5_000;
 const MODES: readonly string[] = ["default", "acceptEdits", "plan"];
 
 const answer = (ok: boolean, text: string): ToolOutcome => ({ response: ok ? { ok, [CLAVE_TOOL_RESULT]: text } : { ok, error: text.slice(0, 400), [CLAVE_TOOL_RESULT]: text } });
@@ -66,6 +70,9 @@ const answer = (ok: boolean, text: string): ToolOutcome => ({ response: ok ? { o
 export class Session {
   mode: Mode = "default";
   model: string;
+  private effort: NivelEsfuerzo | undefined;
+  /** Null: OpenLen hasn't said. */
+  private connectors: ReadonlySet<string> | null = null;
   private readonly folders: string[];
   private readonly always = new Set<string>();
   private readonly outputs: string;
@@ -81,7 +88,7 @@ export class Session {
     readonly id: string,
     private readonly cwd: string,
     more: readonly string[],
-    private readonly o: { host: Host; offer: LocalOffer; store: Store; computer: Computer; apps: AppTools; version: string },
+    private readonly o: { host: Host; offer: LocalOffer; store: Store; computer: Computer; apps: AppTools; skills: Skills; version: string },
   ) {
     this.folders = [cwd, ...more.flatMap((f) => realOf(f) ?? [])];
     this.outputs = join(o.store.folder, "outputs");
@@ -89,6 +96,9 @@ export class Session {
     this.disk = new Disk({ cwd, search: o.computer.search, readPdf: o.computer.readPdf });
     this.shells = new Shells({ shell: o.computer.shell, cwd, folders: this.folders, scratch: this.outputs, env: o.computer.env });
     this.model = o.offer.modes[0]!.id;
+    // One of the repository's, above the folder of the chat.
+    for (const at of o.skills.paths) this.always.add(`read:${at.toLowerCase()}`);
+    const skills = o.skills.catalog;
     this.brain = new Brain({
       host: o.host,
       contract: LOCAL_CONTRACT,
@@ -97,8 +107,10 @@ export class Session {
         mode: this.model as LocalOffer["modes"][number]["id"],
         plan: this.mode === "plan",
         shell: o.computer.shell.kind,
-        place: { cwd: o.computer.shell.kind === "bash" ? toPosix(cwd) : cwd, platform: system(), instructions: this.instructions },
+        place: { cwd: o.computer.shell.kind === "bash" ? toPosix(cwd) : cwd, platform: system(), instructions: this.instructions, ...(skills ? { skills } : {}) },
         extras: o.apps.extras,
+        ...(this.effort && this.efforts.includes(this.effort) ? { effort: this.effort } : {}),
+        ...(this.connectors ? { connectors: [...this.connectors] } : {}),
       }),
       charged: (centicredits, balance) => this.tell({ sessionUpdate: "session_info_update", _meta: { "openlen/charged": { centicredits, balance } } }),
       used: (used) => this.tell({ sessionUpdate: "usage_update", used, size: this.policy.thresholdTokens }),
@@ -107,7 +119,17 @@ export class Session {
 
   get options(): unknown[] {
     const { modes } = this.o.offer;
-    return [{ id: "model", name: "Model", category: "model", type: "select", currentValue: this.model, options: modes.map((m) => ({ value: m.id, name: m.name })) }];
+    return [
+      { id: "model", name: "Model", category: "model", type: "select", currentValue: this.model, options: modes.map((m) => ({ value: m.id, name: m.name })) },
+      ...(this.efforts.length > 0
+        ? [{ id: "effort", name: "Effort", category: "thought_level", type: "select", currentValue: this.effort ?? this.o.offer.effort ?? "high", options: this.efforts.map((e) => ({ value: e, name: e })) }]
+        : []),
+    ];
+  }
+
+  /** Those the model it answers with lets choose. */
+  private get efforts(): readonly NivelEsfuerzo[] {
+    return this.o.offer.modes.find((m) => m.id === this.model)?.efforts ?? [];
   }
 
   setMode(mode: unknown): void {
@@ -118,6 +140,13 @@ export class Session {
   setModel(model: unknown): void {
     if (!this.o.offer.modes.some((m) => m.id === model)) throw new RpcError(-32602, "unknown model");
     this.model = model as string;
+    // What was chosen went with the other: the window says it again if it still holds.
+    this.effort = undefined;
+  }
+
+  setEffort(effort: unknown): void {
+    if (!NIVELES.includes(effort as NivelEsfuerzo)) throw new RpcError(-32602, "unknown effort");
+    this.effort = effort as NivelEsfuerzo;
   }
 
   line(id: unknown, line: unknown): void {
@@ -136,7 +165,8 @@ export class Session {
   /** True: Len will hear it in this turn. */
   steer(blocks: readonly Block[]): boolean {
     if (!this.turn || this.turn.stop.signal.aborted) return false;
-    const { text, images } = this.hear(blocks);
+    const { text: said, images } = this.hear(blocks);
+    const text = this.o.skills.asked(said);
     this.turn.steering.push(images.length > 0 ? `${text}\n[Read the attached images to see them.]` : text);
     return true;
   }
@@ -147,7 +177,8 @@ export class Session {
     this.turn = turn;
     try {
       const { text, images } = this.hear(blocks);
-      let end = await this.round({ role: "user", content: text, ...(images.length > 0 ? { images } : {}) }, turn);
+      await this.findConnectors(turn.stop.signal);
+      let end = await this.round({ role: "user", content: this.o.skills.asked(text), ...(images.length > 0 ? { images } : {}) }, turn);
       // Said when it was already closing.
       while (end === "end_turn" && turn.steering.length > 0) end = await this.round({ role: "user", content: turn.steering.splice(0).join("\n\n") }, turn);
       return { stopReason: end };
@@ -156,6 +187,21 @@ export class Session {
       if (turn.steering.length > 0) this.o.store.begin({ role: "user", content: turn.steering.splice(0).join("\n\n") });
       this.turn = null;
     }
+  }
+
+  /** The services the person has connected in OpenLen: they may have added one since the last message. */
+  private async findConnectors(signal: AbortSignal): Promise<void> {
+    const asked = this.web("connectors", {}, randomUUID()).catch(() => null);
+    const said = await until(asked, AbortSignal.any([signal, AbortSignal.timeout(LIST_MS)]));
+    const names = said?.body?.response?.names;
+    if (!Array.isArray(names)) return;
+    // One called like the app's would be taken for it.
+    const own = new Set(this.o.apps.extras.map((e) => e.name.split("__")[1]));
+    this.connectors = new Set(names.filter((n): n is string => typeof n === "string" && EXTRA_NAME.test(n) && !own.has(n.split("__")[1])).slice(0, MAX_CONNECTOR_TOOLS));
+  }
+
+  private web(tool: string, args: Record<string, unknown>, turn: string) {
+    return this.o.host.request<{ status: number; body?: { response?: ToolOutcome["response"]; images?: ToolOutcome["images"]; code?: string } }>("_openlen/web", { body: { tool, args, turn } });
   }
 
   private get policy() {
@@ -202,7 +248,7 @@ export class Session {
     };
     const result = await runAgentLoop({
       messages,
-      tools: [...toolNames(this.o.computer.shell.kind), ...this.o.apps.extras.map((e) => e.name)].map((name) => ({ name })),
+      tools: [...toolNames(this.o.computer.shell.kind), ...this.o.apps.extras.map((e) => e.name), ...(this.connectors ?? [])].map((name) => ({ name })),
       signal,
       openStream: (all, opts) => ask("step", all, opts?.effortUnlock),
       closeOut: (all) => ask("close", all),
@@ -258,7 +304,7 @@ export class Session {
   }
 
   private get where(): Where {
-    return { mode: this.mode, folders: this.folders, outputs: realOf(this.outputs) ?? undefined, cwd: this.cwd, always: this.always };
+    return { mode: this.mode, folders: this.folders, outputs: realOf(this.outputs) ?? undefined, cwd: this.cwd, always: this.always, connectors: this.connectors ?? undefined };
   }
 
   private async run(name: string, args: Record<string, unknown>, turn: Turn): Promise<ToolOutcome> {
@@ -275,6 +321,7 @@ export class Session {
     const isCommand = name === "bash" || name === "powershell";
     const where = isCommand ? { ...this.where, cwd: this.shells.at } : this.where;
     let step = stepOf(`len_${randomUUID()}`, name, args, where.cwd);
+    if (this.connectors?.has(name)) step = { ...step, title: serviceTitle(name) };
     const verdict = decide({ tool: name, args }, where);
     if (name === "Edit" || name === "MultiEdit" || name === "Write") {
       // Only looking at a place of the network would already tell it who is here.
@@ -316,6 +363,13 @@ export class Session {
   private async take(name: string, args: Record<string, unknown>, turn: Turn): Promise<ToolOutcome> {
     const { signal } = turn.stop;
     if ((FILE_TOOLS as readonly string[]).includes(name)) return this.disk.run(name as FileTool, args, signal);
+    if (this.connectors?.has(name)) {
+      const done = await until(this.web(name, args, turn.id), signal);
+      if (!done) return answer(false, "Stopped by the user. It may have been done: check before asking for it again.");
+      const { response, images, code } = done.body ?? {};
+      if (!response) return answer(false, `OpenLen didn't answer (${code ?? "network"}). It may have been done: check before asking for it again.`);
+      return { response, ...(images?.length ? { images } : {}) };
+    }
     if (name.startsWith("mcp__")) return this.o.apps.run(name, args, signal);
     switch (name) {
       case "bash":
@@ -328,8 +382,7 @@ export class Session {
         return this.shells.kill(String(args.id));
       case "web_search":
       case "web_fetch": {
-        const asked = this.o.host.request<{ status: number; body?: { response?: ToolOutcome["response"]; code?: string } }>("_openlen/web", { body: { tool: name, args, turn: turn.id } });
-        const done = await until(asked, signal);
+        const done = await until(this.web(name, args, turn.id), signal);
         if (!done) return answer(false, "Stopped by the user.");
         return done.body?.response ? { response: done.body.response } : answer(false, `The web can't be reached now (${done.body?.code ?? "network"}).`);
       }
@@ -380,7 +433,7 @@ export class Session {
 }
 
 /** Null: stopped before it came. */
-function until<T>(asked: Promise<T>, signal: AbortSignal): Promise<T | null> {
+export function until<T>(asked: Promise<T>, signal: AbortSignal): Promise<T | null> {
   return new Promise((yes, no) => {
     const stop = () => yes(null);
     if (signal.aborted) stop();

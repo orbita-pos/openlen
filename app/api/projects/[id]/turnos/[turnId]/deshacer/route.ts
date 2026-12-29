@@ -1,7 +1,8 @@
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { deshacerTurno } from "@/lib/projects/deshacer-turno";
 import { exigirAcceso } from "@/lib/projects/acceso";
-import { conAutorDeLaPeticion, quienDeLaSesion } from "@/lib/projects/autor-del-cambio";
+import { conAutorDeLaPeticion } from "@/lib/projects/autor-del-cambio";
 
 export const runtime = "nodejs";
 
@@ -22,14 +23,14 @@ export const runtime = "nodejs";
 //   409 { error: "se_solapan", rutas } — alguien cambió después algo del turno
 //   409 { error: "sin_cambios", noSeDeshacen } — sólo cambió lo que no vuelve
 //   503 { error: "conflicto" }        — otro guardado se coló; se puede reintentar
-export const POST = conAutorDeLaPeticion(quienDeLaSesion, async function POST(
-  _req: Request,
+export const POST = paraLaApp(conAutorDeLaPeticion((req: Request, _ctx: { params: Promise<{ id: string; turnId: string }> }) => usuarioDeLaPeticion(req), async function POST(
+  req: Request,
   ctx: { params: Promise<{ id: string; turnId: string }> },
 ): Promise<Response> {
-  const session = await auth();
-  if (!session?.user?.id) return json({ error: "unauthorized" }, 401);
+  const userId = await usuarioDeLaPeticion(req);
+  if (!userId) return json({ error: "unauthorized" }, 401);
   const { id, turnId } = await ctx.params;
-  const acceso = await exigirAcceso(id, session.user.id, "editar");
+  const acceso = await exigirAcceso(id, userId, "editar");
   if (acceso instanceof Response) return acceso;
   const duenoId = acceso.duenoId;
   if (!id || !turnId || turnId.length > 100) return json({ error: "missing id" }, 400);
@@ -52,7 +53,9 @@ export const POST = conAutorDeLaPeticion(quienDeLaSesion, async function POST(
     case "conflicto":
       return json({ error: "conflicto" }, 503);
   }
-});
+}));
+
+export const OPTIONS = respuestaPrevia;
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

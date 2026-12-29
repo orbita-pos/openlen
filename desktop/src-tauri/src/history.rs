@@ -28,11 +28,32 @@ fn is_false(b: &bool) -> bool {
 const VERSION: u32 = 1;
 const TITLE: usize = 60;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Step {
     pub id: String,
     pub label: String,
     pub state: String,
+    /// What it left written, for the person to read: what a command said, or why it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+    /// It launched a subagent, whose steps say so.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub helper: bool,
+    /// A subagent's own: the step that launched it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<String>,
+}
+
+/// A file the agent gave the person, still where it left it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Delivered {
+    /// What the window knows it by.
+    pub id: String,
+    pub path: PathBuf,
+    pub name: String,
+    pub size: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// One place of a file that a step changed.
@@ -127,6 +148,8 @@ pub struct Turn {
     /// Its list of things to do, as it last was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<Task>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub delivered: Vec<Delivered>,
     #[serde(default)]
     pub context: Option<Context>,
     /// In hundredths of a credit, of what is paid with them.

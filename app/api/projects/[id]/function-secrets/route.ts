@@ -3,6 +3,8 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { setFunctionSecrets, unsetFunctionSecrets } from "@/lib/functions/secrets-core";
 import { realSecretsDeps } from "@/lib/functions/secrets-real";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -36,8 +38,8 @@ function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-export async function GET(_req: Request, { params }: Ctx): Promise<Response> {
-  const userId = (await auth())?.user?.id;
+export const GET = paraLaApp(async (req: Request, { params }: Ctx): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
   const acceso = await exigirAcceso(id, userId, "ver");
@@ -51,10 +53,10 @@ export async function GET(_req: Request, { params }: Ctx): Promise<Response> {
       .filter((f) => f.environment === env)
       .map((f) => (conHuella ? { name: f.name, digest: f.digest, updatedAt: f.updatedAt.toISOString() } : { name: f.name }));
   return json({ available: true, draft: de("draft"), live: de("live") }, 200);
-}
+});
 
-export async function POST(req: Request, { params }: Ctx): Promise<Response> {
-  const userId = (await auth())?.user?.id;
+export const POST = paraLaApp(async (req: Request, { params }: Ctx): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const { id } = await params;
   const acceso = await exigirAcceso(id, userId, "editar");
@@ -67,8 +69,9 @@ export async function POST(req: Request, { params }: Ctx): Promise<Response> {
   if (r.ok) return json({ ok: true, saved: r.saved }, 200);
   const { ok: _ok, ...error } = r;
   return json(error, r.error === "env_too_large" ? 422 : 400);
-}
+});
 
+// Only the Database view's, on the web: no app key.
 export async function DELETE(req: Request, { params }: Ctx): Promise<Response> {
   const userId = (await auth())?.user?.id;
   if (!userId) return json({ error: "unauthorized" }, 401);
@@ -81,3 +84,5 @@ export async function DELETE(req: Request, { params }: Ctx): Promise<Response> {
   if (!body.success) return json({ error: "invalid_body" }, 400);
   return json({ ok: true, removed: await unsetFunctionSecrets(id, body.data.environment, body.data.names, deps) }, 200);
 }
+
+export const OPTIONS = respuestaPrevia;

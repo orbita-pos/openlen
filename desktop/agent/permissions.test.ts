@@ -41,11 +41,18 @@ describe("the table", () => {
     expect(say("Edit", { file_path: "a.ts" }, "default", ["edits"])).toBe("allow");
   });
   it("🔴 changing outside, keys, or what others obey", () => {
-    const paths = ["../proj2/a.ts", "way/new.ts", ".env", ".git/config", ".GIT/hooks/x", ".claude/settings.json", ".codex/a", ".vscode/tasks.json", ".husky/pre-commit", ".mcp.json", "src/.git/config"];
+    const paths = ["../proj2/a.ts", "way/new.ts", ".env", ".git/config", ".GIT/hooks/x", ".claude/settings.json", ".len/skills/a/SKILL.md", ".codex/a", ".vscode/tasks.json", ".husky/pre-commit", ".mcp.json", "src/.git/config"];
     for (const p of paths) {
       expect(inEach("Write", { file_path: p }), p).toEqual(["ask", "ask", "deny"]);
       expect(say("Write", { file_path: p }, "default", ["edits"]), p).toBe("ask");
     }
+  });
+  it("🔴 a connector is asked for, until «always», and only that one; the app's own isn't", () => {
+    const its = (mode: Mode, always: string[] = []) => decide({ tool: "mcp__mail__send", args: {} }, { ...at(mode, always), connectors: new Set(["mcp__mail__send"]) });
+    for (const mode of MODES) expect(its(mode)).toEqual({ say: "ask", key: "mcp__mail__send" });
+    expect(its("default", ["mcp__mail__send"]).say).toBe("allow");
+    expect(its("default", ["mcp__mail__list"]).say).toBe("ask");
+    expect(say("mcp__len_desktop__navigate", {})).toBe("allow");
   });
   it("commands", () => {
     expect(inEach("bash", { command: "git status" })).toEqual(["allow", "allow", "allow"]);

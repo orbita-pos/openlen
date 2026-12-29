@@ -53,8 +53,9 @@ import { liveMentions, sameMention, wholeMentions } from "@/lib/mentions/in-text
 import { MAX_MENTIONS, type MentionRef } from "@/lib/mentions/types";
 import { createWebRuntime, stopWebTurn } from "./runtime/web";
 import { consumeTurn, singleStop } from "./runtime/turn";
-import { taskCard } from "./task-card";
-import type { LocalPeer, LocalRuntime, PermissionAsked, Run } from "./runtime/types";
+import { localActions, type LocalStep } from "./local-steps";
+import type { DeliveredFile } from "@/lib/agent/skills/present";
+import type { Decide, LocalPeer, LocalRuntime, PermissionAsked, Run } from "./runtime/types";
 import type { AgentErrorCode, AgentStreamEvent } from "@/lib/agent/loop";
 import { accionesAlRecargar, historialParaElAgente, type HistoryEntry } from "@/lib/chat/historial-del-agente";
 import { todosFrom, type TodoItem } from "@/lib/agent/todo-list";
@@ -307,17 +308,21 @@ const STOP_FALLBACK_MS = 20_000;
 // straight to classic ai-design for every later turn in this session.
 let agentKilledThisSession = false;
 
-/** A message for when the local agent finishes. */
+/** A message for when the turn at work finishes. */
 export interface WaitingMessage {
   readonly text: string;
   readonly images: readonly AttachedImage[];
   readonly files: readonly AttachedFile[];
+  /** What it points at. A local agent's are in `picked`. */
+  readonly mentions?: readonly MentionRef[];
 }
 
 export interface AgentChatOptions {
   runtime?: LocalRuntime;
   /** Added to what each message sends to Len (`ChatHost.localTeam`). */
   teamBody?: () => Readonly<Record<string, unknown>>;
+  /** What the project is born as while it is blank: it goes with each message, and the server only heeds it then. */
+  birth?: PideNacer | undefined;
   projectId: string;
   projectHtml: string;
   page?: string | null;
@@ -421,6 +426,7 @@ export function useAgentChat({
   onDesignSettled,
   assistantId,
   teamBody,
+  birth,
   conversationId = null,
   newChatDraft = false,
   onConversation,
@@ -434,6 +440,8 @@ export function useAgentChat({
   else if (newChatDraft) newChatDraftRef.current = true;
   const teamBodyRef = useRef(teamBody);
   teamBodyRef.current = teamBody;
+  const birthRef = useRef(birth);
+  birthRef.current = birth;
   const onConversationRef = useRef(onConversation);
   onConversationRef.current = onConversation;
   const t = useTranslations("panelsChat");
@@ -646,9 +654,11 @@ export function useAgentChat({
   const agentStreamOpenRef = useRef(false);
   const webRun = useRef<ReturnType<typeof createWebRuntime> | null>(null);
   const localRun = useRef<Run | null>(null);
-  /** What a local agent couldn't take in while it worked: it goes when it finishes. */
+  /** What couldn't be taken in by the turn at work: it goes when that one finishes. */
   const [waiting, setWaiting] = useState<WaitingMessage | null>(null);
   const adding = useRef(false);
+  /** La respuesta que salió como mensaje con un turno aún en vuelo: espera aquí. */
+  const respuestaEnColaRef = useRef<string | null>(null);
   const localThread = useRef<string | null>(null);
   useEffect(() => () => {
     const run = localRun.current;
@@ -1467,6 +1477,7 @@ export function useAgentChat({
       },
     ) => {
       const delivery = opciones?.delivery;
+      const born = camposDeNacer(naceComoConEsqueleto(opciones?.naceComo) ? opciones : birthRef.current);
       const escrito = rawPrompt.trim();
       // What the visuals of this conversation shared, as they are now (spec local 2026-11-22-visuales-de-verdad).
       const estadosVisuales = visualStatesForBody();
@@ -1595,10 +1606,11 @@ export function useAgentChat({
         };
         let run: Run | undefined;
         // One card per tool id, in the order they started.
-        const tools = new Map<string, AgentAction>();
+        const tools = new Map<string, LocalStep>();
         let tasks: readonly TodoItem[] = [];
+        let delivered: readonly DeliveredFile[] = [];
         // The list is painted as Len's is: from the last card of his that has one.
-        const showTools = () => updateTurn(turnId, { actions: [...tools.values(), ...(tasks.length > 0 ? [taskCard(tasks)] : [])] });
+        const showTools = (over = false) => updateTurn(turnId, { actions: localActions([...tools.values()], tasks, delivered, over) });
         let asked: readonly PermissionAsked[] = [];
         try {
           const current = singleStop(delivery ? runtime.start(key, "", [], [], delivery) : runtime.start(key, prompt, [...imgs, ...files].map((f) => f.url), ...pathsOf(turnMentions)));
@@ -1606,13 +1618,15 @@ export function useAgentChat({
           localRun.current = current;
           const end = await consumeTurn(current.events, () => localRun.current === current, (event) => {
             if (event.kind === "tool") {
-              // Its title is the agent's own, never one of Len's tools that happens to be called the same.
-              tools.set(event.id, { tool: "local", label: event.label, status: event.state === "failed" ? "error" : event.state, summary: "" });
+              tools.set(event.id, event);
               showTools();
             } else if (event.kind === "delta") appendReasoning(turnId, event.text);
             else if (event.kind === "from") updateTurn(turnId, { peerMessages: peersOf(event.peers) });
             else if (event.kind === "tasks") {
               tasks = event.tasks;
+              showTools();
+            } else if (event.kind === "delivered") {
+              delivered = event.files;
               showTools();
             } else {
               asked = asked.filter((x) => x.id !== event.id);
@@ -1634,10 +1648,7 @@ export function useAgentChat({
         } finally {
           if (!run || localRun.current === run) {
             // A tool the end caught working didn't finish.
-            if ([...tools.values()].some((x) => x.status === "running")) {
-              for (const [id, x] of tools) if (x.status === "running") tools.set(id, { ...x, status: "error" });
-              showTools();
-            }
+            if ([...tools.values()].some((x) => x.state === "running")) showTools(true);
             if (asked.length > 0) updateTurn(turnId, { permissions: [] });
             localRun.current = null;
             setSending(false);
@@ -1833,7 +1844,7 @@ export function useAgentChat({
               // EL MODO DISEÑO: los cambios del panel (`lib/agent/design-request.ts`).
               ...(opciones?.design ? { design: opciones.design } : {}),
               // UNA APP NACE con este mensaje (la tarjeta App del estado vacío).
-              ...camposDeNacer(opciones),
+              ...born,
               // AN AGENT'S FIRST MESSAGE: the server lets it go once.
               ...(opciones?.opening ? { opening: true } : {}),
               // WHAT THE VISUALS SHARED (spec local 2026-11-22-visuales-de-verdad): data, in its own field.
@@ -1883,7 +1894,7 @@ export function useAgentChat({
               // ya, para que el turno entero se vea como app (sus pasos, el
               // lienzo, el pie) y no sólo al acabar, o nunca si falla.
               // A tool and a game are apps too: the same reload (spec local 2026-11-05-modo-juego-design, §8.6).
-              if (naceComoConEsqueleto(opciones?.naceComo)) onChatChangeRef.current?.();
+              if (born.naceComo) onChatChangeRef.current?.();
             } else if (evName === "direccion") {
               // LO QUE ESCRIBISTE A MEDIA FAENA, de vuelta por el stream. Se
               // pega al texto del turno para que quede EN LA CONVERSACION: si
@@ -2732,9 +2743,9 @@ export function useAgentChat({
   }, [projectId]);
 
   /** The person's answer to a local agent's permission. Rejects when it no longer waits for one. */
-  const decidePermission = useCallback(async (id: string, optionId: string) => {
+  const decidePermission = useCallback<Decide>(async (...said) => {
     if (!localRun.current) throw new Error("No local run");
-    await localRun.current.decide(id, optionId);
+    await localRun.current.decide(...said);
   }, []);
 
   const handleCancel = useCallback(() => {
@@ -2955,18 +2966,34 @@ export function useAgentChat({
     setDraft((d) => (d.trim() ? `${waiting.text}\n\n${d}` : waiting.text));
     setAttachedImages((now) => [...waiting.images, ...now]);
     setAttachedFiles((now) => [...waiting.files, ...now]);
-  }, [setDraft, waiting]);
+    if (waiting.mentions?.length) setMentions((now) => [...waiting.mentions!, ...now]);
+  }, [setDraft, setMentions, waiting]);
+  /** What Len's turn can't take in —it is ending, or there are files with it— goes whole when it ends. */
+  const holdForLater = useCallback((text: string, images: readonly AttachedImage[], files: readonly AttachedFile[]) => {
+    const its = liveMentions(text, mentionsRef.current);
+    setWaiting((w) => ({ text: w ? `${w.text}\n\n${text}` : text, images: [...(w?.images ?? []), ...images], files: [...(w?.files ?? []), ...files], mentions: [...(w?.mentions ?? []), ...its] }));
+    setAttachedImages((now) => now.filter((i) => !images.includes(i)));
+    setAttachedFiles((now) => now.filter((f) => !files.includes(f)));
+  }, []);
   useEffect(() => {
-    if (!runtime || !waiting || sending) return;
+    // An answer to Len that waits goes first.
+    if (!waiting || sending || reenganche || respuestaEnColaRef.current) return;
     // Stopped or failed, what was to come after may no longer make sense: the person decides.
-    if (turns[turns.length - 1]?.status !== "applied") return takeBack();
+    const last = turns[turns.length - 1];
+    if (last?.status !== "applied" || last.cortado) return takeBack();
+    const inTheBox = mentionsRef.current;
+    if (!runtime) mentionsRef.current = [...(waiting.mentions ?? [])];
     setWaiting(null);
-    void send(waiting.text, null, { images: waiting.images, files: waiting.files });
+    void send(waiting.text, null, { images: waiting.images, files: waiting.files, ...(runtime ? {} : { comentarios }) });
     // Sending empties the box, and what is in it now is another message.
     setDraft(draft);
     setAttachedImages(attachedImages);
     setAttachedFiles(attachedFiles);
-  }, [attachedFiles, attachedImages, draft, runtime, send, sending, setDraft, takeBack, turns, waiting]);
+    if (!runtime) {
+      mentionsRef.current = inTheBox;
+      setMentions(inTheBox);
+    }
+  }, [attachedFiles, attachedImages, comentarios, draft, reenganche, runtime, send, sending, setDraft, setMentions, takeBack, turns, waiting]);
 
   const submit = useCallback(
     (overrideText?: string, onAccepted?: () => void) => {
@@ -2975,6 +3002,20 @@ export function useAgentChat({
         const rawDraft = draft.trim();
         const texto = (overrideText ?? draft).trim();
         if (!texto) return;
+        if (texto.length > MAX_PROMPT) {
+          toast.error(t("errors.promptLength"));
+          return;
+        }
+        const taken = () => {
+          // Y solo si no has seguido escribiendo mientras iba.
+          setDraft((d) => (d.trim() === rawDraft ? "" : d));
+          onAccepted?.();
+        };
+        if (attachedImages.length > 0 || attachedFiles.length > 0) {
+          holdForLater(texto, attachedImages, attachedFiles);
+          taken();
+          return;
+        }
         // NO SE LIMPIA POR ADELANTADO. La primera version limpiaba la caja
         // y devolvia el texto desde un `.catch` — pero `.catch` solo salta
         // con un fallo de RED: un 404 (el turno acabo entre tu clic y la
@@ -2982,15 +3023,15 @@ export function useAgentChat({
         // desaparecia sin decir nada. Justo lo que el comentario presumia
         // de evitar.
         //
-        // Se limpia SOLO cuando el servidor confirma. Si algo falla, el
-        // texto se queda donde estaba: verlo seguir ahi es el aviso.
+        // Se limpia cuando el servidor contesta. Si el turno no la tomó, no se
+        // queda en la caja sin decir nada: espera encima de ella y sale sola
+        // cuando el turno acabe (o vuelve a la caja, si se paró o falló).
+        if (adding.current) return;
+        adding.current = true;
         void correct(texto).then((ok) => {
-          // Y solo si no has seguido escribiendo mientras iba.
-          if (ok) {
-            setDraft((d) => (d.trim() === rawDraft ? "" : d));
-            onAccepted?.();
-          }
-        });
+          if (!ok) holdForLater(texto, [], []);
+          taken();
+        }).finally(() => { adding.current = false; });
         return;
       }
       const nextPrompt = overrideText ?? draft;
@@ -3003,7 +3044,7 @@ export function useAgentChat({
       }
       void send(nextPrompt, undefined, { comentarios });
     },
-    [addToLocal, comentarios, correct, draft, reenganche, runtime, send, sending],
+    [addToLocal, attachedFiles, attachedImages, comentarios, correct, draft, holdForLater, reenganche, runtime, send, sending, t],
   );
 
   /** LA LISTA DE PROGRESO (spec local 2026-10-15) and A VISUAL'S «↗» (`sendPrompt`): that text goes as the owner's
@@ -3025,8 +3066,6 @@ export function useAgentChat({
    * espera (venció, cerró, o es una fila vieja), sale como un mensaje normal y
    * abre el siguiente: la respuesta nunca se pierde.
    */
-  /** La respuesta que salió como mensaje con un turno aún en vuelo: espera aquí. */
-  const respuestaEnColaRef = useRef<string | null>(null);
   const answerQuestion = useCallback(
     async (turnId: string, questions: readonly UserQuestion[], answers: QuestionAnswer[]) => {
       const turnoId = liveQuestionTurno(

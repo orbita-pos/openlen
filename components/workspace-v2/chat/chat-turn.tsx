@@ -27,7 +27,8 @@ import { McpApprovalCardView } from "./mcp-approval-card";
 import { SkillProposalsCard } from "./skill-proposals-card";
 import { useChatHost } from "./chat-host";
 import { ChatProposalCards } from "./chat-proposal-card";
-import { PermissionCard } from "./runtime/permission-card";
+import { AskedCard } from "./runtime/asked-card";
+import type { Decide } from "./runtime/types";
 import { AgentReplyCard, type EtiquetasDeRespuesta } from "../agent-reply-card";
 import { mismaPagina } from "../panels/undo-turn";
 import { cambiosEnVivo, type CambiosDeUnTurno } from "@/lib/workspace-v2/cambios-en-vivo";
@@ -52,7 +53,7 @@ import type { PersonaMencionable } from "@/lib/workspace-v2/menciones";
 import { latestTodosOfActions } from "@/lib/agent/todo-list";
 import { TodoListView, continueStep } from "./todo-list";
 import { ArtifactTurnCards } from "../artifacts/artifact-turn-cards";
-import { SubagentCards } from "./subagent-card";
+import { LocalHelpers, SubagentCards } from "./subagent-card";
 import { workspaceSrc } from "@/lib/files/image-paths";
 import { splitLeadingQuotes } from "@/lib/agent/side-question";
 
@@ -532,7 +533,7 @@ export function LenTurn({
    *  2026-11-22-visuales-de-verdad). */
   onVisualState?: (widgetId: string, state: string) => void;
   /** The answer to a local agent's permission (Len Desktop). */
-  onDecide?: (id: string, optionId: string) => Promise<void>;
+  onDecide?: Decide;
 }) {
   const t = useTranslations("panelsChat");
   const host = useChatHost();
@@ -616,6 +617,7 @@ export function LenTurn({
       <SkillProposalsCard actions={turn.actions} />
       {/* LEN'S SUBAGENTS: a live card per child this turn launched. */}
       <SubagentCards actions={turn.actions} projectId={projectId} rowId={turn.id} />
+      <LocalHelpers actions={turn.actions} />
       {todos && todos.length > 0 && (
         <TodoListView todos={todos} streaming={streaming} continueWith={offer} {...(onContinue ? { onContinue } : {})} />
       )}
@@ -673,7 +675,7 @@ export function LenTurn({
         />
       )}
       {host?.kind === "local" && onDecide && turn.permissions?.map((asked) => (
-        <PermissionCard key={asked.id} asked={asked} heading={host.agent.asks} onDecide={onDecide} />
+        <AskedCard key={asked.id} asked={asked} heading={host.agent.asks} asks={host.agent.wonders} onDecide={onDecide} />
       ))}
       {/* «CONECTAR» (spec local 2026-11-06-conectores-mcp, §5.3): a server Len added to ~/.len/mcp.json waits for you. */}
       {turn.mcpApproval && <McpApprovalCardView card={turn.mcpApproval} />}

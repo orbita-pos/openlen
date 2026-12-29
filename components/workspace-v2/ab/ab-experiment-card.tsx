@@ -15,9 +15,12 @@ import { AbDecisionCard } from "./ab-decision-card";
 export function AbExperimentCard({
   experiment,
   onUpdated,
+  onCompare,
 }: {
   experiment: AbExperimentView;
   onUpdated: (updated: AbExperimentView) => void;
+  /** Where the two are compared, when it isn't here. */
+  onCompare?: () => void;
 }) {
   const t = useTranslations("panelsChat");
   const [comparing, setComparing] = useState(false);
@@ -38,7 +41,7 @@ export function AbExperimentCard({
             <button
               type="button"
               data-ab-open-compare=""
-              onClick={() => setComparing(true)}
+              onClick={() => (onCompare ? onCompare() : setComparing(true))}
               className="nc-btn nc-btn-primary"
             >
               <Columns2 size={14} />
