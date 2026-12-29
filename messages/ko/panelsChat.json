@@ -29,7 +29,8 @@
     "fromAssistant": "{name}에게서",
     "fromLen": "Len에게서 · {project}",
     "fromChat": "다른 채팅에서 · {chat}",
-    "fromChatProject": "다른 채팅에서 · {chat} ({project})"
+    "fromChatProject": "다른 채팅에서 · {chat} ({project})",
+    "fromTelegram": "Telegram에서"
   },
   "proceso": {
     "completadoEn": "<d>{duracion}</d> 만에 완료",
@@ -1111,6 +1112,42 @@
       "discardBring": "변형 B의 변경 버리기",
       "pushClosedBySystem": "A/B 테스트 “{name}”이(가) 게시된 사이트에서 더 이상 실행되지 않아 종료했어요. 게시된 페이지는 바뀌지 않았어요.",
       "pushPromotedBySystem": "“{name}”의 B안이 승자로 게시되었어요. 다시 게시하기 전에 A/B 테스트 카드에서 초안으로 가져오세요."
+    },
+    "telegram": {
+      "row": "Telegram으로 대화하기",
+      "title": "Telegram에서 {name}와(과) 대화하기",
+      "step1": "Telegram에서 @BotFather에게 /newbot을 보내고 봇 이름을 정하세요.",
+      "openBotFather": "@BotFather 열기",
+      "step2": "긴 키를 받게 됩니다. 여기에 붙여 넣으세요.",
+      "token": "봇 키",
+      "connect": "연결",
+      "pairNote": "Telegram에서 @{bot}에게 아무 말이나 보내세요. 코드를 받으면 여기에 입력하세요. 그러면 나에게만 답합니다.",
+      "openBot": "@{bot} 열기",
+      "code": "코드",
+      "pair": "확인",
+      "paired": "{name}이(가) @{bot}에서 {person}에게만 답합니다.",
+      "disconnect": "연결 해제",
+      "cancel": "취소",
+      "close": "닫기",
+      "errors": {
+        "bad_token": "봇 키가 아닙니다. @BotFather가 준 그대로 전부 복사하세요.",
+        "bot_taken": "이미 다른 어시스턴트가 쓰는 봇입니다. @BotFather로 새로 만드세요.",
+        "bot_in_use": "이미 다른 서비스에서 쓰는 봇입니다. @BotFather로 새로 만드세요.",
+        "telegram_down": "Telegram이 응답하지 않았습니다. 다시 시도하세요.",
+        "bad_code": "코드가 틀렸거나 만료되었습니다. 봇에게 다시 메시지를 보내세요.",
+        "failed": "저장하지 못했습니다. 다시 시도하세요."
+      },
+      "bot": {
+        "code": "코드는 {code}입니다\n\nTelegram을 연결한 OpenLen 화면에 입력하세요. 한 시간 동안 유효합니다.",
+        "paired": "완료! 이제 여기서 저에게 말을 걸 수 있어요.",
+        "status": "{person}에게만 답해요.",
+        "helloCommand": "여기에 쓰시면 답할게요. 사진, 동영상, 음성 메시지, 문서도 보낼 수 있어요.",
+        "waiting": "OpenLen에서 확인할 것이 있어요: {url}",
+        "failed": "하지 못했어요. 다시 부탁해 주세요.",
+        "failedWhy": "하지 못했어요: {why}",
+        "noCredits": "OpenLen 계정에 크레딧이 없어서 지금은 답할 수 없어요.",
+        "interrupted": "작업하는 동안 서버가 다시 시작되어 중간에 멈췄을 수 있어요. 어떻게 됐는지 물어봐 주세요."
+      }
     }
   },
   "skillProposal": {

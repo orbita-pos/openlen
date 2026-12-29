@@ -21,6 +21,8 @@ import {
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 import type { ProjectData, TurnOrigin } from "@/lib/projects/types";
+import type { PendingPair } from "@/lib/telegram/gate";
+import type { TelegramFile } from "@/lib/telegram/inbound";
 import type { AskLenNotice } from "@/lib/assistants/notices";
 import type { BringState, IncidentStatus, Resolution, WatchReport } from "@/lib/len-watch/types";
 import type { ChatPhoto } from "@/lib/projects/chat-photos";
@@ -1678,6 +1680,49 @@ export const assistantProjects = pgTable("assistantProjects", {
    *  lib/assistants/visitor/public-data.ts): what `read_public_data` may read. */
   publicData: jsonb("publicData").$type<PublicTable[]>(),
 }, (t) => [index("assistantProjects_assistant_idx").on(t.assistantId)]);
+
+/** THE PERSON'S OWN TELEGRAM BOT, one per assistant (lib/telegram): its token encrypted, who it listens to, and the codes
+ *  waiting to be typed in OpenLen. Deleting the assistant deletes it. `npm run telegram:migrate`. */
+export const assistantTelegram = pgTable("assistantTelegram", {
+  assistantId: text("assistantId").primaryKey().references(() => assistants.id, { onDelete: "cascade" }),
+  /** Telegram's id of the bot: one bot serves one assistant. */
+  botId: text("botId").notNull().unique(),
+  botUsername: text("botUsername").notNull(),
+  /** lib/integrations/crypto.ts. */
+  token: text("token").notNull(),
+  /** The last part of the address Telegram calls, and the SHA-256 of the secret it must send. */
+  hookKey: text("hookKey").notNull().unique(),
+  hookSecretHash: text("hookSecretHash").notNull(),
+  /** The language it was connected in: what the bot itself says. */
+  locale: text("locale").notNull(),
+  pending: jsonb("pending").$type<PendingPair[]>().notNull().default([]),
+  /** The one person it answers, by their number on Telegram; NULL until a code is typed. */
+  allowedId: text("allowedId"),
+  allowedName: text("allowedName"),
+  createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What was written to the bot: kept until it is answered, so a restart loses nothing, and emptied then. */
+export const assistantTelegramMessages = pgTable(
+  "assistantTelegramMessages",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    assistantId: text("assistantId").notNull().references(() => assistantTelegram.assistantId, { onDelete: "cascade" }),
+    /** Telegram's number for it: the same one twice is the same message. */
+    updateId: bigint("updateId", { mode: "number" }).notNull(),
+    chatId: text("chatId").notNull(),
+    text: text("text").notNull(),
+    file: jsonb("file").$type<TelegramFile>(),
+    /** The chat row that answers it: messages written while a turn runs are answered together by the next one. */
+    turnId: text("turnId"),
+    /** On the first message of its turn: the answer, saved before it is sent, and how many pieces of it went. */
+    reply: text("reply"),
+    sentParts: integer("sentParts").notNull().default(0),
+    doneAt: timestamp("doneAt", { mode: "date", withTimezone: true }),
+    createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assistantTelegramMessages_update_uq").on(t.assistantId, t.updateId)],
+);
 
 /** The projects an agent STARTED with ask_len's `new_project` (spec local 2026-11-21-agente-sigue-su-proyecto): a link,
  *  not serving — it reads none of their files and isn't on their pages. Gone with the project or the agent. */

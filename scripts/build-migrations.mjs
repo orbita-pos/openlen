@@ -202,6 +202,9 @@ const targets = [
   // The person's own assistant (spec local 2026-11-06-asistente-propio): assistants and assistantProjects. New tables
   // with IF NOT EXISTS. 🔴 MANDATORY before the code: creating an assistant and its place read them.
   "assistants-migrate",
+  // Telegram for those assistants: assistantTelegram and assistantTelegramMessages. New tables with IF NOT EXISTS, after
+  // `assistants-migrate`. 🔴 MANDATORY before the code: connecting a bot writes them.
+  "telegram-migrate",
   // Las Edge Functions: functionDeployments, functionUsage, functionPools,
   // functionInvocations y projectBackendEnvironments.publicRef (relleno para los
   // borradores de antes). Aditiva e idempotente; va después de

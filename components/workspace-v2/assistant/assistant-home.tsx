@@ -26,6 +26,7 @@ import { ChangeFigure } from "./change-figure";
 import { HerPage } from "./her-page";
 import { HerProjects } from "./her-projects";
 import { HerTint } from "./her-sheet";
+import { HerTelegram } from "./her-telegram";
 import { MorningSummarySwitch } from "./morning-summary-switch";
 import { RenameHer } from "./rename-her";
 import { tintStyle } from "@/lib/figure/tint";
@@ -289,7 +290,7 @@ export function AssistantHome({
             // A row that opens its own sheet or dialog is the menu's answer: the menu steps aside, and the focus waits on
             // the settings button, which is where the sheet gives it back when it closes (the row is hidden by then).
             onClick={(e) => {
-              if (!(e.target as Element).closest("[data-rename-open], [data-change-figure]")) return;
+              if (!(e.target as Element).closest("[data-rename-open], [data-change-figure], [data-telegram-open]")) return;
               menuButton.current?.focus();
               setMenuOpen(false);
             }}
@@ -308,6 +309,7 @@ export function AssistantHome({
                 {t("ownAssistant.place.change", { name: assistant.name })}
               </a>
             )}
+            <HerTelegram assistantId={assistant.id} name={assistant.name} />
             <div className="my-1 h-px bg-[var(--border)]" />
             <MorningSummarySwitch assistantId={assistant.id} initial={assistant.morningSummary === true} />
             <HerProjects assistantId={assistant.id} name={assistant.name} homeOnPage={onPage} homeNeedsPublish={needsPublish} homeNothingToKnow={nothingToKnow} inSpace={inSpace} />

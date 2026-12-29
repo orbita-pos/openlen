@@ -58,6 +58,25 @@ export interface EmailRequest {
   readonly onReply: (text: string, cards: Tarjetas) => Promise<void>;
 }
 
+/** A message the person wrote to their own assistant on Telegram (lib/telegram): it runs as if they had written it in the
+ *  assistant's chat, and the answer goes back there. */
+export interface TelegramRequest {
+  /** What the model reads before the message; the row keeps only what they wrote. */
+  readonly context: string;
+  readonly onReply: (text: string, cards: Tarjetas) => Promise<void>;
+}
+
+/** One turn of the messages waiting on Telegram (lib/telegram/run.ts). */
+export interface TelegramTurn {
+  readonly filaId: string;
+  readonly texto: string;
+  readonly context: string;
+  /** More of the request's body: the photos and files, the language. */
+  readonly body: Readonly<Record<string, unknown>>;
+  readonly reply: (text: string, cards: Tarjetas) => Promise<void>;
+  readonly fail: (fallo: FalloDelTurno | null) => Promise<void>;
+}
+
 /** Where a framed server turn came from: every origin the server starts a turn for. */
 type FramedOrigin = ScheduledOrigin | LenWatchOrigin | SubagentOrigin | EventTaskOrigin | ToolCreationOrigin | AssistantRequestOrigin | LenMessageOrigin | ChatPeerOrigin;
 
@@ -87,7 +106,7 @@ type Corredor = (
   userId: string,
   body: Record<string, unknown>,
   req: { url: string; signal: AbortSignal },
-  opts: { hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest },
+  opts: { hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest; telegram?: TelegramRequest },
 ) => Promise<Response>;
 
 let corredor: Corredor | null = null;
@@ -170,7 +189,7 @@ async function erroresDelStream(res: Response): Promise<FalloDelTurno[]> {
 async function runTurn(
   correr: Corredor,
   p: { userId: string; projectId: string; texto: string; filaId: string; origen: string; body?: Record<string, unknown> },
-  opts: { hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest },
+  opts: { hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest; telegram?: TelegramRequest },
 ): Promise<FalloDelTurno[]> {
   try {
     const res = await correr(
@@ -296,6 +315,64 @@ export async function launchEmailTurn(p: {
     "len-email",
   );
   return { filaId };
+}
+
+/**
+ * WHAT THE PERSON WROTE TO THEIR ASSISTANT ON TELEGRAM (lib/telegram/run.ts): turns of the assistant in the chat they
+ * wrote in last, one after another while `next` brings messages. `next` takes them when the turn starts, so what they
+ * write while one runs is answered together by the following one. Returns at once; the messages are written down.
+ */
+export async function launchTelegramTurns(p: { readonly userId: string; readonly projectId: string; readonly assistantId: string; readonly next: () => Promise<TelegramTurn | null> }): Promise<void> {
+  const correr = await corredorCargado();
+  if (!correr) throw new Error("la ruta de Len no se registró");
+  const one = async (chat: string): Promise<boolean> => {
+    const free = await esperarAlChat(chat);
+    const turn = await p.next();
+    if (!turn) return false;
+    if (!free) {
+      await turn.fail(null);
+      return true;
+    }
+    let replied = false;
+    const telegram: TelegramRequest = {
+      context: turn.context,
+      onReply: async (text, cards) => {
+        replied = true;
+        await turn.reply(text, cards);
+      },
+    };
+    const errores = await runTurn(
+      correr,
+      { userId: p.userId, projectId: p.projectId, texto: turn.texto, filaId: turn.filaId, origen: `${siteUrl()}/api/agent`, body: { ...turn.body, assistantId: p.assistantId, conversationId: chat } },
+      { telegram },
+    );
+    if (!replied) await turn.fail(errores.at(-1) ?? null);
+    return true;
+  };
+  // Its own queue around the chat's: the person may open another chat meanwhile, and two turns must not take the same messages.
+  enqueue(
+    `telegram:${p.assistantId}`,
+    async () => {
+      for (let more = true; more; ) {
+        more = false;
+        const chat = await chatDelTurno({ kind: "fallback", owner: { projectId: p.projectId, assistantId: p.assistantId } }, p.userId);
+        await new Promise<void>((done) =>
+          enqueue(
+            chat,
+            async () => {
+              try {
+                more = await one(chat);
+              } finally {
+                done();
+              }
+            },
+            "telegram",
+          ),
+        );
+      }
+    },
+    "telegram",
+  );
 }
 
 /**

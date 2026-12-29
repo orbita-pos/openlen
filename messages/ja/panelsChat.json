@@ -29,7 +29,8 @@
     "fromAssistant": "{name} から",
     "fromLen": "Len から · {project}",
     "fromChat": "別のチャットから · {chat}",
-    "fromChatProject": "別のチャットから · {chat}（{project}）"
+    "fromChatProject": "別のチャットから · {chat}（{project}）",
+    "fromTelegram": "Telegram から"
   },
   "proceso": {
     "completadoEn": "<d>{duracion}</d>で完了",
@@ -1111,6 +1112,42 @@
       "discardBring": "バリアントBの変更を破棄",
       "pushClosedBySystem": "A/Bテスト「{name}」は公開中のサイトで実行されなくなっていたため、終了しました。公開中のページは変更されていません。",
       "pushPromotedBySystem": "「{name}」のバリアントBが勝者として公開されました。もう一度公開する前に、A/Bテストのカードから下書きに取り込んでください。"
+    },
+    "telegram": {
+      "row": "Telegram で話す",
+      "title": "Telegram で{name}と話す",
+      "step1": "Telegram で @BotFather に /newbot と送り、ボットに名前を付けます。",
+      "openBotFather": "@BotFather を開く",
+      "step2": "長いキーが届きます。ここに貼り付けてください。",
+      "token": "ボットのキー",
+      "connect": "接続",
+      "pairNote": "Telegram で @{bot} に何か送ってください。コードが届くので、ここに入力すると、あなただけに返信するようになります。",
+      "openBot": "@{bot} を開く",
+      "code": "コード",
+      "pair": "確認",
+      "paired": "{name}は @{bot} で {person} だけに返信します。",
+      "disconnect": "接続を解除",
+      "cancel": "キャンセル",
+      "close": "閉じる",
+      "errors": {
+        "bad_token": "ボットのキーではありません。@BotFather から届いたとおり、すべてコピーしてください。",
+        "bot_taken": "そのボットは別のアシスタントが使っています。@BotFather で新しく作ってください。",
+        "bot_in_use": "そのボットは別のサービスで使われています。@BotFather で新しく作ってください。",
+        "telegram_down": "Telegram から応答がありません。もう一度お試しください。",
+        "bad_code": "コードが違うか、期限が切れています。もう一度ボットに送ってください。",
+        "failed": "保存できませんでした。もう一度お試しください。"
+      },
+      "bot": {
+        "code": "コードは {code} です\n\nTelegram を接続した OpenLen の画面に入力してください。1時間有効です。",
+        "paired": "完了しました！ここで話しかけてください。",
+        "status": "{person} だけに返信します。",
+        "helloCommand": "ここに書いてくれれば返信します。写真、動画、ボイスメッセージ、書類も送れます。",
+        "waiting": "OpenLen で確認が必要なことがあります: {url}",
+        "failed": "できませんでした。もう一度頼んでください。",
+        "failedWhy": "できませんでした: {why}",
+        "noCredits": "OpenLen アカウントのクレジットがなくなったため、今は返信できません。",
+        "interrupted": "作業中にサーバーが再起動したため、途中で止まっているかもしれません。どうなったか聞いてください。"
+      }
     }
   },
   "skillProposal": {

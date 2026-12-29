@@ -15,7 +15,7 @@ export async function transcribirNota(o: {
   const f = o.fetch ?? fetch;
   const cuerpo = new FormData();
   // El nombre lleva la extensión: OpenAI decide el formato por ella.
-  cuerpo.append("file", o.audio, o.audio.type.includes("mp4") ? "nota.m4a" : "nota.webm");
+  cuerpo.append("file", o.audio, o.audio.type.includes("mp4") ? "nota.m4a" : o.audio.type.includes("ogg") ? "nota.ogg" : "nota.webm");
   cuerpo.append("model", o.modelo);
   cuerpo.append("language", o.idioma);
   cuerpo.append("response_format", "json");

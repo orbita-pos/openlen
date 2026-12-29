@@ -29,7 +29,8 @@
     "fromAssistant": "来自 {name}",
     "fromLen": "来自 Len · {project}",
     "fromChat": "来自对话 · {chat}",
-    "fromChatProject": "来自对话 · {chat}（{project}）"
+    "fromChatProject": "来自对话 · {chat}（{project}）",
+    "fromTelegram": "来自 Telegram"
   },
   "proceso": {
     "completadoEn": "用时 <d>{duracion}</d> 完成",
@@ -1111,6 +1112,42 @@
       "discardBring": "放弃变体 B 的更改",
       "pushClosedBySystem": "A/B 测试“{name}”已不再在你已发布的网站上运行，因此已将其关闭。你已发布的页面没有任何改动。",
       "pushPromotedBySystem": "“{name}”的变体 B 已作为获胜版本上线。再次发布之前，请先在 A/B 测试卡片中把它合并到你的草稿。"
+    },
+    "telegram": {
+      "row": "在 Telegram 上聊天",
+      "title": "在 Telegram 上与 {name} 聊天",
+      "step1": "在 Telegram 中向 @BotFather 发送 /newbot，并给你的机器人起个名字。",
+      "openBotFather": "打开 @BotFather",
+      "step2": "它会给你一串很长的密钥，把它粘贴到这里。",
+      "token": "机器人密钥",
+      "connect": "连接",
+      "pairNote": "在 Telegram 上给 @{bot} 发条消息。它会发给你一个代码：在这里输入后，它就只回复你。",
+      "openBot": "打开 @{bot}",
+      "code": "代码",
+      "pair": "确认",
+      "paired": "{name} 在 @{bot} 上回复，只回复 {person}。",
+      "disconnect": "断开连接",
+      "cancel": "取消",
+      "close": "关闭",
+      "errors": {
+        "bad_token": "这不是机器人的密钥。请完整复制 @BotFather 给你的内容。",
+        "bot_taken": "这个机器人已属于另一个助手。请用 @BotFather 新建一个。",
+        "bot_in_use": "这个机器人已用于其他服务。请用 @BotFather 新建一个。",
+        "telegram_down": "Telegram 没有响应，请重试。",
+        "bad_code": "代码不正确或已过期。请再给机器人发一条消息。",
+        "failed": "无法保存，请重试。"
+      },
+      "bot": {
+        "code": "你的代码是 {code}\n\n请在 OpenLen 中连接 Telegram 的地方输入，一小时内有效。",
+        "paired": "好了！现在可以在这里给我写消息了。",
+        "status": "我只回复 {person}。",
+        "helloCommand": "在这里写给我，我会回复你。你也可以发照片、视频、语音和文件给我。",
+        "waiting": "OpenLen 里有事情在等你：{url}",
+        "failed": "我没能完成，请再跟我说一次。",
+        "failedWhy": "我没能完成：{why}",
+        "noCredits": "你的 OpenLen 账户没有积分了，所以我现在无法回复你。",
+        "interrupted": "我处理时服务器重启了，可能只完成了一半。可以问我进展如何。"
+      }
     }
   },
   "skillProposal": {

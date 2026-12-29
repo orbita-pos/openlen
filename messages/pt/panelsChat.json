@@ -29,7 +29,8 @@
     "fromAssistant": "De {name}",
     "fromLen": "De Len · {project}",
     "fromChat": "De outro chat · {chat}",
-    "fromChatProject": "De outro chat · {chat} ({project})"
+    "fromChatProject": "De outro chat · {chat} ({project})",
+    "fromTelegram": "Do Telegram"
   },
   "proceso": {
     "completadoEn": "Concluído em <d>{duracion}</d>",
@@ -1111,6 +1112,42 @@
       "discardBring": "Descartar as mudanças da variante B",
       "pushClosedBySystem": "O teste A/B “{name}” já não estava em andamento no seu site publicado, então foi encerrado. Sua página publicada não mudou.",
       "pushPromotedBySystem": "A variante B de “{name}” foi ao ar como vencedora. Traga-a para o seu rascunho pelo cartão do teste A/B antes de publicar de novo."
+    },
+    "telegram": {
+      "row": "Conversar pelo Telegram",
+      "title": "Converse com {name} pelo Telegram",
+      "step1": "No Telegram, envie /newbot para o @BotFather e dê um nome ao seu bot.",
+      "openBotFather": "Abrir @BotFather",
+      "step2": "Ele vai te dar uma chave longa. Cole aqui.",
+      "token": "Chave do bot",
+      "connect": "Conectar",
+      "pairNote": "Escreva algo para @{bot} no Telegram. Ele vai te mandar um código: coloque aqui e ele só vai responder a você.",
+      "openBot": "Abrir @{bot}",
+      "code": "Código",
+      "pair": "Confirmar",
+      "paired": "{name} responde em @{bot}, só para {person}.",
+      "disconnect": "Desconectar",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "errors": {
+        "bad_token": "Essa chave não é de um bot. Copie inteira, como o @BotFather te deu.",
+        "bot_taken": "Esse bot já é de outro assistente. Crie um novo com o @BotFather.",
+        "bot_in_use": "Esse bot já funciona com outro serviço. Crie um novo com o @BotFather.",
+        "telegram_down": "O Telegram não respondeu. Tente de novo.",
+        "bad_code": "Esse código está errado ou expirou. Escreva para o bot de novo.",
+        "failed": "Não foi possível salvar. Tente de novo."
+      },
+      "bot": {
+        "code": "Seu código é {code}\n\nColoque no OpenLen, onde você conectou o Telegram. Vale por uma hora.",
+        "paired": "Pronto! Já pode me escrever aqui.",
+        "status": "Só respondo a {person}.",
+        "helloCommand": "Escreva para mim aqui e eu respondo. Você também pode me mandar fotos, vídeos, mensagens de voz e documentos.",
+        "waiting": "Tem algo esperando por você no OpenLen: {url}",
+        "failed": "Não consegui fazer. Me peça de novo.",
+        "failedWhy": "Não consegui fazer: {why}",
+        "noCredits": "Sua conta do OpenLen está sem créditos, então não posso responder agora.",
+        "interrupted": "O servidor reiniciou enquanto eu fazia, então pode ter ficado pela metade. Me pergunte como ficou."
+      }
     }
   },
   "skillProposal": {

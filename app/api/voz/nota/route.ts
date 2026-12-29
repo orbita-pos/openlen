@@ -6,17 +6,12 @@
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { esDuenoDelProyecto } from "@/lib/voz/dueno";
+import { MAX_BYTES_DE_NOTA, modeloDeNotas } from "@/lib/voz/modelo";
 import { transcribirNota } from "@/lib/voz/transcribir";
 import { topeDeNotas } from "@/lib/voz/tope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-// ~2 min de opus a 32 kbps son ~0,5 MB: 3 MB deja margen sin abrir la puerta a
-// cualquier cosa. (No se exporta: una ruta de Next sólo puede exportar sus
-// métodos y su configuración.)
-const MAX_BYTES_DE_NOTA = 3 * 1024 * 1024;
-const modelo = () => process.env.OPENLEN_VOZ_NOTA_MODELO?.trim() || "gpt-4o-mini-transcribe";
 
 function json(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
@@ -50,7 +45,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   if (!apiKey) return json({ error: "sin_clave" }, 503);
   if (!topeDeNotas.intentar()) return json({ error: "tope_del_dia" }, 429);
 
-  const r = await transcribirNota({ audio, idioma, modelo: modelo(), apiKey });
+  const r = await transcribirNota({ audio, idioma, modelo: modeloDeNotas(), apiKey });
   if (!r.ok) {
     console.error(`[voz] nota no transcrita: ${r.status} ${r.motivo} usuario=${userId} proyecto=${projectId}`);
     return json({ error: "openai", status: r.status }, 502);

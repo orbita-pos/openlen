@@ -6228,6 +6228,35 @@ describe("POST /api/agent — the person's own assistant", () => {
       expect((mocks.abrirFilaDelTurno.mock.calls.at(-1) as unknown[])[2]).toBe("c-len");
     });
 
+    // lib/telegram: what the person wrote to their assistant there.
+    describe("written on Telegram", () => {
+      const onReply = vi.fn(async (_text: string, _cards: unknown[]) => {});
+      const write = (body: Record<string, unknown>) =>
+        runner()("u1", { projectId: "p1", prompt: "¿Cuántas visitas ayer?", turnId: "77777777-7777-4777-8777-777777777791", ...body }, where, { telegram: { context: "[Sent from Telegram.]", onReply } });
+      beforeEach(() => onReply.mockClear());
+
+      it("🔴 answers there as the assistant; the model reads where it came from and the row keeps only their words", async () => {
+        mocks.runAgentLoop.mockImplementationOnce(async (args: AgentLoopArgs) => {
+          args.emit({ type: "text", text: "Vinieron 12." });
+          return cierre();
+        });
+        await readEvents(await write({ assistantId: "a1" }));
+        expect(mocks.turnosParaElHistorial).toHaveBeenCalledWith("p1", "assistant:a1");
+        const sent = "[Sent from Telegram.]\n\n¿Cuántas visitas ayer?";
+        expect((mocks.buildAgentMessages.mock.calls.at(-1) as unknown as [{ prompt: string }])[0].prompt).toContain(sent);
+        expect(onReply).toHaveBeenCalledTimes(1);
+        expect(onReply.mock.calls[0]![0]).toBe("Vinieron 12.");
+        expect(mocks.abrirFilaDelTurno).toHaveBeenCalledWith("p1", expect.objectContaining({ userText: "¿Cuántas visitas ayer?", origen: { kind: "telegram" } }), "assistant:a1");
+        const closed = (mocks.registrarTurnoDelServidor.mock.calls.at(-1) as unknown as [string, { transcript: { sentText?: string } }])[1];
+        expect(closed.transcript.sentText).toContain(sent);
+      });
+
+      it("🔴 never as Len: without the assistant there is no turn", async () => {
+        expect((await write({})).status).toBe(404);
+        expect(onReply).not.toHaveBeenCalled();
+      });
+    });
+
     it("🔴 any other server turn ignores an assistantId: it stays Len's", async () => {
       const origin = { kind: "subagents" as const, ids: ["r1"] };
       mocks.turnosParaElHistorial.mockClear();

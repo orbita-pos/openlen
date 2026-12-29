@@ -736,6 +736,8 @@ export default defineConfig({
       "components/desktop-apps/**/*.test.tsx",
       // The person's own assistant (spec local 2026-11-06-asistente-propio).
       "lib/assistants/**/*.test.ts",
+      "lib/telegram/**/*.test.ts",
+      "app/api/telegram/**/*.test.ts",
       // The tool that lives inside an agent (spec local 2026-11-22-artifacts-de-len). LISTA BLANCA.
       "lib/len-artifacts/**/*.test.ts",
       "app/api/len-artifacts/**/*.test.ts",
