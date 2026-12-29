@@ -18,6 +18,9 @@ use std::{
     time::Duration,
 };
 
+/// Whether anybody can work with it here. Its makers don't let an app offer their free models, and it has no others yet:
+/// what was said with it is still read. The window says the same in `board.ts`.
+pub const OFFERED: bool = false;
 const LIMIT: Duration = Duration::from_secs(30);
 /// Whose free models they are: the only provider that is let.
 const HOUSE: &str = "opencode/";
@@ -149,6 +152,9 @@ impl OpenCode {
     pub fn program(&self) -> Result<PathBuf, Code> {
         if let Some((program, _)) = &self.fake {
             return Ok(program.clone());
+        }
+        if !OFFERED {
+            return Err("notOffered");
         }
         self.package.program(&self.home).ok_or("notInstalled")
     }

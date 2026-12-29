@@ -23,7 +23,7 @@ use crate::{
     links,
     models::{self, Offer, Pick},
     notices::Notices,
-    opencode::OpenCode,
+    opencode::{self, OpenCode},
     opencode_setup::Setup,
     openlen::Project,
     questions::Said,
@@ -1741,6 +1741,9 @@ pub fn prepare_opencode(
     agents: State<'_, Agents>,
     steps: Channel<Progress>,
 ) -> Result<(), Code> {
+    if !opencode::OFFERED {
+        return Err("notOffered");
+    }
     setup.run(|done, all| {
         let _ = steps.send(Progress { done, all });
     })?;
@@ -1797,7 +1800,7 @@ pub fn check_model(agents: State<'_, Agents>, model: String) -> Result<(), Code>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{history::History, homes::Homes, opencode};
+    use crate::{history::History, homes::Homes};
     use std::time::Duration;
 
     #[test]

@@ -17,6 +17,7 @@
       "paidApart": "你的 Claude Code 使用的是 API 密钥或其他账户，可能会在你的 Claude 套餐之外另行收费。什么都没有发送。",
       "noSandbox": "无法限制 Claude Code 在这台电脑上能接触的内容，因此什么都没有发送。",
       "notApart": "此版本的程序无法把各个账户分开，因此什么都没有发送。",
+      "notOffered": "Len Desktop 目前不提供 OpenCode，因此不会发送任何内容。你仍可以阅读此对话。要继续，请在输入框下方选择其他助手。",
       "startFailed": "Claude Code 没有启动。请重新发送消息以重试。",
       "resumeFailed": "无法恢复与 Claude 的对话。你的下一条消息会开始新的对话。",
       "exited": "Claude Code 在完成之前关闭了。再发一条消息即可重新连接并继续。",

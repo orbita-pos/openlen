@@ -3,6 +3,8 @@ import type { LocalAgent } from "./claude";
 
 /** Who answers from this computer. `lenLocal`: Len in a folder; the one that makes pages is another. */
 export type LocalEngine = "claude" | "chatgpt" | "gemini" | "opencode" | "lenLocal";
+/** Those that nobody is offered for now: their chats are only read. It is Rust that sends nothing (`OFFERED` in `opencode.rs`). */
+export const WITHHELD: readonly LocalEngine[] = ["opencode"];
 export type Agents = Readonly<Partial<Record<LocalEngine, LocalAgent>>>;
 export interface Row extends ChatSessionView { readonly engine: LocalEngine }
 

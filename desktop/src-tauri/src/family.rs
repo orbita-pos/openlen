@@ -9,6 +9,7 @@ use crate::{
     history::{now, ChildState, Parent, Peer, PeerKind},
     limits::Limits,
     models::{mode, Pick},
+    opencode,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -288,6 +289,12 @@ const ALL: [Who; 5] = [
     Who::Len,
 ];
 
+/// Those that an agent is told of.
+fn offered() -> Vec<&'static str> {
+    let is = |who: &Who| *who != Who::OpenCode || opencode::OFFERED;
+    ALL.into_iter().filter(is).map(name_of).collect()
+}
+
 /// Another chat's words can't pass for the frame they come in.
 fn plain(text: &str) -> String {
     text.replace('<', "&lt;")
@@ -563,7 +570,7 @@ impl Family {
                 let named = text("agent");
                 let agent = ALL.into_iter().find(|w| name_of(*w) == named);
                 if agent.is_none() && !named.is_empty() {
-                    return Err(format!("There is no agent «{named}»: claude, chatgpt, gemini, opencode or len."));
+                    return Err(format!("There is no agent «{named}»: {}.", offered().join(", ")));
                 }
                 let ask = Ask {
                     title: text("title"),
@@ -1162,7 +1169,7 @@ pub fn tools() -> Value {
                     "background": text("What it needs to know and can't see: the overall goal and what is already decided. It doesn't see this conversation.".into()),
                     "agent": {
                         "type": "string",
-                        "enum": ALL.map(name_of),
+                        "enum": offered(),
                         "description": "Which agent does it. Without it, the same as you. Name another only if your user asked for it or it clearly suits the work: it uses their plan with it, and they can change it on the card."
                     },
                 },

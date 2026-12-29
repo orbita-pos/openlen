@@ -19,8 +19,8 @@ export interface AllChats {
   bring?(): void;
   /** Shows the copies of folders that are still there. Absent: there are none. */
   copies?(): void;
-  /** Whatever was being opened, no longer. */
-  stay(): void;
+  /** A new chat: `here`, or with another where that one can't answer. */
+  fresh(here: () => void): void;
   rename(row: Row, title: string): Promise<void>;
   remove(row: Row): Promise<"ok" | "busy" | "error">;
   /** Each chat brings its own side: how far down the list was, and whether the keyboard was in it. */
@@ -49,7 +49,7 @@ export function Sidebar({ all, onOpen, onCreate, onRename: _r, onDelete: _d, ses
         // Where the list is a drawer, this is what closes it.
         if (rest.current !== null) onOpen(rest.current);
       }}
-      onCreate={() => { all.stay(); onCreate(); }}
+      onCreate={() => all.fresh(onCreate)}
       onRename={async (id, title) => { const row = of(id); if (row) await all.rename(row, title); }}
       onDelete={async (id) => { const row = of(id); return row ? all.remove(row) : "error"; }}
     />

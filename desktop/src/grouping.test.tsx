@@ -26,7 +26,7 @@ async function mount(current: string | null = null) {
   const board = createBoard({});
   board.heard("claude", [chat("a", 1, SHOP), chat("b", 5), chat("c", 6, "C:\\work\\site", { working: true })]);
   board.heard("gemini", [chat("d", 3, "c:/work/shop/"), chat("e", 2, "C:\\work\\site", { parentId: "a" })]);
-  const all: AllChats = { board, owners: {}, open: vi.fn(), stay() {}, rename: async () => {}, remove: async () => "ok", place: { top: 0, focus: false } };
+  const all: AllChats = { board, owners: {}, open: vi.fn(), fresh() {}, rename: async () => {}, remove: async () => "ok", place: { top: 0, focus: false } };
   const { own } = await loadText("es");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);

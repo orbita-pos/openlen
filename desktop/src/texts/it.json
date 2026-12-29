@@ -17,6 +17,7 @@
       "paidApart": "Il tuo Claude Code usa una chiave API o un altro account che potrebbe essere addebitato a parte rispetto al tuo piano Claude. Non è stato inviato nulla.",
       "noSandbox": "Impossibile limitare ciò che Claude Code tocca su questo computer, quindi non è stato inviato nulla.",
       "notApart": "Questa versione del programma non può tenere separati gli account, quindi non è stato inviato nulla.",
+      "notOffered": "Per ora OpenCode non è disponibile in Len Desktop, quindi non viene inviato nulla. Puoi ancora leggere questa chat. Per continuare, scegline un altro sotto la casella.",
       "startFailed": "Claude Code non si è avviato. Invia di nuovo il messaggio per riprovare.",
       "resumeFailed": "Impossibile recuperare la conversazione con Claude. Il tuo prossimo messaggio ne inizia una nuova.",
       "exited": "Claude Code si è chiuso prima di finire. Invia un altro messaggio per riconnetterti e continuare.",

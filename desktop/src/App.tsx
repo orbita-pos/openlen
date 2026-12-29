@@ -40,16 +40,18 @@ function lastChat(all: readonly LocalEngine[]): { engine: LocalEngine; id: strin
     return null;
   }
 }
+const NOBODY: readonly LocalEngine[] = [];
 const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
 /** One window and everybody the person can talk to in it. */
-export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, native, len, team, notices, family, browsers, uploads, shelf, resumes, updates }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads; shelf?: Shelf; resumes?: Resumes; updates?: Updates }) {
+export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withheld = NOBODY, text, native, len, team, notices, family, browsers, uploads, shelf, resumes, updates }: { agent: LocalAgent; chatgpt?: LocalAgent; gemini?: LocalAgent; opencode?: LocalAgent; lenLocal?: LocalAgent; withheld?: readonly LocalEngine[]; text: DesktopText; native?: NativeWindow; len?: LenLink; team?: TeamLink; notices?: Notices; family?: Family; browsers?: Browsers; uploads?: Uploads; shelf?: Shelf; resumes?: Resumes; updates?: Updates }) {
   const { own, locale, messages, lenMessages } = text;
   const agents = useMemo<Agents>(() => ({ claude: agent, ...(chatgpt ? { chatgpt } : {}), ...(gemini ? { gemini } : {}), ...(opencode ? { opencode } : {}), ...(lenLocal ? { lenLocal } : {}) }), [agent, chatgpt, gemini, opencode, lenLocal]);
   const locals = useMemo(() => EVERY.filter((e) => agents[e]), [agents]);
-  const [last] = useState(() => lastChat(locals));
-  const [engine, setEngine] = useState<Engine>(() => ([...locals, ...(len ? ["len" as const] : [])]).find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
+  // It begins with who can answer.
+  const [last] = useState(() => lastChat(locals.filter((e) => !withheld.includes(e))));
+  const [engine, setEngine] = useState<Engine>(() => ([...locals.filter((e) => !withheld.includes(e)), ...(len ? ["len" as const] : [])]).find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
   /** Whose chat is on screen or, with Len, was. */
   const [local, setLocal] = useState<LocalEngine>(() => (engine !== "len" ? engine : (last?.engine ?? "claude")));
   // Once visited each stays, out of sight: its turn is followed from its view.
@@ -101,6 +103,12 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
     setVisited((v) => (v.includes(of) ? v : [...v, of]));
   }), [family]);
   const stay = useCallback(() => { asks.current += 1; wanted.current = null; }, []);
+  /** A new chat, never with one that nobody is offered. */
+  const fresh = useCallback((here: () => void) => {
+    if (withheld.includes(localRef.current)) return wish("claude", "new");
+    stay();
+    here();
+  }, [stay, wish, withheld]);
   const [asked, setAsked] = useState<Partial<Record<LocalEngine, number>>>({});
   /** What came of a chat is said in the list until it is looked at. */
   const told = useRef(new Set<string>());
@@ -185,7 +193,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
       open: (row) => wish(row.engine, { open: row.id }),
       ...(EVERY.some((e) => agents[e]?.outside) ? { bring: () => setBringing(true) } : {}),
       ...(shelved ? { copies: () => setShelfOpen(true) } : {}),
-      stay,
+      fresh,
       async rename(row, title) {
         await agents[row.engine]?.history?.rename(row.id, title).catch(() => {});
         again(row.engine);
@@ -201,12 +209,13 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
         if (row.engine === localRef.current && open.current[row.engine] === row.id) {
           if (next?.engine !== row.engine) wish(row.engine, "another");
           if (next) wish(next.engine, { open: next.id });
+          else if (withheld.includes(row.engine)) wish("claude", "new");
         }
         again(row.engine);
         return "ok";
       },
     };
-  }, [agents, board, locals, notices, own, shelved, stay, text, wish]);
+  }, [agents, board, fresh, locals, notices, own, shelved, text, wish, withheld]);
   const askingOpen = useCallback(() => {
     const id = open.current[localRef.current];
     return id === undefined ? null : chats.owners[localRef.current]?.asking?.(id);
@@ -237,7 +246,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
   /** OpenLen doesn't give this person Len in their folders: it isn't offered. */
   const [lenOff, setLenOff] = useState(false);
   useEffect(() => lenLocal?.onOff?.(setLenOff), [lenLocal]);
-  const offered = useMemo(() => locals.filter((e) => e !== "lenLocal" || !lenOff || engine === e), [locals, lenOff, engine]);
+  const offered = useMemo(() => locals.filter((e) => !withheld.includes(e) && (e !== "lenLocal" || !lenOff || engine === e)), [locals, lenOff, engine, withheld]);
   const engines = useMemo<Engines>(() => ({
     now: engine,
     all: offered,
@@ -359,9 +368,9 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
     const All = (props: ChatSessionsListProps) => <Sidebar {...props} all={chats} words={own.window} />;
     const Lens = (props: ChatSessionsListProps) => <LenSidebar {...props} words={own.window} />;
     const Bar = barIn(slot);
-    const LocalBar = (chat: LocalBarProps) => <Bar {...chat} {...(chat.onDelete ? { onDelete: removeOpen } : {})} {...(chat.onNewChat ? { onNewChat: () => { stay(); chat.onNewChat!(); } } : {})} />;
+    const LocalBar = (chat: LocalBarProps) => <Bar {...chat} {...(chat.onDelete ? { onDelete: removeOpen } : {})} {...(chat.onNewChat ? { onNewChat: () => fresh(chat.onNewChat!) } : {})} />;
     return [{ Bar: LocalBar, Sidebar: All }, { Bar, Sidebar: Lens }, { Bar: Nothing, Sidebar: Nothing }];
-  }, [slot, own, chats, askingOpen, removeOpen, stay]);
+  }, [slot, own, chats, askingOpen, removeOpen, fresh]);
   const frameOf = (of: Engine) => (engine !== of ? hidden : of === "len" ? lenFrame : frame);
   const others = useMemo(() => [
     { engine: "chatgpt" as const, agent: chatgpt, text: aboutChatGPT(text) },
@@ -378,7 +387,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, text, n
           {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked.claude ?? 0} {...views.claude} />
-            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
+            {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} withheld={withheld.includes(o.engine)} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
             {bringing && <BringPanel agents={agents} words={own.bring} locale={locale} onBrought={(came) => void brought(came)} onClose={() => setBringing(false)} />}
             {shelf && shelfOpen && (
               <ShelfPanel

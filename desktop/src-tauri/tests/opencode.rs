@@ -4,6 +4,7 @@ use len_desktop::{
     history::History,
     models::Pick,
     opencode::{self, OpenCode},
+    opencode_setup::Package,
     runs::{Event, Key, Message, Runs, Update},
 };
 use serde_json::{json, Value};
@@ -232,18 +233,21 @@ fn the_projects_instructions_go_by_name() {
 fn without_the_program_it_says_so() {
     let place = Place::new();
     let opencode = OpenCode::new(place.0.clone());
-    assert_eq!(opencode.program(), Err("notInstalled"));
+    let made = || Package::pinned().program(&place.0);
+    assert_eq!(made(), None);
     fs::create_dir(place.0.join("2.6.7")).unwrap();
     fs::write(place.0.join("2.6.7/opencode.exe"), "half").unwrap();
-    assert_eq!(opencode.program(), Err("notInstalled"));
-    assert_eq!(opencode.offer(), Err("notInstalled"));
+    assert_eq!(made(), None);
+    // Nor is it looked for while it isn't offered.
+    assert_eq!(opencode.program(), Err("notOffered"));
+    assert_eq!(opencode.offer(), Err("notOffered"));
     let runs = place.runs(Arc::new(opencode));
     failed(
         &mut Turn::new(&runs, "1", "hello", None, "default"),
-        "notInstalled",
+        "notOffered",
     );
     // Nothing can be sent, but what was said is still read.
-    assert_eq!(runs.account(&None), Err("notInstalled"));
+    assert_eq!(runs.account(&None), Err("notOffered"));
     assert!(runs.whose("1").is_ok());
 }
 

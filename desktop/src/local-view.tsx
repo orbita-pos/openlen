@@ -68,8 +68,10 @@ function busyUntil(at: number | null, words: DesktopText["own"]["prepare"], loca
 }
 
 /** The web's chat panel with an agent of this computer behind it. Out of sight it goes on: its turn is followed from here. */
-export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, family, browsers, uploads, resumes, onWent, onSessions, again = 0 }: {
+export function LocalView({ agent, withheld = false, text, shown, theme, frame, tools, go, sends, family, browsers, uploads, resumes, onWent, onSessions, again = 0 }: {
   readonly agent: LocalAgent;
+  /** Nobody is offered it: its chats are only read. */
+  readonly withheld?: boolean;
   /** Its own: it speaks of this agent. */
   readonly text: DesktopText;
   readonly shown: boolean;
@@ -214,11 +216,12 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       {uploads && <UploadCards rowId={rowId} kind={kind} uploads={uploads} words={own.upload} />}
     </>
   )), [family, uploads, kind, own]);
-  const { rewinds, cuts } = agent;
+  const { rewinds } = agent;
+  const cuts = withheld ? undefined : agent.cuts;
   const Cut = useMemo(() => cuts && ((its: LocalCutProps) => <CutShort {...its} cuts={cuts} words={own.cut} />), [cuts, own]);
   const toRewind = useRef(engines);
   toRewind.current = engines;
-  const Rewind = useMemo(() => rewinds && ((its: LocalRewindProps) => toRewind.current && <RewindButton {...its} rewinds={rewinds} engines={toRewind.current} words={own.rewind} />), [rewinds, own]);
+  const Rewind = useMemo(() => !withheld && rewinds && ((its: LocalRewindProps) => toRewind.current && <RewindButton {...its} rewinds={rewinds} engines={toRewind.current} words={own.rewind} />), [rewinds, own, withheld]);
   const host = useMemo<ChatHost>(
     () => ({
       kind: "local",
@@ -235,7 +238,9 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
       onOpenChat: (id) => { const row = board?.rows().find((r) => r.id === id); if (row) engines?.openChat(row.engine, row.id); },
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
       ...(history ? { history, begin, onBegun: () => setBegin(null), go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
-      ...(trouble === "notInstalled" && agent.setup
+      ...(withheld
+        ? { notice: <Note face={Face} says={own.ends.notOffered} /> }
+        : trouble === "notInstalled" && agent.setup
         ? { notice: <Prepare words={own.prepare} setup={agent.setup} /> }
         : trouble === "notInstalled" && agent.install && canInstall(kind)
         ? { notice: <InstallNotice whose={kind} install={agent.install} own={own} onSolved={() => setAsked((n) => n + 1)} /> }
@@ -265,7 +270,7 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board],
+    [runtime, own, agent, withheld, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, begin, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board],
   );
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);
@@ -313,7 +318,8 @@ export function LocalView({ agent, text, shown, theme, frame, tools, go, sends, 
               pendingDraft={say}
               onPendingDraftConsumed={() => setSay(null)}
               placeholder={own.placeholder}
-              disclaimer={apart ? own.disclaimerApart : own.disclaimer}
+              // Of what it was: the notice over the box says how it is now.
+              disclaimer={withheld ? "\u00a0" : apart ? own.disclaimerApart : own.disclaimer}
               emptyState={{
                 title: reviewing ? own.review.heading : own.title,
                 subtitle: reviewing ? own.review.readsSays : own.subtitle,

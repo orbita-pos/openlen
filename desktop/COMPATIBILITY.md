@@ -17,6 +17,20 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Cuadragesimoséptima iteración: OpenCode deja de ofrecerse
+
+28 de diciembre de 2026, sobre `266179878`.
+
+**Por qué.** OpenCode contestó por escrito que una aplicación no puede ofrecer sus modelos gratis; sí puede usarse si cada persona trae su propio acceso. Hoy Len Desktop sólo sabe usarlo con los gratis, así que no se ofrece hasta que exista «Conecta tu cuenta de OpenCode».
+
+**Qué ve la persona.** OpenCode no sale en el menú de quién contesta, ni para seguir un chat, ni para revisar, ni en lo que propone otro agente. Sus chats siguen en la lista: se abren, se leen, se renombran, se borran y pueden seguir con otro agente. Arriba dicen que por ahora no se ofrece y que no se envía nada. «Chat nuevo» desde uno de ellos empieza con Claude, y la app ya no se abre en OpenCode aunque fuera el último.
+
+**Cómo.** `OFFERED` en `opencode.rs`: con `false`, `program()` contesta `notOffered` antes de buscar nada, así que no arranca, no se descarga y no recibe ningún mensaje, lo pida quien lo pida. La ventana lo sabe por `WITHHELD` (`board.ts`); una prueba (`withheld.test.tsx`) falla si no dicen lo mismo. Nada de lo construido se ha quitado, y sus pruebas siguen corriendo con el OpenCode de mentira.
+
+**Límites.** El programa ya descargado (273 MB) se queda en la carpeta de datos de la app: no se usa ni se borra. Las versiones 0.2.0 ya instaladas lo siguen ofreciendo hasta que se instale una nueva. `examples/opencode_probe.rs` contesta `notOffered` mientras tanto.
+
+**Sin probar:** visto con datos inventados, no en la aplicación instalada ni con un chat viejo de verdad.
+
 ## Cuadragesimosexta iteración: los avisos del proyecto en «Len · tus páginas»
 
 28 de diciembre de 2026, sobre `dea39b0c5`.
