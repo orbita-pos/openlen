@@ -60,8 +60,6 @@ describe("las rutas de la app", () => {
     "app/api/agent/subagents/route.ts",
     "app/api/movil/canvas/route.ts",
     "app/api/projects/[id]/backend/environments/route.ts",
-    "app/api/projects/[id]/event-cards/[cardId]/route.ts",
-    "app/api/projects/[id]/event-cards/route.ts",
     "app/api/projects/[id]/security-review/route.ts",
   ];
 
@@ -85,15 +83,19 @@ describe("las rutas de la app", () => {
     expect(PRE_EXISTING_UNLISTED.filter((f) => listed.has(f) || !using.includes(f))).toEqual([]);
   });
 
-  it("🔴 the A/B routes the phone doesn't call are web-session only: no phone key, no app CORS", () => {
+  it("🔴 launching and comparing an A/B test are web-session only: no app key, no app CORS; nor does making one take the key", () => {
     const listed = new Map(RUTAS_DE_LA_APP.map((r) => [r.fichero, r.metodos]));
     // What the phone calls: the assistant's decision cards, and the decision itself.
     expect(listed.get("app/api/assistants/[id]/ab-decisions/route.ts")).toEqual(["GET"]);
     expect(listed.get("app/api/projects/[id]/ab/[expId]/decide/route.ts")).toEqual(["POST"]);
+    // And what Len Desktop does over the chat.
+    expect(listed.get("app/api/projects/[id]/ab/route.ts")).toEqual(["GET"]);
+    expect(listed.get("app/api/projects/[id]/ab/[expId]/bring/route.ts")).toEqual(["POST"]);
+    const making = leer("app/api/projects/[id]/ab/route.ts").split("export async function POST(")[1];
+    expect(making).toContain("await auth()");
+    expect(making).not.toMatch(TAKES_THE_KEY);
     for (const f of [
-      "app/api/projects/[id]/ab/route.ts",
       "app/api/projects/[id]/ab/[expId]/launch/route.ts",
-      "app/api/projects/[id]/ab/[expId]/bring/route.ts",
       "app/api/projects/[id]/ab/[expId]/preview/route.ts",
     ]) {
       const src = leer(f);

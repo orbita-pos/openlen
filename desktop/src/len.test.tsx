@@ -391,6 +391,41 @@ it("a server that doesn't say it shows neither, and in somebody else's project n
   expect(under()!.textContent).toBe("");
 });
 
+it("the project's notices are over the chat; what isn't done here opens the web", async () => {
+  localStorage.setItem("len:engine", "len");
+  const p1 = "/api/projects/p1";
+  web = {
+    "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] },
+    [`GET ${p1}`]: project("p1", "Bakery", "<h1>Hi</h1>"),
+    "GET /api/chats": { sessions: [] },
+    "POST /api/movil/canvas": { url: "https://lienzo-x.openlen.app/", desktop: true },
+    "GET /api/ab": { available: true },
+    [`GET ${p1}/len-watch`]: { enabled: true, isOwner: true, settings: {}, incident: null, pendingFix: { incidentId: "i1", branch: "fix" } },
+    [`POST ${p1}/len-watch/bring`]: { status: "brought" },
+    [`GET ${p1}/event-cards`]: { repliesTo: null, cards: [{ id: "c1", taskId: "e1", taskTitle: "Bookings", title: "Two bookings at once", summary: "Ana and Luis", proposedAction: "Write to Luis", status: "pending", acceptedRowId: null, createdAt: "2026-12-28T10:00:00.000Z", actions: null, dismissNote: null, subjectKey: null, lookedAgain: null }] },
+    [`POST ${p1}/event-cards/c1`]: { status: "dismissed" },
+    [`GET ${p1}/assistant-requests`]: { cards: [{ id: "r1", assistantId: "a1", assistantName: "Lucía", projectId: "p1", title: "Home delivery", visitors: 5, status: "pending", failure: null, acceptedRowId: null, createdAt: "2026-12-28T10:00:00.000Z", lastAt: "2026-12-28T10:00:00.000Z", decidedAt: null }] },
+    [`GET ${p1}/ab`]: { enabled: true, experiments: [{ id: "ab_1", projectId: "p1", name: "Bigger button", hypothesis: "", targetPath: "/", status: "draft", decisionStatus: "none", bringState: null, winnerVariant: null, endedAt: null, metrics: null }] },
+  };
+  await mount();
+  await act(async () => tell("in"));
+  await settle();
+  const over = host.querySelector<HTMLElement>('[data-stage="len"] [data-chat-notices]')!;
+  for (const text of ["Two bookings at once", "Home delivery", "Bigger button"]) expect(over.textContent).toContain(text);
+
+  const sent = () => asked().filter((a) => a.method === "POST").map((a) => a.path);
+  await act(async () => over.querySelector<HTMLButtonElement>('[data-len-watch-banner="bring"] button')!.click());
+  await settle();
+  expect(sent()).toContain(`${p1}/len-watch/bring`);
+  // The page changed on the server, without a turn: the picture beside is asked for again.
+  await act(async () => void (await new Promise((r) => setTimeout(r, 1000))));
+  expect(sent().filter((path) => path === "/api/movil/canvas").length).toBeGreaterThan(1);
+
+  await act(async () => over.querySelector<HTMLButtonElement>("[data-ab-open-compare]")!.click());
+  expect(invoke).toHaveBeenCalledWith("open_len", { path: "/en/new?project=p1" });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
 it("what is dropped on the window goes up to Len, only while he is in it", async () => {
   localStorage.setItem("len:engine", "len");
   web = { "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] }, "GET /api/projects/p1": project("p1", "Bakery", ""), "GET /api/chats": { sessions: [] }, "POST /api/upload": { url: "https://images.openlen.com/menu.pdf", size: 4 } };

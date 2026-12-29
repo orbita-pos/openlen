@@ -17,6 +17,20 @@ Leídas el 21 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **Otros lo hacen.** [Orca](https://github.com/stablyai/orca) (`bdba4a6b`) usa el Claude Code de la persona a través del mismo SDK, abre `claude auth login --claudeai` y acepta claves. No se encontró una aprobación pública. Que lo haga no nos da permiso.
 
+## Cuadragesimosexta iteración: los avisos del proyecto en «Len · tus páginas»
+
+28 de diciembre de 2026, sobre `dea39b0c5`.
+
+**Qué hay.** Encima del chat con Len salen los mismos cuatro avisos que en la web, con sus botones: la página publicada no carga (y «Arreglar con Len»), lo que avisa una tarea («Hazlo»), lo que piden los visitantes al asistente («Que Len lo haga») y las pruebas A/B (elegir la ganadora, alargarla, traerla al borrador). Lo que pone a Len a trabajar se sigue en el propio chat.
+
+**Qué se hace en la web.** Publicar, y comparar y lanzar una prueba A/B: el botón abre el proyecto en el navegador. Las tarjetas «Crear» siguen sólo en la web.
+
+**Cómo.** Es la misma pieza (`chat/project-notices.tsx`), que ya no mira la barra de direcciones: la web le dice qué tarjeta nombra el enlace. En el servidor aceptan ahora la llave de la app `GET …/assistant-requests`, `GET …/ab` y `POST …/ab/[expId]/bring`, las tres en `lib/movil/rutas-de-la-app.ts` y con el permiso de siempre sobre el proyecto. Crear, comparar y lanzar una prueba A/B siguen sólo con la sesión de la web, y una prueba lo vigila.
+
+🔴 Hasta que se despliegue la web, los del asistente y los de A/B no salen: el servidor contesta 401 y la app no dice nada.
+
+**Sin probar:** visto con datos inventados, no con avisos reales de un proyecto.
+
 ## Cuadragesimoquinta iteración: avisar de una versión vieja en «Len · tus páginas»
 
 28 de diciembre de 2026, sobre `29c55c465`.

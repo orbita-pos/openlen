@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { ChatHostProvider, type ChatHost, type HostFrame } from "@/components/workspace-v2/chat/chat-host";
+import { ChatHostProvider, type ChatHost, type HostFrame, type NoticesProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
+import { ProjectNotices } from "@/components/workspace-v2/chat/project-notices";
 import { ReplaceAssetModal, type AssetUpload, type ReplaceAssetModalProps } from "@/components/workspace-v2/replace-asset-modal";
 import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-del-lienzo";
 import { BackToChats } from "./engine";
@@ -11,6 +12,7 @@ import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects"
 import type { NaceComo } from "@/components/workspace-v2/tarjetas-nace-como";
 import { camposDeNacer } from "@/components/workspace-v2/chat/nace-como";
 import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
+import { onFolderChanged } from "@/lib/lienzo/carpeta-cambiada";
 import { uploadChatPhoto } from "@/lib/workspace-v2/upload-attachment";
 import { UnderLen, useKindWords, useLenAccount } from "./len-start";
 import { OldContext, OldOverChat, OldVersion } from "./old-version";
@@ -26,8 +28,20 @@ const upload: AssetUpload = async (file, projectId) => {
 };
 const Photos = (props: ReplaceAssetModalProps) => <ReplaceAssetModal {...props} upload={upload} />;
 
-// The project's notices and the «Crear» cards navigate the web's workspace: they stay there. In their place, this app's.
-const PARTS = { Notices: OldOverChat, ToolCards: () => null, AssetPicker: Photos };
+// Publishing and comparing an A/B test are done on the web, in the browser.
+function Notices(props: NoticesProps) {
+  const side = useContext(LenSide);
+  const onWeb = () => side?.openWeb(props.projectId);
+  return (
+    <>
+      <OldOverChat />
+      <ProjectNotices {...props} onOpenPublish={onWeb} onCompare={onWeb} />
+    </>
+  );
+}
+
+// The «Crear» cards navigate the web's workspace: they stay there.
+const PARTS = { Notices, ToolCards: () => null, AssetPicker: Photos };
 
 /** Whether that project has something to look at, for the window's bar. */
 export type PageOnBar = { readonly project: string } | null;
@@ -83,8 +97,12 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
     void reload();
   }, [painted, reload]);
   const page = open && (open.data.html?.trim() || open.data.app) ? open.id : null;
+  // What a notice brought into the project, without a turn of Len's.
+  const openId = open?.id;
+  useEffect(() => (openId ? onFolderChanged(openId, ({ outside }) => outside && painted()) : undefined), [openId, painted]);
   useEffect(() => onPage(page ? { project: page } : null), [page, onPage]);
-  const side = useMemo(() => ({ projects, words, signOut: () => void len.signOut() }), [projects, words, len]);
+  const openWeb = useCallback((id: string) => void len.open(`/${locale}/new?project=${encodeURIComponent(id)}`).catch(() => {}), [len, locale]);
+  const side = useMemo(() => ({ projects, words, signOut: () => void len.signOut(), openWeb }), [projects, words, len, openWeb]);
   const [ownId, shared] = open?.localTeam ? [open.id, open.shared === true] : [null, false];
   const ours = useMemo(() => (team && ownId ? { id: ownId, shared } : null), [team, ownId, shared]);
   useEffect(() => {
@@ -147,7 +165,7 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
                 {...(account ? { underBox: <UnderLen account={account} kind={blank ? kind : null} onKind={(k) => setChosen({ of: open.id, kind: k })} busy={busy} credits={open.rol === "dueno"} words={words} onPlans={() => void len.open(`/${locale}/pricing`).catch(() => {})} /> } : {})}
               />
             </div>
-            {page && pageShown && <PageBeside key={page} project={page} title={titleOf(open, projects.list, words)} version={version} words={words} onOpen={() => void len.open(`/${locale}/new?project=${encodeURIComponent(page)}`)} />}
+            {page && pageShown && <PageBeside key={page} project={page} title={titleOf(open, projects.list, words)} version={version} words={words} onOpen={() => openWeb(page)} />}
           </div>
         ) : (
           !failed && <p className="m-auto text-[14px] fg-muted" role="status">{words.loading}</p>

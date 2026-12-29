@@ -2,7 +2,8 @@
 // (`{ action: "retry" }`, the default), or give its changes up (`{ action: "discard" }`): the draft stays as it is,
 // production stays as it is, and the owner's next publish stops waiting (review item 26).
 import { AbLifecycleError, discardWinnerBring, retryBringWinner } from "@/lib/ab/lifecycle";
-import { auth } from "@/auth";
+import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
+import { usuarioDeLaPeticion } from "@/lib/movil/quien";
 import { exigirAcceso } from "@/lib/projects/acceso";
 
 export const runtime = "nodejs";
@@ -15,12 +16,12 @@ function json(body: unknown, status: number): Response {
   });
 }
 
-// Web session only (review item 27): the phone doesn't bring or discard a winner, so no phone key and no CORS.
-export async function POST(
+// Len Desktop shows the same card as the web, so it takes its key; the phone never calls it.
+export const POST = paraLaApp(async (
   req: Request,
   { params }: { params: Promise<{ id: string; expId: string }> },
-): Promise<Response> {
-  const userId = (await auth())?.user?.id;
+): Promise<Response> => {
+  const userId = await usuarioDeLaPeticion(req);
   if (!userId) return json({ error: "unauthorized" }, 401);
   const { id, expId } = await params;
   const acceso = await exigirAcceso(id, userId, "editar");
@@ -49,4 +50,6 @@ export async function POST(
     }
     return json({ error: "bring_failed" }, 500);
   }
-}
+});
+
+export const OPTIONS = respuestaPrevia;

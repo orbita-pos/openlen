@@ -8,7 +8,6 @@
 // never carries what was written from visitors' words.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 
 import type { AssistantRequestOrigin } from "@/lib/projects/types";
 
@@ -42,15 +41,17 @@ export function AssistantRequestCards({
   projectId,
   soloLectura,
   busy,
+  highlight = null,
   onFollowTurn,
 }: {
   projectId: string;
   soloLectura?: boolean;
   busy: boolean;
+  /** The card a notice's link names. */
+  highlight?: string | null;
   onFollowTurn: (turn: RequestTurn) => void;
 }) {
   const t = useTranslations("panelsChat");
-  const highlight = useSearchParams()?.get("card") ?? null;
   const [cards, setCards] = useState<readonly ChatRequestCard[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

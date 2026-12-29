@@ -73,6 +73,13 @@ export const RUTAS_DE_LA_APP: readonly { fichero: string; metodos: readonly stri
   { fichero: "app/api/projects/[id]/len-watch/bring/route.ts", metodos: ["POST"] },
   // The credits that are left and what a new project can be, under the box of Len Desktop.
   { fichero: "app/api/movil/account/route.ts", metodos: ["GET"] },
+  // The project's notices over Len's chat in Len Desktop: the event tasks' cards (the phone's too), her visitors' requests,
+  // and the A/B tests. Making, comparing and launching a test stay on the web.
+  { fichero: "app/api/projects/[id]/event-cards/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/event-cards/[cardId]/route.ts", metodos: ["POST"] },
+  { fichero: "app/api/projects/[id]/assistant-requests/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/ab/route.ts", metodos: ["GET"] },
+  { fichero: "app/api/projects/[id]/ab/[expId]/bring/route.ts", metodos: ["POST"] },
   { fichero: "app/api/movil/delivered/route.ts", metodos: ["GET"] },
   { fichero: "app/api/movil/tasks/route.ts", metodos: ["GET"] },
   // Las herramientas en el teléfono (spec local 2026-11-04-herramientas-hechas-por-len, §4.14): las usa, no las

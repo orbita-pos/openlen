@@ -103,7 +103,7 @@ export function useLenProjects(): LenProjects {
 }
 
 /** For the side, which the chat panel draws: null where nobody is signed in. */
-export const LenSide = createContext<{ readonly projects: LenProjects; readonly words: LenWords; signOut(): void } | null>(null);
+export const LenSide = createContext<{ readonly projects: LenProjects; readonly words: LenWords; signOut(): void; openWeb(project: string): void } | null>(null);
 
 /** The project on screen, and the others. */
 export function ProjectPicker() {
