@@ -972,12 +972,13 @@ Windows, base ca879665b. Los cambios anteriores en infra/MCP_OAUTH_RUNBOOK.md, l
 ## Ayudantes y archivos entregados (28/12/2026)
 
 - **Un ayudante es una tarjeta**, no un paso: qué hace, cómo va, sus pasos y lo que contestó (`LocalHelpers`, `chat/local-steps.ts`). Claude marca los pasos de un ayudante con `_meta.claudeCode.parentToolUseId`. No tiene botón de parar: se para con su turno.
-- **ChatGPT sólo dice que lanzó uno**, no cómo va, así que ahí sigue siendo un paso normal. Los de OpenCode están apagados; Gemini y Len en una carpeta no tienen.
+- **ChatGPT dice que lanzó uno y cuándo acabó**, nunca qué hace ni qué contestó: su tarjeta sólo lleva el nombre y cómo va (`rawInput.activityKind` y `agentThreadId`). Los de OpenCode están apagados; Gemini y Len en una carpeta no tienen.
 - **Un archivo se entrega con `present`**, una herramienta de la app que tienen los cinco (`src-tauri/src/runs/present.rs`), hasta 4 por llamada. No pide permiso ni copia nada: el archivo sigue donde está.
+- **La app se presenta a los agentes** (`instructions` de `doorway.rs`) y les dice que un enlace a un archivo en su respuesta no abre nada. Sin eso, ChatGPT tenía `present` y puso enlaces.
 - 🔴 La página nunca manda una ruta: manda el agente, el chat y el número del archivo, y Rust mira otra vez, al abrirlo, que siga dentro de las carpetas del chat y que no sea de claves.
 - 🔴 Un archivo nunca se abre con su programa: las imágenes, los vídeos, los PDF y los textos se ven dentro (hasta 50 MB), y el resto se señala en su carpeta.
 
-**Sin probar:** con agentes de verdad (si usan `present` por su cuenta, y los ayudantes de Claude en marcha) y en la app instalada. Las fotos son de la ventana con datos inventados.
+**Con los agentes reales** (28/12/2026, en una copia aparte de la app): Claude y ChatGPT lanzaron dos ayudantes a la vez, se vieron trabajar y acabar, y los dos entregaron sus dos archivos con `present` por su cuenta. Un texto se vio dentro; un CSV y un SVG se señalaron en su carpeta. **Sin probar:** Gemini, OpenCode y Len en una carpeta con `present`, los logos de las fuentes con la cuenta de una persona, y la app instalada.
 
 ## F1 · prueba personal
 

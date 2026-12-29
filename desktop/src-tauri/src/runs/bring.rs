@@ -1,7 +1,7 @@
 //! The chats that the person has with that agent out of this app, as in the terminal, and bringing one here: a copy that
 //! the agent makes and tells. The app never opens their files, and the one they had stays as it was.
 
-use super::{edits_of, explain, is_launch, millis, outcome, Runs, CLOSE};
+use super::{activity, edits_of, explain, hired, is_launch, millis, outcome, Runs, CLOSE};
 use crate::{
     accounts::Home,
     acp::{Code, Conn},
@@ -135,7 +135,12 @@ impl Told {
         let Some(id) = update["toolCallId"].as_str() else {
             return;
         };
-        let label = update["title"].as_str().filter(|t| !t.is_empty());
+        if activity(update) == Some("completed") {
+            // The end of a subagent: its card is the step that launched it.
+            return;
+        }
+        let title = update["title"].as_str().filter(|t| !t.is_empty());
+        let label = hired(update).map(|(name, _)| name).or(title);
         let state = match update["status"].as_str() {
             Some("completed") => Some("done"),
             Some("failed") => Some("failed"),

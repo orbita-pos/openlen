@@ -229,6 +229,8 @@ struct Helper {
     /// The last thing it said: what it tells when nobody waits for it.
     said: String,
     message: Option<String>,
+    /// What Codex calls its conversation.
+    thread: Option<String>,
 }
 
 #[derive(Default)]
@@ -643,6 +645,9 @@ impl Run {
                     let input = update["rawInput"].clone();
                     state.inputs.insert(id.to_owned(), input);
                 }
+                if self.helper_ended(&mut state, update) {
+                    return;
+                }
                 let output = state.outputs.entry(id.to_owned()).or_default();
                 output.hear(update);
                 let output = output.told();
@@ -650,6 +655,9 @@ impl Run {
                 let Some(mut now) = step_of(update, before.as_ref(), output) else {
                     return;
                 };
+                if let Some((name, _)) = hired(update) {
+                    name.clone_into(&mut now.0);
+                }
                 let helper = launches(update, &mut state.helpers, id);
                 if helper.is_some_and(|h| h.apart) && now.1 != "failed" {
                     // What it said is that it was launched.
@@ -770,6 +778,32 @@ impl Run {
             }
             _ => {}
         }
+    }
+
+    /// Codex tells that a subagent ended, or was stopped, as one more step: it is the end of that one's.
+    fn helper_ended(&self, state: &mut State, update: &Value) -> bool {
+        let step = match activity(update) {
+            Some("completed") => "done",
+            Some("interrupted") => "failed",
+            _ => return false,
+        };
+        let its = update["rawInput"]["agentThreadId"].as_str();
+        let launch = state
+            .helpers
+            .iter()
+            .find(|(_, h)| h.thread.as_deref() == its && its.is_some());
+        let Some(id) = launch.map(|(id, _)| id.clone()) else {
+            return false;
+        };
+        let Some((label, before, kind, _)) = state.tools.get(&id).cloned() else {
+            return false;
+        };
+        if before != step {
+            let now = (label, step, kind, None);
+            state.tools.insert(id.clone(), now.clone());
+            self.tell(state, &id, now, None);
+        }
+        true
     }
 
     /// The agent doesn't end its turn before its subagents end: those nobody waited for are over too.
@@ -1028,10 +1062,25 @@ fn step_of(update: &Value, before: Option<&Told>, output: Option<String>) -> Opt
     Some((label, step, kind, output))
 }
 
-/// Whether that step launches a subagent, as Claude Code does.
+/// What that step tells of a subagent of Codex's. It never tells what one does or says.
+fn activity(step: &Value) -> Option<&str> {
+    step["rawInput"]["activityKind"].as_str()
+}
+
+/// The name and the conversation of the subagent that Codex launches with that step.
+fn hired(step: &Value) -> Option<(&str, &str)> {
+    if activity(step) != Some("started") {
+        return None;
+    }
+    let input = &step["rawInput"];
+    let name = input["agentPath"].as_str()?.rsplit('/').next()?;
+    Some((name, input["agentThreadId"].as_str()?)).filter(|_| !name.is_empty())
+}
+
+/// Whether that step launches a subagent.
 fn is_launch(step: &Value) -> bool {
     let tool = step["_meta"]["claudeCode"]["toolName"].as_str();
-    matches!(tool, Some("Agent" | "Task"))
+    matches!(tool, Some("Agent" | "Task")) || hired(step).is_some()
 }
 
 /// The subagent that step launches, if it does.
@@ -1044,6 +1093,10 @@ fn launches<'a>(
         helpers.entry(id.to_owned()).or_default();
     }
     let helper = helpers.get_mut(id)?;
+    if let Some((_, thread)) = hired(update) {
+        helper.apart = true;
+        helper.thread = Some(thread.to_owned());
+    }
     let told = &update["_meta"]["claudeCode"]["toolResponse"];
     helper.apart |= update["rawInput"]["run_in_background"] == true
         || told["isAsync"] == true

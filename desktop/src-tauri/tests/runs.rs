@@ -2115,6 +2115,33 @@ fn a_helper_works_under_the_step_that_launched_it() {
 }
 
 #[test]
+fn a_helper_of_codexs_is_its_launch_until_it_ends() {
+    let runs = codex();
+    let mut t = Turn::start(&runs, "a", "1", "codex helpers");
+    t.end();
+    let turns = runs.history().read(&runs.whose("a").unwrap(), "a").unwrap();
+    let kept = turns[0].tools.iter();
+    let kept: Vec<_> = kept
+        .map(|s| (s.label.as_str(), s.state.as_str(), s.helper))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("one", "done", true),
+            ("two", "failed", true),
+            ("three", "done", true),
+            // One nobody saw launched is a step like any other.
+            ("completed subagent other", "done", false),
+        ]
+    );
+    let one = t.2.iter().filter_map(|u| match &u.event {
+        Event::Tool { id, state, .. } if id == "c-one" => Some(*state),
+        _ => None,
+    });
+    assert_eq!(one.collect::<Vec<_>>(), ["running", "done"]);
+}
+
+#[test]
 fn a_file_is_given_from_the_folder_and_from_nowhere_else() {
     let runs = runs(&[]);
     let none = runs.present("a", &json!({"files": [{"path": "a.pdf"}]}));

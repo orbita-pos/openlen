@@ -20,6 +20,8 @@ use std::{
 
 /// Its name among the agent's servers.
 pub const SERVER: &str = "len_desktop";
+/// What an agent reads of it before it looks for a tool.
+const INSTRUCTIONS: &str = "The app where your user reads you. They can't open a path or a link to a file from your answer: when you finish a file for them, give it with the tool `present`.";
 const PATH: &str = "/mcp";
 const HEAD: usize = 16 * 1024;
 const BODY: usize = 256 * 1024;
@@ -303,6 +305,7 @@ impl Shared {
                 Ok(json!({
                     "protocolVersion": version.unwrap_or(VERSIONS[0]),
                     "capabilities": {"tools": {}},
+                    "instructions": INSTRUCTIONS,
                     "serverInfo": {"name": SERVER, "title": "Len Desktop", "version": env!("CARGO_PKG_VERSION")},
                 }))
             }
