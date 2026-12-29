@@ -4,7 +4,7 @@ import type { Call } from "./folders";
 import type { DesktopText } from "./text";
 
 type Kind = LocalRuntime["kind"];
-/** Whose it is: a chat of an agent's or, `null`, Len's own work. */
+/** Whose it is: a chat of an agent's or, `null`, the work of Len or of an assistant, on OpenLen. */
 export interface Whose { readonly kind: Kind | null; readonly chat: string }
 export type NoticeWords = DesktopText["own"]["notices"];
 
@@ -30,6 +30,11 @@ export interface TurnNotices {
 const SOON = 1_000;
 const LEN: Whose = { kind: null, chat: "team" };
 const LEN_TURN: Whose = { kind: null, chat: "turn" };
+/** The own work of an assistant of the person's. */
+const HER = "her:";
+const herTurn = (id: string): Whose => ({ kind: null, chat: HER + id });
+/** Which assistant it is of, or null. */
+export const herOf = ({ kind, chat }: Whose) => (kind === null && chat.startsWith(HER) ? chat.slice(HER.length) : null);
 const nameOf = ({ kind, chat }: Whose) => `${kind ?? "len"}:${chat}`;
 
 /** Windows' notices: one per chat, never of what the person is looking at. `flash`: where Windows doesn't show them. */
@@ -134,6 +139,15 @@ export function createNotices(flash: () => void, call: Call = invoke) {
       if (how === "began" || eyes?.sees(LEN_TURN)) return;
       if (how === "failed") show(LEN_TURN, words.lenFailed, true, title);
       else soon(LEN_TURN, words.lenDone, title);
+    },
+    /** How the turn of that assistant goes. */
+    herTurn(how: "began" | "done" | "failed", her: { readonly id: string; readonly name: string }, words: NoticeWords) {
+      const whose = herTurn(her.id);
+      drop(whose);
+      if (how === "began" || eyes?.sees(whose)) return;
+      const say = (text: string) => text.replace("{name}", () => her.name);
+      if (how === "failed") show(whose, say(words.herFailed), true, her.name);
+      else soon(whose, say(words.herDone), her.name);
     },
   };
 }

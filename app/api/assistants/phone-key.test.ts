@@ -55,7 +55,7 @@ describe("her routes with the phone's key", () => {
   it("🔴 her chat: the first page of her conversation with her owner, as her place loads it", async () => {
     const res = await chat.GET(withKey(KEY_U1, "http://x/api/assistants/a1/chat"), params({ id: "a1" }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ chatHistory: [{ id: "t1", role: "user", text: "hola" }] });
+    expect(await res.json()).toEqual({ chatHistory: [{ id: "t1", role: "user", text: "hola" }], chatId: "hers" });
     expect(m.getChatMessages).toHaveBeenCalledWith("p1", { conversationId: "hers" });
   });
 

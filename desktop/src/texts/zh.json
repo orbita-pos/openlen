@@ -408,6 +408,7 @@
       "begun": "这个聊天的对象是 {name}",
       "all": "所有聊天",
       "pages": "Len · 你的页面",
+      "assistants": "你的助手",
       "about": {
         "claude": "使用你的 Claude Code",
         "chatgpt": "使用你的 Codex",
@@ -494,7 +495,9 @@
       "failed": "Claude 停止了：{why}",
       "len": "Len 需要你的许可",
       "lenDone": "Len 已完成",
-      "lenFailed": "Len 在完成之前停止了"
+      "lenFailed": "Len 在完成之前停止了",
+      "herDone": "{name} 已完成",
+      "herFailed": "{name} 在完成之前停止了"
     },
     "commands": {
       "label": "Claude 的命令",

@@ -27,8 +27,9 @@ body {
    stacked over the chat, it stays under the bar. */
 .workspace-v2 { --side: 240px; background: var(--bg-sidebar); }
 .side-top { height: 5px; }
-.side-len { flex: none; margin-top: 4px; padding: 6px 8px 8px; border-top: 1px solid var(--nc-line); }
-.side-row[data-to-len] { gap: 9px; }
+.side-len { flex: none; max-height: 40%; overflow-y: auto; margin-top: 4px; padding: 6px 8px 8px; border-top: 1px solid var(--nc-line); }
+.side-row:is([data-to-len], [data-to-her]) { gap: 9px; }
+.side-row[aria-current] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 .side-version { position: relative; display: flex; flex: none; align-items: center; gap: 8px; padding: 2px 8px 8px; }
 .side-version[data-ready] { padding-top: 8px; border-top: 1px solid var(--nc-line); }
 .version-now { min-width: 0; flex: 1; overflow: hidden; padding: 3px 10px; border-radius: 8px; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }

@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ScanSearch } from "lucide-react";
 import type { LocalBelowProps } from "@/components/workspace-v2/chat/chat-host";
 import type { LocalRuntime } from "@/components/workspace-v2/chat/runtime/types";
+import { AssistantFigure } from "@/components/workspace-v2/assistant/figure";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { useToast } from "@/components/workspace-v2/toast";
+import type { AssistantView } from "@/lib/assistants/view";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { AccountNow, AccountsContext, AccountsPanel, AccountsRow, type View } from "./accounts-menu";
 import type { Board, LocalEngine } from "./board";
@@ -24,6 +26,10 @@ export interface Engines {
   readonly all: readonly LocalEngine[];
   /** Absent where there is no Len. */
   readonly toLen?: () => void;
+  /** The person's own assistants, on OpenLen too, and the one on screen: then `now` is `len`. */
+  readonly hers: readonly AssistantView[];
+  readonly her: string | null;
+  toHer(id: string): void;
   /** From Len to the chat there was. */
   toChats(): void;
   /** That one answers instead: this chat if it hasn't begun, with what its box holds, or one that goes on from it. Rejects with a code. */
@@ -51,7 +57,7 @@ export interface Engines {
   /** What wasn't sent goes back to the box of the chat on screen. */
   toBox(chat: string, what: Held): void;
   readonly reviewWords: DesktopText["own"]["review"];
-  readonly words: { readonly choose: string; readonly begun: string; readonly all: string; readonly pages: string; readonly about: Readonly<Record<LocalEngine, string>> };
+  readonly words: { readonly choose: string; readonly begun: string; readonly all: string; readonly pages: string; readonly assistants: string; readonly about: Readonly<Record<LocalEngine, string>> };
 }
 export const EngineContext = createContext<Engines | null>(null);
 
@@ -142,8 +148,23 @@ export function BackToChats({ className = "side-row" }: { readonly className?: s
   return engines && <button type="button" className={className} data-to-chats="" onClick={engines.toChats}><ChevronLeft size={17} /><span>{engines.words.all}</span></button>;
 }
 
-/** Under the list, however long it is. */
+/** Under the list, however long it is: who is on OpenLen. */
 export function ToLen() {
   const engines = useContext(EngineContext);
-  return engines?.toLen && engines.now !== "len" ? <div className="side-len"><button type="button" className="side-row" data-to-len="" onClick={engines.toLen}><LenFace size={20} /><span>{engines.words.pages}</span></button></div> : null;
+  if (!engines?.toLen) return null;
+  const { toLen, toHer, hers, her, now, words } = engines;
+  const withLen = now === "len" && her === null;
+  if (withLen && hers.length === 0) return null;
+  return (
+    <div className="side-len nice-scroll">
+      {!withLen && <button type="button" className="side-row" data-to-len="" onClick={toLen}><LenFace size={20} /><span>{words.pages}</span></button>}
+      {hers.length > 0 && (
+        <div role="group" aria-label={words.assistants}>
+          {hers.map((a) => (
+            <button key={a.id} type="button" className="side-row" data-to-her={a.id} {...(a.id === her ? { "aria-current": true } : {})} title={a.name} onClick={() => toHer(a.id)}><AssistantFigure look={a.look} size={20} /><span>{a.name}</span></button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

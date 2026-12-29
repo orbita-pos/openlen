@@ -5,13 +5,14 @@
 // the project has its assistant, the card says so with the way to its place. When the person already has one elsewhere
 // (phase 4, step 2), it offers «Usar a Lucía aquí» — which connects her to this project — and «Crear otro».
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
 import type { AssistantListItem, AssistantView } from "@/lib/assistants/view";
 import { suggestedAgentOf, suggestedLookOf } from "@/lib/assistants/suggested-look";
 import { DEFAULT_LOOK, type FigureLook } from "@/lib/figure/look";
 
 import type { AgentAction } from "../agent-action-card";
+import { useChatHost } from "../chat/chat-host";
 import { AssistantCreatorDialog } from "./creator-dialog";
 import { AssistantFigure } from "./figure";
 
@@ -32,6 +33,8 @@ const serves = (a: AssistantListItem, projectId: string) => (a.projectIds ?? [a.
 function Card({ projectId, suggested, agent }: { projectId: string; suggested: FigureLook | undefined; agent: { agent: string | null; noPage: boolean } }) {
   const t = useTranslations("panelsChat");
   const locale = useLocale();
+  const host = useChatHost();
+  const open = host?.kind === "web" ? host.openAssistant : undefined;
   const [mine, setMine] = useState<AssistantView | null | undefined>(undefined);
   const [others, setOthers] = useState<readonly AssistantListItem[]>([]);
   const [creating, setCreating] = useState(false);
@@ -92,7 +95,7 @@ function Card({ projectId, suggested, agent }: { projectId: string; suggested: F
               </p>
             )}
           </div>
-          <a data-assistant-talk="" href={`/${locale}/assistant/${mine.slug}`} className="nc-btn">
+          <a data-assistant-talk="" href={`/${locale}/assistant/${mine.slug}`} className="nc-btn" {...(open ? { onClick: (e: MouseEvent) => (e.preventDefault(), open(mine.id)) } : {})}>
             {t("ownAssistant.card.talk", { name: mine.name })}
           </a>
         </>

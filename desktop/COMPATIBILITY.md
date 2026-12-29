@@ -37,6 +37,20 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagésima iteración: tus asistentes
+
+**Qué ve la persona.** Debajo de sus chats, junto a «Len · tus páginas», una fila por cada asistente suyo, con su figura. Al pulsarla se abre su chat en el centro: la figura viva, su color, sus conversaciones a la izquierda y los créditos que quedan. Windows avisa cuando termina o se para, con su nombre.
+
+**Cómo.** Es el panel de la web (`ChatPanelView` con `assistant`), en `her-view.tsx`; la lista viene de `GET /api/assistants` (`assistants.ts`), que ya aceptaba la llave. No hay nada nuevo en Rust. En el código sigue siendo `len` quien contesta, y `len:her` guarda cuál: una versión anterior no conoce esa clave y abre Len. El servidor dice ahora también qué conversación da (`chatId` en `GET /api/assistants/[id]/chat`); con uno que no lo dice, el primer mensaje va a la última que hubo y su nombre no sale en la barra.
+
+- 🔴 El primer mensaje que trae el fichero de un agente se manda solo en la web; aquí espera en la caja.
+- Si un asistente deja de ser suyo, o al cerrar la sesión, se pasa a Len.
+- «Hablar con Lucía», en la tarjeta que deja Len, la abre aquí en vez de seguir un enlace de la web (`openAssistant` en `chat-host.tsx`).
+
+**Límites.** Lo que hablan con ella los visitantes, sus pedidos, sus herramientas y sus ajustes siguen en la web: «Abrir en el navegador» lleva allí.
+
+**Sin probar:** visto con datos inventados y en un tema claro. No en la aplicación instalada, ni con un asistente ni un aviso de Windows de verdad.
+
 ## Cuadragesimonovena iteración: al agotarse el plan no se ofrece otra cuenta
 
 Decisión de Jesús (29 de diciembre de 2026) tras leer las condiciones de OpenAI, que prohíben fomentar que se rote entre cuentas para saltarse los límites. Vale para Claude, ChatGPT y Gemini.

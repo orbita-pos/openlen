@@ -140,6 +140,8 @@ export type ChatHost = HostFrame & (
       readonly sideQuestions?: boolean;
       /** Opens a page in the person's browser, where this window can't open one of its own (a connector's sign-in). */
       readonly openOutside?: (url: string) => void;
+      /** Shows that assistant of the person's, where the window has no address of its own to go to. */
+      readonly openAssistant?: (id: string) => void;
       /** Where a window's own images can't ask for a site's logo: its address here, null when it has none. */
       readonly logoOf?: (site: string) => Promise<string | null>;
       /** Where the page itself is never told of what is dropped on its window. */
