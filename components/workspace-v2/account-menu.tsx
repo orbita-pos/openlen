@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { signOut, useSession } from "next-auth/react";
+import { forgetUnsent } from "@/components/workspace-v2/chat/unsent";
 import { Plug, UserRound } from "lucide-react";
 import { CreditRow, useCredits } from "@/components/app/credit-pill";
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -314,6 +315,7 @@ export function AccountMenu({
             type="button"
             onClick={() => {
               setOpen(false);
+              forgetUnsent();
               void signOut({ callbackUrl: `/${locale}/login` });
             }}
             className="flex items-center gap-2.5 w-full text-left px-2.5 py-1.5 rounded-md text-[13px] fg hover:bg-hover transition"

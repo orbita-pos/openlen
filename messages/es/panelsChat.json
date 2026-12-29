@@ -183,7 +183,9 @@
     "pointLabel": "Señalar",
     "modeDynamisPlanBadge": "Max",
     "modeDynamisUpgradeDesc": "Para encargos grandes, apps complejas y 3D. Incluido desde el plan Max — pulsa para mejorar",
-    "removeQuote": "Quitar la cita"
+    "removeQuote": "Quitar la cita",
+    "waits": "Se enviará cuando {name} termine",
+    "takeBack": "Volver a la caja"
   },
   "equipo": {
     "paraLen": "Para Len",
@@ -1147,7 +1149,33 @@
     "waiting": "Te espera",
     "done": "Listo",
     "stopped": "Se paró",
-    "openedFrom": "Abierto desde «{chat}»"
+    "openedFrom": "Abierto desde «{chat}»",
+    "search": "Buscar chats",
+    "searchClose": "Cerrar la búsqueda",
+    "searchNone": "Ningún chat con ese nombre."
+  },
+  "rewind": {
+    "edit": "Editar desde aquí",
+    "title": "Volver a antes de este mensaje",
+    "only": "Sólo la conversación",
+    "files": "También deshacer los cambios",
+    "looking": "Mirando los cambios…",
+    "none": "Desde este mensaje no ha cambiado nada que se pueda deshacer.",
+    "removed": "Se quita",
+    "stays": "No vuelve",
+    "clash": "Los cambios no se pueden deshacer: después se tocó a mano, o desde otro chat, {names}.",
+    "unknown": "Los cambios no se pueden deshacer: ya no se guarda cómo estaba todo antes de este mensaje.",
+    "keeps": "Se abre en un chat nuevo y no se envía nada. Este se queda como está.",
+    "beyond": "Lo publicado, los correos enviados y los datos guardados no se deshacen.",
+    "cancel": "Cancelar",
+    "go": "Volver",
+    "failed": "No se pudo. Inténtalo otra vez.",
+    "busy": "Espera a que termine el trabajo en este chat.",
+    "done": "Todo está como antes de ese mensaje.",
+    "undo": "Deshacer",
+    "undone": "Los cambios están otra vez.",
+    "undoFailed": "No se pudo: después cambió algo más.",
+    "ok": "Vale"
   },
   "chatProposal": {
     "open": "Abrir chat",

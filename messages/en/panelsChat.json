@@ -183,7 +183,9 @@
     "pointLabel": "Point",
     "modeDynamisPlanBadge": "Max",
     "modeDynamisUpgradeDesc": "For big builds, complex apps, and 3D. Included on Max and Ultra — click to upgrade",
-    "removeQuote": "Remove quote"
+    "removeQuote": "Remove quote",
+    "waits": "It will be sent when {name} finishes",
+    "takeBack": "Back to the box"
   },
   "equipo": {
     "paraLen": "To Len",
@@ -1147,7 +1149,33 @@
     "waiting": "Waiting for you",
     "done": "Done",
     "stopped": "Stopped",
-    "openedFrom": "Opened from «{chat}»"
+    "openedFrom": "Opened from «{chat}»",
+    "search": "Search chats",
+    "searchClose": "Close search",
+    "searchNone": "No chat with that name."
+  },
+  "rewind": {
+    "edit": "Edit from here",
+    "title": "Go back to before this message",
+    "only": "Only the conversation",
+    "files": "Undo the changes too",
+    "looking": "Looking at the changes…",
+    "none": "Nothing that can be undone has changed since this message.",
+    "removed": "Removed",
+    "stays": "Doesn't go back",
+    "clash": "The changes can't be undone: {names} was edited later by hand or from another chat.",
+    "unknown": "The changes can't be undone: how everything was before this message is no longer kept.",
+    "keeps": "It opens in a new chat and nothing is sent. This one stays as it is.",
+    "beyond": "What was published, emails sent and saved data aren't undone.",
+    "cancel": "Cancel",
+    "go": "Go back",
+    "failed": "That didn't work. Try again.",
+    "busy": "Wait for the work in this chat to finish.",
+    "done": "Everything is as it was before that message.",
+    "undo": "Undo",
+    "undone": "The changes are back.",
+    "undoFailed": "That didn't work: something else changed later.",
+    "ok": "OK"
   },
   "chatProposal": {
     "open": "Open chat",

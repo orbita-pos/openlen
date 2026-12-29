@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { ChatHostProvider, type ChatHost, type HostFrame, type NoticesProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
+import { forgetUnsent } from "@/components/workspace-v2/chat/unsent";
 import { ProjectNotices } from "@/components/workspace-v2/chat/project-notices";
 import { ReplaceAssetModal, type AssetUpload, type ReplaceAssetModalProps } from "@/components/workspace-v2/replace-asset-modal";
 import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-del-lienzo";
@@ -102,7 +103,7 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
   useEffect(() => (openId ? onFolderChanged(openId, ({ outside }) => outside && painted()) : undefined), [openId, painted]);
   useEffect(() => onPage(page ? { project: page } : null), [page, onPage]);
   const openWeb = useCallback((id: string) => void len.open(`/${locale}/new?project=${encodeURIComponent(id)}`).catch(() => {}), [len, locale]);
-  const side = useMemo(() => ({ projects, words, signOut: () => void len.signOut(), openWeb }), [projects, words, len, openWeb]);
+  const side = useMemo(() => ({ projects, words, signOut: () => { forgetUnsent(); void len.signOut(); }, openWeb }), [projects, words, len, openWeb]);
   const [ownId, shared] = open?.localTeam ? [open.id, open.shared === true] : [null, false];
   const ours = useMemo(() => (team && ownId ? { id: ownId, shared } : null), [team, ownId, shared]);
   useEffect(() => {

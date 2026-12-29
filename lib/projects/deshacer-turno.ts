@@ -24,6 +24,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import { ORIGINAL_ROW_ID_SQL, originalRowId } from "@/lib/projects/copied-row";
 import { folderFingerprint } from "@/lib/projects/files-hash";
 import type { ProjectData } from "@/lib/projects/types";
 import { mergeTurnChanges, planearDeshacer, type CambioDelTurno } from "./deshacer-turno-plan";
@@ -118,6 +119,7 @@ export type ResultadoDeDeshacer =
 
 /** What one turn changed, path by path (also «Antes / Ahora» of a Len card on the phone, app/api/movil/entrega). */
 export async function cambiosDe(projectId: string, turnId: string): Promise<{ cambios: CambioDelTurno[]; deshecho: boolean } | null> {
+  turnId = originalRowId(turnId);
   const t = schema.projectTurnChanges;
   const filas = await db
     .select({ ruta: t.path, antes: t.contentBefore, despues: t.contentAfter, deshacible: t.undoable, undoneAt: t.undoneAt })
@@ -140,6 +142,8 @@ export async function deshacerTurno(p: {
    *  fresh id, as the chat's Undo button does. */
   recordAs?: string;
 }): Promise<ResultadoDeDeshacer> {
+  // A copy's changes are the ones of the turn it is a copy of.
+  p = { ...p, turnId: originalRowId(p.turnId) };
   for (let intento = 0; intento < INTENTOS; intento++) {
     const [proyecto] = await db
       .select({
@@ -194,7 +198,7 @@ export async function deshacerTurno(p: {
 export async function ultimoTurnoDeshacible(projectId: string, chatRowId?: string): Promise<string | null> {
   const t = schema.projectTurnChanges;
   const deSuChat = chatRowId
-    ? sql`${t.turnId} in (select m."id" from "projectChatMessages" m where m."conversation" = (select c."conversation" from "projectChatMessages" c where c."id" = ${chatRowId}))`
+    ? sql`${t.turnId} in (select regexp_replace(m."id", ${ORIGINAL_ROW_ID_SQL}, '') from "projectChatMessages" m where m."conversation" = (select c."conversation" from "projectChatMessages" c where c."id" = ${chatRowId}))`
     : undefined;
   const [fila] = await db
     .select({ turnId: t.turnId })
@@ -237,7 +241,8 @@ export interface FilaDelDeshacer {
 export async function escribirDeshacer(p: {
   projectId: string;
   userId: string;
-  turnId: string;
+  /** Several: going back to before a message (`rewind.ts`), where some may have been undone already. */
+  turnId: string | readonly string[];
   plan: Extract<ReturnType<typeof planearDeshacer>, { ok: true }>;
   /** `projects.updatedAt` en texto, tal y como se leyó para hacer el plan. */
   base: string;
@@ -246,6 +251,8 @@ export async function escribirDeshacer(p: {
   deshacerId: string;
 }): Promise<FilaDelDeshacer> {
   const { plan } = p;
+  const several = typeof p.turnId !== "string";
+  const turnos = sql`(SELECT jsonb_array_elements_text(${JSON.stringify(several ? p.turnId : [p.turnId])}::jsonb))`;
   const despues: Record<string, string> = { ...p.ficheros };
   for (const ruta of plan.borrar) delete despues[ruta];
   for (const e of plan.escribir) despues[e.path] = e.content;
@@ -261,7 +268,7 @@ export async function escribirDeshacer(p: {
       ),
       pendiente AS (
         SELECT 1 FROM "projectTurnChanges"
-        WHERE "projectId" = ${p.projectId} AND "turnId" = ${p.turnId} AND "undoneAt" IS NULL
+        WHERE "projectId" = ${p.projectId} AND "turnId" IN ${turnos} AND (${several}::boolean OR "undoneAt" IS NULL)
         LIMIT 1
       ),
       actualizado AS (
@@ -288,7 +295,7 @@ export async function escribirDeshacer(p: {
       ),
       deshecho AS (
         UPDATE "projectTurnChanges" SET "undoneAt" = now()
-        WHERE "projectId" = ${p.projectId} AND "turnId" = ${p.turnId} AND EXISTS (SELECT 1 FROM actualizado)
+        WHERE "projectId" = ${p.projectId} AND "turnId" IN ${turnos} AND "undoneAt" IS NULL AND EXISTS (SELECT 1 FROM actualizado)
         RETURNING "id"
       ),
       registrado AS (
@@ -319,7 +326,7 @@ export async function escribirDeshacer(p: {
  * Versiones. Con los helpers de siempre, que ya podan. Fail-soft: el proyecto
  * ya está bien; lo que se pierde aquí es sólo una entrada del historial.
  */
-async function archivarHistoria(
+export async function archivarHistoria(
   projectId: string,
   plan: Extract<ReturnType<typeof planearDeshacer>, { ok: true }>,
   cambios: readonly CambioDelTurno[],

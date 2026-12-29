@@ -77,6 +77,8 @@ import { ChatHostProvider, useChatHost, type ChatHost, type EarlierPart, type Lo
 import type { PideNacer } from "./nace-como";
 import { useHostDrops } from "./use-host-drops";
 import { useChatProposals } from "./use-chat-proposals";
+import { canEdit, EditMessage, WentBackNote } from "./edit-message";
+import { useUnsent } from "./unsent";
 import { useToolCards } from "../tools/use-tool-cards";
 import type { AssistantView } from "@/lib/assistants/view";
 import { activityOf } from "../assistant/activity";
@@ -669,6 +671,24 @@ function AgentChatView({
     files: [...(waits?.files ?? []), ...withFiles],
     images: [...(waits?.images ?? []), ...withImages],
   } : null), [boxFilled, waits, written, withFiles, withImages]);
+  useUnsent(
+    local || soloLectura ? null : (assistant?.id ?? projectId),
+    chats.open.id,
+    useMemo(() => ({
+      draft: [waits?.text, written].filter((s) => s?.trim()).join("\n\n"),
+      files: [...(waits?.files ?? []), ...withFiles],
+      images: [...(waits?.images ?? []), ...withImages],
+      mentions: [...(waits?.mentions ?? []), ...chat.mentions],
+    }), [waits, written, withFiles, withImages, chat.mentions]),
+    (its) => {
+      // What came with the opening of the chat is what the person asked for last.
+      if (pendingDraft || chat.draft.trim()) return;
+      chat.setDraft(its.draft);
+      chat.setAttachedFiles([...its.files]);
+      chat.setAttachedImages([...its.images]);
+      chat.setMentions([...its.mentions]);
+    },
+  );
   const listed = !local || local.history !== undefined;
   const sidebarShown = !plegado && listed && (overlayChats ? chatsOverlayOpen : chatsSidebarStored);
   const showChats = () => (overlayChats ? setChatsOverlayOpen(true) : setChatsSidebarOpen(true));
@@ -907,6 +927,7 @@ function AgentChatView({
           />
         </div>
       )}
+      {!plegado && !local && <WentBackNote chat={chats.open.id} projectId={projectId} paint={onLocalUpdate} onChanged={() => onChatChange?.()} />}
       {/* The notices scroll on their own: several at once must never push the composer off the screen. */}
       <div data-chat-notices="" className="nice-scroll min-h-0 max-h-[40vh] overflow-y-auto bd [&:not(:empty)]:border-b [&:not(:empty)]:pb-3">
       {!plegado && !assistant && web && (
@@ -956,7 +977,24 @@ function AgentChatView({
                 colorDe={colorDe}
                 yo={equipo.yo}
                 projectId={projectId}
-                below={local?.Rewind && !chat.busy && <local.Rewind chat={chats.open.id} turn={turn} />}
+                below={
+                  local
+                    ? local.Rewind && !chat.busy && <local.Rewind chat={chats.open.id} turn={turn} />
+                    : chats.open.id && !soloLectura && !chat.busy && canEdit(turn) && (
+                        <EditMessage
+                          chat={chats.open.id}
+                          owner={assistant?.id ?? projectId}
+                          projectId={projectId}
+                          turn={turn}
+                          onlyChat={Boolean(assistant)}
+                          paint={onLocalUpdate}
+                          onWent={(id) => void chats.openChat(id).then(() => {
+                            void chats.reload();
+                            onChatChange?.();
+                          })}
+                        />
+                      )
+                }
               />
               <LenTurn
                 onOpenChat={openPeerChat}
@@ -1048,13 +1086,13 @@ function AgentChatView({
         )}
         {/* For the host: closing its window would lose it. */}
         {host && boxFilled && !onKeep && <span hidden data-box-filled="" />}
-        {local?.later && chat.waiting && (
+        {(!local || local.later) && chat.waiting && (
           <div role="status" data-waiting="" className="nc-soft mb-2 flex items-center gap-2 px-3.5 py-2 text-[13.5px]">
             <span className="min-w-0 flex-1">
-              <span className="block fg-muted">{local.later.waits}</span>
+              <span className="block fg-muted">{local?.later?.waits ?? t("composer.waits", { name: assistant?.name ?? "Len" })}</span>
               <span className="line-clamp-2 fg" title={chat.waiting.text}>{chat.waiting.text}</span>
             </span>
-            <button type="button" className="nc-btn nc-btn-sm shrink-0" onClick={chat.takeBack}>{local.later.take}</button>
+            <button type="button" className="nc-btn nc-btn-sm shrink-0" onClick={chat.takeBack}>{local?.later?.take ?? t("composer.takeBack")}</button>
           </div>
         )}
         {soloLectura && !equipo.compartido ? (

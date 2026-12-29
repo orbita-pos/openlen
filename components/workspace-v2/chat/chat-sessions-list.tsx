@@ -7,10 +7,11 @@
 // with its own button and the chat's header opens it again.
 import { Fragment, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight, MoreHorizontal, PanelLeftClose, SquarePen } from "lucide-react";
+import { ChevronDown, ChevronRight, MoreHorizontal, PanelLeftClose, Search, SquarePen, X } from "lucide-react";
 
 import { useMandoDesplegable } from "../use-mando-desplegable";
 import { inFamilies, type FamilyRow } from "./chat-family";
+import { chatsNamed } from "./find-chats";
 import type { ChatSessionView } from "./use-chat-sessions";
 
 /** The column's width, added to the chat panel's own (never taken from it). */
@@ -30,6 +31,9 @@ export interface ChatSessionsListProps {
 
 export function ChatSessionsList({ onCreate, onHide, ...rows }: ChatSessionsListProps) {
   const t = useTranslations("panelsChat");
+  // Null: not searching.
+  const [search, setSearch] = useState<string | null>(null);
+  const found = search?.trim() ? chatsNamed(rows.sessions ?? [], search, t("chats.untitled")) : rows.sessions;
   return (
     <nav className="nc flex h-full min-h-0 flex-col text-[14px]" data-chat-sessions="" aria-label={t("chats.title")}>
       <div className="flex h-12 shrink-0 items-center gap-1 px-2">
@@ -53,8 +57,38 @@ export function ChatSessionsList({ onCreate, onHide, ...rows }: ChatSessionsList
           <PanelLeftClose size={15} />
         </button>
       </div>
-      <p className="px-[18px] pb-1 pt-3 text-[13px] fg-faint">{t("chats.title")}</p>
-      <ChatRows {...rows} />
+      {search === null ? (
+        <div className="flex h-[38px] shrink-0 items-center gap-1 pl-[18px] pr-2 pt-1">
+          <p className="min-w-0 flex-1 text-[13px] fg-faint">{t("chats.title")}</p>
+          {(rows.sessions?.length ?? 0) > 1 && (
+            <button type="button" data-chat-search="" onClick={() => setSearch("")} aria-label={t("chats.search")} title={t("chats.search")} className="nc-icon-btn shrink-0 max-md:!h-[34px] max-md:!w-[34px]">
+              <Search size={14} />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="mx-2 mb-1 flex h-[34px] shrink-0 items-center gap-2 rounded-[11px] bg-[color:var(--nc-soft)] pl-2.5 pr-1">
+          <Search size={14} aria-hidden className="shrink-0 fg-muted" />
+          <input
+            autoFocus
+            type="text"
+            value={search}
+            placeholder={t("chats.search")}
+            aria-label={t("chats.search")}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.stopPropagation();
+              setSearch(null);
+            }}
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] fg outline-none placeholder:fg-faint max-md:text-[16px]"
+          />
+          <button type="button" data-chat-search-close="" onClick={() => setSearch(null)} aria-label={t("chats.searchClose")} title={t("chats.searchClose")} className="nc-icon-btn shrink-0">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      {search?.trim() && found?.length === 0 ? <p role="status" className="px-[18px] pt-2 text-[13px] fg-muted">{t("chats.searchNone")}</p> : <ChatRows {...rows} sessions={found ?? null} />}
     </nav>
   );
 }

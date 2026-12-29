@@ -183,7 +183,9 @@
     "pointLabel": "Aanwijzen",
     "modeDynamisPlanBadge": "Max",
     "modeDynamisUpgradeDesc": "Voor grote projecten, complexe apps en 3D. Inbegrepen vanaf Max — klik om te upgraden",
-    "removeQuote": "Citaat verwijderen"
+    "removeQuote": "Citaat verwijderen",
+    "waits": "Wordt verzonden als {name} klaar is",
+    "takeBack": "Terug naar het vak"
   },
   "equipo": {
     "paraLen": "Aan Len",
@@ -1147,7 +1149,33 @@
     "waiting": "Wacht op je",
     "done": "Klaar",
     "stopped": "Gestopt",
-    "openedFrom": "Geopend vanuit «{chat}»"
+    "openedFrom": "Geopend vanuit «{chat}»",
+    "search": "Chats zoeken",
+    "searchClose": "Zoeken sluiten",
+    "searchNone": "Geen chat met die naam."
+  },
+  "rewind": {
+    "edit": "Vanaf hier bewerken",
+    "title": "Terug naar vóór dit bericht",
+    "only": "Alleen het gesprek",
+    "files": "Ook de wijzigingen ongedaan maken",
+    "looking": "Wijzigingen bekijken…",
+    "none": "Sinds dit bericht is er niets veranderd dat ongedaan kan worden gemaakt.",
+    "removed": "Wordt verwijderd",
+    "stays": "Komt niet terug",
+    "clash": "De wijzigingen kunnen niet ongedaan worden gemaakt: daarna is met de hand of in een andere chat gewijzigd: {names}.",
+    "unknown": "De wijzigingen kunnen niet ongedaan worden gemaakt: hoe alles vóór dit bericht was, wordt niet meer bewaard.",
+    "keeps": "Het opent in een nieuwe chat en er wordt niets verzonden. Deze blijft zoals hij is.",
+    "beyond": "Wat gepubliceerd is, verzonden e-mails en opgeslagen gegevens worden niet ongedaan gemaakt.",
+    "cancel": "Annuleren",
+    "go": "Teruggaan",
+    "failed": "Dat lukte niet. Probeer het opnieuw.",
+    "busy": "Wacht tot het werk in deze chat klaar is.",
+    "done": "Alles is weer zoals vóór dat bericht.",
+    "undo": "Ongedaan maken",
+    "undone": "De wijzigingen zijn terug.",
+    "undoFailed": "Dat lukte niet: daarna is er nog iets veranderd.",
+    "ok": "OK"
   },
   "chatProposal": {
     "open": "Chat openen",

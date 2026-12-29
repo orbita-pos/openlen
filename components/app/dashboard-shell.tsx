@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { signOut, useSession } from "next-auth/react";
+import { forgetUnsent } from "@/components/workspace-v2/chat/unsent";
 import {
   BarChart3,
   FileText,
@@ -198,7 +199,7 @@ function AccountMenu() {
           <div className="border-t border-zinc-100 dark:border-zinc-900 my-1" />
           <button
             type="button"
-            onClick={() => void signOut({ callbackUrl: `/${locale}/login` })}
+            onClick={() => { forgetUnsent(); void signOut({ callbackUrl: `/${locale}/login` }); }}
             className="flex items-center gap-2 w-full text-left px-3 py-1.5 rounded-md text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900"
           >
             <LogOut size={13} /> {t("appHeader.signOut")}

@@ -164,7 +164,7 @@ export function mergeTurnChanges(existing: readonly CambioDelTurno[], later: rea
 }
 
 /** Lo que hay AHORA en una ruta, leído como lo leen las fotos. */
-function contenidoActual(ruta: string, data: ProjectData, ficheros: Readonly<Record<string, string>>): string | null {
+export function contenidoActual(ruta: string, data: ProjectData, ficheros: Readonly<Record<string, string>>): string | null {
   if (ruta === RUTA_FORMA) return formaDelProyecto(data);
   if (paginaDeRuta(ruta)) {
     const html = leerFichero(data, ruta);

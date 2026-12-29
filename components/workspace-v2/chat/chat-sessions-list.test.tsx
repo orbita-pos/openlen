@@ -164,3 +164,17 @@ describe("ChatSessionsList", () => {
     expect(items).toEqual(["day", "a", "c", "day", "b"]);
   });
 });
+
+describe("looking for a chat", () => {
+  it("by its title, without accents or capitals, and says when there is none", () => {
+    const { host } = lista();
+    act(() => host.querySelector<HTMLElement>("[data-chat-search]")!.click());
+    const input = host.querySelector<HTMLInputElement>("input")!;
+    teclear(input, "PANADERIA", "a");
+    expect(filas(host).map((f) => f.dataset.chatSessionRow)).toEqual(["a"]);
+    teclear(input, "zapatos", "a");
+    expect([filas(host).length, host.querySelector("[role=status]")?.textContent]).toEqual([0, "chats.searchNone"]);
+    teclear(input, "", "Escape");
+    expect([filas(host).length, host.querySelector("input")]).toEqual([2, null]);
+  });
+});
