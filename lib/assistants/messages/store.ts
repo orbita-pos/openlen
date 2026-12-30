@@ -79,14 +79,14 @@ export async function addMessage(message: {
 
 /** When the person last wrote in either of the two chats a pair of Len and an agent talks in: the project's own chat (the
  *  conversation with Len) or the agent's conversation at its home. A row Len's server wrote — an agent's request, a
- *  scheduled task, a thread — carries an `origen` and is not the person. Null when they never did. */
+ *  scheduled task, a thread — carries an `origen` and is not the person; what they wrote on Telegram is. Null when they never did. */
 export async function lastPersonMessageAt(assistantId: string, projectId: string, homeProjectId: string): Promise<Date | null> {
   const [row] = await db
     .select({ at: max(chat.createdAt) })
     .from(chat)
     .where(
       and(
-        isNull(chat.origen),
+        or(isNull(chat.origen), sql`${chat.origen}->>'kind' = 'telegram'`),
         or(
           and(eq(chat.projectId, projectId), inLenChats(chat.conversation, projectId)),
           and(eq(chat.projectId, homeProjectId), inAgentChats(chat.conversation, assistantId)),

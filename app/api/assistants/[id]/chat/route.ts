@@ -28,7 +28,7 @@ export const GET = paraLaApp(async (req: Request, { params }: { params: Promise<
   const chat = await findFallbackChat({ projectId: a.homeProjectId, assistantId: a.id });
   const chatHistory = chat ? await getChatMessages(a.homeProjectId, { conversationId: chat.id }) : [];
   const startsWith = await firstMessageOf(personId, a.agentType ?? null, chatHistory.length, a.openedAt ?? null).catch(() => null);
-  return json({ chatHistory, ...(startsWith ? { startsWith } : {}) });
+  return json({ chatHistory, chatId: chat?.id ?? null, ...(startsWith ? { startsWith } : {}) });
 });
 
 export const OPTIONS = respuestaPrevia;

@@ -36,6 +36,7 @@ export const VISITOR_TURN_TIMEOUT_MS = 45_000;
 /** What a visit keeps of what the model saw. */
 export const VISIT_KEEP_MESSAGES = 24;
 
+const PASSED_ON = "The business has been told: someone will write to them in this same chat. Say so, without promising when.";
 const NOT_GIVEN = "That tool isn't available with a visitor.";
 
 export interface VisitorTurnInput {
@@ -55,6 +56,8 @@ export interface VisitorTurnInput {
   readonly publicData: readonly PublicTable[];
   /** The business's other sites she serves, what each published (phase 4). */
   readonly otherSites?: readonly OtherSite[];
+  /** The customer writes on WhatsApp (lib/whatsapp), not in the bubble: the business's published address. */
+  readonly whatsapp?: { readonly site: string };
   readonly signal?: AbortSignal;
 }
 
@@ -152,7 +155,7 @@ function placeVisuals(raw: string, boundaries: readonly Boundary[]): { text: str
 }
 
 /** The kept conversation: its last messages, starting at a visitor's message so no tool result is left without its call. */
-function kept(transcript: readonly Message[]): Message[] {
+export function kept(transcript: readonly Message[]): Message[] {
   if (transcript.length <= VISIT_KEEP_MESSAGES) return [...transcript];
   for (let i = transcript.length - VISIT_KEEP_MESSAGES; i < transcript.length; i++) {
     const m = transcript[i]!;
@@ -201,6 +204,7 @@ export async function runVisitorTurn(input: VisitorTurnInput, deps?: VisitorTurn
         siteLocale: input.siteLocale,
         publicData: input.publicData,
         ...(input.otherSites?.length ? { otherSites: input.otherSites } : {}),
+        ...(input.whatsapp ? { whatsapp: input.whatsapp } : {}),
       }),
     };
     // The turn's limit and the visitor leaving stop the provider call itself (through the brain), not only the loop.
@@ -213,7 +217,7 @@ export async function runVisitorTurn(input: VisitorTurnInput, deps?: VisitorTurn
     const signal = stop.signal;
     // Her rows are tagged as hers: Len's baseline never compares against a visitor's prefix, nor hers against Len's.
     const recorder = d.recorder?.({ projectId: input.projectId, turnId: randomUUID(), tag: `assistant-visitor:${input.assistant.id}` });
-    const tools = [...visitorTools(input.publicData)];
+    const tools = [...visitorTools(input.publicData, input.whatsapp !== undefined)];
     const brain = d.brain(tools, recorder ? (c) => recorder.onCall(c) : undefined, signal);
     /** She offered a way to reach the business (the reply's intent). */
     let offered = false;
@@ -242,10 +246,11 @@ export async function runVisitorTurn(input: VisitorTurnInput, deps?: VisitorTurn
         return {
           response: {
             ok: true,
-            tool_result: input.handoffAvailable ? "The visitor now sees a button to talk to a person here." : "The visitor now sees a form to leave their name and email.",
+            tool_result: input.whatsapp ? PASSED_ON : input.handoffAvailable ? "The visitor now sees a button to talk to a person here." : "The visitor now sees a form to leave their name and email.",
           },
         };
       }
+      if (input.whatsapp && (name === READ_ME || name === SHOW_WIDGET)) return { response: { ok: false, error: NOT_GIVEN } };
       if (name === READ_ME) return toolReadMe(args, "bubble");
       if (name === SHOW_WIDGET) {
         if (shownVisuals >= VISITOR_MAX_VISUALS) return refused(`At most ${VISITOR_MAX_VISUALS} visuals in one answer: say the rest in words.`);
@@ -329,11 +334,11 @@ export async function runVisitorTurn(input: VisitorTurnInput, deps?: VisitorTurn
 
 /** The real parts, wired like the judge's (lib/event-tasks/judge.ts). */
 async function defaultVisitorDeps(): Promise<VisitorTurnDeps> {
-  const [{ createAgentBrain }, { streamWithRetry }, { creditsForUsage, chargeCredits, getCreditState }, policy, store, { createStepRecorder }, { createStepStore }, { drizzleStepStoreDb }, { ASSISTANT_VISITOR_AGENT_TYPE }] = await Promise.all([
+  const [{ createAgentBrain }, { streamWithRetry }, { chargeCredits, getCreditState }, { assistantPrice }, store, { createStepRecorder }, { createStepStore }, { drizzleStepStoreDb }, { ASSISTANT_VISITOR_AGENT_TYPE }] = await Promise.all([
     import("@/lib/agent/brain"),
     import("@/lib/agent/retry"),
     import("@/lib/credits"),
-    import("@/lib/generation/model-policy"),
+    import("@/lib/assistants/price"),
     import("./store"),
     import("@/lib/agent/telemetry/step-recorder"),
     import("@/lib/agent/telemetry/step-store"),
@@ -363,15 +368,14 @@ async function defaultVisitorDeps(): Promise<VisitorTurnDeps> {
       };
     },
     charge: async (c) => {
-      const rate = policy.creditRateForRole(policy.roleForOperation("assistant_visitor"));
-      const centicredits = creditsForUsage(c.usage.inputTokens, c.usage.outputTokens, rate, c.usage.cachedTokens);
       const at = new Date();
+      const { centicredits, listCenticredits } = assistantPrice({ ownerId: c.ownerId, operation: "assistant_visitor", usage: c.usage, uses: c.uses, at });
       await chargeCredits(c.ownerId, centicredits, {
         surface: "assistant_visitor",
         outcome: "ok",
         projectId: c.projectId,
         refId: c.refId,
-        listCenticredits: centicredits,
+        listCenticredits,
         uses: c.uses.map((u) => ({ ...u, at })),
       });
       return centicredits;

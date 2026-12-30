@@ -665,6 +665,7 @@ export default defineConfig({
       "lib/projects/chat-assistant-conversation.pglite.test.ts",
       // What visuals a conversation drew (spec local 2026-11-22-visuales-de-verdad).
       "lib/projects/chat-widgets.pglite.test.ts",
+      "lib/projects/chat-owner-words.pglite.test.ts",
       "lib/projects/chat-rows-ended-at.pglite.test.ts",
       "lib/projects/chat-idle-summary.pglite.test.ts",
       // Deshacer lo de Len sobre lo que hay AHORA, sin llevarse lo que el dueño
@@ -736,6 +737,10 @@ export default defineConfig({
       "components/desktop-apps/**/*.test.tsx",
       // The person's own assistant (spec local 2026-11-06-asistente-propio).
       "lib/assistants/**/*.test.ts",
+      "lib/telegram/**/*.test.ts",
+      "app/api/telegram/**/*.test.ts",
+      "lib/whatsapp/**/*.test.ts",
+      "app/api/whatsapp/**/*.test.ts",
       // The tool that lives inside an agent (spec local 2026-11-22-artifacts-de-len). LISTA BLANCA.
       "lib/len-artifacts/**/*.test.ts",
       "app/api/len-artifacts/**/*.test.ts",
@@ -806,6 +811,7 @@ export default defineConfig({
       "lib/tematicas/**/*.test.ts",
       "lib/site-assistant/**/*.test.ts",
       "lib/publish/assistant-widget.test.ts",
+      "lib/publish/app-with-assistant.browser.test.ts",
       // `lib/publish/**` entra fichero a fichero, no por directorio: es la
       // convención de arriba y hay pruebas ahí que necesitan el binding nativo.
       "lib/publish/form-identity.test.ts",

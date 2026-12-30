@@ -889,6 +889,9 @@
         "airtable": {
           "description": "Recherchez, lisez et mettez à jour vos bases et tables Airtable."
         },
+        "buffer": {
+          "description": "Publiez et programmez vidéos, images et textes sur TikTok, Instagram, YouTube et plus."
+        },
         "stripe": {
           "description": "Gérez produits, tarifs, liens de paiement et ventes dans Stripe."
         }

@@ -56,6 +56,14 @@ export async function register() {
       void import("@/lib/len-email/run")
         .then((m) => m.resumeEmailRequests())
         .catch((err) => console.error("[len-email] no se pudieron retomar los correos a Len", err));
+      // What was written to the person's assistants on Telegram and not answered (lib/telegram/run.ts).
+      void import("@/lib/telegram/run")
+        .then((m) => m.resumeTelegram())
+        .catch((err) => console.error("[telegram] what a restart left could not be resumed", err));
+      // And what customers wrote to a business's WhatsApp (lib/whatsapp/run.ts).
+      void import("@/lib/whatsapp/run")
+        .then((m) => m.resumeWhatsapp())
+        .catch((err) => console.error("[whatsapp] what a restart left could not be resumed", err));
       // And the messages between Len and the person's agents that a restart left on their way (spec local
       // 2026-11-21-len-y-el-agente-conversan, decision 9): each recipient is woken once; what was held waits for its next turn.
       void import("@/lib/assistants/messages/wake")

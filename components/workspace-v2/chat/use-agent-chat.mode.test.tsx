@@ -126,6 +126,19 @@ describe("the modes the chat offers", () => {
     await tick();
     expect(chat!.modeOffered).toBe(false);
   });
+
+  it("🔴 the person's own assistant answers with Len Spark: no effort to choose; Len's chat keeps its own", async () => {
+    stub({ mini: true });
+    let chat: ReturnType<typeof useAgentChat> | null = null;
+    await render({ assistantId: "a1" }, (c) => (chat = c));
+    await tick();
+    expect(chat!.effortOffered).toBe(false);
+    act(() => root!.unmount());
+    root = null;
+    await render({}, (c) => (chat = c));
+    await tick();
+    expect(chat!.effortOffered).toBe(true);
+  });
 });
 
 describe("the mode a turn carries", () => {

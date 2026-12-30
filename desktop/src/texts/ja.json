@@ -410,6 +410,7 @@
       "begun": "このチャットの相手は {name} です",
       "all": "すべてのチャット",
       "pages": "Len · あなたのページ",
+      "assistants": "あなたのアシスタント",
       "about": {
         "claude": "お使いの Claude Code で",
         "chatgpt": "お使いの Codex で",
@@ -496,7 +497,9 @@
       "failed": "Claude が停止しました: {why}",
       "len": "Len が許可を求めています",
       "lenDone": "Len が完了しました",
-      "lenFailed": "Len が途中で停止しました"
+      "lenFailed": "Len が途中で停止しました",
+      "herDone": "{name} が完了しました",
+      "herFailed": "{name} が途中で停止しました"
     },
     "commands": {
       "label": "Claude のコマンド",

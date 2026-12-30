@@ -90,6 +90,12 @@ function overrideOrigin(): string | null {
   return process.env.OPENLEN_WATCH_PUBLISHED_ORIGIN?.trim().replace(/\/+$/, "") || null;
 }
 
+/** Where a published site answers from here; null in a local run that doesn't say (`publishedOrigin` would be a stranger's
+ *  production address). */
+export function reachablePublishedOrigin(sub: string): string | null {
+  return overrideOrigin() || process.env.NODE_ENV === "production" ? publishedOrigin(sub) : null;
+}
+
 function publishedOrigin(sub: string): string {
   const o = overrideOrigin();
   return o ? o.replace("{sub}", sub) : publishedUrl(sub);

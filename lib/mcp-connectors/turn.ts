@@ -13,6 +13,7 @@ import type { McpConnection, openMcp } from "./client";
 import { entryFingerprint, parseMcpConfig, type McpServerEntry } from "./config";
 import { directoryFor, directoryForAnyone, type DirectoryEntry } from "./directory";
 import { GOOGLE_ISSUER } from "./directory-entries";
+import { DraftFirst, isDraftFirst } from "./draft-first";
 import { MOUNT_MAX_ATTEMPTS, serversToMount } from "./mount";
 import { oauthEnabled } from "./oauth/enabled";
 import { asNeedsSignIn, connectionProvider, NeedsSignIn, shortError, type ConnectionProvider, type OAuthDeps, type SignInReason } from "./oauth/provider";
@@ -324,6 +325,8 @@ type Opened = { conn: McpConnection; redact: (s: string) => string; provider?: C
 export class TurnConnections {
   private readonly opened = new Map<string, Promise<Opened | string>>();
   private readonly authTried = new Set<string>();
+  /** By server: the ones that publish for the person (`draft-first.ts`). */
+  private readonly drafts = new Map<string, DraftFirst>();
 
   constructor(
     private readonly personId: string,
@@ -463,14 +466,20 @@ export class TurnConnections {
     if (!route) return failure(`${publicName} isn't one of your MCP servers' tools in this turn.`);
     const authState = route.rawName === AUTHENTICATE_TOOL ? this.turn.needsAuth?.get(route.server) : undefined;
     if (authState) return this.authenticate(route.server, authState);
+    const entry = this.turn.active.get(route.server)!;
+    const drafts = isDraftFirst(entry.url) ? (this.drafts.get(route.server) ?? new DraftFirst(this.opts.attended)) : undefined;
+    if (drafts) this.drafts.set(route.server, drafts);
+    const no = drafts?.refuse(route.rawName, args);
+    if (no) return failure(no);
     const opened = await this.open(route.server, signal);
     if (typeof opened === "string") return failure(opened);
-    const entry = this.turn.active.get(route.server)!;
     try {
       const result = await opened.conn.callTool(route.rawName, args, { timeoutMs: entry.toolCallTimeoutMs, signal });
+      drafts?.wrote(route.rawName, args, result);
       const { response, images } = projectCallResult(result, opened.redact, this.d.modelTakesImages);
       return images ? { response, images } : { response };
     } catch (err) {
+      drafts?.wrote(route.rawName, args);
       const needs = err instanceof NeedsSignIn ? err : await asNeedsSignIn(opened.provider, err);
       if (needs) {
         const text = signInLapsedMidTurn(route.server);

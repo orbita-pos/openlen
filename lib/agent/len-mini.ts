@@ -15,6 +15,8 @@
 //   - a single subagent of a Len or Odyssey turn can run in it (`model: "len-spark"`, `subagents/spark.ts`), with all of
 //     the above for that child alone;
 //   - its step rows (`telemetry/step-recorder.ts`) and its recordings (`grabacion.ts`) say `mini`.
+//   - the person's own assistants always run in it, with their owner and with visitors (`app/api/agent/route.ts`,
+//     `lib/assistants/visitor/turn.ts`, `lib/assistants/requests/grouper.ts`).
 // Len and Odyssey go on exactly as before: same compaction, same charge.
 //
 // 🔴 IT IS BORN OFF. Unlike Odyssey it is NOT tied to a plan (it is the cheap one: it must not look like a
@@ -53,6 +55,13 @@ export const MINI_TURN_GUIDANCE =
   "or changed something, make sure it is gone everywhere it appeared. Change a file that exists with Edit or MultiEdit instead " +
   "of writing it whole again. Keep your notes to the user short. Launch a subagent only for work that does not fit in a few " +
   "direct steps, and search the web only for current facts from outside the project.\n\n";
+
+/** The same for the person's own assistant, which always runs in this mode: it isn't «Len Spark», builds nothing and has
+ *  no subagents. */
+export const ASSISTANT_SPARK_GUIDANCE =
+  "This turn runs at low reasoning effort to save your owner credits. Thinking briefly does not make the job smaller: do " +
+  "everything that was asked and check it before you say it is done. Keep your notes to the person short, and search the web " +
+  "only for current facts you can't find in the projects you serve.\n\n";
 
 // The output its compaction is worked out for: 32,768, the spec's fixed figure for a 200k window (Claude Code's). It
 // is not what Len's loop asks for: that is 65,536 (`LOOP_MAX_OUTPUT_TOKENS` in `brain.ts`; the route's

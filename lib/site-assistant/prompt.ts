@@ -43,12 +43,12 @@ const CONTROL_TOKEN_RE =
 
 /** Hard, deterministic input hygiene. Caps length, strips control tokens,
  *  collapses runaway whitespace. Returns the cleaned message; never throws. */
-export function sanitizeUserMessage(raw: string): string {
+export function sanitizeUserMessage(raw: string, max = MAX_USER_MESSAGE_CHARS): string {
   return raw
     .replace(CONTROL_TOKEN_RE, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, MAX_USER_MESSAGE_CHARS);
+    .slice(0, max);
 }
 
 function brainBlock(brain: BusinessBrain): string {

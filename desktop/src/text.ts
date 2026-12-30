@@ -396,6 +396,7 @@ const OWN = {
       begun: "This chat is with {name}",
       all: "All chats",
       pages: "Len · your pages",
+      assistants: "Your assistants",
       about: { claude: "With your Claude Code", chatgpt: "With your Codex", gemini: "With your Antigravity", opencode: "With your OpenCode account", lenLocal: "With your OpenLen credits", len: "Your pages and apps" },
       title: "Talk to Len",
       says: "Len builds your pages and apps on OpenLen, with your account and your credits. Sign in once in your browser.",
@@ -451,6 +452,8 @@ const OWN = {
       len: "Len needs your permission",
       lenDone: "Len finished",
       lenFailed: "Len stopped before finishing",
+      herDone: "{name} finished",
+      herFailed: "{name} stopped before finishing",
     },
     /** The box's `/`. */
     commands: {
@@ -1208,6 +1211,7 @@ const OWN = {
       begun: "Este chat es de {name}",
       all: "Todos los chats",
       pages: "Len · tus páginas",
+      assistants: "Tus asistentes",
       about: { claude: "Con tu Claude Code", chatgpt: "Con tu Codex", gemini: "Con tu Antigravity", opencode: "Con tu cuenta de OpenCode", lenLocal: "Con tus créditos de OpenLen", len: "Tus páginas y apps" },
       title: "Habla con Len",
       says: "Len construye tus páginas y apps en OpenLen, con tu cuenta y tus créditos. Entra una vez desde tu navegador.",
@@ -1262,6 +1266,8 @@ const OWN = {
       len: "Len necesita tu permiso",
       lenDone: "Len terminó",
       lenFailed: "Len se paró antes de terminar",
+      herDone: "{name} terminó",
+      herFailed: "{name} se paró antes de terminar",
     },
     commands: {
       label: "Comandos de Claude",

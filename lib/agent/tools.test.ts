@@ -1764,6 +1764,45 @@ describe("publish", () => {
     assert.match(String(out.response.error), /made (that name )?up/i);
   });
 
+  // The owner says the address in one message and «publícala» in a later one.
+  const inAnEarlierMessage = (...words: string[]) => ({ ...makeSession(), mensajeDelUsuario: "ya publícala", earlierOwnerWords: async () => words });
+
+  it("an address the owner gave in an EARLIER message counts as said", async () => {
+    const { deps } = makeDeps();
+    for (const said of ["haz la web de una cafetería, en cafe-luna", "Se llama Café Luna.", "la quiero en cafe-luna.openlen.app"]) {
+      const out = await runAgentTool(inAnEarlierMessage("hola", said, "pon el fondo azul"), deps, "publish", { subdomain: "cafe-luna" });
+      assert.equal(out.response.ok, true, `${said}: ${String(out.response.error)}`);
+      assert.equal(pub(out)!.subdominio, "cafe-luna");
+    }
+  });
+
+  // Len-Bench, 2026-12-20: «backstube» in one message, «Veröffentlichen» in the next, and publish refused it.
+  it("the real case: the name alone in one message, «Veröffentlichen» in the next", async () => {
+    const { deps } = makeDeps();
+    const session = { ...inAnEarlierMessage("Wo ist die Vorschau?", "backstube"), mensajeDelUsuario: "Veröffentlichen" };
+    const out = await runAgentTool(session, deps, "publish", { subdomain: "backstube" });
+    assert.equal(out.response.ok, true, String(out.response.error));
+  });
+
+  // CONTROL: a long conversation holds many words; only whole ones, said together, make a name.
+  it("but not one made of pieces of what they said", async () => {
+    const { deps } = makeDeps();
+    const session = inAnEarlierMessage("quiero una cafetería", "con la luna de fondo");
+    for (const subdomain of ["cafe", "cafe-luna", "cafeteria-luna", "cafeteria-con", "taqueria"]) {
+      const out = await runAgentTool(session, deps, "publish", { subdomain });
+      assert.equal(out.response.ok, false, `${subdomain} got through`);
+      assert.equal(out.confirm, undefined);
+    }
+  });
+
+  it("and if the conversation can't be read, Len asks as before", async () => {
+    const { deps } = makeDeps();
+    const session = { ...makeSession(), mensajeDelUsuario: "ya publícala", earlierOwnerWords: async () => Promise.reject(new Error("db")) };
+    const out = await runAgentTool(session, deps, "publish", { subdomain: "cafe-luna" });
+    assert.equal(out.response.ok, false);
+    assert.deepEqual(out.ownerReason, { code: "address_needed" });
+  });
+
   it("y con un reclamo YA existente la comprobación no estorba", async () => {
     // Republicar no elige nada nuevo: el nombre ya es del usuario de antes.
     const { deps } = makeDeps({ subdomain: "tienda-vieja" });

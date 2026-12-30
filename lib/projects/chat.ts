@@ -11,7 +11,8 @@ import { db, schema } from "@/lib/db";
 import { isChatPeerOrigin, type StoredChatTurn, type StoredPeerMessage, type TurnOrigin } from "@/lib/projects/types";
 import type { FilaDelHistorial, TranscripcionGuardada } from "@/lib/agent/transcripcion";
 import type { ChatRowForSearch } from "@/lib/agent/session-query";
-import { parseGoalSnapshot, type GoalSnapshot } from "@/lib/agent/goal";
+import { goalRoundOf, parseGoalSnapshot, type GoalSnapshot } from "@/lib/agent/goal";
+import { isQuestionTool } from "@/lib/agent/ask-user-question";
 import { goalActivation } from "@/lib/agent/goal-activation";
 import { TODO_WRITE, latestTodosOfActions, type TodoItem } from "@/lib/agent/todo-list";
 import { photosForRow, type ChatPhoto } from "@/lib/projects/chat-photos";
@@ -334,7 +335,22 @@ async function desdeLaUltimaMarca(projectId: string, charla: string): Promise<Da
   return fila?.at ?? null;
 }
 
-/** The last finished turn of the current conversation, for Len's time context (lib/agent/time-context.ts). */
+/** WHAT THE OWNER HAS SAID IN THIS CONVERSATION, oldest first: what they wrote and what they answered on Len's question
+ *  cards. Every row counts, not only since the last summary. Left out: a member's turns, the ones the server started
+ *  (only one from a code thread was written by a person) and goal rounds, whose objective may be Len's. */
+export async function ownerWordsOfConversation(projectId: string, charla: string): Promise<string[]> {
+  const rows = await db
+    .select({ userText: schema.projectChatMessages.userText, actions: schema.projectChatMessages.actions, origen: schema.projectChatMessages.origen })
+    .from(schema.projectChatMessages)
+    .where(and(turnoDeLaHistoria(projectId, charla), isNull(schema.projectChatMessages.autorId)))
+    .orderBy(asc(schema.projectChatMessages.createdAt));
+  return rows.flatMap((row) => {
+    const answers = ((row.actions ?? []) as NonNullable<StoredChatTurn["actions"]>).flatMap((a) => (isQuestionTool(a.tool) && a.respuesta ? [a.respuesta] : []));
+    const written = (row.origen === null || !("kind" in row.origen)) && goalRoundOf(row.userText) === null;
+    return written ? [row.userText, ...answers] : answers;
+  });
+}
+
 /** THE VISUALS A CONVERSATION DREW (spec local 2026-11-22-visuales-de-verdad, §2): id → title of every `show_widget`
  *  card with a `widget` in its rows, the id as the screens compute it (`widgetIdOf(row, k)`, k counting only those
  *  cards). Every row counts, not only since the last summary: the person still sees those visuals. Ownership, as
@@ -354,6 +370,7 @@ export async function widgetsOfConversation(projectId: string, charla: string): 
   return known;
 }
 
+/** The last finished turn of the current conversation, for Len's time context (lib/agent/time-context.ts). */
 export async function lastTurnOfTheConversation(projectId: string, charla: string): Promise<{ createdAt: Date; durationMs: number | null } | null> {
   const [fila] = await db
     .select({ createdAt: schema.projectChatMessages.createdAt, durationMs: schema.projectChatMessages.durationMs })

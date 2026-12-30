@@ -32,6 +32,24 @@ export function knowledgeOf(site: ProjectData): string {
   return `${pagesLine(data)}\n\n${text}`.slice(0, KNOWLEDGE_MAX);
 }
 
+/** A screen of a published app as a stranger sees it (./visitor/app-screens.ts). */
+export interface AppScreen {
+  /** `/` or `/#/reservas`: a link she can give. */
+  readonly path: string;
+  readonly title: string;
+  readonly text: string;
+}
+
+/** What she knows of an app: its screens' text, read after the publish — its document is a shell with none. Each screen
+ *  has its share, so a long first one doesn't leave the others out. */
+export function knowledgeOfScreens(screens: readonly AppScreen[], at: Date): string {
+  if (screens.length === 0) return "";
+  const head = `Pages: ${screens.map((s) => s.path).join(", ")}\n\nRead from the app's screens on ${at.toISOString().slice(0, 10)}: what changes by the day (free hours, stock) may be different now.`;
+  const share = Math.floor((KNOWLEDGE_MAX - head.length) / screens.length) - 80;
+  const body = screens.map((s) => `## ${s.path}${s.title ? ` (${s.title.slice(0, 60)})` : ""}\n${s.text.slice(0, share)}`);
+  return [head, ...body].join("\n\n").slice(0, KNOWLEDGE_MAX);
+}
+
 /** Called by publishing a project she serves, after the release is written: what was just published is what she knows
  *  of it — its text and what its data shows anyone (phase 2B). With her on the page (`onPage`) that publish baked her
  *  bubble, and today's assistant goes off in it, the one hers replaced (§6.4). Never fails the publish. */
@@ -40,7 +58,7 @@ export async function rememberWhatWasPublished(
   data: ProjectData,
   at: Date,
   deps: {
-    save(projectId: string, text: string, at: Date, publicData: PublicTable[] | null, o: { readonly baked: boolean }): Promise<void>;
+    save(projectId: string, text: string, at: Date, publicData: PublicTable[] | null, o: { readonly baked: boolean; readonly keepText?: boolean }): Promise<void>;
     switchOldOff(projectId: string): Promise<boolean>;
     /** null = couldn't be read this time: what she had stays. */
     publicData(projectId: string): Promise<PublicTable[] | null>;
@@ -50,7 +68,8 @@ export async function rememberWhatWasPublished(
   try {
     const text = knowledgeOf(data);
     const publicData = await deps.publicData(projectId);
-    await deps.save(projectId, text, at, publicData, { baked: o.onPage });
+    // An app's shell says nothing: what she had of its screens stays until they are read again (learnAppScreens).
+    await deps.save(projectId, text, at, publicData, { baked: o.onPage, ...(data.app ? { keepText: true } : {}) });
     // Not her bubble, or nothing for her to know: today's assistant keeps its settings.
     if (o.onPage && canAnswer({ knowledge: text, publicData: publicData ?? [] })) await deps.switchOldOff(projectId);
   } catch (err) {

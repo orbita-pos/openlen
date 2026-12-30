@@ -29,7 +29,8 @@
     "fromAssistant": "来自 {name}",
     "fromLen": "来自 Len · {project}",
     "fromChat": "来自对话 · {chat}",
-    "fromChatProject": "来自对话 · {chat}（{project}）"
+    "fromChatProject": "来自对话 · {chat}（{project}）",
+    "fromTelegram": "来自 Telegram"
   },
   "proceso": {
     "completadoEn": "用时 <d>{duracion}</d> 完成",
@@ -163,6 +164,7 @@
       "tool-suggestions": "为你的 OpenLen 提议一个工具",
       "verify": "在浏览器里检查改动是否可用",
       "btw": "在不打断当前对话的情况下顺便提问",
+      "social-posts": "用 Buffer 在 TikTok、Instagram、YouTube 等平台发布和定时发布",
       "meshy-3d": "用 Meshy 3D 生成 3D 模型（.glb）并接入 Three.js",
       "react-app": "构建或升级交互式 React + TypeScript 网页应用",
       "custom-web-build": "构建 Vue、Svelte、Astro、Solid 或自定义 Vite 应用",
@@ -1110,6 +1112,69 @@
       "discardBring": "放弃变体 B 的更改",
       "pushClosedBySystem": "A/B 测试“{name}”已不再在你已发布的网站上运行，因此已将其关闭。你已发布的页面没有任何改动。",
       "pushPromotedBySystem": "“{name}”的变体 B 已作为获胜版本上线。再次发布之前，请先在 A/B 测试卡片中把它合并到你的草稿。"
+    },
+    "telegram": {
+      "row": "在 Telegram 上聊天",
+      "title": "在 Telegram 上与 {name} 聊天",
+      "step1": "在 Telegram 中向 @BotFather 发送 /newbot，并给你的机器人起个名字。",
+      "openBotFather": "打开 @BotFather",
+      "step2": "它会给你一串很长的密钥，把它粘贴到这里。",
+      "token": "机器人密钥",
+      "connect": "连接",
+      "pairNote": "在 Telegram 上给 @{bot} 发条消息。它会发给你一个代码：在这里输入后，它就只回复你。",
+      "openBot": "打开 @{bot}",
+      "code": "代码",
+      "pair": "确认",
+      "paired": "{name} 在 @{bot} 上回复，只回复 {person}。",
+      "disconnect": "断开连接",
+      "cancel": "取消",
+      "close": "关闭",
+      "errors": {
+        "bad_token": "这不是机器人的密钥。请完整复制 @BotFather 给你的内容。",
+        "bot_taken": "这个机器人已属于另一个助手。请用 @BotFather 新建一个。",
+        "bot_in_use": "这个机器人已用于其他服务。请用 @BotFather 新建一个。",
+        "telegram_down": "Telegram 没有响应，请重试。",
+        "bad_code": "代码不正确或已过期。请再给机器人发一条消息。",
+        "failed": "无法保存，请重试。"
+      },
+      "bot": {
+        "code": "你的代码是 {code}\n\n请在 OpenLen 中连接 Telegram 的地方输入，一小时内有效。",
+        "paired": "好了！现在可以在这里给我写消息了。",
+        "status": "我只回复 {person}。",
+        "helloCommand": "在这里写给我，我会回复你。你也可以发照片、视频、语音和文件给我。",
+        "waiting": "OpenLen 里有事情在等你：{url}",
+        "failed": "我没能完成，请再跟我说一次。",
+        "failedWhy": "我没能完成：{why}",
+        "noCredits": "你的 OpenLen 账户没有积分了，所以我现在无法回复你。",
+        "interrupted": "我处理时服务器重启了，可能只完成了一半。可以问我进展如何。"
+      }
+    },
+    "whatsapp": {
+      "row": "回复你的 WhatsApp",
+      "title": "{name} 回复你的 WhatsApp",
+      "what": "客户给你的号码发消息时，{name} 会根据你已发布页面上的内容回复。",
+      "how": "你需要登录 Meta 账号，并用 WhatsApp Business 扫描一个二维码。手机上的应用照常使用。",
+      "partner": "连接在 Kapso 的页面上完成，这家公司负责连接 OpenLen 和 WhatsApp。消息会经过它。",
+      "connected": "有人给 {number} 发消息时，{name} 会回复。",
+      "quietNote": "如果你亲自给客户写消息，{name} 会在那个聊天里安静 12 小时。",
+      "reply": "写下你的回复",
+      "send": "发送",
+      "you": "你",
+      "quiet": "现在由你回复。",
+      "giveBack": "让 {name} 回复",
+      "errors": {
+        "plan_required": "连接 WhatsApp 需要付费套餐。",
+        "not_published": "请先发布你的页面：回复的内容来自那里。",
+        "number_taken": "你的另一个助手已经在回复这个号码。",
+        "whatsapp_down": "WhatsApp 没有响应，请再试一次。",
+        "closed": "距离对方上一条消息已超过 24 小时，WhatsApp 不再允许从这里发送。请用手机发送。",
+        "notSent": "发送失败，请再试一次。",
+        "failed": "保存失败，请再试一次。"
+      },
+      "notice": {
+        "push": "{who} 正在 WhatsApp 上等你回复。",
+        "email": "{who} 给你的 WhatsApp 发了消息，正在等人回复。\n\n请用手机或在 OpenLen 里回复：{url}"
+      }
     }
   },
   "skillProposal": {

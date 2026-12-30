@@ -37,13 +37,13 @@ beforeEach(() => {
 describe("GET /api/assistants/[id]/chat", () => {
   it("🔴 an agent whose conversation hasn't started brings her first message for the phone to send", async () => {
     m.firstMessageOf.mockResolvedValue("¡Hola! Empecemos: averigua mi nivel.");
-    expect(await get()).toEqual({ status: 200, body: { chatHistory: [], startsWith: "¡Hola! Empecemos: averigua mi nivel." } });
+    expect(await get()).toEqual({ status: 200, body: { chatHistory: [], chatId: "hers", startsWith: "¡Hola! Empecemos: averigua mi nivel." } });
     expect(m.firstMessageOf).toHaveBeenCalledWith("u1", "english-teacher", 0, null);
   });
 
   it("with nothing to start with, only her conversation, as before", async () => {
     m.chat = [{ id: "t1" }];
-    expect(await get()).toEqual({ status: 200, body: { chatHistory: [{ id: "t1" }] } });
+    expect(await get()).toEqual({ status: 200, body: { chatHistory: [{ id: "t1" }], chatId: "hers" } });
   });
 
   it("someone else's assistant: not found", async () => {

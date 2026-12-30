@@ -5,6 +5,7 @@ import { chatsNamed } from "@/components/workspace-v2/chat/find-chats";
 import type { Board, LocalEngine, Row } from "./board";
 import { BackToChats, ToLen } from "./engine";
 import { byFolder, useGrouping } from "./grouping";
+import { OnTheWeb } from "./her-view";
 import { ProjectPicker } from "./len-projects";
 import type { Words } from "./title-bar";
 import { UpdateFoot } from "./update-foot";
@@ -56,7 +57,7 @@ export function Sidebar({ all, onOpen, onCreate, onRename: _r, onDelete: _d, ses
   );
 }
 
-/** Len's: the page, and the chats of that page. */
+/** Len's, with the page and the chats of that page, and an assistant's, with hers. */
 export const LenSidebar = (props: Props) => <Side {...props} len />;
 
 function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerOf, onBring, onCopies, ...rows }: Props & {
@@ -87,7 +88,7 @@ function Side({ onCreate, onHide: _, sessions, words, len = false, place, ownerO
   return (
     <nav className="side nc flex h-full min-h-0 flex-col text-[14px]" aria-label={words.chats}>
       <div className="side-top shrink-0" data-tauri-drag-region="" />
-      {len && <><div className="shrink-0 px-2 pb-1"><BackToChats /></div><ProjectPicker /></>}
+      {len && <><div className="shrink-0 px-2 pb-1"><BackToChats /></div><ProjectPicker /><OnTheWeb /></>}
       <div className="flex shrink-0 flex-col gap-0.5 px-2">
         <button type="button" data-chat-new="" className="side-row" onClick={onCreate}>
           <SquarePen size={17} />

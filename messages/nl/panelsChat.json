@@ -29,7 +29,8 @@
     "fromAssistant": "Van {name}",
     "fromLen": "Van Len · {project}",
     "fromChat": "Uit chat · {chat}",
-    "fromChatProject": "Uit chat · {chat} ({project})"
+    "fromChatProject": "Uit chat · {chat} ({project})",
+    "fromTelegram": "Vanuit Telegram"
   },
   "proceso": {
     "completadoEn": "Voltooid in <d>{duracion}</d>",
@@ -163,6 +164,7 @@
       "tool-suggestions": "Een tool voor je OpenLen voorstellen",
       "verify": "In een browser controleren of wat veranderd is werkt",
       "btw": "Stel een zijvraag zonder de chat te onderbreken",
+      "social-posts": "Met Buffer plaatsen en plannen op TikTok, Instagram, YouTube en meer",
       "meshy-3d": "3D-modellen (.glb) genereren met Meshy 3D en in Three.js laden",
       "react-app": "Bouw een interactieve React + TypeScript-webapp",
       "custom-web-build": "Bouw een Vue-, Svelte-, Astro-, Solid- of Vite-webapp",
@@ -1110,6 +1112,69 @@
       "discardBring": "Wijzigingen van variant B weggooien",
       "pushClosedBySystem": "De A/B-test “{name}” draaide niet meer op je gepubliceerde site en is daarom gesloten. Je gepubliceerde pagina is niet veranderd.",
       "pushPromotedBySystem": "Variant B van “{name}” is als winnaar live gegaan. Haal hem vanaf de kaart van de A/B-test in je concept voordat je opnieuw publiceert."
+    },
+    "telegram": {
+      "row": "Praten via Telegram",
+      "title": "Praat met {name} via Telegram",
+      "step1": "Stuur in Telegram /newbot naar @BotFather en geef je bot een naam.",
+      "openBotFather": "@BotFather openen",
+      "step2": "Je krijgt een lange sleutel. Plak die hier.",
+      "token": "Sleutel van de bot",
+      "connect": "Verbinden",
+      "pairNote": "Schrijf iets naar @{bot} op Telegram. Je krijgt een code: vul die hier in en de bot antwoordt alleen jou.",
+      "openBot": "@{bot} openen",
+      "code": "Code",
+      "pair": "Bevestigen",
+      "paired": "{name} antwoordt op @{bot}, alleen aan {person}.",
+      "disconnect": "Loskoppelen",
+      "cancel": "Annuleren",
+      "close": "Sluiten",
+      "errors": {
+        "bad_token": "Dat is geen sleutel van een bot. Kopieer hem helemaal, zoals @BotFather hem gaf.",
+        "bot_taken": "Die bot is al van een andere assistent. Maak een nieuwe met @BotFather.",
+        "bot_in_use": "Die bot werkt al met een andere dienst. Maak een nieuwe met @BotFather.",
+        "telegram_down": "Telegram antwoordde niet. Probeer het opnieuw.",
+        "bad_code": "Die code klopt niet of is verlopen. Schrijf de bot opnieuw.",
+        "failed": "Opslaan is niet gelukt. Probeer het opnieuw."
+      },
+      "bot": {
+        "code": "Je code is {code}\n\nVul hem in OpenLen in, waar je Telegram hebt verbonden. Hij is een uur geldig.",
+        "paired": "Klaar! Je kunt me nu hier schrijven.",
+        "status": "Ik antwoord alleen {person}.",
+        "helloCommand": "Schrijf me hier en ik antwoord. Je kunt me ook foto's, video's, spraakberichten en documenten sturen.",
+        "waiting": "Er wacht iets op je in OpenLen: {url}",
+        "failed": "Het is me niet gelukt. Vraag het me opnieuw.",
+        "failedWhy": "Dat lukte niet: {why}",
+        "noCredits": "Je OpenLen-account heeft geen credits meer, dus ik kan je nu niet antwoorden.",
+        "interrupted": "De server is herstart terwijl ik bezig was, dus het is misschien half af. Vraag me hoe het ermee staat."
+      }
+    },
+    "whatsapp": {
+      "row": "Je WhatsApp beantwoorden",
+      "title": "{name} beantwoordt je WhatsApp",
+      "what": "{name} beantwoordt klanten die naar je nummer schrijven, met wat er op je gepubliceerde pagina staat.",
+      "how": "Je logt in met je Meta-account en scant een code met WhatsApp Business. Je blijft de app op je telefoon gewoon gebruiken.",
+      "partner": "Je verbindt het op de pagina van Kapso, het bedrijf dat OpenLen met WhatsApp verbindt. De berichten lopen via hen.",
+      "connected": "{name} antwoordt iedereen die naar {number} schrijft.",
+      "quietNote": "Als je zelf een klant schrijft, blijft {name} 12 uur stil in die chat.",
+      "reply": "Schrijf je antwoord",
+      "send": "Versturen",
+      "you": "Jij",
+      "quiet": "Jij antwoordt hier.",
+      "giveBack": "{name} laten antwoorden",
+      "errors": {
+        "plan_required": "Je hebt een betaald abonnement nodig om je WhatsApp te verbinden.",
+        "not_published": "Publiceer eerst je pagina: daar komen de antwoorden vandaan.",
+        "number_taken": "Een andere assistent van je beantwoordt dat nummer al.",
+        "whatsapp_down": "WhatsApp reageerde niet. Probeer het opnieuw.",
+        "closed": "Het laatste bericht is meer dan 24 uur oud, en WhatsApp laat je hier niet meer schrijven. Doe het vanaf je telefoon.",
+        "notSent": "Versturen is niet gelukt. Probeer het opnieuw.",
+        "failed": "Opslaan is niet gelukt. Probeer het opnieuw."
+      },
+      "notice": {
+        "push": "{who} wacht op je antwoord op WhatsApp.",
+        "email": "{who} schreef naar je WhatsApp en wacht op antwoord van een persoon.\n\nAntwoord vanaf je telefoon of in OpenLen: {url}"
+      }
     }
   },
   "skillProposal": {

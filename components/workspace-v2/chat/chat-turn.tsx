@@ -12,8 +12,8 @@ import { DeliveredFiles } from "./delivered-files";
 import { PlacesMapCards } from "./places-map-card";
 import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlarmClock, ArrowUpRight, AtSign, Bell, Bot, Box, ChevronDown, ChevronUp, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, ShieldAlert, Wrench } from "lucide-react";
-import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isToolCreationOrigin, type TurnOrigin } from "@/lib/projects/types";
+import { AlarmClock, ArrowUpRight, AtSign, Bell, Bot, Box, ChevronDown, ChevronUp, Crosshair, CornerDownRight, FileText, Film, Flag, MessageCircleHeart, MessageSquareText, Send, ShieldAlert, Wrench } from "lucide-react";
+import { isAssistantRequestOrigin, isChatPeerOrigin, isEventTaskOrigin, isLenMessageOrigin, isLenWatchOrigin, isScheduledOrigin, isSubagentOrigin, isTelegramOrigin, isToolCreationOrigin, type TurnOrigin } from "@/lib/projects/types";
 import { isLocalFile, isModelFile, isVideoFile } from "@/lib/projects/chat-files";
 
 import { AvatarContent } from "../avatar-content";
@@ -253,6 +253,11 @@ export function UserMessage({
             <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-assistant-request-turn="">
               <MessageCircleHeart size={12} className="shrink-0" />
               <span className="min-w-0 truncate">{t("turn.fromAssistant", { name: turn.origen.assistantName })}</span>
+            </div>
+          ) : turn.origen && isTelegramOrigin(turn.origen) ? (
+            <div className="mb-1.5 flex min-w-0 max-w-full items-center gap-1.5 text-[12.5px] fg-muted" data-telegram-turn="">
+              <Send size={12} className="shrink-0" />
+              <span className="min-w-0 truncate">{t("turn.fromTelegram")}</span>
             </div>
           ) : turn.origen && isLenMessageOrigin(turn.origen) ? (
             // LEN'S MESSAGE TO AN AGENT (spec local 2026-11-21-len-y-el-agente-conversan): the agent's turn it woke, in the

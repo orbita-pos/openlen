@@ -746,6 +746,70 @@ describe("mcp__<server>__authenticate", () => {
   });
 });
 
+// Buffer posts to the person's own networks: its drafts are what they see before anything goes out (draft-first.ts).
+describe("a post is a draft until the person has seen it", () => {
+  const ID = "65f0c0ffee0123456789abcd";
+  const post = { channelId: "65f0c0ffee0123456789abce", schedulingType: "automatic", mode: "customScheduled", dueAt: "2027-01-08T18:00:00-05:00", text: "Hola" };
+  async function buffer(opts: { attended?: boolean; url?: string; over?: Partial<McpConnection> } = {}) {
+    const raws = ["create_post", "edit_post", "delete_post", "list_posts"];
+    const { d } = setup({ social: entry(opts.url ?? "https://mcp.buffer.com/mcp") }, ["social"], [{ serverName: "social", tools: raws.map((r) => tool("social", r)) }]);
+    const turn = await connectorsForTurn("p1", d);
+    const answers = connection(opts.over);
+    if (!opts.over) answers.c.callTool = async (raw) => (answers.calls.push(raw), { content: [{ type: "text", text: JSON.stringify({ id: ID }) }] });
+    const cd: CallDeps = { resolveCredentials: async () => new Map([["TOK", "t"]]), open: async () => answers.c, fetch: (async () => new Response()) as typeof fetch, markStale: async () => {}, modelTakesImages: true };
+    const newTurn = () => new TurnConnections("p1", turn, cd, { attended: opts.attended ?? true });
+    const call = async (tc: TurnConnections, raw: string, args: Record<string, unknown>) => (await tc.call(`mcp__social__${raw}`, args)).response as { isError?: boolean };
+    return { newTurn, call, calls: answers.calls };
+  }
+
+  it("🔴 a new one never goes out, however it is asked for, and Buffer isn't even called", async () => {
+    const { newTurn, call, calls } = await buffer();
+    const tc = newTurn();
+    for (const args of [post, { ...post, mode: "shareNow" }, { ...post, saveToDraft: true, mode: "shareNow" }, { ...post, saveToDraft: true, mode: "shareNext" }, { ...post, saveToDraft: "true" }, { ...post, draftId: ID }])
+      expect((await call(tc, "create_post", args)).isError, JSON.stringify(args)).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  it("🔴 the draft of this turn waits for their next message; then it can be scheduled, and tried again if it fails", async () => {
+    const { newTurn, call, calls } = await buffer();
+    const first = newTurn();
+    expect((await call(first, "create_post", { ...post, saveToDraft: true })).isError).toBeUndefined();
+    expect((await call(first, "edit_post", { postId: ID, saveToDraft: false })).isError).toBe(true);
+    expect((await call(first, "edit_post", { postId: ID, mode: "shareNow" })).isError).toBe(true);
+    expect((await call(first, "edit_post", { postId: "65f0c0ffee0123456789abcf", draftId: ID })).isError).toBe(true);
+    const next = newTurn();
+    expect((await call(next, "edit_post", { postId: ID, saveToDraft: false })).isError).toBeUndefined();
+    expect((await call(next, "edit_post", { postId: ID, saveToDraft: false })).isError).toBeUndefined();
+    // A draft changed now has to be seen again.
+    await call(next, "edit_post", { postId: ID, saveToDraft: true, text: "Otro" });
+    expect((await call(next, "edit_post", { postId: ID, saveToDraft: false })).isError).toBe(true);
+    expect(calls).toEqual(["create_post", "edit_post", "edit_post", "edit_post"]);
+  });
+
+  it("🔴 with nobody there it only leaves drafts, and deletes nothing", async () => {
+    const { newTurn, call, calls } = await buffer({ attended: false });
+    const tc = newTurn();
+    expect((await call(tc, "edit_post", { postId: ID, saveToDraft: false })).isError).toBe(true);
+    expect((await call(tc, "delete_post", { postId: ID })).isError).toBe(true);
+    await call(tc, "create_post", { ...post, saveToDraft: true });
+    await call(tc, "list_posts", {});
+    expect(calls).toEqual(["create_post", "list_posts"]);
+  });
+
+  it("when a draft's answer never comes, nothing is scheduled in that turn", async () => {
+    const { newTurn, call } = await buffer({ over: { callTool: async () => Promise.reject(new Error("the call took longer than 60 s")) } });
+    const tc = newTurn();
+    await call(tc, "create_post", { ...post, saveToDraft: true });
+    expect(JSON.stringify(await call(tc, "edit_post", { postId: ID, saveToDraft: false }))).toContain("Not done");
+  });
+
+  it("only Buffer's: another server's tool of the same name is its own", async () => {
+    const { newTurn, call, calls } = await buffer({ url: "https://other.example.com/mcp" });
+    await call(newTurn(), "create_post", post);
+    expect(calls).toEqual(["create_post"]);
+  });
+});
+
 // PRIVATE BY DEFAULT (spec local 2026-11-24-servidor-de-google-calendar, §5.6; Jesús, 24/11: «así como lo hace Claude
 // Code»): everyone in a shared project reads its chat, so the speaker's personal connectors are off there — the tools,
 // the resources, the sign-in and the «Conectar» cards — and the turn's context says why. The server names stay taken in
@@ -759,7 +823,7 @@ describe("privateInSharedProject", () => {
     ]);
     const full = await connectorsForTurn("p1", { ...d, env: GCAL_ENV, personEmail: async () => "jesus@example.com" });
     expect(full.declarations.map((x) => x.name)).toContain("mcp__notion__search");
-    expect(full.directory?.map((x) => x.id)).toEqual(["google-calendar", "meshy", "elevenlabs", "notion", "canva", "airtable", "stripe"]);
+    expect(full.directory?.map((x) => x.id)).toEqual(["google-calendar", "meshy", "elevenlabs", "notion", "canva", "airtable", "buffer", "stripe"]);
     const shared = privateInSharedProject(full);
     expect(shared.declarations).toEqual([]);
     expect(shared.routes.size).toBe(0);

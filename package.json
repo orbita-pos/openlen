@@ -134,6 +134,8 @@
     "mcp:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/mcp-migrate.ts",
     "mcp-connectors:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/mcp-connectors-migrate.ts",
     "assistants:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/assistants-migrate.ts",
+    "whatsapp:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/whatsapp-migrate.ts",
+    "telegram:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/telegram-migrate.ts",
     "agent-chats:migrate": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/agent-chats-migrate.ts",
     "mcp:cleanup": "tsx --env-file=.env.local --tsconfig tsconfig.eval.json scripts/mcp-cleanup.ts",
     "mcp:conformance": "node scripts/mcp-conformance.mjs",

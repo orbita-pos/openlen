@@ -21,6 +21,7 @@ import { buildFunctionDeclarations, stripArtifactEyes } from "@/lib/agent/catalo
 import { COLD_TRIM_MARK, isColdReturn } from "@/lib/agent/cold-return";
 import { buildAgentMessages } from "@/lib/agent/context";
 import { modeOfTurn } from "@/lib/agent/dynamis";
+import { servedByOf } from "@/lib/agent/len-mini";
 import { neutralizarMarcas, quienPide } from "@/lib/agent/equipo";
 import { ESFUERZOS } from "@/lib/agent/esfuerzo";
 import { getEsfuerzoGuardado } from "@/lib/agent/esfuerzo-guardado";
@@ -71,7 +72,7 @@ import { assistantById, type AssistantRow } from "@/lib/assistants/store";
 import { readProjectFileBytes } from "@/lib/backend/files";
 import { CHARS_PER_TOKEN, estimateTokens } from "@/lib/agent/compaction/estimate";
 import type { LedgerUse } from "@/lib/credit-ledger";
-import { chargeCredits, creditsForUsage, getCreditState, noCreditsMessage } from "@/lib/credits";
+import { chargeCredits, creditsForTurnMode, creditsForUsage, getCreditState, noCreditsMessage } from "@/lib/credits";
 import { functionsEnabled } from "@/lib/functions/engines";
 import { gamesEnabled } from "@/lib/games/enabled";
 import { gitEnabled } from "@/lib/git/enabled";
@@ -150,8 +151,8 @@ async function buildFallbackPrefix(opts: {
   if (!project) return jsonError(404, "project not found");
 
   const ownerPlan = await getUserPlan(opts.ownerId).catch(() => "free" as const);
-  const rawMode = modeOfTurn(opts.requestedMode);
-  const mode = rawMode === "dynamis" && (ownerPlan === "max" || ownerPlan === "ultra") ? "dynamis" : "len";
+  const rawMode = modeOfTurn(opts.assistant ? "mini" : opts.requestedMode, process.env, { plan: ownerPlan, userId: opts.ownerId });
+  const mode = rawMode === "dynamis" && ownerPlan !== "max" && ownerPlan !== "ultra" ? "len" : rawMode;
 
   const appDelTurno = project.data?.app ?? null;
   const toolDelTurno = Boolean(appDelTurno && project.data?.tool && toolsEnabled());
@@ -268,6 +269,7 @@ async function buildFallbackPrefix(opts: {
 
   const built = buildAgentMessages({
     mode,
+    ...(opts.assistant ? { assistant: true as const } : {}),
     app: appDelTurno,
     tool: toolDelTurno,
     game: gameDelTurno,
@@ -480,7 +482,7 @@ export async function POST(req: Request): Promise<Response> {
               { inputTokens, outputTokens, cachedTokens, thinkingTokens },
               brain.billingAdjustment(),
             );
-            chargedCentis = creditsForUsage(billed.inputTokens, billed.outputTokens, rate, billed.cachedTokens);
+            chargedCentis = creditsForTurnMode(resolved.brain.mode ?? "len", billed, rate, servedByOf(brain));
             const listCentis = creditsForUsage(inputTokens, outputTokens, rate, cachedTokens);
             const ran = brain.providersUsed();
             const at = new Date();

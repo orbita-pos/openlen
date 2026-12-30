@@ -24,6 +24,7 @@ vi.mock("@/lib/credits", () => ({
   getCreditState: mocks.getCreditState,
   chargeCredits: mocks.chargeCredits,
   creditsForUsage: (inp: number, out: number) => Math.max(1, Math.round((inp + out) / 100)),
+  creditsForTurnMode: (mode: string, u: { inputTokens: number; outputTokens: number }) => (mode === "mini" ? 3 : Math.max(1, Math.round((u.inputTokens + u.outputTokens) / 100))),
   noCreditsMessage: () => "Sin créditos",
 }));
 vi.mock("@/lib/projects/miembros", () => ({
@@ -117,6 +118,13 @@ describe("POST /api/agent/side-question", () => {
       lastProvider: () => "deepinfra" as const,
     }));
     mocks.streamWithRetry.mockImplementation((factory: () => AsyncIterable<unknown>) => factory());
+  });
+
+  it("🔴 a question about a Len Spark answer is charged at cost, its list value kept", async () => {
+    setWarmSideQuestionSnapshot("chat-1", { projectId: "proj-1", speakerId: "user-1", brain: { ...brainSpec, mode: "mini" }, messages: prefixMessages, planActive: false, provider: "deepinfra" });
+    const res = await POST(new Request("http://localhost/api/agent/side-question", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: "proj-1", conversationId: "chat-1", question: "¿Qué colores?" }) }));
+    await res.text();
+    expect(mocks.chargeCredits).toHaveBeenCalledWith("user-1", 3, expect.objectContaining({ surface: "side_question", listCenticredits: 12 }));
   });
 
   it("reuses the cached conversation prefix with brain.closeOut, streams SSE, and charges side_question", async () => {

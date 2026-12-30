@@ -410,6 +410,7 @@
       "begun": "Dieser Chat ist mit {name}",
       "all": "Alle Chats",
       "pages": "Len · deine Seiten",
+      "assistants": "Deine Assistenten",
       "about": {
         "claude": "Mit deinem Claude Code",
         "chatgpt": "Mit deinem Codex",
@@ -496,7 +497,9 @@
       "failed": "Claude hat angehalten: {why}",
       "len": "Len braucht deine Erlaubnis",
       "lenDone": "Len ist fertig",
-      "lenFailed": "Len hat vorzeitig angehalten"
+      "lenFailed": "Len hat vorzeitig angehalten",
+      "herDone": "{name} ist fertig",
+      "herFailed": "{name} hat vorzeitig angehalten"
     },
     "commands": {
       "label": "Befehle von Claude",

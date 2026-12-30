@@ -7,6 +7,7 @@ import { assistantById } from "@/lib/assistants/store";
 import { visitsOf } from "@/lib/assistants/visitor/store";
 import { paraLaApp, respuestaPrevia } from "@/lib/movil/cors";
 import { usuarioDeLaPeticion } from "@/lib/movil/quien";
+import { whatsappChats } from "@/lib/whatsapp/owner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ export const GET = paraLaApp(async (req: Request, { params }: { params: Promise<
   const rows = await visitsOf(a.id, VISITS);
   // Which of her projects each came from (phase 4), even one she no longer serves.
   const titles = await titlesOf(rows.map((v) => v.projectId));
+  // The ones that came by WhatsApp: who it is, and whether her person can write to them.
+  const chats = await whatsappChats(a.id, rows.map((v) => v.visitorId));
   return json({
     visits: rows.map((v) => ({
       id: v.id,
@@ -38,6 +41,7 @@ export const GET = paraLaApp(async (req: Request, { params }: { params: Promise<
       lastAt: v.lastAt,
       messageCount: v.messageCount,
       handedOff: v.handedOff,
+      ...(chats.has(v.visitorId) ? { whatsapp: chats.get(v.visitorId) } : {}),
       lines: v.lines.slice(-LINES),
     })),
   });

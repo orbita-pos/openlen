@@ -33,10 +33,13 @@ let problems: string[] = [];
 let tell: (state: string) => void = () => {};
 /** What OpenLen answers, by method and path. */
 let web: Record<string, unknown> = {};
+/** How the account is when the window opens. */
+let first = "out";
 
 beforeEach(() => {
   problems = [];
   web = {};
+  first = "out";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   window.matchMedia = ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   HTMLCanvasElement.prototype.getContext = () => null;
@@ -44,7 +47,7 @@ beforeEach(() => {
   invoke.mockReset().mockImplementation(async (command: string, args: Asked & { states: FakeChannel }) => {
     if (command === "watch_len") {
       tell = (s) => args.states.onmessage(s as unknown as Piece);
-      tell("out");
+      tell(first);
     }
     if (command === "ask_len" && root) {
       const found = web[`${args.method} ${args.path.split("?")[0]}`];
@@ -487,4 +490,101 @@ it("the logos of the pages Len looked at come through the app, once each; one th
   for (const l of logo("a.example")) expect(l.querySelector("img")?.getAttribute("src")).toBe("blob:image/png/3");
   for (const l of logo("b.example")) expect([l.querySelector("img"), l.textContent]).toEqual([null, "B"]);
   expect(asked().filter((a) => a.path.startsWith("/api/site-logo")).map((a) => a.path)).toEqual(["/api/site-logo?host=a.example", "/api/site-logo?host=b.example"]);
+});
+
+describe("the person's own assistants", () => {
+  const look = { v: 1, shape: "round", eyes: "dot", eyewear: "none", accessory: "none", color: "#f59e0b" };
+  const lucia = { id: "a1", name: "Lucía", slug: "lucia", look, color: "#f59e0b", tone: "friendly", projectId: "home", projectIds: ["p1"] };
+  const HERS = {
+    "GET /api/assistants": { assistants: [lucia] },
+    "GET /api/assistants/a1/chat": { chatId: "c1", chatHistory: [] },
+    "GET /api/chats": { sessions: [{ id: "c1", title: "Hours", lastActiveAt: "2026-12-29T10:00:00.000Z", working: false }] },
+    "GET /api/movil/account": ACCOUNT,
+  };
+  const toHer = () => [...host.querySelectorAll<HTMLElement>('[data-to-her="a1"]')].find((b) => !b.closest("[hidden]"));
+  const box = () => host.querySelector<HTMLTextAreaElement>('[data-her="a1"] textarea')!;
+
+  it("🔴 are under the chats once signed in; hers opens beside them and what is sent is for her", async () => {
+    web = HERS;
+    const history = { list: async () => [], read: async () => [], rename: async () => {}, remove: async () => "ok" as const };
+    await mount({ agent: { history, runtime: createFakeRuntime(0) } });
+    await settle();
+    expect(asked()).toEqual([]);
+    expect(toHer()).toBeUndefined();
+    await act(async () => tell("in"));
+    await settle();
+    expect(toHer()!.textContent).toBe("Lucía");
+    await act(async () => toHer()!.click());
+    await settle();
+    expect(box().closest("[hidden]")).toBeNull();
+    expect(host.querySelector('[data-her="a1"] [data-assistant-header]')!.textContent).toContain("Lucía");
+    expect(toHer()!.getAttribute("aria-current")).toBe("true");
+    // Her chats are at the side, and her chat's name on the bar.
+    expect(host.querySelector("nav.side")!.textContent).toContain("Hours");
+    expect(host.querySelector(".title-bar")!.textContent).toContain("Hours");
+    // Nothing of the projects was asked for: with none, it would have made one.
+    expect(asked().some((a) => a.path.startsWith("/api/projects") && !a.path.startsWith("/api/projects/home"))).toBe(false);
+    expect([localStorage.getItem("len:engine"), localStorage.getItem("len:her")]).toEqual(["len", "a1"]);
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), "Hi");
+      box().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await settle();
+    const sent = asked().filter((a) => a.path === "/api/agent");
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(sent[0]!.body), (c) => c.charCodeAt(0))))).toMatchObject({ assistantId: "a1", projectId: "home", prompt: "Hi" });
+
+    await act(async () => host.querySelector<HTMLElement>("[data-her-web]")!.click());
+    expect(invoke).toHaveBeenCalledWith("open_len", { path: "/en/assistant/lucia" });
+    await act(async () => host.querySelector<HTMLElement>("[data-to-chats]")!.click());
+    expect(box().closest("[hidden]")).not.toBeNull();
+    expect(localStorage.getItem("len:her")).toBeNull();
+    expect(problems).toEqual([]);
+  });
+
+  it("🔴 the first message of hers waits in the box, and nothing is sent", async () => {
+    localStorage.setItem("len:engine", "len");
+    localStorage.setItem("len:her", "a1");
+    web = { ...HERS, "GET /api/assistants/a1/chat": { chatId: null, chatHistory: [], startsWith: "Introduce yourself" }, "GET /api/chats": { sessions: [] } };
+    first = "in";
+    await mount();
+    await settle();
+    expect(box().closest("[hidden]")).toBeNull();
+    expect(box().value).toBe("Introduce yourself");
+    expect(asked().some((a) => a.path === "/api/agent")).toBe(false);
+  });
+
+  it("goes to Len when she is no longer theirs, and when they sign out", async () => {
+    localStorage.setItem("len:engine", "len");
+    localStorage.setItem("len:her", "gone");
+    web = { ...HERS, "GET /api/projects": { projects: [{ id: "p1", title: "Bakery" }] }, "GET /api/projects/p1": project("p1", "Bakery", "") };
+    first = "in";
+    await mount();
+    await settle();
+    expect(host.querySelector('[data-len-project="p1"]')!.closest("[hidden]")).toBeNull();
+    await act(async () => toHer()!.click());
+    await settle();
+    expect(box().closest("[hidden]")).toBeNull();
+    await act(async () => tell("out"));
+    await settle();
+    expect(host.querySelector("[data-her]")).toBeNull();
+    expect(host.querySelector('[data-len-sign-in="out"]')!.closest("[hidden]")).toBeNull();
+  });
+
+  it("without OpenLen it says so, tries again and lets go back", async () => {
+    localStorage.setItem("len:engine", "len");
+    localStorage.setItem("len:her", "a1");
+    first = "in";
+    await mount();
+    await settle();
+    const wait = () => host.querySelector<HTMLElement>("[data-her-wait]")!;
+    expect(wait().textContent).toContain("can't be reached");
+    expect(wait().querySelector("[data-to-chats]")).not.toBeNull();
+    web = HERS;
+    await act(async () => button("Try again", wait()).click());
+    await settle();
+    expect(box().closest("[hidden]")).toBeNull();
+  });
 });

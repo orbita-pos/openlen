@@ -852,12 +852,23 @@ function AgentChatView({
       {...drop.handlers}
     >
       {(drop.dragging || localFiles.dragging || dragged) && <DropOverlay label={t("composer.dropHere")} />}
+      {Bar && (
+        <Bar
+          title={chats.sessions?.find((s) => s.id === chats.open.id)?.title ?? ""}
+          chatsShown={sidebarShown}
+          {...(listed ? { onToggleChats: sidebarShown ? hideChats : showChats, onNewChat: () => void chats.create() } : {})}
+          {...(chats.sessions?.some((s) => s.id === chats.open.id)
+            ? { onRename: (title: string) => chats.rename(chats.open.id!, title), onDelete: () => chats.remove(chats.open.id!) }
+            : {})}
+          {...(local ? {} : { extra: <ScheduledTasksMenu scheduled={scheduled} {...(assistant ? { agentName: assistant.name } : {})} onOpenChat={(id) => void chats.openChat(id)} /> })}
+        />
+      )}
       {assistant ? (
         // Its place: its figure and its name; no conversations and no floating (they are Len's). Her clock is hers: it lists
         // only what she scheduled (spec local 2026-11-19-agentes-para-todos, §6.4), and shows only when there is something.
         // Her figure heads the chat, alive, the only live one of the screen; under it her name and what she is doing.
         <div className="relative flex shrink-0 flex-col items-center px-4 pb-3 pt-4 text-center" data-assistant-header="">
-          {!sidebarShown && (
+          {!sidebarShown && !Bar && (
             <button
               type="button"
               data-chat-sidebar-show=""
@@ -869,26 +880,18 @@ function AgentChatView({
               <PanelLeftOpen size={15} />
             </button>
           )}
-          <div className="absolute right-3 top-3">
-            <ScheduledTasksMenu scheduled={scheduled} agentName={assistant.name} onOpenChat={(id) => void chats.openChat(id)} />
-          </div>
+          {!Bar && (
+            <div className="absolute right-3 top-3">
+              <ScheduledTasksMenu scheduled={scheduled} agentName={assistant.name} onOpenChat={(id) => void chats.openChat(id)} />
+            </div>
+          )}
           <LiveFigure look={assistant.look} size={76} activity={herActivity} active={herFigureOn} />
           <p className="mt-1 max-w-full truncate text-[14px] font-semibold fg">{assistant.name}</p>
           <p className="max-w-full truncate text-[11.5px] fg-muted" data-her-status="">
             {herActivity === "thinking" || herActivity === "working" || herActivity === "talking" ? t(`ownAssistant.place.status.${herActivity}`) : t("ownAssistant.place.yours")}
           </p>
         </div>
-      ) : Bar ? (
-        <Bar
-          title={chats.sessions?.find((s) => s.id === chats.open.id)?.title ?? ""}
-          chatsShown={sidebarShown}
-          {...(listed ? { onToggleChats: sidebarShown ? hideChats : showChats, onNewChat: () => void chats.create() } : {})}
-          {...(chats.sessions?.some((s) => s.id === chats.open.id)
-            ? { onRename: (title: string) => chats.rename(chats.open.id!, title), onDelete: () => chats.remove(chats.open.id!) }
-            : {})}
-          {...(local ? {} : { extra: <ScheduledTasksMenu scheduled={scheduled} onOpenChat={(id) => void chats.openChat(id)} /> })}
-        />
-      ) : (
+      ) : Bar ? null : (
         <ChatHeader
           layout={layout}
           onLayout={setChatLayout}
@@ -1124,7 +1127,7 @@ function AgentChatView({
             {...(local?.Below ? { debajo: <local.Below chat={chats.open.id} look={() => boxNow.current} {...(listed ? { onNewChat: () => void chats.create() } : {})} /> } : {})}
             {...(underBox ? { debajo: underBox } : {})}
             sideQuestions={asides}
-            {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), onEffortChange: chat.changeEsfuerzo })}
+            {...(local ? { canSteer: local.later !== undefined, later: local.later?.box } : { onAttachImage: () => chat.setImageModalOpen(true), ...(chat.effortOffered ? { onEffortChange: chat.changeEsfuerzo } : {}) })}
             onClearAttachedImage={() => chat.setAttachedImage(null)}
             attachedImages={chat.attachedImages}
             onRemoveImage={(url) => chat.setAttachedImages((prev) => prev.filter((i) => i.url !== url))}

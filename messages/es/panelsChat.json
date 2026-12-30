@@ -29,7 +29,8 @@
     "fromAssistant": "De {name}",
     "fromLen": "De Len · {project}",
     "fromChat": "De otro chat · {chat}",
-    "fromChatProject": "De otro chat · {chat} ({project})"
+    "fromChatProject": "De otro chat · {chat} ({project})",
+    "fromTelegram": "Desde Telegram"
   },
   "proceso": {
     "completadoEn": "Completado en <d>{duracion}</d>",
@@ -163,6 +164,7 @@
       "tool-suggestions": "Proponer una herramienta para tu OpenLen",
       "verify": "Comprobar en un navegador que lo cambiado funciona",
       "btw": "Haz una pregunta aparte sin interrumpir el chat",
+      "social-posts": "Publicar y programar en TikTok, Instagram, YouTube y más con Buffer",
       "meshy-3d": "Generar modelos 3D (.glb) con Meshy 3D y cargarlos en Three.js",
       "react-app": "Crear o evolucionar una app web interactiva en React + TypeScript",
       "custom-web-build": "Crear y compilar una app en Vue, Svelte, Astro, Solid o Vite",
@@ -1110,6 +1112,69 @@
       "discardBring": "Descartar los cambios de la variante B",
       "pushClosedBySystem": "La prueba A/B «{name}» ya no estaba en marcha en tu sitio publicado, así que se cerró. Tu página publicada no cambió.",
       "pushPromotedBySystem": "La variante B de «{name}» quedó publicada como ganadora. Tráela a tu borrador desde la tarjeta de la prueba A/B antes de volver a publicar."
+    },
+    "telegram": {
+      "row": "Hablar por Telegram",
+      "title": "Habla con {name} por Telegram",
+      "step1": "En Telegram, escríbele /newbot a @BotFather y ponle nombre a tu bot.",
+      "openBotFather": "Abrir @BotFather",
+      "step2": "Te dará una clave larga. Pégala aquí.",
+      "token": "Clave del bot",
+      "connect": "Conectar",
+      "pairNote": "Escríbele algo a @{bot} en Telegram. Te mandará un código: ponlo aquí y sólo te contestará a ti.",
+      "openBot": "Abrir @{bot}",
+      "code": "Código",
+      "pair": "Confirmar",
+      "paired": "{name} contesta en @{bot}, sólo a {person}.",
+      "disconnect": "Desconectar",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "errors": {
+        "bad_token": "Esa clave no es de un bot. Cópiala entera, como te la dio @BotFather.",
+        "bot_taken": "Ese bot ya es de otro asistente. Crea uno nuevo con @BotFather.",
+        "bot_in_use": "Ese bot ya funciona con otro servicio. Crea uno nuevo con @BotFather.",
+        "telegram_down": "Telegram no respondió. Inténtalo otra vez.",
+        "bad_code": "Ese código no es correcto o ya caducó. Escríbele otra vez al bot.",
+        "failed": "No se pudo guardar. Inténtalo otra vez."
+      },
+      "bot": {
+        "code": "Tu código es {code}\n\nPonlo en OpenLen, donde conectaste Telegram. Vale una hora.",
+        "paired": "¡Listo! Ya puedes escribirme aquí.",
+        "status": "Sólo le contesto a {person}.",
+        "helloCommand": "Escríbeme aquí y te contesto. También puedes mandarme fotos, vídeos, notas de voz y documentos.",
+        "waiting": "Hay algo esperándote en OpenLen: {url}",
+        "failed": "No llegué a hacerlo. Pídemelo otra vez.",
+        "failedWhy": "No pude hacerlo: {why}",
+        "noCredits": "No quedan créditos en tu cuenta de OpenLen, así que no puedo contestarte ahora.",
+        "interrupted": "Se reinició el servidor mientras lo hacía, así que pudo quedar a medias. Pregúntame cómo quedó."
+      }
+    },
+    "whatsapp": {
+      "row": "Contestar tu WhatsApp",
+      "title": "{name} contesta tu WhatsApp",
+      "what": "{name} contestará a los clientes que escriban a tu número, con lo que dice tu página publicada.",
+      "how": "Entrarás con tu cuenta de Meta y escanearás un código con WhatsApp Business. Seguirás usando la app en tu teléfono como siempre.",
+      "partner": "La conexión se hace en la página de Kapso, la empresa que une OpenLen con WhatsApp. Por ella pasan los mensajes.",
+      "connected": "{name} contesta a quien escriba al {number}.",
+      "quietNote": "Si le escribes tú a un cliente, {name} se calla en ese chat durante 12 horas.",
+      "reply": "Escribe tu respuesta",
+      "send": "Enviar",
+      "you": "Tú",
+      "quiet": "Estás contestando tú.",
+      "giveBack": "Que siga {name}",
+      "errors": {
+        "plan_required": "Necesitas un plan de pago para conectar tu WhatsApp.",
+        "not_published": "Publica primero tu página: es de donde sabe qué contestar.",
+        "number_taken": "Ese número ya lo contesta otro de tus asistentes.",
+        "whatsapp_down": "WhatsApp no respondió. Inténtalo otra vez.",
+        "closed": "Pasaron 24 horas desde su último mensaje, y WhatsApp ya no deja escribirle desde aquí. Hazlo desde tu teléfono.",
+        "notSent": "No se pudo enviar. Inténtalo otra vez.",
+        "failed": "No se pudo guardar. Inténtalo otra vez."
+      },
+      "notice": {
+        "push": "{who} espera tu respuesta en WhatsApp.",
+        "email": "{who} escribió a tu WhatsApp y espera que le conteste una persona.\n\nContéstale desde tu teléfono o en OpenLen: {url}"
+      }
     }
   },
   "skillProposal": {

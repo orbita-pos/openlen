@@ -62,11 +62,16 @@ export async function setOnPage(projectId: string, assistantId: string, onPage: 
 
 /** What a publish of a project she serves saves: the site's text and what its data shows anyone; publicData null = it
  *  couldn't be read this time, so what she had stays. `baked`: that publish baked her bubble on the page. */
-export async function saveKnowledge(projectId: string, text: string, at: Date, publicData: PublicTable[] | null = [], o: { readonly baked: boolean } = { baked: false }): Promise<void> {
+export async function saveKnowledge(projectId: string, text: string, at: Date, publicData: PublicTable[] | null = [], o: { readonly baked: boolean; readonly keepText?: boolean } = { baked: false }): Promise<void> {
   await db
     .update(ap)
-    .set({ knowledge: text, knowledgeAt: at, ...(publicData ? { publicData } : {}), ...(o.baked ? { bakedAt: at } : {}) })
+    .set({ knowledge: o.keepText ? sql`coalesce(nullif(${ap.knowledge}, ''), ${text})` : text, knowledgeAt: at, ...(publicData ? { publicData } : {}), ...(o.baked ? { bakedAt: at } : {}) })
     .where(eq(ap.projectId, projectId));
+}
+
+/** What an app's screens say, read after the publish of `at`: a later publish, or an unpublish, meanwhile wins. */
+export async function saveScreens(projectId: string, text: string, at: Date): Promise<void> {
+  await db.update(ap).set({ knowledge: text }).where(and(eq(ap.projectId, projectId), eq(ap.knowledgeAt, at)));
 }
 
 /** A project she serves was unpublished (final review I1): what it published is gone, and so is her bubble there. She
@@ -95,7 +100,10 @@ export async function saveVisit(o: {
   centicredits: number;
   handedOff: boolean;
   at: Date;
+  /** The visitor's messages it adds: 1 when absent. */
+  messages?: number;
 }): Promise<void> {
+  const messages = o.messages ?? 1;
   const centicredits = Math.max(0, Math.round(o.centicredits));
   await db.transaction(async (tx) => {
     await tx
@@ -106,7 +114,7 @@ export async function saveVisit(o: {
         visitorId: o.visitorId,
         startedAt: o.at,
         lastAt: o.at,
-        messageCount: 1,
+        messageCount: messages,
         centicredits,
         handedOff: o.handedOff,
         transcript: o.transcript,
@@ -116,7 +124,7 @@ export async function saveVisit(o: {
         target: [v.assistantId, v.projectId, v.visitorId],
         set: {
           lastAt: o.at,
-          messageCount: sql`${v.messageCount} + 1`,
+          messageCount: sql`${v.messageCount} + ${messages}`,
           centicredits: sql`${v.centicredits} + ${centicredits}`,
           handedOff: sql`${v.handedOff} or ${o.handedOff}`,
           transcript: sql`excluded."transcript"`,

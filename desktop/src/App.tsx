@@ -3,8 +3,10 @@ import { createPortal } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
 import type { LocalBarProps, LocalGo, LocalSend, LocalStart } from "@/components/workspace-v2/chat/chat-host";
 import type { ChatSessionsListProps } from "@/components/workspace-v2/chat/chat-sessions-list";
+import type { AssistantView } from "@/lib/assistants/view";
 import { ToastProvider } from "@/components/workspace-v2/toast";
 import type { ChatSessionView } from "@/components/workspace-v2/chat/use-chat-sessions";
+import { useAssistants } from "./assistants";
 import { createBoard, type Agents, type LocalEngine } from "./board";
 import type { Before, Held, LocalAgent } from "./claude";
 import { CopyQuestion } from "./copy-question";
@@ -16,9 +18,10 @@ import type { Uploads } from "./uploads";
 import type { Shelf } from "./shelf";
 import { ShelfPanel } from "./shelf-panel";
 import type { LenLink, SignedIn } from "./len";
+import { HerView, HerWait } from "./her-view";
 import { LenView, type PageOnBar } from "./len-view";
 import { LocalView } from "./local-view";
-import type { Notices } from "./notices";
+import { herOf, type Notices } from "./notices";
 import { BringPanel } from "./bring";
 import { LenSidebar, Sidebar, type AllChats } from "./sidebar";
 import type { TeamLink } from "./team";
@@ -29,6 +32,8 @@ import { useTheme } from "./themes";
 import { UpdatesContext, type Updates } from "./updates";
 
 const ENGINE = "len:engine";
+/** The assistant that was on screen. Then `len:engine` is `len`: a version without them opens Len. */
+const HER = "len:her";
 /** The chat that was on screen, to begin there the next time. */
 const LAST = "len:last-chat";
 const EVERY: readonly LocalEngine[] = ["claude", "chatgpt", "gemini", "opencode", "lenLocal"];
@@ -41,6 +46,7 @@ function lastChat(all: readonly LocalEngine[]): { engine: LocalEngine; id: strin
   }
 }
 const NOBODY: readonly LocalEngine[] = [];
+const NO_HERS: readonly AssistantView[] = [];
 const Nothing = () => null;
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
@@ -54,8 +60,11 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
   const [engine, setEngine] = useState<Engine>(() => ([...locals.filter((e) => !withheld.includes(e)), ...(len ? ["len" as const] : [])]).find((e) => e === localStorage.getItem(ENGINE)) ?? "claude");
   /** Whose chat is on screen or, with Len, was. */
   const [local, setLocal] = useState<LocalEngine>(() => (engine !== "len" ? engine : (last?.engine ?? "claude")));
+  /** With `engine` in `len`: the assistant on screen, or null for Len. */
+  const [her, setHer] = useState<string | null>(() => (engine === "len" ? localStorage.getItem(HER) : null));
+  const [hersVisited, setHersVisited] = useState<readonly string[]>(her ? [her] : []);
   // Once visited each stays, out of sight: its turn is followed from its view.
-  const [visited, setVisited] = useState<readonly Engine[]>(["claude", engine]);
+  const [visited, setVisited] = useState<readonly Engine[]>(her ? ["claude"] : ["claude", engine]);
   const board = useMemo(() => createBoard(agents), [agents]);
   // What each keeps is read at once; what an open view says, once it knows whose they are, is over it.
   useEffect(() => { for (const e of locals) void board.look(e); }, [board, locals]);
@@ -65,15 +74,21 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
   const localRef = useRef(local);
   /** Who is in front, Len too. */
   const front = useRef(engine);
+  const herRef = useRef(her);
   const remember = useCallback(() => {
     const id = open.current[localRef.current];
     if (id) localStorage.setItem(LAST, JSON.stringify({ engine: localRef.current, id }));
   }, []);
-  const choose = useCallback((to: Engine) => {
+  const choose = useCallback((to: Engine, who: string | null = null) => {
     localStorage.setItem(ENGINE, to);
+    if (who) localStorage.setItem(HER, who);
+    else localStorage.removeItem(HER);
     front.current = to;
+    herRef.current = who;
     setEngine(to);
-    setVisited((v) => (v.includes(to) ? v : [...v, to]));
+    setHer(who);
+    if (who) setHersVisited((v) => (v.includes(who) ? v : [...v, who]));
+    else setVisited((v) => (v.includes(to) ? v : [...v, to]));
     if (to !== "len") {
       localRef.current = to;
       setLocal(to);
@@ -138,11 +153,28 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
     },
   }])) as Record<LocalEngine, { onWent(n: number): void; onSessions(sessions: readonly ChatSessionView[] | null, id: string | null): void }>, [board, choose, look, notices, remember]);
   useEffect(look, [engine, look]);
+  const [signedIn, setSignedIn] = useState<SignedIn | null>(null);
+  useEffect(() => len?.onState(setSignedIn), [len]);
+  const { list: assistants, failed: herLost, look: lookHers } = useAssistants(signedIn === "in");
+  const hers = useRef(assistants);
+  hers.current = assistants;
+  const toHer = useCallback(async (id: string) => {
+    stay();
+    const mine = asks.current;
+    // One that was just made isn't in the list yet.
+    if (!hers.current?.some((a) => a.id === id)) await lookHers();
+    // Meanwhile they went somewhere else.
+    if (asks.current === mine) choose("len", id);
+  }, [choose, lookHers, stay]);
+  // Signed out, or it is no longer theirs: Len, who says how to sign in.
+  useEffect(() => {
+    if (her && signedIn && (signedIn !== "in" || (assistants && !assistants.some((a) => a.id === her)))) choose("len");
+  }, [assistants, choose, her, signedIn]);
   useEffect(() => notices?.watch({
-    sees: ({ kind, chat }) => document.hasFocus() && (kind === null ? front.current === "len" : front.current === ENGINE_OF[kind] && open.current[ENGINE_OF[kind]] === chat),
+    sees: ({ kind, chat }) => document.hasFocus() && (kind === null ? front.current === "len" && herRef.current === herOf({ kind, chat }) : front.current === ENGINE_OF[kind] && open.current[ENGINE_OF[kind]] === chat),
     titleOf: ({ kind, chat }) => (kind === null ? undefined : board.rows().find((r) => r.engine === ENGINE_OF[kind] && r.id === chat)?.title),
     open({ kind, chat }) {
-      if (kind === null) { stay(); return choose("len"); }
+      if (kind === null) { stay(); return choose("len", herOf({ kind, chat })); }
       // It may have been deleted meanwhile: the window is in front, and that is all.
       const row = board.rows().find((r) => r.engine === ENGINE_OF[kind] && r.id === chat);
       if (row) wish(row.engine, { open: chat });
@@ -252,6 +284,9 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
     all: offered,
     words: own.len,
     ...(len ? { toLen: () => { stay(); choose("len"); } } : {}),
+    hers: assistants ?? NO_HERS,
+    her,
+    toHer: (id) => void toHer(id),
     board,
     changes: engine === "len" ? undefined : agents[engine]?.changes,
     reviewWords: own.review,
@@ -348,11 +383,9 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
         wish(to, { begin: { id: chat, draft: text, files, images } }, () => void tell(from, "another"));
       });
     },
-  }), [agents, board, choose, engine, goOn, len, locals, offered, own, stay, tell, wish]);
-  const withLen = engine === "len";
+  }), [agents, assistants, board, choose, engine, goOn, her, len, locals, offered, own, stay, tell, toHer, wish]);
+  const withLen = engine === "len" && her === null;
   const lenVisited = visited.includes("len");
-  const [signedIn, setSignedIn] = useState<SignedIn | null>(null);
-  useEffect(() => (lenVisited ? len?.onState(setSignedIn) : undefined), [len, lenVisited]);
   const [page, setPage] = useState<PageOnBar>(null);
   const [teamOf, setTeamOf] = useState<TeamProject | null>(null);
   const [pageShown, setPageShown] = useState(true);
@@ -371,7 +404,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
     const LocalBar = (chat: LocalBarProps) => <Bar {...chat} {...(chat.onDelete ? { onDelete: removeOpen } : {})} {...(chat.onNewChat ? { onNewChat: () => fresh(chat.onNewChat!) } : {})} />;
     return [{ Bar: LocalBar, Sidebar: All }, { Bar, Sidebar: Lens }, { Bar: Nothing, Sidebar: Nothing }];
   }, [slot, own, chats, askingOpen, removeOpen, fresh]);
-  const frameOf = (of: Engine) => (engine !== of ? hidden : of === "len" ? lenFrame : frame);
+  const frameOf = (of: Engine) => (engine !== of || (of === "len" && her) ? hidden : of === "len" ? lenFrame : frame);
   const others = useMemo(() => [
     { engine: "chatgpt" as const, agent: chatgpt, text: aboutChatGPT(text) },
     { engine: "gemini" as const, agent: gemini, text: aboutGemini(text) },
@@ -404,6 +437,16 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
                 </div>
               </NextIntlClientProvider>
             )}
+            {len && signedIn === "in" && (
+              <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
+                {(assistants ?? NO_HERS).filter((a) => hersVisited.includes(a.id)).map((a) => (
+                  <div key={a.id} data-view="" hidden={her !== a.id} className={her === a.id ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                    <HerView her={a} len={len} shown={her === a.id} words={own.len} locale={locale} theme={theme} frame={her === a.id ? lenFrame : hidden} onTurn={(how) => notices?.herTurn(how, a, own.notices)} />
+                  </div>
+                ))}
+              </NextIntlClientProvider>
+            )}
+            {her && !assistants && signedIn !== "out" && <HerWait failed={herLost} words={own.len} onRetry={() => void lookHers()} />}
           </ToastProvider>
         </div>
       </UpdatesContext.Provider>

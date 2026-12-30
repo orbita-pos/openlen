@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ProjectData } from "@/lib/projects/types";
 
-import { KNOWLEDGE_MAX, knowledgeOf, memoryFromOldAssistant, mergeOldAssistantMemory, rememberWhatWasPublished } from "./knowledge";
+import { KNOWLEDGE_MAX, knowledgeOf, knowledgeOfScreens, memoryFromOldAssistant, mergeOldAssistantMemory, rememberWhatWasPublished } from "./knowledge";
 
 const DATA = {
   html: "<html lang=es><body><h1>Pastelería Canela</h1><p>Martes a domingo, de 9:00 a 19:00.</p></body></html>",
@@ -41,7 +41,32 @@ describe("knowledgeOf", () => {
   });
 });
 
+// 29/12: in an app she knew only the <title>, whatever its screens said.
+describe("knowledgeOfScreens", () => {
+  const at = new Date("2026-12-29T20:00:00Z");
+  it("🔴 her pages are the app's screens, with what each says and the day it was read", () => {
+    const k = knowledgeOfScreens([{ path: "/", title: "Agenda", text: "Cortes desde $120" }, { path: "/#/horarios", title: "", text: "Lunes cerrado" }], at);
+    expect(k.split("\n")[0]).toBe("Pages: /, /#/horarios");
+    expect(k).toContain("2026-12-29");
+    expect(k).toContain("## / (Agenda)\nCortes desde $120");
+    expect(k).toContain("## /#/horarios\nLunes cerrado");
+  });
+  it("a long first screen leaves room for the others", () => {
+    const k = knowledgeOfScreens([{ path: "/", title: "", text: "a".repeat(100_000) }, { path: "/#/b", title: "", text: "Lunes cerrado" }], at);
+    expect(k.length).toBeLessThanOrEqual(KNOWLEDGE_MAX);
+    expect(k).toContain("Lunes cerrado");
+  });
+  it("no screens, nothing", () => expect(knowledgeOfScreens([], at)).toBe(""));
+});
+
 describe("rememberWhatWasPublished", () => {
+  it("🔴 an app's shell keeps what she had of its screens until they are read again", async () => {
+    const save = vi.fn(async () => {});
+    const app = { html: "<title>Agenda</title>", app: { catalogo: "2026-11", entrada: "/src/main.tsx" } } as unknown as ProjectData;
+    await rememberWhatWasPublished("p1", app, new Date(), { save, switchOldOff: async () => true, publicData: async () => [] }, { onPage: true });
+    expect(save).toHaveBeenCalledWith("p1", expect.stringContaining("Agenda"), expect.any(Date), [], { baked: true, keepText: true });
+  });
+
   it("🔴 saves the text of what was just published — the draft never reaches her — and today's assistant goes off in the same publish", async () => {
     const save = vi.fn(async () => {});
     const switchOldOff = vi.fn(async () => true);

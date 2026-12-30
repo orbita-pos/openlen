@@ -42,13 +42,13 @@ import {
 import { abTestingEnabled } from "@/lib/ab/enabled";
 import { prebakeVariantB } from "@/lib/ab/prebake";
 import { assistantsEnabled } from "@/lib/assistants/enabled";
-import { rememberWhatWasPublished } from "@/lib/assistants/knowledge";
+import { knowledgeOfScreens, rememberWhatWasPublished } from "@/lib/assistants/knowledge";
 import { rehomeAssistantsOf } from "@/lib/assistants/projects";
 import { isSpaceData } from "@/lib/space/types";
 import { assistantOfProject, switchOldAssistantOff } from "@/lib/assistants/store";
 import { assistantBakeOf } from "@/lib/assistants/visitor/bake";
 import { publicDataOf } from "@/lib/assistants/visitor/public-data";
-import { assistantOnPage, forgetWhatWasPublished, saveKnowledge } from "@/lib/assistants/visitor/store";
+import { assistantOnPage, forgetWhatWasPublished, saveKnowledge, saveScreens } from "@/lib/assistants/visitor/store";
 import { ensurePageMeta } from "@/lib/publish/ensure-page-meta";
 import { ensureSocialOgImage } from "@/lib/branding/social-image";
 import { resolveProjectLogo } from "@/lib/branding/resolve-project-logo";
@@ -1419,8 +1419,9 @@ export async function publishProject(
   // (phase 2A) — whether or not her bubble is on it (phase 4: she talks about each of her person's projects). With her on
   // the page, this publish baked her bubble.
   const suya = ella ?? (assistantsEnabled() ? await assistantOfProject(params.projectId).catch(() => null) : null);
+  const learnedAt = new Date();
   if (suya && project.data && !params.abExperiment) {
-    await rememberWhatWasPublished(params.projectId, project.data, new Date(), { save: saveKnowledge, switchOldOff: switchOldAssistantOff, publicData: publicDataOf }, { onPage: Boolean(ella) });
+    await rememberWhatWasPublished(params.projectId, project.data, learnedAt, { save: saveKnowledge, switchOldOff: switchOldAssistantOff, publicData: publicDataOf }, { onPage: Boolean(ella) });
   }
 
   // 5c. Fire-and-forget R2 backup of the release HTML. The nightly rclone
@@ -1478,6 +1479,16 @@ export async function publishProject(
     ...pageEdgePaths(project.data),
     "/sitemap.xml",
   ]);
+
+  // 8b. THE PERSON'S OWN ASSISTANT in an app: its document is a shell, so what she knows is what its screens say, read
+  // from the public address once the edge is clean. Not on bulk republishes, which change no words.
+  if (suya && project.data?.app && !params.abExperiment && !params.skipFlightCheck) {
+    void (async () => {
+      const [{ learnAppScreens }, { reachablePublishedOrigin }] = await Promise.all([import("@/lib/assistants/visitor/app-screens"), import("@/lib/len-watch/owner")]);
+      const url = reachablePublishedOrigin(v.value);
+      if (url) await learnAppScreens({ url, save: (screens) => saveScreens(params.projectId, knowledgeOfScreens(screens, learnedAt), learnedAt) });
+    })().catch((err: unknown) => console.warn("[publish] the app's screens weren't read for its assistant", err));
+  }
 
   // 9. Refresh the card thumbnail from the just-published bytes. Fire-and-
   // forget + soft-fail (same posture as the R2 backup above) — the publish is

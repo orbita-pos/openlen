@@ -5,7 +5,7 @@ import { conAutor } from "@/lib/projects/autor-del-cambio";
 import { hiloDelProyecto, mencionesValidas, personasDelProyecto, respuestaDeLen } from "@/lib/projects/hilos";
 import { apuntarMencionesDelTurno, nombresDeUsuarios, proyectoCompartido } from "@/lib/projects/chat-equipo";
 import { mencionesDe } from "@/lib/workspace-v2/menciones";
-import { launchSubagentNoticeTurn, registrarCorredorDeTurnos, type EmailRequest, type PedidoDelHilo, type ScheduledRequest } from "@/lib/agent/turnos-desde-el-servidor";
+import { launchSubagentNoticeTurn, registrarCorredorDeTurnos, type EmailRequest, type PedidoDelHilo, type ScheduledRequest, type TelegramRequest } from "@/lib/agent/turnos-desde-el-servidor";
 import { isUnattendedTurn } from "@/lib/agent/unattended";
 import { cabeEnElTope, margenDeMiembros, sumarGasto } from "@/lib/projects/miembros";
 import { correoDelUsuario } from "@/lib/movil/llaves";
@@ -128,7 +128,7 @@ import {
 import { conseguirFotos, fotosQueCaben, photoAddress } from "@/lib/agent/fotos-de-la-conversacion";
 import { readProjectFileBytes } from "@/lib/backend/files";
 import { ROW_USER_TEXT_MAX } from "@/lib/projects/chat-limits";
-import { clearPendingIdleSummaries, filasParaElHistorialConEquipo, guardarMarcaDelTurno, lastTurnOfTheConversation, latestTodoListForChat, promoteIdleSummary, turnosParaElHistorial, widgetsOfConversation } from "@/lib/projects/chat";
+import { clearPendingIdleSummaries, filasParaElHistorialConEquipo, guardarMarcaDelTurno, lastTurnOfTheConversation, latestTodoListForChat, ownerWordsOfConversation, promoteIdleSummary, turnosParaElHistorial, widgetsOfConversation } from "@/lib/projects/chat";
 import { COLD_TRIM_MARK, isColdReturn, type ColdTrimMark } from "@/lib/agent/cold-return";
 import { armIdleSummary, cancelIdleSummary, idleSummaryDeadlineMs, idleSummaryDelayMs, idleSummaryEnabled, idleSummaryMinTokens } from "@/lib/agent/idle-summary";
 import { clearSideQuestionSnapshot, setLiveSideQuestionSnapshot, setWarmSideQuestionSnapshot } from "@/lib/agent/side-question-cache";
@@ -515,7 +515,7 @@ async function correrTurno(
   userId: string,
   body: CuerpoDelTurno | null,
   req: { url: string; signal: AbortSignal; appKey?: boolean },
-  opts: { round?: RondaDelEncargo; hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest } = {},
+  opts: { round?: RondaDelEncargo; hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest; telegram?: TelegramRequest } = {},
 ): Promise<Response> {
   const projectId = typeof body?.projectId === "string" ? body.projectId.trim() : "";
   // `let`: en una ronda del encargo (pieza 8) el mensaje del turno es el de
@@ -623,6 +623,8 @@ async function correrTurno(
     if (pedidoDelEncargo || body.naceComo !== undefined) return errorJson(400, "a goal or a birth is Len's, not the assistant's", "not_for_assistant");
     asistente = encontrado;
   }
+  // What is written on Telegram is for the assistant, never for Len.
+  if (opts.telegram && !asistente) return errorJson(404, "assistant not found", "not_found");
   // Without its agent (no id in the body), Len's message has no one to wake: it would be Len answering himself in the
   // agent's home. Refused like a deleted agent's turn, so its messages go back to waiting.
   if (wokenByLen && !asistente) return errorJson(404, "assistant not found", "not_found");
@@ -690,7 +692,7 @@ async function correrTurno(
   // A turn the SERVER started whose chat was deleted while it waited (Review Focus 3): the fallback chat, never a
   // failed task. A person naming a chat that isn't theirs still gets 404.
   // Explicit `newChat: true` from a lazy local draft creates a fresh session on the first message.
-  const lanzadoPorElServidor = Boolean(programadaDelTurno || opts.hilo || opts.email || opts.round);
+  const lanzadoPorElServidor = Boolean(programadaDelTurno || opts.hilo || opts.email || opts.telegram || opts.round);
   const pedirChatNuevo = body?.newChat === true && !chatPedido && !lanzadoPorElServidor;
   const chatDelTurno = pedirChatNuevo
     ? await createChat(duenoDelChat, { createdBy: quien, byPerson: true }).catch(() => null)
@@ -962,7 +964,9 @@ async function correrTurno(
   // the Free plan's own daily cap (18/12/2026; every plan gets the box since then). A failed read falls back to Free.
   const ownerPlan = await getUserPlan(userId).catch(() => "free" as const);
   const ownerPaid = ownerPlan !== "free";
-  const mode = modeOfTurn(body?.mode, process.env, { plan: ownerPlan, userId });
+  // The person's own assistants always answer with Len Spark (29/12): whatever the body asks, on the web, on the phone and
+  // in the turns the server starts.
+  const mode = modeOfTurn(asistente ? "mini" : body?.mode, process.env, { plan: ownerPlan, userId });
   const realTerminal = realTerminalFor(userId, process.env);
   // GITHUB (spec local 2026-10-28-ficheros-al-nivel-de-claude-code, §8): with a remote, bash carries Claude Code's push
   // and pull request protocol; without one it stays byte for byte as before.
@@ -1677,7 +1681,7 @@ async function correrTurno(
   const textoEnviado = programadaDelTurno?.sentText ?? withInvokedSkills(
     programadaDelTurno
       ? `${programadaDelTurno.framing}${chatPeerOrigin ? otherChatWorkingLine(otroChatTrabajando) : ""}`
-      : `${hiloDelTurno ? `${hiloDelTurno.contexto}\n\n` : ""}${correoDelTurno ? `${correoDelTurno.context}\n\n` : ""}${compartido ? neutralizarMarcas(prompt) : prompt}${visualStatesReminder(estadosVisuales)}${artifactChangesLine(cambiosDeHerramientas)}${otherChatWorkingLine(otroChatTrabajando)}`,
+      : `${hiloDelTurno ? `${hiloDelTurno.contexto}\n\n` : ""}${correoDelTurno ? `${correoDelTurno.context}\n\n` : ""}${opts.telegram ? `${opts.telegram.context}\n\n` : ""}${compartido ? neutralizarMarcas(prompt) : prompt}${visualStatesReminder(estadosVisuales)}${artifactChangesLine(cambiosDeHerramientas)}${otherChatWorkingLine(otroChatTrabajando)}`,
     skillsInvocadas,
   );
   // WHAT THE PERSON TYPED, for a subagent's <original_task> (lib/agent/subagents/run.ts): their own words, never
@@ -1697,6 +1701,7 @@ async function correrTurno(
   });
   const argsDelTurno = {
     mode,
+    ...(asistente ? { assistant: true as const } : {}),
     app: appDelTurno,
     ...(buildDelTurno ? { build: buildDelTurno } : {}),
     tool: toolDelTurno,
@@ -1964,6 +1969,7 @@ async function correrTurno(
     // Lo que el usuario escribió ESTE turno. Lo usa `publicar` para no
     // reclamar un subdominio que el dueño nunca dijo — ver su comentario.
     mensajeDelUsuario: prompt,
+    earlierOwnerWords: () => ownerWordsOfConversation(projectId, charlaDelTurno),
     zonaHoraria: zonaDelTurno,
     // The person's own assistant never changes the project: the session refuses writes, whatever the model was told.
     ...(asistente
@@ -2390,6 +2396,12 @@ async function correrTurno(
               console.warn("[agent] no se pudo contestar por correo", err),
             );
           }
+          // Written on Telegram: the assistant answers there.
+          if (opts.telegram) {
+            await opts.telegram.onReply(registro.texto, registro.tarjetas).catch((err: unknown) =>
+              console.warn("[agent] no se pudo contestar por Telegram", err),
+            );
+          }
           // A scheduled task: its email (with the files Len presented) goes to whoever created it.
           if (programadaDelTurno) {
             await programadaDelTurno.onReply(registro.texto, registro.tarjetas, registro.finalText).catch((err: unknown) =>
@@ -2597,7 +2609,9 @@ async function correrTurno(
               ? { origen: { hiloId: hiloDelTurno.hiloId, ruta: hiloDelTurno.ruta, linea: hiloDelTurno.linea } }
               : programadaDelTurno
                 ? { origen: programadaDelTurno.origin }
-                : {}),
+                : opts.telegram
+                  ? { origen: { kind: "telegram" as const } }
+                  : {}),
           }, charlaDelTurno);
           filaAbierta = true;
           await touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server", {

@@ -7,7 +7,7 @@ import { forgetUnsent } from "@/components/workspace-v2/chat/unsent";
 import { ProjectNotices } from "@/components/workspace-v2/chat/project-notices";
 import { ReplaceAssetModal, type AssetUpload, type ReplaceAssetModalProps } from "@/components/workspace-v2/replace-asset-modal";
 import { ALLOW_REMOTO, SANDBOX_REMOTO } from "@/components/workspace-v2/sandbox-del-lienzo";
-import { BackToChats } from "./engine";
+import { BackToChats, EngineContext } from "./engine";
 import { logoOf, type LenLink, type SignedIn } from "./len";
 import { LenSide, titleOf, useLenProjects, type LenWords } from "./len-projects";
 import type { NaceComo } from "@/components/workspace-v2/tarjetas-nace-como";
@@ -21,6 +21,7 @@ import { Scene } from "./scene";
 import type { TeamLink } from "./team";
 import { useLocalTeam, type TeamProject, type TeamWords } from "./team-panel";
 import type { useTheme } from "./themes";
+import { useTurnNews, type TurnNews } from "./turn-news";
 
 // As a pasted one: it answers with an address this window can show.
 const upload: AssetUpload = async (file, projectId) => {
@@ -42,7 +43,7 @@ function Notices(props: NoticesProps) {
 }
 
 // The «Crear» cards navigate the web's workspace: they stay there.
-const PARTS = { Notices, ToolCards: () => null, AssetPicker: Photos };
+export const PARTS = { Notices, ToolCards: () => null, AssetPicker: Photos };
 
 /** Whether that project has something to look at, for the window's bar. */
 export type PageOnBar = { readonly project: string } | null;
@@ -64,7 +65,7 @@ interface LenViewProps {
   /** The project whose team the window's bar shows. */
   readonly onTeam: (project: TeamProject | null) => void;
   /** Len began or ended a turn in the project called `title`. */
-  readonly onTurn?: ((how: "began" | "done" | "failed", title: string) => void) | undefined;
+  readonly onTurn?: ((how: TurnNews, title: string) => void) | undefined;
 }
 
 export function LenView(props: LenViewProps) {
@@ -119,18 +120,17 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
   const blank = open !== null && open.rol === "dueno" && !open.data.app && !projects.list.some((p) => p.id === open.id);
   const kind = blank && chosen?.of === open.id ? chosen.kind : "pagina";
   const said = useKindWords(kind);
-  const working = useRef(false);
   const title = open ? titleOf(open, projects.list, words) : "Len";
+  const news = useTurnNews((how) => {
+    if (how !== "began") look();
+    onTurn?.(how, title);
+  });
   const followTurn = (turn: LatestTurn | null) => {
-    const was = working.current;
-    working.current = turn?.status === "streaming";
-    setBusy(working.current);
-    // With no turn, that project was closed: nobody follows it any more.
-    if (!turn || was === working.current) return;
-    if (!working.current) look();
-    onTurn?.(working.current ? "began" : turn.status === "error" || turn.cut ? "failed" : "done", title);
+    setBusy(turn?.status === "streaming");
+    news(turn);
   };
-  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, logoOf, openOutside: (url) => void len.outside(url).catch(() => {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam]);
+  const toHer = useContext(EngineContext)?.toHer;
+  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, logoOf, openOutside: (url) => void len.outside(url).catch(() => {}), ...(toHer ? { openAssistant: toHer } : {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam, toHer]);
   return (
     <LenSide.Provider value={side}>
       <OldContext.Provider value={tooOld}>

@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DesktopApp } from "./App";
 import { createClaude } from "./claude";
-import { createNotices, type Notices } from "./notices";
+import { createNotices, herOf, type Notices } from "./notices";
 import { aboutChatGPT, loadText, type DesktopText } from "./text";
 
 const native = vi.hoisted(() => ({
@@ -203,6 +203,27 @@ it("Len's own turn is told when it ends, and never to whoever is looking at it",
   expect(open).toHaveBeenCalledWith({ kind: null, chat: "turn" });
   seen = true;
   some.lenTurn("done", "Bakery", own.notices);
+  await pause(1_100);
+  expect(shown()).toHaveLength(2);
+});
+
+it("an assistant's turn is told with her name, and pressing it goes to her", async () => {
+  const open = vi.fn();
+  let seen = false;
+  const { own } = await loadText("en");
+  const some = createNotices(flash);
+  some.watch({ sees: (whose) => seen && herOf(whose) === "a1", titleOf: () => undefined, open });
+  const lucia = { id: "a1", name: "Lucía" };
+  some.herTurn("began", lucia, own.notices);
+  some.herTurn("done", lucia, own.notices);
+  some.herTurn("failed", { id: "a2", name: "Max" }, own.notices);
+  await pause(1_100);
+  // Each has a notice of its own.
+  expect(shown()).toEqual([["Max", "Max stopped before finishing", false], ["Lucía", "Lucía finished", true]]);
+  press.onmessage("len:her:a1");
+  expect(herOf(open.mock.calls[0]![0])).toBe("a1");
+  seen = true;
+  some.herTurn("done", lucia, own.notices);
   await pause(1_100);
   expect(shown()).toHaveLength(2);
 });

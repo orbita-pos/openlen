@@ -158,6 +158,12 @@ describe("the count of messages back and forth", () => {
     expect(await mailbox.messagesSince(finanzas, "budget", null)).toBe(4);
   });
 
+  it("what the person wrote on Telegram is theirs too; what the server started isn't", async () => {
+    await chatRow({ id: "tg", projectId: "home", conversation: FINANZAS_CHAT(), origen: { kind: "telegram" }, at: ago(2 * HOUR) });
+    await chatRow({ id: "task", projectId: "home", conversation: FINANZAS_CHAT(), origen: { kind: "scheduled" }, at: ago(HOUR) });
+    expect((await mailbox.lastPersonMessageAt(finanzas, "budget", "home"))?.toISOString()).toBe(ago(2 * HOUR).toISOString());
+  });
+
   it("🔴 and when the person writes in the agent's own conversation, at the agent's home", async () => {
     await put({ at: ago(5 * HOUR) });
     await put({ at: ago(4 * HOUR) });

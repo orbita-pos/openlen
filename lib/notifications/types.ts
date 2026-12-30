@@ -90,7 +90,8 @@ export interface AssistantAsleepEvent {
 
 /** THE PERSON'S OWN ASSISTANT'S MORNING SUMMARY (spec local 2026-11-06-asistente-propio, §6.9; phase 4D): at 8 in the
  *  owner's zone, what happened yesterday, only when something did. Counts, no model. Its texts come written, in the
- *  language it was turned on in; push and, if no push went, email. `assistantId` rides to the phone (phase 5). */
+ *  language it was turned on in; push and, if no push went, email. `assistantId` rides to the phone (phase 5). Also carries «a
+ *  customer is waiting for you» on WhatsApp (lib/whatsapp/notice.ts), so the phones already installed show it. */
 export interface AssistantSummaryEvent {
   type: "assistant_summary";
   /** Her home. */

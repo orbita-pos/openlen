@@ -410,6 +410,7 @@
       "begun": "Deze chat is met {name}",
       "all": "Alle chats",
       "pages": "Len · je pagina’s",
+      "assistants": "Je assistenten",
       "about": {
         "claude": "Met je Claude Code",
         "chatgpt": "Met je Codex",
@@ -496,7 +497,9 @@
       "failed": "Claude is gestopt: {why}",
       "len": "Len heeft je toestemming nodig",
       "lenDone": "Len is klaar",
-      "lenFailed": "Len is voortijdig gestopt"
+      "lenFailed": "Len is voortijdig gestopt",
+      "herDone": "{name} is klaar",
+      "herFailed": "{name} is voortijdig gestopt"
     },
     "commands": {
       "label": "Opdrachten van Claude",

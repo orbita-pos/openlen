@@ -439,6 +439,11 @@ export interface ChatPeerOrigin {
   hopChain?: readonly string[];
 }
 
+/** The person wrote it to their own assistant on Telegram (lib/telegram): their own words, from another place. */
+export interface TelegramOrigin {
+  kind: "telegram";
+}
+
 /** Where a turn the person did not type in the chat came from. A thread's has no `kind`: rows before tasks. */
 export type TurnOrigin =
   | ThreadOrigin
@@ -449,7 +454,12 @@ export type TurnOrigin =
   | ToolCreationOrigin
   | AssistantRequestOrigin
   | LenMessageOrigin
-  | ChatPeerOrigin;
+  | ChatPeerOrigin
+  | TelegramOrigin;
+
+export function isTelegramOrigin(o: TurnOrigin): o is TelegramOrigin {
+  return (o as { kind?: string }).kind === "telegram";
+}
 
 export function isAssistantRequestOrigin(o: TurnOrigin): o is AssistantRequestOrigin {
   return (o as { kind?: string }).kind === "assistant";

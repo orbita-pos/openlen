@@ -103,6 +103,14 @@ function DirectoryIcon({ id }: { id: string }) {
       </svg>
     );
   }
+  if (id === "buffer") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+        <path d="M12 2.6 21 7l-9 4.4L3 7z" fill="currentColor" />
+        <path d="m3 12 9 4.4 9-4.4M3 17l9 4.4 9-4.4" />
+      </svg>
+    );
+  }
   if (id === "stripe") {
     return (
       <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="#635BFF" aria-hidden="true">

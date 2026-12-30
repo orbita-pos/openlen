@@ -410,6 +410,7 @@
       "begun": "Ce chat est avec {name}",
       "all": "Tous les chats",
       "pages": "Len · vos pages",
+      "assistants": "Vos assistants",
       "about": {
         "claude": "Avec votre Claude Code",
         "chatgpt": "Avec votre Codex",
@@ -496,7 +497,9 @@
       "failed": "Claude s’est arrêté : {why}",
       "len": "Len a besoin de votre autorisation",
       "lenDone": "Len a fini",
-      "lenFailed": "Len s’est arrêté avant d’avoir fini"
+      "lenFailed": "Len s’est arrêté avant d’avoir fini",
+      "herDone": "{name} a fini",
+      "herFailed": "{name} s’est arrêté avant d’avoir fini"
     },
     "commands": {
       "label": "Commandes de Claude",

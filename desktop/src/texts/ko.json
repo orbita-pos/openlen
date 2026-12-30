@@ -410,6 +410,7 @@
       "begun": "이 채팅의 상대: {name}",
       "all": "모든 채팅",
       "pages": "Len · 내 페이지",
+      "assistants": "내 어시스턴트",
       "about": {
         "claude": "내 Claude Code로",
         "chatgpt": "내 Codex로",
@@ -496,7 +497,9 @@
       "failed": "Claude가 멈췄습니다: {why}",
       "len": "Len이 권한을 요청합니다",
       "lenDone": "Len이 작업을 마쳤습니다",
-      "lenFailed": "Len이 끝내기 전에 멈췄습니다"
+      "lenFailed": "Len이 끝내기 전에 멈췄습니다",
+      "herDone": "{name}: 작업을 마쳤습니다",
+      "herFailed": "{name}: 끝내기 전에 멈췄습니다"
     },
     "commands": {
       "label": "Claude 명령어",

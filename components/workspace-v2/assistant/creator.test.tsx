@@ -18,6 +18,7 @@ import { FIGURE_ACCESSORIES, FIGURE_COLORS, FIGURE_EYES, FIGURE_EYEWEAR, FIGURE_
 
 import panelsChatEn from "@/messages/en/panelsChat.json";
 
+import { ChatHostProvider, type ChatHost } from "../chat/chat-host";
 import { AssistantCreateCard } from "./create-card";
 import { AssistantCreatorDialog } from "./creator-dialog";
 
@@ -238,6 +239,17 @@ describe("the card Len leaves", () => {
     act(() => host.querySelector<HTMLButtonElement>("[data-assistant-create]")!.click());
     const pressed = [...document.querySelectorAll('[data-figure-option][aria-pressed="true"]')].map((b) => b.getAttribute("data-figure-option"));
     expect(pressed).toEqual(["flower", "smile", "none", "bow"]);
+  });
+
+  it("in a window with no address of its own, the way to her place is shown by the host", async () => {
+    fetchMock.mockReturnValueOnce(json({ assistants: [{ id: "a1", name: "Lucía", slug: "lucia", projectId: "p1", projectIds: ["p1"], look: { v: 1, shape: "drop", color: "#f4a48b", eyes: "oval", eyewear: "none", accessory: "none" } }] }));
+    const openAssistant = vi.fn();
+    const host = mount(<ChatHostProvider value={{ kind: "web", openAssistant } as unknown as ChatHost}><AssistantCreateCard actions={ACTIONS} projectId="p1" /></ChatHostProvider>);
+    await flush();
+    const press = new MouseEvent("click", { bubbles: true, cancelable: true });
+    act(() => void host.querySelector("[data-assistant-talk]")!.dispatchEvent(press));
+    expect(openAssistant).toHaveBeenCalledWith("a1");
+    expect(press.defaultPrevented).toBe(true);
   });
 
   it("says it is ready, with the way to its place, when it exists", async () => {
