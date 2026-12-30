@@ -21,6 +21,7 @@ import { freeSpentTodayMicroUsd, sandboxBudgetOk, spentTodayMicroUsd } from "./b
 import { sandboxConfig } from "./config";
 import type { SandboxDriver, SandboxHandle } from "./driver";
 import { e2bDriver } from "./e2b-driver";
+import { IdlePausingHandle, idlePauseOn } from "./idle-pause";
 import type { Manifest } from "./manifest";
 import { conflictingTopLevel } from "./paths";
 import { boxHolders, holdsBox, joinBox, leaveBox, lockBox } from "./project-lease";
@@ -183,7 +184,22 @@ export class TurnSandbox implements TerminalBackend {
 
   /** Box seconds this turn: until the pause, or until it died. */
   seconds(): number {
-    return this.diedAt === null ? this.inner.runningSeconds() : Math.max(0, (this.diedAt - this.ctx.startedAt) / 1000);
+    if (this.diedAt === null) return this.inner.runningSeconds();
+    return Math.max(0, (this.diedAt - this.ctx.startedAt - (this.ctx.handle.sleptMs?.(this.diedAt) ?? 0)) / 1000);
+  }
+
+  /** A turn that isn't Len Spark's joined: the box stops resting between commands (./idle-pause.ts). */
+  stayAwake(): void {
+    if (this.ctx.handle instanceof IdlePausingHandle) this.ctx.handle.stayAwake();
+  }
+
+  /** What resting saved, for whoever measures it. */
+  private logRest(): void {
+    const { handle, session, now } = this.ctx;
+    if (!(handle instanceof IdlePausingHandle)) return;
+    const on = this.seconds();
+    const slept = handle.sleptMs(this.diedAt ?? now()) / 1000;
+    this.ctx.log(`[sandbox] rested project=${session.projectId} pauses=${handle.pauseCount()} on=${on.toFixed(1)} without=${(on + slept).toFixed(1)}`);
   }
 
   /** The turn is ending: what still runs in the background is stopped (Claude Code's Bash in a session
@@ -221,6 +237,7 @@ export class TurnSandbox implements TerminalBackend {
       });
     } finally {
       await store.release(session.projectId, turnId).catch(() => undefined);
+      this.logRest();
       await (o.charge ?? chargeSandbox)({
         userId: session.userId,
         actorId: session.personId ?? null,
@@ -257,6 +274,7 @@ export async function terminalForTurn(session: AgentSession, o: TurnTerminalOpti
     return null;
   }, { subagent: session.terminalHolderId !== undefined, person: session.personId ?? session.userId });
   if (!box) return fellBack ?? fallback("held");
+  if (session.mode !== "mini") box.stayAwake();
   // A holder that joins starts from what the box has (`startFromTheBox`): its first command then brings in what
   // was saved since, instead of saving the box's older copy over it.
   session.fotoDeLaTerminal ??= box.knownFiles() ?? { ...projectFiles };
@@ -326,10 +344,20 @@ async function openTheBox(
       handle = await driver.create({ template: config.template, metadata: { projectId: session.projectId }, network });
     }
     const startedAt = now();
+    let inner: SandboxTerminal | undefined;
+    if (idlePauseOn(session.mode, o.env ?? process.env)) {
+      const id = handle.id;
+      handle = new IdlePausingHandle(handle, {
+        resume: () => driver.resume(id),
+        mayPause: async (b) => (await inner?.mayRest(b)) ?? false,
+        now,
+        log: (line) => log(`[sandbox] ${line} project=${session.projectId}`),
+      });
+    }
     log(`[sandbox] open project=${session.projectId} ${resumed ? "resumed" : "created"} ms=${startedAt - openingAt}`);
     await store.save({ projectId: session.projectId, sandboxId: handle.id, template: config.template, state: "running", syncedManifest: synced, pausedAt: null });
     session.fotoDeLaTerminal = { ...projectFiles };
-    const inner = new SandboxTerminal({
+    inner = new SandboxTerminal({
       handle,
       projectFiles,
       syncedManifest: synced,

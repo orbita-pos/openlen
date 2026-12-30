@@ -385,8 +385,8 @@ export class SandboxTerminal implements TerminalBackend {
   }
 
   /** `before`: a command to run first, in the same round trip. */
-  private async boxManifest(before?: string): Promise<Record<string, string>> {
-    const r = await this.o.handle.run(`${before ? `${before} && ` : ""}${BOX_BIN}/openlen-manifest`, { timeoutMs: 60_000 });
+  private async boxManifest(before?: string, box: SandboxHandle = this.o.handle): Promise<Record<string, string>> {
+    const r = await box.run(`${before ? `${before} && ` : ""}${BOX_BIN}/openlen-manifest`, { timeoutMs: 60_000 });
     if (r.exitCode !== 0) throw new Error(`openlen-manifest failed (${r.exitCode}): ${r.stderr.slice(0, 300)}`);
     const all = JSON.parse(r.stdout) as Record<string, string>;
     const out: Record<string, string> = {};
@@ -666,9 +666,21 @@ export class SandboxTerminal implements TerminalBackend {
     await this.o.handle.pause();
   }
 
-  /** Seconds of box this turn: from create/resume to the pause. */
+  /** Seconds of box this turn: from create/resume to the pause, without what it rested in between. */
   runningSeconds(): number {
-    return Math.max(0, ((this.pausedAt ?? this.now()) - this.o.startedAt) / 1000);
+    const until = this.pausedAt ?? this.now();
+    return Math.max(0, (until - this.o.startedAt - (this.o.handle.sleptMs?.(until) ?? 0)) / 1000);
+  }
+
+  /** Whether the box may pause between commands (./idle-pause.ts): it is synced, nothing Len left in the background
+   *  is running and nothing in it is unsaved (a process of its own may still be writing). `box`: the box itself. */
+  async mayRest(box: SandboxHandle): Promise<boolean> {
+    if (!this.opened) return false;
+    await this.opened;
+    const working = () => [...this.jobs.values()].some((j) => !j.done);
+    if (working()) return false;
+    const now = await this.boxManifest(undefined, box);
+    return !working() && diffManifests(this.synced, now).length === 0;
   }
 
   /** What the box changed since the last command and is not saved yet, without running anything. */
@@ -687,6 +699,8 @@ export class SandboxTerminal implements TerminalBackend {
   async settlePending(
     save: (pending: Readonly<Record<string, string | null>>, before: Readonly<Record<string, string>>) => Promise<Readonly<Record<string, string | null>> | void>,
   ): Promise<void> {
+    // It paused with nothing unsaved (`mayRest`): waking it to look would only cost.
+    if (this.o.handle.asleep?.()) return;
     await this.open();
     const seen = await this.look();
     if (Object.keys(seen.changed).length === 0) return;

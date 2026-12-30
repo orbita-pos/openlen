@@ -43,6 +43,10 @@ export interface SandboxHandle {
   list(dir: string): Promise<string[]>;
   pause(): Promise<void>;
   kill(): Promise<void>;
+  /** A box that pauses itself between commands (./idle-pause.ts): whether it is paused now, with nothing unsaved. */
+  asleep?(): boolean;
+  /** The same: how long it has been paused, up to `until`. */
+  sleptMs?(until: number): number;
 }
 
 export interface SandboxDriver {
