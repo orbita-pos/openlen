@@ -200,17 +200,50 @@ it("turns into a phone and back, says who is at it, and clears only after asking
 
 it("asks in the chat, in the reader's words, before it goes to a site", async () => {
   const words = (await loadText("es")).own.browser;
-  const site = ({ host, home }: { host: string; home: boolean }) => ({ title: words.wants.replace("{host}", host), detail: home ? words.wantsHome : words.wantsWhy, options: { yes: words.allow, no: words.refuse } });
+  const site = ({ host, home }: { host: string; home: boolean }) => ({ title: words.wants.replace("{host}", host), detail: home ? words.wantsHome : words.wantsWhy, options: { yes: words.allow, no: words.refuse, ...words.until } });
   let stops: (() => Promise<void>) | undefined;
   const runtime = createClaudeRuntime(text.own.ends, { site, onStart: (_, how) => { stops = how; } });
   const run = runtime.start({ threadId: "a", runId: "r", projectId: "local" }, "look at it");
   const { key, updates } = calls("start_run")[0]! as unknown as { key: object; updates: { onmessage(u: object): void } };
-  updates.onmessage({ key, seq: 0, event: { kind: "permission", id: "p1", title: "example.com", detail: null, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], openlen: null, site: { host: "example.com", home: false } } });
+  updates.onmessage({ key, seq: 0, event: { kind: "permission", id: "p1", title: "example.com", detail: null, options: ["chat", "app", "always", "no"].map((id) => ({ id, label: id })), openlen: null, site: { host: "example.com", home: false } } });
   const first = await run.events[Symbol.asyncIterator]().next();
   const asked = first.value as Extract<LocalEvent, { kind: "permission" }>;
-  expect(asked).toMatchObject({ title: "Usar el navegador en example.com", detail: words.wantsWhy, options: [{ id: "yes", label: "Permitir" }, { id: "no", label: "No permitir" }] });
+  expect(asked).toMatchObject({ title: "Usar el navegador en example.com", detail: words.wantsWhy, options: [{ id: "chat", label: "Permitir en este chat" }, { id: "app", label: "Permitir hasta que cierre la app" }, { id: "always", label: "Permitir siempre" }, { id: "no", label: "No permitir" }] });
   await stops!();
   expect(calls("cancel_run")).toHaveLength(1);
+});
+
+it("lists where the agents may be, to take it back, and forgets the sessions if asked", async () => {
+  let all = [{ host: "bank.example.com", until: "always" }, { host: "example.com", until: "chat" }];
+  let fresh = false;
+  invoke.mockImplementation(async (c: string, args: { host: string; on: boolean }) => {
+    if (c === "browser_sites") return { all, fresh };
+    if (c === "forbid_site") all = all.filter((s) => s.host !== args.host);
+    if (c === "start_fresh") fresh = args.on;
+    return null;
+  });
+  await draw();
+  await act(async () => button(text.own.browser.more).click());
+  await act(async () => button("Allowed sites").click());
+  const list = () => host.querySelector("[data-allowed-sites]");
+  expect(list()!.textContent).toContain("bank.example.comAlways");
+  expect(list()!.textContent).toContain("example.comIn one chat, until you close the app");
+  await act(async () => button("Remove bank.example.com").click());
+  expect(calls("forbid_site")).toEqual([{ host: "bank.example.com" }]);
+  expect(list()!.textContent).not.toContain("bank");
+  await act(async () => button("Remove example.com").click());
+  expect(list()!.textContent).toContain("No agent can use a site without asking you first.");
+  const box = () => list()!.querySelector<HTMLInputElement>("input")!;
+  expect(box().checked).toBe(false);
+  await act(async () => box().click());
+  expect(calls("start_fresh")).toEqual([{ on: true }]);
+  expect(box().checked).toBe(true);
+  const chats = vi.fn();
+  window.addEventListener("keydown", chats);
+  await act(async () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  window.removeEventListener("keydown", chats);
+  expect(list()).toBeNull();
+  expect(chats).not.toHaveBeenCalled();
 });
 
 it("names its steps", () => {

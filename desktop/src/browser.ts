@@ -210,10 +210,20 @@ export function createBrowsers(call: Call = invoke) {
       localStorage.removeItem(WENT);
       return call<void>("clear_browser");
     },
+    /** Where the agents may be without asking. */
+    sites: () => call<Sites>("browser_sites"),
+    forbid: (host: string) => call<void>("forbid_site", { host }),
+    startFresh: (on: boolean) => call<void>("start_fresh", { on }),
     outside: (url: string) => call<void>("open_outside", { url }).catch(() => {}),
   };
 }
 export type Browsers = ReturnType<typeof createBrowsers>;
+/** `allowed.rs`'s Sites. */
+export interface Sites {
+  readonly all: readonly { readonly host: string; readonly until: "chat" | "app" | "always" }[];
+  /** The sessions are forgotten each time the app opens. */
+  readonly fresh: boolean;
+}
 
 type Words = DesktopText["own"]["browser"]["point"];
 const px = (n: number) => String(Math.round(n * 10) / 10);

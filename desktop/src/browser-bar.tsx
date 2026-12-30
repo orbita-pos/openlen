@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
-import { Camera, Check, ExternalLink, Globe, Link, Monitor, MoreHorizontal, RefreshCw, RotateCw, Search, Smartphone, Tablet, Trash2, type LucideIcon } from "lucide-react";
+import { Camera, Check, ExternalLink, Globe, Link, Monitor, MoreHorizontal, RefreshCw, RotateCw, ShieldCheck, Search, Smartphone, Tablet, Trash2, type LucideIcon } from "lucide-react";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import { plainly, wentLike, type Here } from "./browser";
 import type { DesktopText } from "./text";
@@ -84,7 +84,7 @@ const SIZES = [["computer", Monitor, null], ["tablet", Tablet, [768, 1024]], ["p
 export type Size = readonly [number, number] | null;
 
 /** The rest of what can be done with the page. */
-export function PageMenu({ url, size, clearing, words, onReload, onCopy, onSave, onSize, onOutside, onClear }: {
+export function PageMenu({ url, size, clearing, words, onReload, onCopy, onSave, onSize, onOutside, onSites, onClear }: {
   readonly url: string;
   readonly size: Size;
   readonly clearing: boolean;
@@ -94,6 +94,7 @@ export function PageMenu({ url, size, clearing, words, onReload, onCopy, onSave,
   readonly onSave: () => void;
   readonly onSize: (size: Size) => void;
   readonly onOutside: () => void;
+  readonly onSites: () => void;
   readonly onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -124,6 +125,7 @@ export function PageMenu({ url, size, clearing, words, onReload, onCopy, onSave,
               );
             })}
           </div>
+          {row(ShieldCheck, words.sites.title, onSites, false)}
           {row(Trash2, words.clear, onClear, clearing)}
         </div>
       )}

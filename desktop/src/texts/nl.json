@@ -678,7 +678,25 @@
       "acting": "Claude gebruikt de browser",
       "stop": "Stoppen",
       "wants": "De browser gebruiken op {host}",
-      "wantsWhy": "De pagina is dan te zien zoals jij die ziet, met jouw sessie als je daar bent ingelogd, en er kan op worden geklikt en getypt. Dit geldt voor deze chat, tot je Len Desktop afsluit.",
+      "sites": {
+        "title": "Toegestane sites",
+        "says": "De agents kunnen deze sites gebruiken zonder het je te vragen.",
+        "none": "Geen enkele agent kan een site gebruiken zonder het je eerst te vragen.",
+        "chat": "In één chat, tot je de app afsluit",
+        "app": "In alle chats, tot je de app afsluit",
+        "always": "Altijd",
+        "drop": "{host} verwijderen",
+        "close": "Sluiten",
+        "fresh": "Mijn sessies vergeten telkens als de app opent",
+        "freshWhy": "Als je Len Desktop opnieuw opent, wordt alles gewist wat sites hier bewaren en word je uitgelogd.",
+        "failed": "Dat is niet gelukt. Probeer het opnieuw."
+      },
+      "until": {
+        "chat": "Toestaan in deze chat",
+        "app": "Toestaan tot ik de app afsluit",
+        "always": "Altijd toestaan"
+      },
+      "wantsWhy": "De pagina is dan te zien zoals jij die ziet, met jouw sessie als je daar bent ingelogd, en er kan op worden geklikt en getypt. Je kunt dit later verwijderen in het menu van de browser, bij ‘Toegestane sites’.",
       "wantsHome": "Dit is een pagina van je eigen netwerk, zoals die van een router. Dit geldt alleen voor deze keer.",
       "allow": "Toestaan",
       "refuse": "Niet toestaan"

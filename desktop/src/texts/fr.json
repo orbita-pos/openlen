@@ -678,7 +678,25 @@
       "acting": "Claude utilise le navigateur",
       "stop": "Arrêter",
       "wants": "Utiliser le navigateur sur {host}",
-      "wantsWhy": "Il verra la page comme vous, avec votre session si vous y êtes connecté, et pourra y cliquer et y écrire. Valable pour ce chat, jusqu’à la fermeture de Len Desktop.",
+      "sites": {
+        "title": "Sites autorisés",
+        "says": "Les agents peuvent utiliser ces sites sans vous demander.",
+        "none": "Aucun agent ne peut utiliser un site sans vous demander d’abord.",
+        "chat": "Dans un chat, jusqu’à la fermeture de l’application",
+        "app": "Dans tous les chats, jusqu’à la fermeture de l’application",
+        "always": "Toujours",
+        "drop": "Retirer {host}",
+        "close": "Fermer",
+        "fresh": "Oublier mes sessions à chaque ouverture de l’application",
+        "freshWhy": "À la prochaine ouverture de Len Desktop, tout ce que les sites gardent ici est effacé et vous êtes déconnecté.",
+        "failed": "Cela n’a pas fonctionné. Réessayez."
+      },
+      "until": {
+        "chat": "Autoriser dans ce chat",
+        "app": "Autoriser jusqu’à la fermeture de l’application",
+        "always": "Toujours autoriser"
+      },
+      "wantsWhy": "Il verra la page comme vous, avec votre session si vous y êtes connecté, et pourra y cliquer et y écrire. Vous pourrez le retirer ensuite dans le menu du navigateur, sous « Sites autorisés ».",
       "wantsHome": "C’est une page de votre propre réseau, comme celle d’une box internet. Valable pour cette fois seulement.",
       "allow": "Autoriser",
       "refuse": "Ne pas autoriser"

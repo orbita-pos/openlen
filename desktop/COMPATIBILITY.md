@@ -37,9 +37,22 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimoctava iteración: sitios permitidos y sesiones
+
+Cuarta y última parte del navegador.
+
+- **Cuánto vale el permiso.** Cuando un agente quiere entrar en un sitio, la persona elige: en ese chat, hasta que cierre la aplicación (en todos los chats) o siempre. Antes sólo valía para ese chat.
+- **La red de casa, siempre cada vez.** Un router o una impresora no se pueden permitir para más tiempo, y Rust lo rechaza aunque la ventana lo pidiera.
+- **Sólo ese sitio.** Permitir `example.com` no permite `otro.example.com`.
+- **«Sitios permitidos»**, en el menú del navegador (`browser-sites.tsx`): los de todos los chats, con lo que dura cada uno. Al quitar uno, deja de valer en todos y el agente tiene que volver a preguntar, también a mitad de un turno.
+- **Sesiones.** Se guardan, como antes. Ahí mismo se puede marcar que se olviden cada vez que se abre la aplicación.
+- **Dónde se guarda.** En `browser-sites.json`, junto a los demás datos de la aplicación (`allowed.rs`): los nombres de los sitios de «siempre» y la casilla. Los otros permisos no se escriben. Si el fichero no se entiende, no hay ningún sitio permitido.
+
+**Límites.** Las sesiones se borran al volver a abrir la aplicación, no al cerrarla: hasta entonces siguen en el disco. Si no se pueden borrar, el navegador no abre ninguna página. «Borrar los datos del navegador» quita también los permisos de los chats y los de hasta cerrar, pero no los de «siempre», que se quitan de la lista. No se importan las sesiones de Chrome, a propósito.
+
 ## Quincuagesimoséptima iteración: anotar sobre la página
 
-Tercera de cuatro partes. Faltan las sesiones y sitios permitidos.
+Tercera de cuatro partes.
 
 - **Comentarios.** El botón de señalar (o Ctrl+Mayús+S) sirve ahora para anotar: se pulsa algo de la página, se escribe qué se quiere de ello y queda un número encima. Se ponen varios, se cambian pulsando su número y se quitan (`browser-notes.tsx`).
 - **Medir.** Se pulsa una cosa y luego la otra, y dice cuántos píxeles hay entre ellas; si una está dentro de la otra, los cuatro márgenes. Pulsar dos veces la misma anota su tamaño. Son los píxeles de la página, no los del dibujo, aunque se vea más pequeña.

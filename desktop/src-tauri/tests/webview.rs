@@ -13,6 +13,7 @@ fn main() {
 mod real {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use len_desktop::{
+        allowed::{Allowed, Until},
         browser::{At, Browser, Chats, Drive, News, Now, SiteAsk, Spot},
         commands::Who,
         family::ChatRef,
@@ -39,7 +40,7 @@ mod real {
         fn folders(&self, _: &ChatRef) -> Vec<PathBuf> {
             vec![]
         }
-        fn ask(&self, _: &ChatRef, _: SiteAsk) -> Option<Receiver<bool>> {
+        fn ask(&self, _: &ChatRef, _: SiteAsk) -> Option<Receiver<Option<Until>>> {
             None
         }
     }
@@ -469,8 +470,14 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
                     let engine = WebViews::new(app.clone(), data.join("pages"));
                     let hears = engine.hears();
                     let resolves = Box::new(|_: &str| vec![]);
-                    let browser =
-                        Arc::new(Browser::new(Box::new(engine), Arc::new(Turn), resolves));
+                    let allowed =
+                        Arc::new(Allowed::new(data.join("sites.json"), data.join("pages")));
+                    let browser = Arc::new(Browser::new(
+                        Box::new(engine),
+                        Arc::new(Turn),
+                        resolves,
+                        allowed,
+                    ));
                     assert!(hears.set(Arc::downgrade(&browser)).is_ok());
                     let news = Arc::new(Mutex::new(vec![]));
                     let hears = news.clone();

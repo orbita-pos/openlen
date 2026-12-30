@@ -3,6 +3,7 @@
 
 use crate::{
     acp::Code,
+    allowed::{Allowed, Until},
     family::ChatRef,
     sites::{address, may_open, site_of, whereto, Site},
 };
@@ -10,7 +11,7 @@ use base64::{prelude::BASE64_STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     net::{IpAddr, ToSocketAddrs},
     path::PathBuf,
     sync::{mpsc::Receiver, Arc, Condvar, Mutex, MutexGuard},
@@ -107,8 +108,9 @@ pub trait Chats: Send + Sync {
     /// None when it isn't at work.
     fn now(&self, chat: &ChatRef) -> Option<Now>;
     fn folders(&self, chat: &ChatRef) -> Vec<PathBuf>;
-    /// Puts the question in the chat. It closes without an answer if the turn ends.
-    fn ask(&self, chat: &ChatRef, ask: SiteAsk) -> Option<Receiver<bool>>;
+    /// Puts the question in the chat: how long their yes lasts, or none for a no. It closes without an answer if the
+    /// turn ends.
+    fn ask(&self, chat: &ChatRef, ask: SiteAsk) -> Option<Receiver<Option<Until>>>;
 }
 
 /// An agent wants to be at a site.
@@ -117,6 +119,18 @@ pub struct SiteAsk {
     pub host: String,
     /// It is of the person's own network: it is asked each time.
     pub home: bool,
+}
+
+/// Somewhere the agents can be without asking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Let {
+    pub host: String,
+    pub until: Until,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Sites {
+    pub all: Vec<Let>,
+    pub fresh: bool,
 }
 
 /// What the window shows of a page.
@@ -431,6 +445,7 @@ pub struct Browser {
     /// Never held while the engine is asked for something: it waits for the window, and the window may want it.
     state: Mutex<State>,
     said: Arc<Answers>,
+    allowed: Arc<Allowed>,
     opening: Mutex<()>,
 }
 
@@ -476,13 +491,19 @@ impl Drop for Acting<'_> {
 }
 
 impl Browser {
-    pub fn new(engine: Box<dyn Engine>, chats: Arc<dyn Chats>, resolves: Resolves) -> Browser {
+    pub fn new(
+        engine: Box<dyn Engine>,
+        chats: Arc<dyn Chats>,
+        resolves: Resolves,
+        allowed: Arc<Allowed>,
+    ) -> Browser {
         Browser {
             engine,
             chats,
             resolves,
             state: Mutex::default(),
             said: Arc::default(),
+            allowed,
             opening: Mutex::default(),
         }
     }
@@ -982,11 +1003,41 @@ impl Browser {
             said.yes.clear();
             said.once.clear();
         }
+        self.allowed.clear();
         let all: Vec<_> = self.lock().strips.keys().cloned().collect();
         for chat in all {
             self.forget(&chat);
         }
+        self.allowed.begin()?;
         self.engine.clear().map_err(|_| "browserFailed")
+    }
+
+    /// Where the agents can be without asking, by name.
+    pub fn sites(&self) -> Sites {
+        let mut all = BTreeMap::new();
+        for said in self.said.all.lock().unwrap().values() {
+            for site in &said.yes {
+                if let Site::Web(host) = site {
+                    all.insert(host.clone(), Until::Chat);
+                }
+            }
+        }
+        all.extend(self.allowed.all());
+        Sites {
+            all: all
+                .into_iter()
+                .map(|(host, until)| Let { host, until })
+                .collect(),
+            fresh: self.allowed.fresh(),
+        }
+    }
+    /// In no chat any more.
+    pub fn forbid(&self, host: &str) -> Result<(), Code> {
+        let site = Site::Web(host.to_owned());
+        for said in self.said.all.lock().unwrap().values_mut() {
+            said.yes.remove(&site);
+        }
+        self.allowed.forbid(host)
     }
 
     /// Nobody looks any more: the window is loading again.
@@ -1046,6 +1097,7 @@ impl Browser {
         if let Some(oldest) = oldest {
             self.engine.close(&oldest);
         }
+        self.allowed.begin()?;
         self.engine.open(its)?;
         let still = self.lock().tabs.get_mut(its).map(|t| t.alive = true);
         if still.is_none() {
@@ -1201,6 +1253,10 @@ impl Browser {
                 ));
             }
             if !said.asking.contains(site) {
+                // Not before what they are being asked in this chat.
+                if !home && self.allowed.has(host) {
+                    return Ok(());
+                }
                 if asked {
                     return Err(STOPPED.into());
                 }
@@ -1213,16 +1269,22 @@ impl Browser {
                 };
                 let answer = self.chats.ask(chat, ask);
                 let (chat, site, run) = (chat.clone(), site.clone(), run.clone());
-                let answers = self.said.clone();
+                let (answers, allowed) = (self.said.clone(), self.allowed.clone());
                 std::thread::spawn(move || {
                     let yes = answer.and_then(|a| a.recv().ok());
                     let mut all = answers.all.lock().unwrap();
                     let said = all.entry(chat).or_default();
                     said.asking.remove(&site);
                     match yes {
-                        Some(true) if home => drop(said.once.insert(site)),
-                        Some(true) => drop(said.yes.insert(site)),
-                        Some(false) => drop(said.no.insert(site, run)),
+                        Some(Some(_)) if home => drop(said.once.insert(site)),
+                        Some(Some(until)) => {
+                            if let (Site::Web(host), true) = (&site, until != Until::Chat) {
+                                allowed.allow(host, until == Until::Always);
+                            } else {
+                                said.yes.insert(site);
+                            }
+                        }
+                        Some(None) => drop(said.no.insert(site, run)),
                         None => {}
                     }
                     answers.came.notify_all();
@@ -1244,6 +1306,7 @@ impl Browser {
     fn is_let(&self, chat: &ChatRef, site: &Site) -> bool {
         let all = self.said.all.lock().unwrap();
         matches!(site, Site::Blank | Site::Here)
+            || matches!(site, Site::Web(host) if self.allowed.has(host))
             || all.get(chat).is_some_and(|s| s.yes.contains(site))
     }
 

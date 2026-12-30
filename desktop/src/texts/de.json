@@ -678,7 +678,25 @@
       "acting": "Claude verwendet den Browser",
       "stop": "Stopp",
       "wants": "Den Browser auf {host} verwenden",
-      "wantsWhy": "Die Seite ist dann so zu sehen wie für dich, mit deiner Sitzung, falls du dort angemeldet bist, und kann angeklickt und beschrieben werden. Gilt für diesen Chat, bis du Len Desktop schließt.",
+      "sites": {
+        "title": "Erlaubte Websites",
+        "says": "Die Agenten können diese Websites nutzen, ohne dich zu fragen.",
+        "none": "Kein Agent kann eine Website nutzen, ohne dich vorher zu fragen.",
+        "chat": "In einem Chat, bis du die App schließt",
+        "app": "In allen Chats, bis du die App schließt",
+        "always": "Immer",
+        "drop": "{host} entfernen",
+        "close": "Schließen",
+        "fresh": "Meine Sitzungen bei jedem Start der App vergessen",
+        "freshWhy": "Beim nächsten Öffnen von Len Desktop wird alles gelöscht, was Websites hier speichern, und du wirst abgemeldet.",
+        "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+      },
+      "until": {
+        "chat": "In diesem Chat erlauben",
+        "app": "Erlauben, bis ich die App schließe",
+        "always": "Immer erlauben"
+      },
+      "wantsWhy": "Die Seite ist dann so zu sehen wie für dich, mit deiner Sitzung, falls du dort angemeldet bist, und kann angeklickt und beschrieben werden. Du kannst das später im Menü des Browsers unter „Erlaubte Websites“ entfernen.",
       "wantsHome": "Das ist eine Seite in deinem eigenen Netzwerk, etwa die eines Routers. Gilt nur für dieses Mal.",
       "allow": "Erlauben",
       "refuse": "Nicht erlauben"

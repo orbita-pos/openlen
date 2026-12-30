@@ -3,6 +3,7 @@
 use crate::{
     accounts::Home,
     acp::Code,
+    allowed::Until,
     branches,
     browser::{Chats, Now, SiteAsk},
     commands::Who,
@@ -72,7 +73,7 @@ impl Chats for Vec<(Who, Runs)> {
         };
         [at.folder].into_iter().chain(at.more).collect()
     }
-    fn ask(&self, chat: &ChatRef, ask: SiteAsk) -> Option<Receiver<bool>> {
+    fn ask(&self, chat: &ChatRef, ask: SiteAsk) -> Option<Receiver<Option<Until>>> {
         runs_of(self, chat.of)?.ask_site(&chat.id, ask)
     }
 }

@@ -2,6 +2,7 @@
 
 use len_desktop::{
     accounts::{Accounts, Home},
+    allowed::Allowed,
     billing::Billing,
     boxes::Boxes,
     branches::Desk,
@@ -163,9 +164,20 @@ fn agents(app: &AppHandle, signed: Arc<Len>) -> Result<Agents, Box<dyn Error>> {
     resumes.run();
     app.manage(resumes);
     let engine = WebViews::new(app.clone(), kept("browser"));
+    let sites = kept("browser-sites").with_extension("json");
+    let allowed = Arc::new(Allowed::new(sites, kept("browser")));
+    let begins = allowed.clone();
+    // Now, and not when a page is opened: it may be long until then.
+    std::thread::spawn(move || begins.begin());
+    app.manage(allowed.clone());
     let hears = engine.hears();
     let chats = Arc::new(each.to_vec());
-    let browser = Arc::new(Browser::new(Box::new(engine), chats, browser::lookup()));
+    let browser = Arc::new(Browser::new(
+        Box::new(engine),
+        chats,
+        browser::lookup(),
+        allowed,
+    ));
     let _ = hears.set(Arc::downgrade(&browser));
     app.manage(browser.clone());
     let rooms = each.to_vec();
@@ -277,6 +289,9 @@ fn main() {
             commands::find_in_browser,
             commands::take_from_browser,
             commands::clear_browser,
+            commands::browser_sites,
+            commands::forbid_site,
+            commands::start_fresh,
             commands::open_outside,
             commands::see_child,
             commands::add_to_run,

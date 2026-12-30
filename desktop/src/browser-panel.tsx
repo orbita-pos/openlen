@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, MousePointerClick, RotateCw, X } from "lucide-react";
 import { isBlank, type Browsers, type Drive, type Note, type Tab } from "./browser";
 import { AddressBar, PageMenu, StartHere } from "./browser-bar";
 import { Annotator } from "./browser-notes";
+import { AllowedSites } from "./browser-sites";
 import { TabStrip } from "./browser-tabs";
 import type { Kind } from "./family";
 import { PanelBack } from "./side-panel";
@@ -194,6 +195,8 @@ export function BrowserPanel({ browsers, kind, chat, tab: { tabs, front, page, c
     await browsers.clear().catch(() => setWrong(words.failed));
     setClearing(null);
   };
+  const [listing, setListing] = useState(false);
+  const unlist = useCallback(() => setListing(false), []);
   /** Said for a moment: that it was done. */
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
@@ -212,7 +215,7 @@ export function BrowserPanel({ browsers, kind, chat, tab: { tabs, front, page, c
         <TabStrip tabs={tabs} front={front} closed={closed} words={words.tabs} onNew={add} onShut={shut} onDrive={(what) => void drive(what)} />
         {button(words.close, <X size={16} />, onClose)}
       </div>
-      <header className="flex shrink-0 items-center gap-0.5 p-1.5">
+      <header className="relative flex shrink-0 items-center gap-0.5 p-1.5">
         {button(words.back, <ArrowLeft size={16} />, () => void drive({ do: "back" }), { disabled: !page?.back })}
         {button(words.forward, <ArrowRight size={16} />, () => void drive({ do: "forward" }), { disabled: !page?.forward })}
         {button(words.reload, <RotateCw size={15} className={page?.loading ? "animate-spin" : undefined} />, () => void drive({ do: "reload" }), { disabled: blank })}
@@ -225,8 +228,10 @@ export function BrowserPanel({ browsers, kind, chat, tab: { tabs, front, page, c
           onSave={() => says(browsers.save(kind, chat, words.shot), words.saved)}
           onSize={(size) => void drive({ do: "size", size })}
           onOutside={() => void browsers.outside(url)}
+          onSites={() => { browsers.point(kind, chat, false); setListing(true); }}
           onClear={() => setClearing("ask")}
         />
+        {listing && <AllowedSites browsers={browsers} words={words} onClose={unlist} />}
       </header>
       {clearing && (
         <div className="browser-line" role="group" aria-label={words.clear}>

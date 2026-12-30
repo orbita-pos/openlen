@@ -4,10 +4,11 @@
 use crate::{
     accounts::{Account, Home},
     acp::Code,
+    allowed::Allowed,
     billing::Billing,
     boxes::{self, Boxes},
     branches::{Closing, Copy, Desk, Left, Named, Old, Place, Used},
-    browser::{self, At, Browser, Drive, Pointed, Seen, Spot},
+    browser::{self, At, Browser, Drive, Pointed, Seen, Sites, Spot},
     claude,
     codex::{self, Codex},
     commands_of::Given,
@@ -389,6 +390,21 @@ pub fn take_from_browser(
 #[tauri::command(async)]
 pub fn clear_browser(browser: State<'_, Arc<Browser>>) -> Result<(), Code> {
     browser.clear()
+}
+
+/// Where the agents can be without asking.
+#[tauri::command(async)]
+pub fn browser_sites(browser: State<'_, Arc<Browser>>) -> Sites {
+    browser.sites()
+}
+#[tauri::command(async)]
+pub fn forbid_site(browser: State<'_, Arc<Browser>>, host: String) -> Result<(), Code> {
+    browser.forbid(&host)
+}
+/// Whether the person's sessions in the sites are forgotten each time the app opens.
+#[tauri::command(async)]
+pub fn start_fresh(allowed: State<'_, Arc<Allowed>>, on: bool) -> Result<(), Code> {
+    allowed.start_fresh(on)
 }
 
 /// That page, in the person's own browser.

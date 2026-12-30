@@ -1,9 +1,10 @@
 //! What an agent may do in the browser, with an engine that only remembers what it was asked for.
 
 use len_desktop::{
+    allowed::{Allowed, Until},
     browser::{
-        tools, At, Browser, Chats, Drive, Engine, News, Now, Page, Seen, SiteAsk, Spot, TabRef,
-        Told, NAMES,
+        tools, At, Browser, Chats, Drive, Engine, Let, News, Now, Page, Seen, SiteAsk, Spot,
+        TabRef, Told, NAMES,
     },
     commands::Who,
     family::ChatRef,
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 use std::{
     path::PathBuf,
     sync::{
+        atomic::{AtomicU32, Ordering},
         mpsc::{channel, Receiver, Sender},
         Arc, Mutex,
     },
@@ -108,11 +110,13 @@ impl Engine for Fake {
     }
 }
 
+/// How the person answers.
+type Says = Sender<Option<Until>>;
 #[derive(Default)]
 struct Turns {
     run: Mutex<Option<String>>,
     plan: Mutex<bool>,
-    asks: Mutex<Vec<(SiteAsk, Option<Sender<bool>>)>>,
+    asks: Mutex<Vec<(SiteAsk, Option<Says>)>>,
     folder: Mutex<Vec<PathBuf>>,
 }
 impl Chats for Turns {
@@ -126,14 +130,14 @@ impl Chats for Turns {
     fn folders(&self, _: &ChatRef) -> Vec<PathBuf> {
         self.folder.lock().unwrap().clone()
     }
-    fn ask(&self, _: &ChatRef, ask: SiteAsk) -> Option<Receiver<bool>> {
+    fn ask(&self, _: &ChatRef, ask: SiteAsk) -> Option<Receiver<Option<Until>>> {
         let (tells, hears) = channel();
         self.asks.lock().unwrap().push((ask, Some(tells)));
         Some(hears)
     }
 }
 impl Turns {
-    fn next(&self, n: usize) -> (SiteAsk, Sender<bool>) {
+    fn next(&self, n: usize) -> (SiteAsk, Says) {
         for _ in 0..500 {
             if let Some((ask, tells)) = self.asks.lock().unwrap().get_mut(n) {
                 return (ask.clone(), tells.take().unwrap());
@@ -147,20 +151,43 @@ impl Turns {
     }
 }
 
+/// A folder of its own, that goes with the test.
+struct Folder(PathBuf);
+impl Folder {
+    fn new() -> Folder {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let n = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("len-sites-{}-{n}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&path).unwrap();
+        Folder(path)
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct Set {
     world: Fake,
     turns: Arc<Turns>,
     browser: Arc<Browser>,
+    kept: Folder,
 }
 fn set() -> Set {
     let (world, turns) = (Fake::default(), Arc::new(Turns::default()));
     *turns.run.lock().unwrap() = Some("r1".into());
     let resolves = Box::new(|_: &str| vec!["93.184.216.34".parse().unwrap()]);
-    let browser = Browser::new(Box::new(world.clone()), turns.clone(), resolves);
+    let kept = Folder::new();
+    let (file, data) = (kept.0.join("sites.json"), kept.0.join("data"));
+    let allowed = Arc::new(Allowed::new(file, data));
+    let browser = Browser::new(Box::new(world.clone()), turns.clone(), resolves, allowed);
     Set {
         world,
         turns,
         browser: Arc::new(browser),
+        kept,
     }
 }
 fn chat(id: &str) -> ChatRef {
@@ -198,7 +225,7 @@ impl Set {
     fn let_in(&self, url: &str) {
         let n = self.turns.count();
         let goes = self.later("navigate", json!({"url": url}));
-        self.turns.next(n).1.send(true).unwrap();
+        self.turns.next(n).1.send(Some(Until::Chat)).unwrap();
         text(goes.join().unwrap());
     }
     fn asked(&self, method: &str) -> Vec<Value> {
@@ -285,7 +312,7 @@ fn a_site_is_asked_for_once_before_it_opens() {
         }
     );
     assert!(s.asked("Page.navigate").is_empty());
-    answer.send(true).unwrap();
+    answer.send(Some(Until::Chat)).unwrap();
     assert!(text(goes.join().unwrap()).starts_with("Opened https://example.com/a"));
     s.open("https://example.com/b");
     s.eyes(json!({"text": "hi"}));
@@ -300,15 +327,112 @@ fn a_site_is_asked_for_once_before_it_opens() {
     let goes = std::thread::spawn(move || {
         browser.call(&other, "navigate", &json!({"url": "https://example.com/"}))
     });
-    s.turns.next(1).1.send(false).unwrap();
+    s.turns.next(1).1.send(None).unwrap();
     assert!(goes.join().unwrap().is_err());
+}
+
+#[test]
+fn a_yes_lasts_what_the_person_said_and_can_be_taken_back() {
+    let s = set();
+    let said = |host: &str, until| Let {
+        host: host.into(),
+        until,
+    };
+    for (n, (host, until)) in [
+        ("one.example.com", Until::Chat),
+        ("two.example.com", Until::App),
+        ("zoo.example.com", Until::Always),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let goes = s.later("navigate", json!({"url": host}));
+        s.turns.next(n).1.send(Some(until)).unwrap();
+        text(goes.join().unwrap());
+    }
+    let all = [
+        said("one.example.com", Until::Chat),
+        said("two.example.com", Until::App),
+        said("zoo.example.com", Until::Always),
+    ];
+    assert_eq!(s.browser.sites().all, all);
+    // In another chat, only what is for all of them.
+    let there = |host: &str| {
+        s.browser
+            .call(&chat("b"), "navigate", &json!({"url": host}))
+            .is_ok()
+    };
+    assert!(there("two.example.com") && there("zoo.example.com"));
+    assert_eq!(s.turns.count(), 3);
+    // Only that site: not another one of the same owner.
+    let goes = s.later("navigate", json!({"url": "a.zoo.example.com"}));
+    s.turns.next(3).1.send(None).unwrap();
+    assert!(goes.join().unwrap().is_err());
+    // The next time the app opens.
+    let again = Allowed::new(s.kept.0.join("sites.json"), s.kept.0.join("data"));
+    assert!(again.has("zoo.example.com") && !again.has("two.example.com"));
+
+    s.eyes(json!({"text": "hi"}));
+    s.open("zoo.example.com");
+    s.browser.forbid("zoo.example.com").unwrap();
+    s.browser.forbid("one.example.com").unwrap();
+    assert_eq!(s.browser.sites().all, [all[1].clone()]);
+    let reads = s.later("read_page", json!({}));
+    let (ask, tells) = s.turns.next(4);
+    assert_eq!(ask.host, "zoo.example.com");
+    tells.send(None).unwrap();
+    assert!(reads.join().unwrap().is_err());
+    let again = Allowed::new(s.kept.0.join("sites.json"), s.kept.0.join("data"));
+    assert!(!again.has("zoo.example.com"));
+    s.browser.clear().unwrap();
+    assert!(s.browser.sites().all.is_empty());
+}
+
+#[test]
+fn the_persons_network_is_never_for_longer_than_once() {
+    let s = set();
+    let goes = s.later("navigate", json!({"url": "http://192.168.1.1/"}));
+    s.turns.next(0).1.send(Some(Until::Always)).unwrap();
+    text(goes.join().unwrap());
+    assert!(s.browser.sites().all.is_empty());
+    let reads = s.later("read_page", json!({}));
+    s.turns.next(1).1.send(None).unwrap();
+    assert!(reads.join().unwrap().is_err());
+}
+
+#[test]
+fn the_sessions_go_before_the_first_page_if_the_person_wants_it() {
+    let kept = Folder::new();
+    let (file, data) = (kept.0.join("sites.json"), kept.0.join("data"));
+    let new = || Allowed::new(file.clone(), data.clone());
+    std::fs::create_dir_all(data.join("deep")).unwrap();
+    std::fs::write(data.join("deep/cookies"), "x").unwrap();
+    let now = new();
+    now.begin().unwrap();
+    assert!(!now.fresh() && data.exists());
+    now.allow("example.com", true);
+    now.start_fresh(true).unwrap();
+    now.begin().unwrap();
+    assert!(data.exists(), "from the next time on");
+    let next = new();
+    assert!(next.fresh() && next.has("example.com"));
+    next.begin().unwrap();
+    assert!(!data.exists() && file.exists());
+    std::fs::create_dir_all(&data).unwrap();
+    next.begin().unwrap();
+    assert!(data.exists(), "only once each time");
+    next.start_fresh(false).unwrap();
+    new().begin().unwrap();
+    assert!(data.exists());
+    std::fs::write(&file, "broken").unwrap();
+    assert!(new().all().is_empty());
 }
 
 #[test]
 fn a_no_is_for_the_whole_turn() {
     let s = set();
     let goes = s.later("navigate", json!({"url": "example.com"}));
-    s.turns.next(0).1.send(false).unwrap();
+    s.turns.next(0).1.send(None).unwrap();
     assert!(goes
         .join()
         .unwrap()
@@ -328,7 +452,7 @@ fn two_that_want_the_same_ask_once() {
     let (_, answer) = s.turns.next(0);
     let two = s.later("navigate", json!({"url": "example.com/2"}));
     std::thread::sleep(Duration::from_millis(100));
-    answer.send(true).unwrap();
+    answer.send(Some(Until::Chat)).unwrap();
     text(one.join().unwrap());
     text(two.join().unwrap());
     assert_eq!(s.turns.count(), 1);
@@ -353,10 +477,10 @@ fn the_persons_network_is_asked_for_each_time() {
     let goes = s.later("navigate", json!({"url": "http://192.168.1.1/"}));
     let (ask, answer) = s.turns.next(0);
     assert!(ask.home);
-    answer.send(true).unwrap();
+    answer.send(Some(Until::Chat)).unwrap();
     text(goes.join().unwrap());
     let reads = s.later("read_page", json!({}));
-    s.turns.next(1).1.send(true).unwrap();
+    s.turns.next(1).1.send(Some(Until::Chat)).unwrap();
     text(reads.join().unwrap());
 }
 
@@ -366,7 +490,7 @@ fn what_a_page_leads_to_is_asked_for_before_it_is_seen() {
     let goes = s.later("navigate", json!({"url": "http://localhost:3000/leads"}));
     let (ask, answer) = s.turns.next(0);
     assert_eq!(ask.host, "other.example.net");
-    answer.send(false).unwrap();
+    answer.send(None).unwrap();
     let said = goes.join().unwrap().unwrap_err();
     assert!(!said.contains("A title"), "{said}");
 
@@ -549,7 +673,7 @@ fn the_person_goes_where_they_want_and_the_agent_doesnt_see_it() {
         .iter()
         .any(|n| matches!(n, News::Opened { .. })));
     let reads = s.later("read_page", json!({}));
-    s.turns.next(0).1.send(false).unwrap();
+    s.turns.next(0).1.send(None).unwrap();
     assert!(reads.join().unwrap().is_err());
     s.browser.clear().unwrap();
     assert!(s.world.0.lock().unwrap().cleared && s.world.0.lock().unwrap().at.is_empty());
@@ -795,7 +919,7 @@ fn the_agent_stays_in_its_tab_and_closes_only_its_own() {
     let reads = s.later("read_page", json!({}));
     let (asked, tells) = s.turns.next(0);
     assert_eq!(asked.host, "bank.example.com");
-    tells.send(false).unwrap();
+    tells.send(None).unwrap();
     assert!(reads.join().unwrap().is_err());
 }
 

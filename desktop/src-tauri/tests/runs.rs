@@ -1,6 +1,7 @@
 use len_desktop::{
     accounts::{Accounts, Home},
     acp::{Check, Launch, Ready},
+    allowed::Until,
     browser::SiteAsk,
     commands::Who,
     dialect::Dialect,
@@ -2072,8 +2073,29 @@ fn the_browser_asks_in_the_turn_and_never_after_it() {
     };
     assert_eq!(asked.as_ref(), Some(&site()));
     assert!(runs.decide("main", &t.0, &id, "other").is_err());
+    assert!(runs.decide("main", &t.0, &id, "yes").is_err());
+    runs.decide("main", &t.0, &id, "chat").unwrap();
+    assert_eq!(hears.recv(), Ok(Some(Until::Chat)));
+    for (option, until) in [
+        ("app", Some(Until::App)),
+        ("always", Some(Until::Always)),
+        ("no", None),
+    ] {
+        let hears = runs.ask_site("a", site()).unwrap();
+        let id = t.permission();
+        runs.decide("main", &t.0, &id, option).unwrap();
+        assert_eq!(hears.recv(), Ok(until));
+    }
+    // Of their own network, only that time.
+    let home = SiteAsk {
+        host: "192.168.1.1".into(),
+        home: true,
+    };
+    let hears = runs.ask_site("a", home).unwrap();
+    let id = t.permission();
+    assert!(runs.decide("main", &t.0, &id, "always").is_err());
     runs.decide("main", &t.0, &id, "yes").unwrap();
-    assert_eq!(hears.recv(), Ok(true));
+    assert_eq!(hears.recv(), Ok(Some(Until::Chat)));
     let hears = runs.ask_site("a", site()).unwrap();
     t.permission();
     runs.cancel("main", &t.0);

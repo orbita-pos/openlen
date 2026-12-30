@@ -678,7 +678,25 @@
       "acting": "Claude sta usando il browser",
       "stop": "Ferma",
       "wants": "Usare il browser su {host}",
-      "wantsWhy": "Vedrà la pagina come te, con la tua sessione se hai effettuato l’accesso lì, e potrà premere e scrivere nella pagina. Vale per questa chat, finché non chiudi Len Desktop.",
+      "sites": {
+        "title": "Siti consentiti",
+        "says": "Gli agenti possono usare questi siti senza chiedertelo.",
+        "none": "Nessun agente può usare un sito senza chiedertelo prima.",
+        "chat": "In una chat, finché non chiudi l’app",
+        "app": "In tutte le chat, finché non chiudi l’app",
+        "always": "Sempre",
+        "drop": "Rimuovi {host}",
+        "close": "Chiudi",
+        "fresh": "Dimentica le mie sessioni a ogni apertura dell’app",
+        "freshWhy": "Quando riapri Len Desktop viene cancellato tutto ciò che i siti conservano qui e le tue sessioni vengono chiuse.",
+        "failed": "Non è stato possibile. Riprova."
+      },
+      "until": {
+        "chat": "Consenti in questa chat",
+        "app": "Consenti finché non chiudo l’app",
+        "always": "Consenti sempre"
+      },
+      "wantsWhy": "Vedrà la pagina come te, con la tua sessione se hai effettuato l’accesso lì, e potrà premere e scrivere nella pagina. Puoi rimuoverlo dopo nel menu del browser, in «Siti consentiti».",
       "wantsHome": "È una pagina della tua rete, come quella di un router. Vale solo per questa volta.",
       "allow": "Consenti",
       "refuse": "Non consentire"

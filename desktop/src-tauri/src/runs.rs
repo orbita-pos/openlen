@@ -4,6 +4,7 @@
 use crate::{
     accounts::{Accounts, Home},
     acp::{Code, Conn, Fail, Launch, Ready},
+    allowed::Until,
     branch,
     branches::{self, Closing, Copy, Desk, Left, Place as Chosen},
     browser::{self, SiteAsk},
@@ -35,7 +36,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, channel, Receiver, Sender},
+        mpsc::{self, channel, Receiver},
         Arc, Mutex, OnceLock, Weak,
     },
     time::{Duration, Instant},
@@ -213,7 +214,7 @@ enum Waits {
     /// The agent, with that request, for the answer to these.
     Answers(Value, Vec<Question>),
     /// A piece of this app's, as the browser. It hears nothing if the turn ends first.
-    App(Sender<bool>),
+    App(Box<dyn FnOnce(&str) + Send>),
 }
 struct Asked {
     waits: Waits,
@@ -989,29 +990,61 @@ impl Run {
     }
 
     /// Asks the person whether the browser may be there. None when nobody can answer it any more.
-    fn ask_site(&self, site: SiteAsk) -> Option<Receiver<bool>> {
-        self.ask_yes(site.host.clone(), Some(site), None)
+    fn ask_site(&self, site: SiteAsk) -> Option<Receiver<Option<Until>>> {
+        let (tells, hears) = channel();
+        // Of their own network, it is for that time.
+        let options: &[_] = if site.home {
+            &[("yes", "Yes")]
+        } else {
+            &[
+                ("chat", "In this chat"),
+                ("app", "Until the app closes"),
+                ("always", "Always"),
+            ]
+        };
+        let hear = move |option: &str| {
+            let _ = tells.send(match option {
+                "yes" | "chat" => Some(Until::Chat),
+                "app" => Some(Until::App),
+                "always" => Some(Until::Always),
+                _ => None,
+            });
+        };
+        self.ask_for(site.host.clone(), options, Some(site), None, Box::new(hear))
+            .then_some(hears)
     }
     /// The same, whether the agent may see their chats with another one.
     fn ask_chats(&self, chats: ChatsAsk) -> Option<Receiver<bool>> {
-        self.ask_yes(chats.of.name().into(), None, Some(chats))
+        let (tells, hears) = channel();
+        let hear = move |option: &str| {
+            let _ = tells.send(option == "yes");
+        };
+        let title = chats.of.name().into();
+        self.ask_for(title, &[("yes", "Yes")], None, Some(chats), Box::new(hear))
+            .then_some(hears)
     }
-    fn ask_yes(
+    /// Any of those, or a no. False when nobody can answer it any more.
+    fn ask_for(
         &self,
         title: String,
+        yes: &[(&str, &str)],
         site: Option<SiteAsk>,
         chats: Option<ChatsAsk>,
-    ) -> Option<Receiver<bool>> {
+        hear: Box<dyn FnOnce(&str) + Send>,
+    ) -> bool {
         let mut state = self.state.lock().unwrap();
         if state.over || state.stopping {
-            return None;
+            return false;
         }
-        let (tells, hears) = channel();
         state.asks += 1;
         let id = format!("p{}", state.asks);
         let asked = Asked {
-            waits: Waits::App(tells),
-            options: vec![("yes".into(), true), ("no".into(), false)],
+            waits: Waits::App(hear),
+            options: yes
+                .iter()
+                .map(|(id, _)| ((*id).to_owned(), true))
+                .chain([("no".into(), false)])
+                .collect(),
             call: None,
         };
         state.asked.insert(id.clone(), asked);
@@ -1025,14 +1058,18 @@ impl Run {
                 id,
                 title,
                 detail: None,
-                options: vec![option("yes", "Yes"), option("no", "No")],
+                options: yes
+                    .iter()
+                    .map(|(id, label)| option(id, label))
+                    .chain([option("no", "No")])
+                    .collect(),
                 openlen: None,
                 site,
                 chats,
                 questions: None,
             },
         );
-        Some(hears)
+        true
     }
 
     fn withdraw(&self, request: &Value) {
@@ -2327,7 +2364,7 @@ impl Runs {
                 conn.send(json!({"id": request, "result": filled}));
             }
             Waits::App(tells) => {
-                let _ = tells.send(option == "yes");
+                tells(option);
             }
         }
         Ok(())
@@ -2348,7 +2385,7 @@ impl Runs {
             plan: mode.as_deref() == Some("plan"),
         })
     }
-    pub fn ask_site(&self, id: &str, site: SiteAsk) -> Option<Receiver<bool>> {
+    pub fn ask_site(&self, id: &str, site: SiteAsk) -> Option<Receiver<Option<Until>>> {
         let thread = self.0.threads.lock().unwrap().get(id).cloned()?;
         let run = thread.current.lock().unwrap().clone()?;
         run.ask_site(site)

@@ -678,7 +678,25 @@
       "acting": "O Claude está usando o navegador",
       "stop": "Parar",
       "wants": "Usar o navegador em {host}",
-      "wantsWhy": "Ele verá a página como você, com a sua sessão se você tiver entrado lá, e poderá clicar e escrever nela. Vale para este chat, até você fechar o Len Desktop.",
+      "sites": {
+        "title": "Sites permitidos",
+        "says": "Os agentes podem usar estes sites sem perguntar a você.",
+        "none": "Nenhum agente pode usar um site sem perguntar a você antes.",
+        "chat": "Em um chat, até você fechar o app",
+        "app": "Em todos os chats, até você fechar o app",
+        "always": "Sempre",
+        "drop": "Remover {host}",
+        "close": "Fechar",
+        "fresh": "Esquecer minhas sessões sempre que o app abrir",
+        "freshWhy": "Quando você abrir o Len Desktop de novo, tudo o que os sites guardam aqui será apagado e suas sessões serão encerradas.",
+        "failed": "Não foi possível. Tente de novo."
+      },
+      "until": {
+        "chat": "Permitir neste chat",
+        "app": "Permitir até eu fechar o app",
+        "always": "Permitir sempre"
+      },
+      "wantsWhy": "Ele verá a página como você, com a sua sessão se você tiver entrado lá, e poderá clicar e escrever nela. Você pode remover depois no menu do navegador, em “Sites permitidos”.",
       "wantsHome": "É uma página da sua própria rede, como a de um roteador. Vale só para esta vez.",
       "allow": "Permitir",
       "refuse": "Não permitir"

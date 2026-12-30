@@ -501,7 +501,7 @@ export function createClaude({ own, messages, ends, locale, replies }: DesktopTe
     delivered: createDelivered(own.delivered),
     runtime: createClaudeRuntime(inChat, {
       onStart: (threadId, stop) => void stops.set(threadId, stop),
-      site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse } }),
+      site: ({ host, home }) => ({ title: own.browser.wants.replace("{host}", () => host), detail: home ? own.browser.wantsHome : own.browser.wantsWhy, options: { yes: own.browser.allow, no: own.browser.refuse, ...own.browser.until } }),
       chats: (chats) => askForChats(own, kind, chats),
       onEnd(code, threadId, reason) {
         stops.delete(threadId);
