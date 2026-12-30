@@ -20,8 +20,9 @@ import { EarlierNote, useEarlier } from "./earlier";
 import { RewindButton, RewindNote } from "./rewind";
 import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
+import { createWork, PanelBackProvider, PanelButton, PanelHome, type Tool } from "./side-panel";
 import { useReview } from "./reviews";
-import { sayTaken, useBrowser, type Browsers } from "./browser";
+import { isBlank, sayTaken, useBrowser, type Browsers } from "./browser";
 import { shownAs } from "./files";
 import { BrowserPanel } from "./browser-panel";
 import type { Family } from "./family";
@@ -37,7 +38,6 @@ import { ResumeNotice } from "./resume-notice";
 import { useResume, type Resumes } from "./resumes";
 import { SpentNotice } from "./spent-notice";
 import type { DesktopText } from "./text";
-import { BarTools } from "./title-bar";
 import type { ChatFrame } from "./chat-frame";
 import { TerminalPanel } from "./terminal-panel";
 import { useTerminals } from "./terminals";
@@ -139,7 +139,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
     return () => window.removeEventListener("focus", folders.look);
   }, [folders, shown]);
   // One at a time beside the chat.
-  const [side, setSide] = useState<"project" | "changes" | null>("project");
+  const [side, setSide] = useState<"home" | "project" | "changes" | null>("project");
   /** The chat on screen, for what is said over it. */
   const [chat, setChat] = useState<string | null>(null);
   const tab = useBrowser(browsers, kind, chat);
@@ -161,12 +161,43 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
   };
   const surfs = !terminal && tab.shown;
   const surf = (on: boolean) => { if (chat !== null) browsers?.show(kind, chat, on); };
-  const turn = (to: "project" | "changes") => {
+  const now: Tool | "home" | null = terminal ? "terminal" : surfs ? "browser" : side === "project" && !draft ? null : side;
+  const turn = (to: Tool | "home" | null) => {
     // The terminal and the browser are over whichever it was.
-    if (terminal) terminals?.toggle();
-    if (tab.shown) surf(false);
-    setSide((s) => (s === to && !terminal && !tab.shown ? null : to));
+    if (terminal && to !== "terminal") terminals?.toggle();
+    if (tab.shown && to !== "browser") surf(false);
+    if (!terminal && to === "terminal") terminals?.toggle();
+    if (!tab.shown && to === "browser") surf(true);
+    setSide(to === "terminal" || to === "browser" ? null : to);
   };
+  /** Where each chat's panel was, for when it opens again. */
+  const [lasts] = useState(() => new Map<string | null, Tool | "home">());
+  useEffect(() => { if (now) lasts.set(chat, now); }, [lasts, chat, now]);
+  const flip = () => {
+    const last = lasts.get(chat) ?? "home";
+    turn(now ? null : last === "project" && !draft ? "home" : last);
+  };
+  const keys = useRef<(e: KeyboardEvent) => (() => void) | null>(() => null);
+  keys.current = (e) => {
+    if (!e.ctrlKey || e.altKey || e.metaKey) return null;
+    if (e.shiftKey && e.code === "KeyD" && agent.changes) return () => turn(now === "changes" ? null : "changes");
+    if (e.shiftKey && e.code === "KeyP" && browsers && chat !== null) return () => turn(now === "browser" ? null : "browser");
+    // In a terminal it is the terminal's.
+    if (!e.shiftKey && e.code === "Backslash" && !(e.target instanceof Element && e.target.closest(".terminal-panel"))) return flip;
+    return null;
+  };
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: KeyboardEvent) => {
+      const act = keys.current(e);
+      if (!act) return;
+      e.preventDefault();
+      if (!e.repeat) act();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shown]);
+  const [work] = useState(createWork);
   const beside = terminal !== null || side === "changes" || (side === "project" && draft !== null);
   const wide = useSyncExternalStore(onWide, isWide);
   useEffect(() => (browsers && shown && chat !== null ? browsers.front(kind, chat, wide && !beside) : undefined), [browsers, shown, chat, kind, wide, beside]);
@@ -234,6 +265,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
       ...(Rewind ? { Rewind } : {}),
       ...(Cut ? { Cut } : {}),
       openedFrom,
+      onTurns: work.put,
       onOpenChat: (id) => { const row = board?.rows().find((r) => r.id === id); if (row) engines?.openChat(row.engine, row.id); },
       later: { waits: own.later.waits, take: own.later.take, ...(kind === "gemini" ? { box: { placeholder: own.later.placeholder, send: own.later.send } } : {}) },
       ...(history ? { history, go, ...(onWent ? { onWent } : {}), onSessions: heard } : {}),
@@ -271,8 +303,9 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
         face: <Face size={44} />,
       },
     }),
-    [runtime, own, agent, withheld, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board],
+    [runtime, own, agent, withheld, history, trouble, waits, folderLen, broke, untold, locale, aside, apart, resume, resumes, go, onWent, heard, reviewing, openlen, link, frame, box, kind, Face, engines, chat, sends, Cards, Rewind, Cut, openedFrom, board, work],
   );
+  const back = { name: own.window.panelBack, go: () => turn("home") };
   const { openFolder, reviews, earlier } = agent;
   const source = useEarlier(earlier, chat);
   const passed = source !== null && source.of !== kind;
@@ -281,21 +314,29 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
       {shown && tools && createPortal(
-        <BarTools
-          words={own.window}
-          project={draft && { shown: !terminal && !surfs && side === "project", onToggle: () => turn("project") }}
-          changes={agent.changes ? { count: files.length, shown: !terminal && !surfs && side === "changes", onToggle: () => turn("changes") } : null}
-          browser={browsers && chat !== null ? { shown: surfs, name: tab.fresh ? own.browser.fresh : own.browser.title, fresh: tab.fresh, onToggle: () => { if (terminal) terminals?.toggle(); surf(!surfs); } } : null}
-          terminal={terminals ? { shown: terminal !== null, name: own.terminal.title, onToggle: terminals.toggle } : null}
-          {...(openFolder ? { onFolder: () => void openFolder(agent.folders?.shown() ?? null) } : {})}
-        />,
+        <PanelButton words={own.window} shown={now !== null} count={files.length} fresh={tab.fresh ? own.browser.fresh : null} onToggle={flip} />,
         tools,
       )}
       <AccountsContext.Provider value={accounts}>
       <ChatHostProvider value={whole}>
         <div data-view="" hidden={!shown} className={!shown ? "hidden" : "flex min-h-0 flex-1 flex-col min-[900px]:flex-row"}>
-          {!terminal && !surfs && draft && side === "project" && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
-          {!terminal && !surfs && side === "changes" && (
+          <PanelBackProvider value={back}>
+          {now === "home" && (
+            <PanelHome
+              words={own.window}
+              chat={chat}
+              work={work}
+              project={draft && (draft.title ?? "")}
+              changes={agent.changes ? files.length : null}
+              browser={browsers && chat !== null ? { name: own.browser.title, open: !isBlank(tab.page), fresh: tab.fresh } : null}
+              terminal={terminals ? { name: own.terminal.title, terminals } : null}
+              folder={openFolder ? { folders, open: () => void openFolder(agent.folders?.shown() ?? null) } : null}
+              onTool={turn}
+              onClose={() => turn(null)}
+            />
+          )}
+          {now === "project" && draft && <ProjectPreview draft={draft} words={own.openlen} onLook={setSay} />}
+          {now === "changes" && (
             <ChangesPanel
               key={chat}
               files={files}
@@ -309,6 +350,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
             />
           )}
           {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onTake={engines ? (what) => engines.toBox(chat, { text: sayTaken(what, own.browser.point), files: [], images: what.image?.image ? [{ url: shownAs(what.image).url, alt: what.image.name }] : [] }) : undefined} onClose={() => surf(false)} />}
+          </PanelBackProvider>
           <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="local">
             {theme && <Scene key={theme.id} theme={theme} />}
             <ChatPanelView
@@ -328,7 +370,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
               }}
             />
           </div>
-          {terminals && terminal && <TerminalPanel terminals={terminals} view={terminal} look={theme?.id} words={own.terminal} />}
+          {terminals && terminal && <PanelBackProvider value={back}><TerminalPanel terminals={terminals} view={terminal} look={theme?.id} words={own.terminal} /></PanelBackProvider>}
         </div>
       </ChatHostProvider>
       </AccountsContext.Provider>

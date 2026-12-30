@@ -89,13 +89,16 @@ export function SubagentCard({ run, forked = false, onStop }: { run: SubagentRun
   );
 }
 
+/** How one that a local agent launched is doing. One that failed says why; one that was stopped doesn't. */
+export const helperStatus = ({ status, output }: AgentAction) => (status === "running" ? "running" : status === "done" ? "completed" : output ? "error" : "aborted");
+
 /** Those that a local agent launched, with what each did and what it answered (Len Desktop). */
 export function LocalHelpers({ actions }: { actions: readonly AgentAction[] | undefined }) {
   const all = (actions ?? []).filter((a) => a.helper);
   if (all.length === 0) return null;
   return (
     <div className="flex flex-col">
-      {all.map(({ helper, label, status, output }) => (
+      {all.map((a) => { const { helper, label, output } = a; return (
         <SubagentCard
           key={helper!.id}
           run={{
@@ -103,15 +106,14 @@ export function LocalHelpers({ actions }: { actions: readonly AgentAction[] | un
             projectId: LOCAL,
             preset: "general-purpose",
             description: label ?? "",
-            // One that failed says why.
-            status: status === "running" ? "running" : status === "done" ? "completed" : output ? "error" : "aborted",
+            status: helperStatus(a),
             actions: helper!.steps,
             finalText: output ?? null,
             toolUses: helper!.steps.filter((s) => s.status !== "running").length,
             durationMs: null,
           }}
         />
-      ))}
+      ); })}
     </div>
   );
 }

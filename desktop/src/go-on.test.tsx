@@ -307,7 +307,8 @@ it("a review goes on as one, and never with who did the work", async () => {
 it("what was changed before the line counts, also where two agents called a step the same", async () => {
   await mount();
   await goOn("chatgpt", "ChatGPT");
-  await click(seen('[aria-label^="Changed files"]')[0]);
+  await click(seen("[data-panel-button]")[0]);
+  await click(seen('[data-tool="changes"]')[0]);
   expect(host.textContent).toContain("menu.js");
   // It can't be reviewed until it has begun.
   await click(seen(".engine-now")[0]);
@@ -316,7 +317,8 @@ it("what was changed before the line counts, also where two agents called a step
   await send("Video ideas");
   await finish();
   await goOn("gemini", "Gemini");
-  await click(seen('[aria-label^="Changed files"]')[0]);
+  await click(seen("[data-panel-button]")[0]);
+  await click(seen('[data-tool="changes"]')[0]);
   expect(host.textContent).toContain("+2");
 });
 

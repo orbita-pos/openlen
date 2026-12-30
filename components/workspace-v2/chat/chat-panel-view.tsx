@@ -268,7 +268,7 @@ function LocalChats({
   const { runtime, views, chats, started, box } = useLocalChats(history, host.runtime, host);
   const inner = useMemo(() => ({ ...host, runtime }), [host, runtime]);
   // The host's bar and side are one, and so is what is dropped on its window: they speak of the conversation on screen.
-  const unseen = useMemo(() => ({ ...inner, ...(host.Bar ? { Bar: NoBar } : {}), ...(host.Sidebar ? { Sidebar: NoBar } : {}), files: undefined }), [host.Bar, host.Sidebar, inner]);
+  const unseen = useMemo(() => ({ ...inner, ...(host.Bar ? { Bar: NoBar } : {}), ...(host.Sidebar ? { Sidebar: NoBar } : {}), files: undefined, onTurns: undefined }), [host.Bar, host.Sidebar, inner]);
   if (views.length === 0) return <NoProject loading />;
   return (
     <>
@@ -826,6 +826,8 @@ function AgentChatView({
     // What the visuals shared goes with it, from the chat itself (spec local 2026-11-22-visuales-de-verdad).
     chat.submit(hasQuotes ? textoConCitas : undefined, clearQuotes);
   };
+  const onTurns = local?.onTurns;
+  useEffect(() => onTurns?.(chat.turns), [onTurns, chat.turns]);
   // Los mensajes entre personas no son turnos: la pregunta de Len la contesta
   // su turno siguiente, no lo que se digan dos personas en medio.
   const siguienteDeLen = (i: number) => chat.turns.slice(i + 1).find((x) => x.tipo !== "persona");

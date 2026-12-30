@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, MousePointerClick, RotateCw, Smartphone, Trash2, X } from "lucide-react";
 import { isBlank, type At, type Box, type Browsers, type Drive, type Tab, type Taken } from "./browser";
 import type { Kind } from "./family";
+import { PanelBack } from "./side-panel";
 import type { DesktopText } from "./text";
 
 const PHONE = [375, 812] as const;
@@ -221,6 +222,7 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointi
   return (
     <aside className="nc side-panel browser-panel flex shrink-0 flex-col bd bg-side fg" aria-label={words.title}>
       <header className="flex shrink-0 items-center gap-0.5 p-1.5">
+        <PanelBack />
         {button(words.back, <ArrowLeft size={16} />, () => void drive({ do: "back" }), { disabled: !page?.back })}
         {button(words.forward, <ArrowRight size={16} />, () => void drive({ do: "forward" }), { disabled: !page?.forward })}
         {button(words.reload, <RotateCw size={15} className={page?.loading ? "animate-spin" : undefined} />, () => void drive({ do: "reload" }), { disabled: blank })}

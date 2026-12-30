@@ -37,6 +37,21 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimotercera iteración: el panel de la derecha, con un solo botón
+
+**Qué ve la persona.** Arriba a la derecha, un botón en lugar de cinco, con el número de archivos cambiados. Abre un panel: arriba, Archivos cambiados, Navegador, Terminal y «Abrir la carpeta», con su nombre y su rama; debajo, lo que ha hecho ese chat: tareas, subagentes y archivos para ti, cada parte sólo si tiene algo. Una herramienta ocupa el sitio del panel, con una flecha para volver. El tema está ahora al pie de la lista de chats.
+
+**Cómo.** `side-panel.tsx`. El chat dice sus turnos con `onTurns` (`chat-host.tsx`), sólo el que está en pantalla, y `createWork` los resume fuera de la vista: una respuesta cambia a cada palabra y no hay que volver a pintar la ventana entera.
+
+- Nunca hay dos cosas al lado del chat. Cada chat recuerda dónde estaba su panel, mientras la ventana siga abierta.
+- Pulsar un subagente lleva a su tarjeta en el chat. Una lista de tareas vieja y acabada no sale.
+- Teclas: Ctrl+Mayús+D los cambios, Ctrl+Mayús+P el navegador, Ctrl+\ el panel (en un terminal, esa es suya) y Ctrl+` el terminal, como antes.
+- El punto azul del navegador, cuando hay algo sin ver, está en el botón.
+
+**Límites.** Con el teclado dentro de una página del navegador integrado, esas teclas son de la página. Lo que hizo otro agente antes de «seguir con otro» no sale en el resumen. Len y los asistentes siguen con su propia barra.
+
+**Sin probar:** visto con datos inventados, en claro, en oscuro y en ventana estrecha. No en la aplicación instalada, ni con una página de verdad en el navegador.
+
 ## Quincuagesimosegunda iteración: los asistentes, en una fila
 
 **Qué ve la persona.** Debajo de sus chats, «Len · tus páginas» y una sola fila, «Tus asistentes», con las tres primeras caras y cuántos son. Al pulsarla se abre hacia arriba un menú con todos. Con más de ocho se pueden buscar, sin mirar los acentos. Con uno en pantalla, la fila lleva su cara y su nombre. Un punto marca al que está contestando. Quien sólo tiene uno ve su fila de siempre, sin menú.

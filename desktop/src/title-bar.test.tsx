@@ -51,7 +51,8 @@ it("moves the window with its own buttons", async () => {
   await mount();
   await click(button("Minimize"));
   await click(button("Maximize"));
-  await click(button("Claude's folder"));
+  await click(button("Panel"));
+  await click(host.querySelector('[data-tool="folder"]')!);
   await click(button("Close"));
   for (const what of [native.minimize, native.toggleMaximize, openFolder, native.close]) expect(what).toHaveBeenCalledOnce();
 });
@@ -83,7 +84,8 @@ it("finds a chat by its name", async () => {
   const side = () => host.querySelector("[data-chats-sidebar]")!;
   const press = (label: string) => click([...side().querySelectorAll("button")].find((b) => b.textContent === label)!);
   // The bar keeps its own, with the list shown too.
-  for (const label of ["Claude's folder", "Theme"]) expect(button(label)).not.toBeNull();
+  expect(button("Panel")).not.toBeNull();
+  expect(side().querySelector('[aria-label="Theme"]')).not.toBeNull();
   await press("Search chats");
   const field = side().querySelector("input")!;
   const type = (value: string) => act(async () => {
@@ -125,11 +127,12 @@ it("renames and deletes the open chat from its name", async () => {
 
 it("wears a theme, keeps the choice and takes its light", async () => {
   followTheme();
-  await mount();
+  await mount(history);
+  if (!host.querySelector("[data-chats-sidebar]")) await click(button("Chats"));
   const shell = () => host.querySelector(".workspace-v2")!;
   expect(chosenTheme()).toBe("honu-lagoon");
   expect(shell().getAttribute("data-scene")).toBe("light");
-  await click(button("Theme"));
+  await click(host.querySelector('[aria-label="Theme"]')!);
   expect(host.querySelectorAll('[role="menuitemradio"]')).toHaveLength(THEMES.length + 1);
   const choice = (title: string) => [...host.querySelectorAll('[role="menuitemradio"]')].find((b) => b.textContent === title)!;
   await click(choice("Night Reef"));

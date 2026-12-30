@@ -1,6 +1,7 @@
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Plus, SquareTerminal, X } from "lucide-react";
+import { PanelBack } from "./side-panel";
 import type { Terminals, TerminalView } from "./terminals";
 import type { DesktopText } from "./text";
 
@@ -63,6 +64,7 @@ export function TerminalPanel({ terminals, view: { tabs, on }, look, words }: {
         }}
       />
       <header className="flex shrink-0 items-center gap-1 p-2">
+        <PanelBack />
         <div className="nice-scroll flex min-w-0 items-center gap-1 overflow-x-auto">
           {tabs.map(({ id, n }) => {
             const name = `${words.title} ${n}`;

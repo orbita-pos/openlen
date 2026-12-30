@@ -148,6 +148,8 @@ export function createTerminals(failed: string, call: Call = invoke) {
   return {
     listen: (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); },
     view: () => view,
+    /** How many the open conversation has, also out of sight. */
+    count: () => now()?.tabs.size ?? 0,
     open(chat: string) {
       open = chat;
       tell();

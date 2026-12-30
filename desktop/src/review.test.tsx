@@ -131,7 +131,8 @@ it("another agent gets the changes, with the box filled in, and nothing is sent"
 
 it("also from the changed files, and only where there are some and somebody else", async () => {
   await mount();
-  await click(seen('[aria-label^="Changed files"]')[0]);
+  await click(seen("[data-panel-button]")[0]);
+  await click(seen('[data-tool="changes"]')[0]);
   await click(seen("[data-review]")[0]);
   expect(seen("[data-reviewer]").map((e) => e.dataset.reviewer)).toEqual(["chatgpt", "gemini", "opencode"]);
   await click(seen('[data-reviewer="gemini"]')[0]);

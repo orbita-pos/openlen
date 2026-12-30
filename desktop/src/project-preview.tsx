@@ -3,6 +3,7 @@ import type { Draft, LinkState, OpenLenWords } from "./openlen";
 import { useState } from "react";
 import { LenFace } from "@/components/workspace-v2/chat/len-face";
 import { Notice } from "./notice";
+import { PanelBack } from "./side-panel";
 
 function Out({ href, children }: { readonly href: string; readonly children: string }) {
   return (
@@ -26,6 +27,7 @@ export function ProjectPreview({ draft, words, onLook }: { readonly draft: Draft
       data-project={state}
     >
       <header className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <PanelBack />
         <h2 className="m-0 min-w-0 flex-1 truncate text-[15px] font-medium fg">{title}</h2>
         {!busy && state !== "seen" && state !== "approval" && (
           <button type="button" className="nc-btn nc-btn-sm" onClick={() => onLook(words.lookText.replace("{title}", () => title))}>{words.look}</button>

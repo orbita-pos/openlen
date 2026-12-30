@@ -5,6 +5,7 @@
 // Nothing here imports Next, so the desktop bundle doesn't either: the web's parts arrive from `new-chat-panel.tsx`.
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 
+import type { AgentAction } from "../agent-action-card";
 import type { ReplaceAssetModal } from "../replace-asset-modal";
 import type { AttachedFile } from "@/lib/projects/chat-files";
 import type { StoredChatTurn } from "@/lib/projects/types";
@@ -68,6 +69,9 @@ export interface LocalSend {
   readonly id: string;
   readonly chat: string;
 }
+
+/** A turn, as far as what it did. */
+export interface LocalTurn { readonly actions?: readonly AgentAction[] | undefined; readonly status?: string | undefined }
 
 export interface LocalBox { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[] }
 
@@ -180,6 +184,8 @@ export type ChatHost = HostFrame & (
       readonly sends?: readonly LocalSend[];
       /** The chat that opened the one on screen. */
       readonly openedFrom?: { readonly title: string; open(): void } | null;
+      /** The turns of the chat on screen, each time they change. */
+      readonly onTurns?: (turns: readonly LocalTurn[]) => void;
       /** Opens a chat that is named in this one, whoever answers it. */
       readonly onOpenChat?: (id: string) => void;
       /** Under an answer: the chats its agent proposed in it. */

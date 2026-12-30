@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, ChevronDown, Copy, FileDiff, Folder, Globe, Minus, Palette, PanelLeft, Square, SquarePen, SquareTerminal, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { ChevronDown, Copy, Globe, Minus, Palette, PanelLeft, Square, SquarePen, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import type { LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
 import type { DesktopText } from "./text";
@@ -17,36 +17,27 @@ export interface NativeWindow {
 export type Words = DesktopText["own"]["window"];
 
 /** The window's own bar. `slot` receives the part that speaks of the open conversation, and `tools` what is beside it. */
-export function TitleBar({ slot, tools, words, locale, native }: {
+export function TitleBar({ slot, tools, words, native }: {
   readonly slot: (el: HTMLElement | null) => void;
   readonly tools: (el: HTMLElement | null) => void;
   readonly words: Words;
-  readonly locale: string;
   readonly native?: NativeWindow;
 }) {
   return (
     <header className="title-bar relative z-40 flex h-11 shrink-0 items-center border-b bd pl-2.5" data-tauri-drag-region="">
       <div ref={slot} className="flex min-w-0 flex-1 items-center gap-1 self-stretch" data-tauri-drag-region="" />
-      <div className="flex shrink-0 items-center gap-1">
-        <div ref={tools} className="contents" />
-        <ThemeMenu words={words} locale={locale} />
-      </div>
+      <div ref={tools} className="flex shrink-0 items-center gap-1" />
       {native && <WindowButtons native={native} words={words} />}
     </header>
   );
 }
 
-/** What can be opened beside the conversation. */
-export function BarTools({ words, team, project, browser, changes, terminal, onFolder }: {
+/** What can be opened beside Len's conversation. */
+export function BarTools({ words, team, project }: {
   readonly words: Words;
   /** Len's team, where it has one. */
   readonly team?: ReactNode;
   readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
-  readonly browser?: { readonly shown: boolean; readonly name: string; readonly fresh: boolean; readonly onToggle: () => void } | null;
-  readonly terminal?: { readonly shown: boolean; readonly name: string; readonly onToggle: () => void } | null;
-  readonly changes?: { readonly count: number; readonly shown: boolean; readonly onToggle: () => void } | null;
-  /** Absent when nobody works in a folder of this computer. */
-  readonly onFolder?: () => void;
 }) {
   return (
     <>
@@ -54,28 +45,6 @@ export function BarTools({ words, team, project, browser, changes, terminal, onF
       {project && (
         <button type="button" className="bar-btn" aria-pressed={project.shown} aria-label={words.project} title={words.project} onClick={project.onToggle}>
           <Globe size={17} />
-        </button>
-      )}
-      {browser && (
-        <button type="button" className="bar-btn relative" aria-pressed={browser.shown} aria-label={browser.name} title={browser.name} onClick={browser.onToggle}>
-          <AppWindow size={17} />
-          {browser.fresh && <span className="browser-dot absolute right-1 top-1" aria-hidden />}
-        </button>
-      )}
-      {changes && (
-        <button type="button" className="bar-btn bar-btn-wide" aria-pressed={changes.shown} aria-label={`${words.changes} (${changes.count})`} title={words.changes} onClick={changes.onToggle}>
-          <FileDiff size={17} />
-          {changes.count > 0 && <span className="text-[12.5px]">{changes.count}</span>}
-        </button>
-      )}
-      {terminal && (
-        <button type="button" className="bar-btn" aria-pressed={terminal.shown} aria-label={terminal.name} title={terminal.name} onClick={terminal.onToggle}>
-          <SquareTerminal size={17} />
-        </button>
-      )}
-      {onFolder && (
-        <button type="button" className="bar-btn" aria-label={words.folder} title={words.folder} onClick={onFolder}>
-          <Folder size={17} />
         </button>
       )}
     </>
@@ -181,12 +150,14 @@ function WindowButtons({ native, words }: { readonly native: NativeWindow; reado
   );
 }
 
-function ThemeMenu({ words, locale }: { readonly words: Words; readonly locale: string }) {
+/** At the foot of the window's side: it is the whole app's, not a chat's. */
+export function ThemeMenu({ words }: { readonly words: Words }) {
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const { refContenedor, refDisparador, alPulsarTecla } = useMandoDesplegable({ abierto: open, cerrar: () => setOpen(false) });
   const chosen = useTheme()?.id ?? null;
   return (
-    <div ref={refContenedor} className="relative" onKeyDown={alPulsarTecla}>
+    <div ref={refContenedor} className="ml-auto shrink-0" onKeyDown={alPulsarTecla}>
       <button ref={refDisparador} type="button" className="bar-btn" aria-haspopup="menu" aria-expanded={open} aria-label={words.theme} title={words.theme} onClick={() => setOpen((o) => !o)}>
         <Palette size={17} />
       </button>
@@ -194,7 +165,7 @@ function ThemeMenu({ words, locale }: { readonly words: Words; readonly locale: 
         <div
           role="menu"
           aria-label={words.theme}
-          className="nice-scroll fixed right-2 top-12 z-50 grid max-h-[min(560px,calc(100vh-60px))] w-[min(360px,calc(100vw-16px))] grid-cols-2 gap-3 overflow-y-auto rounded-[14px] border bd bg-elev p-3 shadow-[0_14px_40px_rgb(0_0_0/0.22)]"
+          className="nice-scroll fixed bottom-[46px] left-2 z-50 grid max-h-[min(560px,calc(100vh-60px))] w-[min(360px,calc(100vw-16px))] grid-cols-2 gap-3 overflow-y-auto rounded-[14px] border bd bg-elev p-3 shadow-[0_14px_40px_rgb(0_0_0/0.22)]"
         >
           <Choice id={null} title={words.noTheme} chosen={chosen === null} />
           {THEMES.map((t) => <Choice key={t.id} id={t.id} title={t.titles[locale] ?? t.titles.en ?? t.id} chosen={t.id === chosen} />)}

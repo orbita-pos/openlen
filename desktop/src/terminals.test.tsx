@@ -52,6 +52,13 @@ afterEach(() => {
 
 const button = (name: string) => host.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!;
 const click = (name: string) => act(async () => button(name).click());
+const show = () => act(async () => host.querySelector<HTMLElement>("[data-panel-button]")!.click());
+/** From the panel's own page, wherever it is. */
+const tool = async (name: string) => {
+  if (!host.querySelector("[data-panel-home]")) await (host.querySelector(".panel-back") ? click("Back to the panel") : show());
+  if (!host.querySelector("[data-panel-home]")) await click("Back to the panel");
+  await act(async () => host.querySelector<HTMLElement>(`[data-tool="${name}"]`)!.click());
+};
 const panel = () => host.querySelector(".terminal-panel");
 const calls = (command: string) => invoke.mock.calls.filter(([c]) => c === command).map(([, args]) => args as Record<string, never>);
 const idOf = (n: number) => calls("open_terminal")[n]!.id as string;
@@ -59,11 +66,11 @@ const prints = (n: number, text: string) => act(async () => (calls("open_termina
 
 it("opens one for each chat, and out of sight it goes on", async () => {
   expect(panel()).toBeNull();
-  await click("Terminal");
+  await tool("terminal");
   expect(calls("open_terminal")[0]).toMatchObject({ chat: "a", cols: 80, rows: 24 });
   await act(async () => terminals.open("b"));
   expect(panel()).toBeNull();
-  await click("Terminal");
+  await tool("terminal");
   expect(calls("open_terminal")[1]).toMatchObject({ chat: "b" });
   await act(async () => terminals.open("a"));
   await click("Hide the terminal");
@@ -76,7 +83,7 @@ it("opens one for each chat, and out of sight it goes on", async () => {
 });
 
 it("sends what is typed in its order, and says what it has painted", async () => {
-  await click("Terminal");
+  await tool("terminal");
   let go!: () => void;
   invoke.mockImplementationOnce(() => new Promise<void>((r) => { go = r; }));
   await act(async () => { terms[0]!.type("a"); terms[0]!.type("b"); terms[0]!.type("c"); });
@@ -90,14 +97,14 @@ it("sends what is typed in its order, and says what it has painted", async () =>
 });
 
 it("goes when its shell does or when it is ended, and the next one is new", async () => {
-  await click("Terminal");
+  await tool("terminal");
   await prints(0, "");
   expect(panel()).toBeNull();
   expect(terms[0]!.disposed).toBe(true);
-  await click("Terminal");
+  await tool("terminal");
   await click("Close Terminal 1");
   expect(calls("close_terminal")).toEqual([{ id: idOf(1) }]);
-  await click("Terminal");
+  await tool("terminal");
   // The end of the one before is not this one's.
   await prints(1, "");
   expect(panel()).not.toBeNull();
@@ -106,12 +113,12 @@ it("goes when its shell does or when it is ended, and the next one is new", asyn
 
 it("says that it could not be opened", async () => {
   invoke.mockRejectedValueOnce("folderGone");
-  await click("Terminal");
+  await tool("terminal");
   expect(terms[0]!.wrote).toEqual(["it failed"]);
 });
 
 it("has several for one chat, and what it shows beside the chat is one thing at a time", async () => {
-  await click("Terminal");
+  await tool("terminal");
   await click("New terminal");
   const tabs = () => [...host.querySelectorAll(".terminal-tab")].map((t) => t.textContent + (t.hasAttribute("data-on") ? "*" : ""));
   expect(tabs()).toEqual(["Terminal 1", "Terminal 2*"]);
@@ -122,10 +129,10 @@ it("has several for one chat, and what it shows beside the chat is one thing at 
   expect(tabs()).toEqual(["Terminal 2*"]);
   await click("New terminal");
   expect(tabs()).toEqual(["Terminal 2", "Terminal 1*"]);
-  await click("Changed files (0)");
+  await tool("changes");
   expect(panel()).toBeNull();
   expect(host.querySelectorAll(".side-panel")).toHaveLength(1);
-  await click("Terminal");
+  await tool("terminal");
   expect(host.querySelectorAll(".side-panel")).toHaveLength(1);
   expect(tabs()).toHaveLength(2);
   await act(async () => terminals.forget("a"));

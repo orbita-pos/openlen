@@ -47,8 +47,9 @@ body {
 .hers-none { margin: 0; padding: 8px; font-size: 13px; color: var(--fg-muted); }
 @media (prefers-reduced-motion: reduce) { .hers-end svg { transition: none; } }
 .side-row[aria-current] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-.side-version { position: relative; display: flex; flex: none; align-items: center; gap: 8px; padding: 2px 8px 8px; }
-.side-version[data-ready] { padding-top: 8px; border-top: 1px solid var(--nc-line); }
+.side-foot { display: flex; flex: none; align-items: center; gap: 4px; padding: 2px 8px 6px; color: var(--fg-muted); }
+.side-foot:has([data-ready]) { padding-top: 8px; border-top: 1px solid var(--nc-line); }
+.side-version { position: relative; display: flex; min-width: 0; flex: 1; align-items: center; gap: 8px; }
 .version-now { min-width: 0; flex: 1; overflow: hidden; padding: 3px 10px; border-radius: 8px; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
 .side-version[data-ready] .version-now { font-size: 13.5px; color: var(--fg); }
 .version-now:hover, .version-now[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
@@ -299,6 +300,13 @@ body {
 .bar-btn-wide { grid-auto-flow: column; width: auto; min-width: 32px; gap: 4px; padding: 0 7px; }
 .side-panel { max-height: 45%; border-bottom-width: 1px; }
 @media (min-width: 900px) { .side-panel { order: 9999; max-height: none; width: 46%; border-bottom-width: 0; border-left-width: 1px; } }
+/* The panel's own page: narrower than what it opens. */
+@media (min-width: 900px) { .panel-home { width: min(320px, 46%); } }
+.panel-home h3 { margin: 18px 10px 4px; font-size: 13px; font-weight: 400; color: var(--fg-muted); }
+.panel-home [data-panel-part="files"] { margin-top: 18px; }
+.panel-home .side-row small { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; max-width: 55%; margin-left: auto; padding-left: 8px; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
+.panel-back { margin-left: -6px; }
+.browser-panel .panel-back { margin: 0 4px 0 0; }
 /* A chat's browser. The page is painted over `.browser-place`; where there is no room beside the chat, over it: a question of the agent's has to be seen. */
 .browser-panel { order: -1; height: 55%; max-height: none; }
 @media (min-width: 900px) { .browser-panel { order: 9999; height: auto; } }

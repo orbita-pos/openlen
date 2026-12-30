@@ -419,7 +419,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
       <EngineContext.Provider value={engines}>
       <UpdatesContext.Provider value={updates ?? null}>
         <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
-          <TitleBar slot={setSlot} tools={setTools} words={own.window} locale={locale} native={native} />
+          <TitleBar slot={setSlot} tools={setTools} words={own.window} native={native} />
           {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked.claude ?? 0} {...views.claude} />
