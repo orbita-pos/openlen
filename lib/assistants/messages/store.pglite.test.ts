@@ -30,6 +30,8 @@ const mailbox = await import("./store");
 const { HELD_DAYS, RESUME_HOURS } = await import("./policy");
 
 const NOW = new Date("2026-11-21T12:00:00Z");
+// The clock too: what waits unread expires in HELD_DAYS, so on the real date these messages would stop counting.
+vi.useFakeTimers({ toFake: ["Date"], now: NOW });
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const ago = (ms: number) => new Date(NOW.getTime() - ms);

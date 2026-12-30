@@ -43,6 +43,8 @@ const FINANZAS = { name: "Finanzas", look: { v: 1, shape: "drop", color: "#19c3b
 // A clock the test owns: each message and each chat row happens one minute after the last, so the order the cap counts in
 // never depends on how fast the database answers.
 const BASE = Date.UTC(2026, 10, 21, 9, 0, 0);
+// The clock too: what waits unread expires in HELD_DAYS, so on the real date these messages would stop counting.
+vi.useFakeTimers({ toFake: ["Date"], now: BASE });
 const MINUTE = 60_000;
 let minutes = 0;
 const tick = () => new Date(BASE + ++minutes * MINUTE);
