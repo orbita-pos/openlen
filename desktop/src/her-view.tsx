@@ -4,6 +4,7 @@ import { ChatHostProvider, type ChatHost, type HostFrame } from "@/components/wo
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
 import type { AssistantView } from "@/lib/assistants/view";
 import type { StoredChatTurn } from "@/lib/projects/types";
+import type { LatestTurn } from "@/lib/workspace-v2/app-birth";
 import { BackToChats, EngineContext } from "./engine";
 import { logoOf, type LenLink } from "./len";
 import type { LenWords } from "./len-projects";
@@ -26,7 +27,7 @@ export function OnTheWeb() {
 }
 
 /** The chat with an assistant of the person's: the web's panel, as in her place there. */
-export function HerView({ her, len, shown, words, locale, theme, frame, onTurn }: {
+export function HerView({ her, len, shown, words, locale, theme, frame, onTurn, onWorking }: {
   readonly her: AssistantView;
   readonly len: LenLink;
   readonly shown: boolean;
@@ -35,6 +36,8 @@ export function HerView({ her, len, shown, words, locale, theme, frame, onTurn }
   readonly theme: ReturnType<typeof useTheme>;
   readonly frame: HostFrame;
   readonly onTurn: (how: TurnNews) => void;
+  /** Whether she is answering in the chat that is open. */
+  readonly onWorking: (id: string, on: boolean) => void;
 }) {
   const engines = useContext(EngineContext);
   const toHer = engines?.toHer;
@@ -64,6 +67,8 @@ export function HerView({ her, len, shown, words, locale, theme, frame, onTurn }
   }, [load]);
   const { account, look } = useLenAccount();
   const follow = useTurnNews(useCallback((how: TurnNews) => { if (how !== "began") look(); onTurn(how); }, [look, onTurn]));
+  const latest = useCallback((turn: LatestTurn | null) => { follow(turn); onWorking(her.id, turn?.status === "streaming"); }, [follow, onWorking, her.id]);
+  useEffect(() => () => onWorking(her.id, false), [onWorking, her.id]);
   const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, logoOf, openOutside: (url) => void len.outside(url).catch(() => {}), ...(toHer ? { openAssistant: toHer } : {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...frame }), [frame, len, shown, toHer]);
   const web = useMemo(() => ({ says: words.browser, open: () => void len.open(`/${locale}/assistant/${encodeURIComponent(her.slug)}`).catch(() => {}) }), [words, len, locale, her.slug]);
   if (!chat) return <HerWait failed={failed} words={words} onRetry={() => void load(() => here.current)} />;
@@ -78,7 +83,7 @@ export function HerView({ her, len, shown, words, locale, theme, frame, onTurn }
             flatProjectChat={chat.chatHistory}
             chatId={chat.chatId ?? null}
             onFlatHtmlUpdate={nothing}
-            onLatestTurnChange={follow}
+            onLatestTurnChange={latest}
             assistant={her}
             figurePaused={!shown}
             centered

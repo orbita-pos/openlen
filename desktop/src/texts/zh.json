@@ -411,6 +411,8 @@
       "all": "所有聊天",
       "pages": "Len · 你的页面",
       "assistants": "你的助手",
+      "findAssistant": "搜索助手",
+      "noAssistant": "没有叫这个名字的助手。",
       "about": {
         "claude": "使用你的 Claude Code",
         "chatgpt": "使用你的 Codex",

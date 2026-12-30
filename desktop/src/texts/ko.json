@@ -411,6 +411,8 @@
       "all": "모든 채팅",
       "pages": "Len · 내 페이지",
       "assistants": "내 어시스턴트",
+      "findAssistant": "어시스턴트 검색",
+      "noAssistant": "그 이름의 어시스턴트가 없습니다.",
       "about": {
         "claude": "내 Claude Code로",
         "chatgpt": "내 Codex로",

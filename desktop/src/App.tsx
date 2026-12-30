@@ -62,6 +62,8 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
   const [local, setLocal] = useState<LocalEngine>(() => (engine !== "len" ? engine : (last?.engine ?? "claude")));
   /** With `engine` in `len`: the assistant on screen, or null for Len. */
   const [her, setHer] = useState<string | null>(() => (engine === "len" ? localStorage.getItem(HER) : null));
+  const [hersWorking, setHersWorking] = useState<readonly string[]>([]);
+  const herWorks = useCallback((id: string, on: boolean) => setHersWorking((now) => (now.includes(id) === on ? now : on ? [...now, id] : now.filter((x) => x !== id))), []);
   const [hersVisited, setHersVisited] = useState<readonly string[]>(her ? [her] : []);
   // Once visited each stays, out of sight: its turn is followed from its view.
   const [visited, setVisited] = useState<readonly Engine[]>(her ? ["claude"] : ["claude", engine]);
@@ -286,6 +288,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
     ...(len ? { toLen: () => { stay(); choose("len"); } } : {}),
     hers: assistants ?? NO_HERS,
     her,
+    hersWorking,
     toHer: (id) => void toHer(id),
     board,
     changes: engine === "len" ? undefined : agents[engine]?.changes,
@@ -383,7 +386,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
         wish(to, { begin: { id: chat, draft: text, files, images } }, () => void tell(from, "another"));
       });
     },
-  }), [agents, assistants, board, choose, engine, goOn, her, len, locals, offered, own, stay, tell, toHer, wish]);
+  }), [agents, assistants, board, choose, engine, goOn, her, hersWorking, len, locals, offered, own, stay, tell, toHer, wish]);
   const withLen = engine === "len" && her === null;
   const lenVisited = visited.includes("len");
   const [page, setPage] = useState<PageOnBar>(null);
@@ -441,7 +444,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 {(assistants ?? NO_HERS).filter((a) => hersVisited.includes(a.id)).map((a) => (
                   <div key={a.id} data-view="" hidden={her !== a.id} className={her === a.id ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                    <HerView her={a} len={len} shown={her === a.id} words={own.len} locale={locale} theme={theme} frame={her === a.id ? lenFrame : hidden} onTurn={(how) => notices?.herTurn(how, a, own.notices)} />
+                    <HerView her={a} len={len} shown={her === a.id} words={own.len} locale={locale} theme={theme} frame={her === a.id ? lenFrame : hidden} onWorking={herWorks} onTurn={(how) => notices?.herTurn(how, a, own.notices)} />
                   </div>
                 ))}
               </NextIntlClientProvider>

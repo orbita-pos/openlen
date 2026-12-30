@@ -27,8 +27,25 @@ body {
    stacked over the chat, it stays under the bar. */
 .workspace-v2 { --side: 240px; background: var(--bg-sidebar); }
 .side-top { height: 5px; }
-.side-len { flex: none; max-height: 40%; overflow-y: auto; margin-top: 4px; padding: 6px 8px 8px; border-top: 1px solid var(--nc-line); }
-.side-row:is([data-to-len], [data-to-her]) { gap: 9px; }
+.side-len { flex: none; margin-top: 4px; padding: 6px 8px 8px; border-top: 1px solid var(--nc-line); }
+.side-row:is([data-to-len], [data-to-her], [data-hers]) { gap: 9px; }
+/* The person's assistants: one row, and a menu over it as wide as the side. */
+.hers-at { position: relative; }
+.side-row > .hers-faces { display: flex; flex: none; overflow: visible; }
+.hers-faces > * + * { margin-left: -6px; }
+.side-row > .hers-end { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; overflow: visible; }
+.hers-end small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.hers-end svg { transition: transform 0.15s; }
+[data-hers][aria-expanded="true"] .hers-end svg { transform: rotate(180deg); }
+[data-her-working] { flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--fg); }
+.nc .nc-pop.hers-pop { position: absolute; right: 0; bottom: calc(100% + 6px); left: 0; z-index: 30; display: flex; max-height: min(400px, calc(100vh - 180px)); flex-direction: column; border-radius: 14px; }
+.hers-list { min-height: 0; overflow-y: auto; }
+.nc .hers-list .nc-pop-row { padding: 6px 8px; border-radius: 9px; }
+.hers-list .nc-pop-row:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.hers-find { display: flex; flex: none; align-items: center; gap: 9px; margin-bottom: 4px; padding: 7px 8px 9px; border-bottom: 1px solid var(--nc-line); color: var(--fg-muted); }
+.hers-find input { min-width: 0; flex: 1; background: transparent; font-size: 13.5px; color: var(--fg); outline: none; }
+.hers-none { margin: 0; padding: 8px; font-size: 13px; color: var(--fg-muted); }
+@media (prefers-reduced-motion: reduce) { .hers-end svg { transition: none; } }
 .side-row[aria-current] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 .side-version { position: relative; display: flex; flex: none; align-items: center; gap: 8px; padding: 2px 8px 8px; }
 .side-version[data-ready] { padding-top: 8px; border-top: 1px solid var(--nc-line); }

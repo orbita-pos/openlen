@@ -33,6 +33,8 @@ let problems: string[] = [];
 let tell: (state: string) => void = () => {};
 /** What OpenLen answers, by method and path. */
 let web: Record<string, unknown> = {};
+/** That one waits for the test to answer. */
+const HOLD = Symbol("hold");
 /** How the account is when the window opens. */
 let first = "out";
 
@@ -51,7 +53,7 @@ beforeEach(() => {
     }
     if (command === "ask_len" && root) {
       const found = web[`${args.method} ${args.path.split("?")[0]}`];
-      json(args, found ?? { error: "unauthorized" }, found ? 200 : 401);
+      if (found !== HOLD) json(args, found ?? { error: "unauthorized" }, found ? 200 : 401);
     }
     return null;
   });
@@ -571,6 +573,94 @@ describe("the person's own assistants", () => {
     await settle();
     expect(host.querySelector("[data-her]")).toBeNull();
     expect(host.querySelector('[data-len-sign-in="out"]')!.closest("[hidden]")).toBeNull();
+  });
+
+  describe("when there are several", () => {
+    const named = (n: number, name: string) => ({ ...lucia, id: `a${n}`, name, slug: `s${n}` });
+    const several = (...names: string[]) => ({ ...HERS, "GET /api/assistants": { assistants: names.map((name, i) => named(i + 1, name)) } });
+    const seen = <E extends HTMLElement = HTMLElement>(what: string) => [...host.querySelectorAll<E>(what)].filter((e) => !e.closest("[hidden]"));
+    const row = () => seen("[data-hers]")[0]!;
+    const names = () => seen("[data-to-her]").map((b) => b.textContent);
+    const history = { list: async () => [], read: async () => [], rename: async () => {}, remove: async () => "ok" as const };
+    const local = async () => { await mount({ agent: { history, runtime: createFakeRuntime(0) } }); await settle(); await act(async () => tell("in")); await settle(); };
+
+    it("🔴 however many they are it is one row, and its menu has them all", async () => {
+      web = several("Lucía", "Teacher", "Carlos", "Marta", "Pablo");
+      await local();
+      expect([seen("[data-hers]").length, names()]).toEqual([1, []]);
+      expect(row().textContent).toBe("Your assistants5");
+      expect(row().querySelectorAll("[data-assistant-figure]")).toHaveLength(3);
+      await act(async () => row().click());
+      expect(names()).toEqual(["Lucía", "Teacher", "Carlos", "Marta", "Pablo"]);
+      // So few aren't searched.
+      expect(seen(".hers-find")).toEqual([]);
+      expect(document.activeElement?.textContent).toBe("Lucía");
+      await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+      expect(document.activeElement?.textContent).toBe("Teacher");
+      await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      expect([names(), document.activeElement === row()]).toEqual([[], true]);
+      expect(asked().some((a) => a.path.includes("/chat"))).toBe(false);
+    });
+
+    it("with one on screen the row is hers, and another is one press away", async () => {
+      web = { ...several("Lucía", "Teacher"), "GET /api/assistants/a2/chat": { chatId: null, chatHistory: [] } };
+      await local();
+      await act(async () => row().click());
+      await act(async () => toHer()!.click());
+      await settle();
+      expect([row().textContent, row().getAttribute("aria-current"), row().getAttribute("aria-label")]).toEqual(["Lucía2", "true", "Your assistants: Lucía"]);
+      await act(async () => row().click());
+      expect(seen("[data-to-her]").map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+      await act(async () => seen('[data-to-her="a2"]')[0]!.click());
+      await settle();
+      expect(host.querySelector('[data-her="a2"]')!.closest("[hidden]")).toBeNull();
+      expect(row().textContent).toBe("Teacher2");
+    });
+
+    it("one that answers is marked, also from other chats, until she ends", async () => {
+      web = { ...several("Lucía", "Teacher"), "POST /api/agent": HOLD };
+      await local();
+      await act(async () => row().click());
+      await act(async () => toHer()!.click());
+      await settle();
+      expect(seen("[data-her-working]")).toEqual([]);
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), "Hi");
+        box().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => void box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+      await act(async () => seen("[data-to-chats]")[0]!.click());
+      expect(row().querySelector("[data-her-working]")).not.toBeNull();
+      await act(async () => row().click());
+      expect(seen("[data-to-her]").map((b) => b.querySelector("[data-her-working]") !== null)).toEqual([true, false]);
+      const { answer } = asked().find((a) => a.path === "/api/agent")!;
+      await act(async () => {
+        answer.onmessage({ kind: "head", status: 200, headers: [["content-type", "text/event-stream"]] });
+        answer.onmessage(bytes(`event: done\ndata: ${JSON.stringify({ text: "Hello" })}\n\n`));
+        answer.onmessage({ kind: "end", ok: true });
+      });
+      await settle();
+      expect(seen("[data-her-working]")).toEqual([]);
+    });
+
+    it("many are searched, without minding the accents", async () => {
+      web = several("Lucía", ...Array.from({ length: 11 }, (_, i) => `Shop ${i + 1}`));
+      await local();
+      await act(async () => row().click());
+      const find = seen<HTMLInputElement>(".hers-find input")[0]!;
+      expect(document.activeElement).toBe(find);
+      const type = (says: string) => act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(find, says);
+        find.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await type("zzz");
+      expect([names(), seen(".hers-none")[0]!.textContent]).toEqual([[], "None has that name."]);
+      await type("lucia");
+      expect(names()).toEqual(["Lucía"]);
+      await act(async () => void find.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+      await settle();
+      expect(host.querySelector('[data-her="a1"]')!.closest("[hidden]")).toBeNull();
+    });
   });
 
   it("without OpenLen it says so, tries again and lets go back", async () => {

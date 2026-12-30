@@ -37,6 +37,16 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimosegunda iteración: los asistentes, en una fila
+
+**Qué ve la persona.** Debajo de sus chats, «Len · tus páginas» y una sola fila, «Tus asistentes», con las tres primeras caras y cuántos son. Al pulsarla se abre hacia arriba un menú con todos. Con más de ocho se pueden buscar, sin mirar los acentos. Con uno en pantalla, la fila lleva su cara y su nombre. Un punto marca al que está contestando. Quien sólo tiene uno ve su fila de siempre, sin menú.
+
+**Cómo.** `assistants-menu.tsx`, con el mismo mando que los demás menús (`useMandoDesplegable`). Antes la zona crecía con cada asistente hasta el 40 % de la lista.
+
+- El punto lo dice la vista de cada uno (`onWorking` en `her-view.tsx`): sólo de los que se han abierto en esta ventana y en el chat que tienen abierto. Al que trabaja en otro sitio no se le ve.
+
+**Sin probar:** visto con datos inventados, en claro, en oscuro y en ventana estrecha. No en la aplicación instalada.
+
 ## Quincuagesimoprimera iteración: tus asistentes
 
 **Qué ve la persona.** Debajo de sus chats, junto a «Len · tus páginas», una fila por cada asistente suyo, con su figura. Al pulsarla se abre su chat en el centro: la figura viva, su color, sus conversaciones a la izquierda y los créditos que quedan. Windows avisa cuando termina o se para, con su nombre.

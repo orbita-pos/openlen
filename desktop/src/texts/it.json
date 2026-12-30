@@ -411,6 +411,8 @@
       "all": "Tutte le chat",
       "pages": "Len · le tue pagine",
       "assistants": "I tuoi assistenti",
+      "findAssistant": "Cerca assistenti",
+      "noAssistant": "Nessuno ha questo nome.",
       "about": {
         "claude": "Con il tuo Claude Code",
         "chatgpt": "Con il tuo Codex",

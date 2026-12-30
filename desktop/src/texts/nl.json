@@ -411,6 +411,8 @@
       "all": "Alle chats",
       "pages": "Len · je pagina’s",
       "assistants": "Je assistenten",
+      "findAssistant": "Assistenten zoeken",
+      "noAssistant": "Geen enkele heet zo.",
       "about": {
         "claude": "Met je Claude Code",
         "chatgpt": "Met je Codex",

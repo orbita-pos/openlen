@@ -411,6 +411,8 @@
       "all": "すべてのチャット",
       "pages": "Len · あなたのページ",
       "assistants": "あなたのアシスタント",
+      "findAssistant": "アシスタントを検索",
+      "noAssistant": "その名前のアシスタントはいません。",
       "about": {
         "claude": "お使いの Claude Code で",
         "chatgpt": "お使いの Codex で",
