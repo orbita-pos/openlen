@@ -22,7 +22,7 @@ import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
 import { createWork, PanelBackProvider, PanelButton, PanelHome, usePanelKeys, type Tool } from "./side-panel";
 import { useReview } from "./reviews";
-import { isBlank, sayTaken, useBrowser, type Browsers } from "./browser";
+import { isBlank, picturesOf, sayNotes, useBrowser, type Browsers } from "./browser";
 import { shownAs } from "./files";
 import { BrowserPanel } from "./browser-panel";
 import type { Family } from "./family";
@@ -336,7 +336,7 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
               {...(agent.closings && folders && chat !== null && engines ? { foot: <CopyClose key={chat} chat={chat} closings={agent.closings} folders={folders} own={own} onBox={(says) => engines.toBox(chat, { text: says, files: [], images: [] })} /> } : {})}
             />
           )}
-          {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onTake={engines ? (what) => engines.toBox(chat, { text: sayTaken(what, own.browser.point), files: [], images: what.image?.image ? [{ url: shownAs(what.image).url, alt: what.image.name }] : [] }) : undefined} onClose={() => surf(false)} />}
+          {browsers && surfs && shown && chat !== null && <BrowserPanel key={chat} browsers={browsers} kind={kind} chat={chat} tab={tab} words={own.browser} onStop={agent.stop && (() => void agent.stop!(chat))} onTake={engines ? (notes) => engines.toBox(chat, { text: sayNotes(notes, own.browser.point), files: [], images: picturesOf(notes).map((image) => ({ url: shownAs(image).url, alt: image.name })) }) : undefined} onClose={() => surf(false)} />}
           </PanelBackProvider>
           <div className="relative isolate min-h-0 min-w-0 flex-1" data-stage="local">
             {theme && <Scene key={theme.id} theme={theme} />}

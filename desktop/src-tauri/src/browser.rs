@@ -178,8 +178,17 @@ pub struct At {
     pub x: f64,
     pub y: f64,
 }
+/// Something of the page, and where it is: x, y, width and height in the page's own points.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Seen {
+    pub id: String,
+    pub px: [f64; 4],
+    /// What is seen of the page.
+    pub view: [f64; 4],
+}
+
 /// What the person pointed at. All of it comes from the page.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Pointed {
     pub url: String,
@@ -191,6 +200,7 @@ pub struct Pointed {
     pub path: String,
     /// There is a password's or a card's in it: it goes without its picture.
     pub secret: bool,
+    pub seen: Seen,
 }
 
 /// What the person does from the panel.
@@ -896,18 +906,19 @@ impl Browser {
         said.map_err(|_| "browserFailed")
     }
 
-    /// What is there, as the part of the picture it takes. `scroll`: once the page has moved that much under it.
-    pub fn under(
-        &self,
-        chat: &ChatRef,
-        at: At,
-        scroll: Option<f64>,
-    ) -> Result<Option<[f64; 4]>, Code> {
+    /// What is there. `scroll`: once the page has moved that much under it.
+    pub fn under(&self, chat: &ChatRef, at: At, scroll: Option<f64>) -> Result<Option<Seen>, Code> {
         let said = match scroll {
             Some(by) => self.pointing(chat, "scroll", json!({"x": at.x, "y": at.y, "by": by})),
             None => self.pointing(chat, "under", json!({"x": at.x, "y": at.y})),
         }?;
         serde_json::from_value(said["box"].clone()).map_err(|_| "browserFailed")
+    }
+
+    /// Where those that were chosen are now; nothing for what isn't there any more.
+    pub fn whereabouts(&self, chat: &ChatRef, ids: &[String]) -> Result<Vec<Option<Seen>>, Code> {
+        let said = self.pointing(chat, "where", json!({"ids": ids}))?;
+        serde_json::from_value(said["all"].clone()).map_err(|_| "browserFailed")
     }
 
     /// What is there, and how it looks: a JPEG.

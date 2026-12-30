@@ -187,13 +187,27 @@
     const [x, y] = [Math.max(box.x, view.x), Math.max(box.y, view.y)];
     return { x, y, width: Math.min(box.x + box.width, view.x + view.width) - x, height: Math.min(box.y + box.height, view.y + view.height) - y };
   };
+  /** Whole, in the page's own points, with the part of the page that is seen. Another page never gives the same `id`. */
+  const seenOf = (el) => {
+    const view = seen();
+    const box = el === document.documentElement ? view : boxOf(el);
+    const all = ({ x, y, width, height }) => [x + scrollX, y + scrollY, width, height];
+    return { id: `${refOf(el)}@${performance.timeOrigin}`, px: all(box), view: all(view) };
+  };
   const under = (point) => {
     const el = pointed(point);
     if (!el) return { box: null };
-    const [box, view] = [shownOf(el), seen()];
-    if (box.width <= 0 || box.height <= 0) return { box: null };
-    return { box: [(box.x - view.x) / view.width, (box.y - view.y) / view.height, box.width / view.width, box.height / view.height] };
+    const box = shownOf(el);
+    return { box: box.width <= 0 || box.height <= 0 ? null : seenOf(el) };
   };
+  /** Those that were chosen before, as they are now. */
+  const where = ({ ids }) => ({
+    all: ids.map((id) => {
+      const [ref, page] = id.split("@");
+      const el = page === String(performance.timeOrigin) ? elOf(ref) : null;
+      return el && boxOf(el).width > 0 ? seenOf(el) : null;
+    }),
+  });
   const scroll = ({ x, y, by }) => {
     const can = (el) => {
       const style = el.ownerDocument.defaultView.getComputedStyle(el);
@@ -264,6 +278,7 @@
       open: openOf(el),
       path: pathOf(el),
       secret,
+      seen: seenOf(el),
       clip: { x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height },
     };
   };
@@ -315,5 +330,5 @@
     if (!el) return { gone: true };
     return { ...middle(el), ...about(el) };
   };
-  return { url: location.href, ...{ read, at, focused, fill, find, under, scroll, take }[what](given) };
+  return { url: location.href, ...{ read, at, focused, fill, find, under, where, scroll, take }[what](given) };
 }

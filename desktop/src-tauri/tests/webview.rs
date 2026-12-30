@@ -151,7 +151,11 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
         let (w, h) = test.picture();
         let seen: f64 = test.js("innerWidth/innerHeight").parse().unwrap();
         assert!(near(w / h, seen), "{w}×{h} isn't {seen}");
-        let under = |at| test.browser.under(&test.chat, at, None).unwrap().unwrap();
+        let under = |at| {
+            let its = test.browser.under(&test.chat, at, None).unwrap().unwrap();
+            let ([x, y, w, h], [vx, vy, vw, vh]) = (its.px, its.view);
+            [(x - vx) / vw, (y - vy) / vh, w / vw, h / vh]
+        };
 
         let at = test.at("b");
         let [x, y, wide, high] = under(at);
@@ -160,6 +164,7 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
             "{x} {y} {wide} {high} {at:?}"
         );
         let (what, picture) = test.browser.take(&test.chat, at).unwrap();
+        let what_b = what.clone();
         assert_eq!(
             (what.kind.as_str(), what.path.as_str()),
             ("button", "button#b")
@@ -209,6 +214,15 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
         let moved = test.browser.under(&test.chat, before, Some(200.0)).unwrap();
         assert_eq!(test.js("scrollY"), "200");
         assert!(moved.is_some());
+        // What was chosen is where it was in the page, not in the picture.
+        let whereabouts = |ids: &[String]| test.browser.whereabouts(&test.chat, ids).unwrap();
+        let id = what_b.seen.id.clone();
+        let other = format!("{}@1", id.split('@').next().unwrap());
+        let found = whereabouts(&[id, other]);
+        let now = found[0].as_ref().unwrap();
+        assert!(near(now.px[1], what_b.seen.px[1]), "{now:?} {what_b:?}");
+        assert!(near(now.view[1], 200.0));
+        assert_eq!(found[1], None, "it is another page's");
         test.js("scrollTo(0,0)");
         assert_eq!(test.js("felt.join()"), "", "the page felt it");
     }

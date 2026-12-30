@@ -7,7 +7,7 @@ use crate::{
     billing::Billing,
     boxes::{self, Boxes},
     branches::{Closing, Copy, Desk, Left, Named, Old, Place, Used},
-    browser::{self, At, Browser, Drive, Pointed, Spot},
+    browser::{self, At, Browser, Drive, Pointed, Seen, Spot},
     claude,
     codex::{self, Codex},
     commands_of::Given,
@@ -350,8 +350,19 @@ pub fn point_browser(
     chat: String,
     at: At,
     scroll: Option<f64>,
-) -> Result<Option<[f64; 4]>, Code> {
+) -> Result<Option<Seen>, Code> {
     browser.under(&page_of(agent, chat), at, scroll)
+}
+
+/// Where what they chose before is now.
+#[tauri::command(async)]
+pub fn find_in_browser(
+    browser: State<'_, Arc<Browser>>,
+    agent: Option<Who>,
+    chat: String,
+    ids: Vec<String>,
+) -> Result<Vec<Option<Seen>>, Code> {
+    browser.whereabouts(&page_of(agent, chat), &ids)
 }
 
 #[derive(serde::Serialize)]

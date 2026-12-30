@@ -37,6 +37,20 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimoséptima iteración: anotar sobre la página
+
+Tercera de cuatro partes. Faltan las sesiones y sitios permitidos.
+
+- **Comentarios.** El botón de señalar (o Ctrl+Mayús+S) sirve ahora para anotar: se pulsa algo de la página, se escribe qué se quiere de ello y queda un número encima. Se ponen varios, se cambian pulsando su número y se quitan (`browser-notes.tsx`).
+- **Medir.** Se pulsa una cosa y luego la otra, y dice cuántos píxeles hay entre ellas; si una está dentro de la otra, los cuatro márgenes. Pulsar dos veces la misma anota su tamaño. Son los píxeles de la página, no los del dibujo, aunque se vea más pequeña.
+- **Al chat, juntas y sólo al pulsar.** «Pasar al chat» las pone en la caja con lo que la persona escribió fuera de las citas y lo de la página citado. No se envía nada. Van como mucho cuatro imágenes, las de un mensaje; las demás notas van sin la suya.
+- **No se pierden** al cerrar el panel, al cambiar de pestaña o si el agente se pone a trabajar: el panel recuerda cuántas hay. Un número sólo se dibuja en la página donde se puso (`where` en `page.js`: cada carga de la página da otros nombres).
+- **Como antes:** se hace sobre una imagen, así que la página no nota nada, y lo que hay en un campo de contraseña o de tarjeta no sale.
+
+Antes, pulsar algo lo pasaba directamente a la caja. Ahora hay que pulsar además «Pasar al chat».
+
+**Límites.** Las notas se pierden al cerrar la aplicación. Si la página se recarga, siguen contando y se pueden pasar, pero sin su número encima.
+
 ## Quincuagesimosexta iteración: pestañas en el navegador
 
 Segunda de cuatro partes. Faltan anotar sobre la página, y las sesiones y sitios permitidos.

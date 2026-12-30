@@ -274,6 +274,7 @@ fn main() {
             commands::save_browser_picture,
             commands::pages_here,
             commands::point_browser,
+            commands::find_in_browser,
             commands::take_from_browser,
             commands::clear_browser,
             commands::open_outside,

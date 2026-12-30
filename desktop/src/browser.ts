@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { ChatRef, Kind } from "./family";
 import type { Shown } from "./files";
 import type { Call } from "./folders";
+import type { DesktopText } from "./text";
 
 /** `browser.rs`'s Page. */
 export interface Page {
@@ -27,10 +28,32 @@ type News = { readonly kind: "tabs"; readonly chat: ChatRef; readonly turn: numb
 export interface At { readonly x: number; readonly y: number }
 export type Box = readonly [x: number, y: number, width: number, height: number];
 /** `commands.rs`'s Taken: what the person pointed at. All of it is the page's. */
-export interface Taken { readonly url: string; readonly kind: string; readonly name: string; readonly text: string; readonly open: string; readonly path: string; readonly secret: boolean; readonly image: Shown | null }
+/** `browser.rs`'s Seen: where that is in the page, in its own points, and the part of the page that is seen. */
+export interface Seen { readonly id: string; readonly px: Box; readonly view: Box }
+export interface Taken { readonly seen: Seen; readonly url: string; readonly kind: string; readonly name: string; readonly text: string; readonly open: string; readonly path: string; readonly secret: boolean; readonly image: Shown | null }
 /** `browser.rs`'s Spot. */
 export interface Spot { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly ratio: number }
 export type Drive = { readonly do: "go"; readonly to: string } | { readonly do: "back" | "forward" | "close" | "new" | "reopen" } | { readonly do: "turn"; readonly back: boolean } | { readonly do: "select" | "shut" | "others"; readonly tab: number } | { readonly do: "move"; readonly tab: number; readonly to: number } | { readonly do: "mute"; readonly tab: number; readonly on: boolean } | { readonly do: "reload"; readonly all?: boolean } | { readonly do: "size"; readonly size: readonly [number, number] | null };
+
+/** How far one is from the other, in the page's points. */
+export type Gap = { readonly how: "apart"; readonly across?: number; readonly down?: number } | { readonly how: "inside"; readonly top: number; readonly right: number; readonly bottom: number; readonly left: number } | { readonly how: "over" };
+/** Something the person says of what is in the page; with `to`, of how far they are. */
+export interface Note { readonly what: Taken; readonly to?: Taken; readonly gap?: Gap; readonly text: string }
+/** `at`: the one it was. */
+export type Draft = Note & { readonly at?: number };
+/** Two boxes of the page. */
+export function gapOf([ax, ay, aw, ah]: Box, [bx, by, bw, bh]: Box): Gap {
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const between = (a: number, along: number, b: number, long: number) => {
+    const gap = Math.max(b - (a + along), a - (b + long));
+    return gap >= 0 ? round(gap) : undefined;
+  };
+  const [across, down] = [between(ax, aw, bx, bw), between(ay, ah, by, bh)];
+  if (across !== undefined || down !== undefined) return { how: "apart", ...(across === undefined ? {} : { across }), ...(down === undefined ? {} : { down }) };
+  const sides = [by - ay, ax + aw - bx - bw, ay + ah - by - bh, bx - ax].map(round) as [number, number, number, number];
+  const whole = sides.every((n) => n >= 0) ? sides : sides.every((n) => n <= 0) ? sides.map((n) => Math.abs(n)) as typeof sides : null;
+  return whole ? { how: "inside", top: whole[0], right: whole[1], bottom: whole[2], left: whole[3] } : { how: "over" };
+}
 
 /** A chat's browser, as the window shows it. */
 export interface Tab {
@@ -47,12 +70,16 @@ export interface Tab {
   readonly fresh: boolean;
   /** The person is choosing something of the page to speak of it. */
   readonly pointing: boolean;
+  /** What they have said of the page, until it goes to the chat. */
+  readonly notes: readonly Note[];
+  /** The one being written. */
+  readonly draft: Draft | null;
   /** How many times the person asked, from the page, to write where to go. */
   readonly writes: number;
 }
 /** `here.rs`'s Here: a page running on this computer. */
 export interface Here { readonly port: number; readonly title: string }
-const NEW: Tab = { tabs: [], front: 0, page: null, closed: false, shown: false, acting: false, fresh: false, pointing: false, writes: 0 };
+const NEW: Tab = { tabs: [], front: 0, page: null, closed: false, shown: false, acting: false, fresh: false, pointing: false, notes: [], draft: null, writes: 0 };
 export const isBlank = (page: Page | null) => !page?.url || page.url === "about:blank";
 
 /** Where the person went by writing it, the last one first. Only here, and without what comes after the path: it can carry keys. */
@@ -163,8 +190,21 @@ export function createBrowsers(call: Call = invoke) {
     save: (kind: Kind, chat: string, name: string) => call<boolean>("save_browser_picture", { agent: kind, chat, name }),
     picture: (kind: Kind, chat: string) => call<string | null>("picture_browser", { agent: kind, chat }).catch(() => null),
     point: (kind: Kind, chat: string, on: boolean) => point(nameOf(kind, chat), on),
-    /** What is there, as the part of the picture it takes; after moving the page that much, with `scroll`. */
-    under: (kind: Kind, chat: string, at: At, scroll?: number) => call<Box | null>("point_browser", { agent: kind, chat, at, ...(scroll === undefined ? {} : { scroll }) }),
+    /** Keeps the notes or the one being written, also with the panel closed. */
+    note: (kind: Kind, chat: string, what: Partial<Pick<Tab, "notes" | "draft">>) => put(nameOf(kind, chat), what),
+    /** The one being written is one more, or the one it was. */
+    keep(kind: Kind, chat: string) {
+      const { notes, draft } = get(nameOf(kind, chat));
+      if (!draft) return notes;
+      const { at = notes.length, ...note } = draft;
+      const all = [...notes.slice(0, at), note, ...notes.slice(at + 1)];
+      put(nameOf(kind, chat), { notes: all, draft: null });
+      return all;
+    },
+    /** Where those are now; null for what isn't there. */
+    where: (kind: Kind, chat: string, ids: readonly string[]) => call<readonly (Seen | null)[] | null>("find_in_browser", { agent: kind, chat, ids }).then((all) => all ?? [], () => []),
+    /** What is there; after moving the page that much, with `scroll`. */
+    under: (kind: Kind, chat: string, at: At, scroll?: number) => call<Seen | null>("point_browser", { agent: kind, chat, at, ...(scroll === undefined ? {} : { scroll }) }),
     take: (kind: Kind, chat: string, at: At, name: string) => call<Taken>("take_from_browser", { agent: kind, chat, at, name }),
     clear() {
       localStorage.removeItem(WENT);
@@ -175,10 +215,37 @@ export function createBrowsers(call: Call = invoke) {
 }
 export type Browsers = ReturnType<typeof createBrowsers>;
 
-/** As it goes to the box, where the person writes what they want of it. Whatever is the page's is quoted. */
-export function sayTaken({ url, kind, name, text, open, path, image, secret }: Taken, words: { readonly intro: string; readonly page: string; readonly hidden: string }) {
-  const says = [url, `${kind}${name ? ` «${name}»` : ""}`, open, path, ...(text && text !== name ? [text] : [])];
-  return [`${words.intro}${image ? "" : secret ? ` ${words.hidden}` : ""}`, words.page, ...says.map((line) => `> ${line.replace(/\s+/g, " ")}`), "", ""].join("\n");
+type Words = DesktopText["own"]["browser"]["point"];
+const px = (n: number) => String(Math.round(n * 10) / 10);
+export const sizeOf = ({ seen }: Taken) => `${px(seen.px[2])} × ${px(seen.px[3])} px`;
+export function sayGap(gap: Gap, words: Words) {
+  if (gap.how === "over") return words.over;
+  if (gap.how === "inside") return words.inside.replace(/\{(\w+)\}/g, (_, side: "top" | "right" | "bottom" | "left") => String(gap[side]));
+  return [...(gap.across === undefined ? [] : [words.across.replace("{n}", String(gap.across))]), ...(gap.down === undefined ? [] : [words.down.replace("{n}", String(gap.down))])].join(", ");
+}
+const linesOf = (what: Taken) => [`${what.kind}${what.name ? ` «${what.name}»` : ""}`, sizeOf(what), what.open, what.path, ...(what.text && what.text !== what.name ? [what.text] : [])];
+const quoted = (lines: readonly string[]) => lines.map((line) => `> ${line.replace(/\s+/g, " ")}`);
+/** As many as a message takes. Of a distance, none: it is of two things. */
+const pictured = (notes: readonly Note[]) => notes.filter((n) => n.what.image?.image && !n.to).slice(0, 4);
+export const picturesOf = (notes: readonly Note[]) => pictured(notes).map((n) => n.what.image!);
+/** As they go to the box, where the person writes what they want. Whatever is the page's is quoted. */
+export function sayNotes(notes: readonly Note[], words: Words) {
+  const [first] = notes;
+  if (notes.length === 1 && !first!.text.trim() && !first!.to) {
+    const { what } = first!;
+    return [`${words.intro}${what.image ? "" : what.secret ? ` ${words.hidden}` : ""}`, words.page, ...quoted([what.url, ...linesOf(what)]), "", ""].join("\n");
+  }
+  const shown = pictured(notes);
+  let url = "";
+  const says = notes.flatMap((note, i) => {
+    const { what, to, gap, text } = note;
+    const at = shown.indexOf(note);
+    const how = [text.trim(), gap ? words.between.replace("{gap}", () => sayGap(gap, words)) : "", at >= 0 ? words.picture.replace("{n}", String(at + 1)) : what.secret && !to ? words.hidden : ""].filter(Boolean);
+    const place = what.url === url ? [] : [what.url];
+    url = what.url;
+    return ["", `${i + 1}. ${how.join("\n")}`, ...quoted([...place, ...linesOf(what)]), ...(to ? ["", ...quoted(linesOf(to))] : [])];
+  });
+  return [words.noted, words.quoted, ...says, "", ""].join("\n");
 }
 
 const still = () => () => {};

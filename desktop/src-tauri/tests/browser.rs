@@ -2,8 +2,8 @@
 
 use len_desktop::{
     browser::{
-        tools, At, Browser, Chats, Drive, Engine, News, Now, Page, SiteAsk, Spot, TabRef, Told,
-        NAMES,
+        tools, At, Browser, Chats, Drive, Engine, News, Now, Page, Seen, SiteAsk, Spot, TabRef,
+        Told, NAMES,
     },
     commands::Who,
     family::ChatRef,
@@ -619,11 +619,17 @@ fn the_person_points_without_asking_and_never_where_an_agent_is() {
         to: "https://example.com/".into(),
     };
     s.browser.drive(&chat("a"), go).unwrap();
-    s.eyes(json!({"box": [0.1, 0.2, 0.3, 0.4]}));
-    assert_eq!(
-        s.browser.under(&chat("a"), at, None),
-        Ok(Some([0.1, 0.2, 0.3, 0.4]))
-    );
+    let its = Seen {
+        id: "ref_1@5".into(),
+        px: [10.0, 920.0, 300.0, 40.0],
+        view: [0.0, 900.0, 1000.0, 800.0],
+    };
+    s.eyes(json!({"box": its}));
+    assert_eq!(s.browser.under(&chat("a"), at, None), Ok(Some(its.clone())));
+    s.eyes(json!({"all": [its, null]}));
+    let ids = ["ref_1@5".to_owned(), "ref_2@5".to_owned()];
+    let found = s.browser.whereabouts(&chat("a"), &ids);
+    assert_eq!(found, Ok(vec![Some(its), None]));
     s.eyes(json!({"box": null}));
     assert_eq!(s.browser.under(&chat("a"), at, Some(50.0)), Ok(None));
     let its = s.asked("Runtime.evaluate");

@@ -13,6 +13,7 @@ fn main() {
         "save_browser_picture",
         "pages_here",
         "point_browser",
+        "find_in_browser",
         "take_from_browser",
         "clear_browser",
         "open_outside",
