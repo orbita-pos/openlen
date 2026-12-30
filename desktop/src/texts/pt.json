@@ -878,6 +878,7 @@
       "openFolder": "Abrir a pasta",
       "tasks": "Tarefas",
       "helpers": "Subagentes",
+      "nothingYet": "O que este chat fizer vai aparecer aqui.",
       "theme": "Tema",
       "noTheme": "Sem tema",
       "minimize": "Minimizar",

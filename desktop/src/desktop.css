@@ -300,6 +300,8 @@ body {
 .bar-btn-wide { grid-auto-flow: column; width: auto; min-width: 32px; gap: 4px; padding: 0 7px; }
 .side-panel { max-height: 45%; border-bottom-width: 1px; }
 @media (min-width: 900px) { .side-panel { order: 9999; max-height: none; width: 46%; border-bottom-width: 0; border-left-width: 1px; } }
+/* After whatever else is there, also what came later. */
+[data-panel-button] { order: 1; }
 /* The panel's own page: narrower than what it opens. */
 @media (min-width: 900px) { .panel-home { width: min(320px, 46%); } }
 .panel-home h3 { margin: 18px 10px 4px; font-size: 13px; font-weight: 400; color: var(--fg-muted); }

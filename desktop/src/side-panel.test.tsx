@@ -94,6 +94,13 @@ it("opens with the keyboard", async () => {
   expect(seen(".side-panel")).toBeNull();
 });
 
+it("Len's subagents are one each, also when he writes to them again", () => {
+  const work = createWork();
+  const sent = (tool: string, id: string, summary: string) => ({ tool, status: "done" as const, summary, subagent: { id, preset: "general-purpose" } });
+  work.put([{ actions: [sent("subagent", "s1", "Look for photos"), sent("subagent", "s2", "Check the phone")] }, { actions: [sent("send_message", "s1", "One more")] }]);
+  expect(work.now().helpers).toEqual([{ id: "s2", label: "Check the phone", status: null }, { id: "s1", label: "Look for photos", status: null }]);
+});
+
 it("an old list with nothing left isn't told, and words that come don't tell anybody", () => {
   const work = createWork();
   const heard = vi.fn();

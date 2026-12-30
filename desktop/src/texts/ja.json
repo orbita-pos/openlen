@@ -878,6 +878,7 @@
       "openFolder": "フォルダーを開く",
       "tasks": "タスク",
       "helpers": "サブエージェント",
+      "nothingYet": "このチャットが行ったことがここに表示されます。",
       "theme": "テーマ",
       "noTheme": "テーマなし",
       "minimize": "最小化",

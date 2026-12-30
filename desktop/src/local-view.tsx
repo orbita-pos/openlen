@@ -20,7 +20,7 @@ import { EarlierNote, useEarlier } from "./earlier";
 import { RewindButton, RewindNote } from "./rewind";
 import { ENGINE_OF, EngineContext, EnginePicker, FACES } from "./engine";
 import { GiveBack, ReviewNote } from "./review";
-import { createWork, PanelBackProvider, PanelButton, PanelHome, type Tool } from "./side-panel";
+import { createWork, PanelBackProvider, PanelButton, PanelHome, usePanelKeys, type Tool } from "./side-panel";
 import { useReview } from "./reviews";
 import { isBlank, sayTaken, useBrowser, type Browsers } from "./browser";
 import { shownAs } from "./files";
@@ -177,26 +177,13 @@ export function LocalView({ agent, withheld = false, text, shown, theme, frame, 
     const last = lasts.get(chat) ?? "home";
     turn(now ? null : last === "project" && !draft ? "home" : last);
   };
-  const keys = useRef<(e: KeyboardEvent) => (() => void) | null>(() => null);
-  keys.current = (e) => {
-    if (!e.ctrlKey || e.altKey || e.metaKey) return null;
+  usePanelKeys(shown, (e) => {
     if (e.shiftKey && e.code === "KeyD" && agent.changes) return () => turn(now === "changes" ? null : "changes");
     if (e.shiftKey && e.code === "KeyP" && browsers && chat !== null) return () => turn(now === "browser" ? null : "browser");
     // In a terminal it is the terminal's.
     if (!e.shiftKey && e.code === "Backslash" && !(e.target instanceof Element && e.target.closest(".terminal-panel"))) return flip;
     return null;
-  };
-  useEffect(() => {
-    if (!shown) return;
-    const onKey = (e: KeyboardEvent) => {
-      const act = keys.current(e);
-      if (!act) return;
-      e.preventDefault();
-      if (!e.repeat) act();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [shown]);
+  });
   const [work] = useState(createWork);
   const beside = terminal !== null || side === "changes" || (side === "project" && draft !== null);
   const wide = useSyncExternalStore(onWide, isWide);

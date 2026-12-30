@@ -150,10 +150,14 @@ it("goes from Claude to Len and back, and shows the person's project", async () 
   expect(host.querySelector('[data-len-project="p1"]')).not.toBeNull();
   expect(host.querySelector("iframe")!.src).toBe("https://lienzo-x.openlen.app/");
   // Claude's computer has nothing to do with Len's projects.
-  expect(button("Project page").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Panel").getAttribute("aria-pressed")).toBe("true");
   expect(button("Changed files")).toBeUndefined();
-  await act(async () => button("Project page").click());
+  await act(async () => button("Panel").click());
   expect(host.querySelector("iframe")).toBeNull();
+  await act(async () => button("Panel").click());
+  await act(async () => button("Back to the panel").click());
+  const tools = () => [...host.querySelectorAll<HTMLElement>("[data-tool]")].map((r) => r.dataset.tool);
+  expect(tools()).toEqual(["project"]);
 
   await act(async () => button("Your projects").click());
   expect([...host.querySelectorAll('[role="menuitemradio"]')].map((b) => b.textContent)).toEqual(["Bakery", "Shop"]);
@@ -161,7 +165,8 @@ it("goes from Claude to Len and back, and shows the person's project", async () 
   await settle();
   expect(host.querySelector('[data-len-project="p2"]')).not.toBeNull();
   // Nothing to look at yet.
-  expect(button("Project page")).toBeUndefined();
+  expect(tools()).toEqual([]);
+  expect(host.querySelector("[data-panel-home]")!.textContent).toContain("will show up here");
   expect(localStorage.getItem("len:project")).toBe("p2");
 
   await act(async () => host.querySelector<HTMLElement>("[data-to-chats]")!.click());

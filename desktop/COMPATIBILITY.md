@@ -37,6 +37,16 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimocuarta iteración: el mismo panel en los chats de Len
+
+**Qué ve la persona.** El botón de la derecha está también en los chats de Len, en lugar del globo. Dentro: la página del proyecto y lo que ha hecho ese chat (tareas, subagentes y archivos para ti). Len trabaja en la nube: ahí no hay archivos cambiados, terminal ni carpeta de este ordenador.
+
+**Cómo.** `len-view.tsx` usa las piezas de `side-panel.tsx`; `onTurns` es ahora de los dos tipos de chat. El estado de un subagente de Len se lee de `subagentsLive`, como su tarjeta. Al abrir un proyecto se ve su página, como antes. Las teclas son las mismas: Ctrl+Mayús+P la página, Ctrl+\ el panel.
+
+**Límites.** Los asistentes no tienen panel. El botón de los chats de Len no lleva número.
+
+**Sin probar:** visto con un proyecto inventado. No con la cuenta de una persona, ni en la aplicación instalada.
+
 ## Quincuagesimotercera iteración: el panel de la derecha, con un solo botón
 
 **Qué ve la persona.** Arriba a la derecha, un botón en lugar de cinco, con el número de archivos cambiados. Abre un panel: arriba, Archivos cambiados, Navegador, Terminal y «Abrir la carpeta», con su nombre y su rama; debajo, lo que ha hecho ese chat: tareas, subagentes y archivos para ti, cada parte sólo si tiene algo. Una herramienta ocupa el sitio del panel, con una flecha para volver. El tema está ahora al pie de la lista de chats.
@@ -48,7 +58,7 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 - Teclas: Ctrl+Mayús+D los cambios, Ctrl+Mayús+P el navegador, Ctrl+\ el panel (en un terminal, esa es suya) y Ctrl+` el terminal, como antes.
 - El punto azul del navegador, cuando hay algo sin ver, está en el botón.
 
-**Límites.** Con el teclado dentro de una página del navegador integrado, esas teclas son de la página. Lo que hizo otro agente antes de «seguir con otro» no sale en el resumen. Len y los asistentes siguen con su propia barra.
+**Límites.** Con el teclado dentro de una página del navegador integrado, esas teclas son de la página. Lo que hizo otro agente antes de «seguir con otro» no sale en el resumen. Los asistentes siguen con su propia barra.
 
 **Sin probar:** visto con datos inventados, en claro, en oscuro y en ventana estrecha. No en la aplicación instalada, ni con una página de verdad en el navegador.
 

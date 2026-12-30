@@ -71,7 +71,7 @@ export interface LocalSend {
 }
 
 /** A turn, as far as what it did. */
-export interface LocalTurn { readonly actions?: readonly AgentAction[] | undefined; readonly status?: string | undefined }
+export interface HostTurn { readonly actions?: readonly AgentAction[] | undefined; readonly status?: string | undefined }
 
 export interface LocalBox { readonly text: string; readonly files: readonly AttachedFile[]; readonly images: readonly AttachedImage[] }
 
@@ -135,7 +135,10 @@ export interface LocalGo {
   readonly to: { readonly open: string; /** Put in its box, after what there is. */ readonly add?: string; readonly instead?: string; readonly files?: readonly AttachedFile[]; readonly images?: readonly AttachedImage[] } | { readonly begin: LocalStart } | "new" | "another";
 }
 
-export type ChatHost = HostFrame & (
+export type ChatHost = HostFrame & {
+  /** The turns of the chat on screen, each time they change. */
+  readonly onTurns?: ((turns: readonly HostTurn[]) => void) | undefined;
+} & (
   | {
       readonly kind: "web";
       readonly person: string | null | undefined;
@@ -184,8 +187,6 @@ export type ChatHost = HostFrame & (
       readonly sends?: readonly LocalSend[];
       /** The chat that opened the one on screen. */
       readonly openedFrom?: { readonly title: string; open(): void } | null;
-      /** The turns of the chat on screen, each time they change. */
-      readonly onTurns?: (turns: readonly LocalTurn[]) => void;
       /** Opens a chat that is named in this one, whoever answers it. */
       readonly onOpenChat?: (id: string) => void;
       /** Under an answer: the chats its agent proposed in it. */

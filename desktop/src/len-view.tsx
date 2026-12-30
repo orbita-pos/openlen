@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink } from "lucide-react";
 import { ChatHostProvider, type ChatHost, type HostFrame, type NoticesProps } from "@/components/workspace-v2/chat/chat-host";
 import { ChatPanelView } from "@/components/workspace-v2/chat/chat-panel-view";
@@ -18,9 +19,11 @@ import { uploadChatPhoto } from "@/lib/workspace-v2/upload-attachment";
 import { UnderLen, useKindWords, useLenAccount } from "./len-start";
 import { OldContext, OldOverChat, OldVersion } from "./old-version";
 import { Scene } from "./scene";
+import { createWork, PanelBack, PanelBackProvider, PanelButton, PanelHome, usePanelKeys } from "./side-panel";
 import type { TeamLink } from "./team";
 import { useLocalTeam, type TeamProject, type TeamWords } from "./team-panel";
 import type { useTheme } from "./themes";
+import type { Words } from "./title-bar";
 import { useTurnNews, type TurnNews } from "./turn-news";
 
 // As a pasted one: it answers with an address this window can show.
@@ -45,9 +48,6 @@ function Notices(props: NoticesProps) {
 // The «Crear» cards navigate the web's workspace: they stay there.
 export const PARTS = { Notices, ToolCards: () => null, AssetPicker: Photos };
 
-/** Whether that project has something to look at, for the window's bar. */
-export type PageOnBar = { readonly project: string } | null;
-
 interface LenViewProps {
   readonly len: LenLink;
   /** What is dropped on the window is for whoever is in it. */
@@ -58,8 +58,9 @@ interface LenViewProps {
   readonly theme: ReturnType<typeof useTheme>;
   /** The window's bar and side. */
   readonly frame: HostFrame;
-  readonly pageShown: boolean;
-  readonly onPage: (page: PageOnBar) => void;
+  /** Where the bar's button goes, and its words. */
+  readonly tools: HTMLElement | null;
+  readonly bar: Words;
   readonly team?: TeamLink;
   readonly teamWords: TeamWords;
   /** The project whose team the window's bar shows. */
@@ -88,7 +89,7 @@ function SignIn({ len, state, words, locale }: LenViewProps) {
   );
 }
 
-function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage, team, teamWords, onTeam, onTurn }: LenViewProps) {
+function Workspace({ len, shown, words, locale, theme, frame, tools, bar, team, teamWords, onTeam, onTurn }: LenViewProps) {
   const projects = useLenProjects();
   const { open, failed, reload, retry } = projects;
   // How many times the page may have changed: the picture beside is asked for again.
@@ -102,9 +103,21 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
   // What a notice brought into the project, without a turn of Len's.
   const openId = open?.id;
   useEffect(() => (openId ? onFolderChanged(openId, ({ outside }) => outside && painted()) : undefined), [openId, painted]);
-  useEffect(() => onPage(page ? { project: page } : null), [page, onPage]);
+  const [side, setSide] = useState<"home" | "project" | null>("project");
+  const last = useRef<"home" | "project">("project");
+  const now = side === "project" && !page ? null : side;
+  const turn = (to: typeof side) => {
+    if (to) last.current = to;
+    setSide(to);
+  };
+  const flip = () => turn(now ? null : page ? last.current : "home");
+  usePanelKeys(shown, (e) => {
+    if (e.shiftKey && e.code === "KeyP" && page) return () => turn(now === "project" ? null : "project");
+    return !e.shiftKey && e.code === "Backslash" ? flip : null;
+  });
+  const [work] = useState(createWork);
   const openWeb = useCallback((id: string) => void len.open(`/${locale}/new?project=${encodeURIComponent(id)}`).catch(() => {}), [len, locale]);
-  const side = useMemo(() => ({ projects, words, signOut: () => { forgetUnsent(); void len.signOut(); }, openWeb }), [projects, words, len, openWeb]);
+  const place = useMemo(() => ({ projects, words, signOut: () => { forgetUnsent(); void len.signOut(); }, openWeb }), [projects, words, len, openWeb]);
   const [ownId, shared] = open?.localTeam ? [open.id, open.shared === true] : [null, false];
   const ours = useMemo(() => (team && ownId ? { id: ownId, shared } : null), [team, ownId, shared]);
   useEffect(() => {
@@ -130,11 +143,12 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
     news(turn);
   };
   const toHer = useContext(EngineContext)?.toHer;
-  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, logoOf, openOutside: (url) => void len.outside(url).catch(() => {}), ...(toHer ? { openAssistant: toHer } : {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam, toHer]);
+  const host = useMemo<ChatHost>(() => ({ kind: "web", person: null, parts: PARTS, sideQuestions: false, onTurns: work.put, logoOf, openOutside: (url) => void len.outside(url).catch(() => {}), ...(toHer ? { openAssistant: toHer } : {}), ...(shown && len.onDrops ? { onDrops: len.onDrops } : {}), ...(localTeam ? { localTeam } : {}), ...frame }), [frame, len, shown, localTeam, toHer, work]);
   return (
-    <LenSide.Provider value={side}>
+    <LenSide.Provider value={place}>
       <OldContext.Provider value={tooOld}>
       <ChatHostProvider value={host}>
+        {shown && open && tools && createPortal(<PanelButton words={bar} shown={now !== null} count={0} fresh={null} onToggle={flip} />, tools)}
         {tooOld && !open && <OldVersion {...tooOld} />}
         {failed && (
           <div className="nc flex shrink-0 items-center justify-center gap-3 px-4 py-2 text-[14px] fg" role="alert">
@@ -166,7 +180,10 @@ function Workspace({ len, shown, words, locale, theme, frame, pageShown, onPage,
                 {...(account ? { underBox: <UnderLen account={account} kind={blank ? kind : null} onKind={(k) => setChosen({ of: open.id, kind: k })} busy={busy} credits={open.rol === "dueno"} words={words} onPlans={() => void len.open(`/${locale}/pricing`).catch(() => {})} /> } : {})}
               />
             </div>
-            {page && pageShown && <PageBeside key={page} project={page} title={titleOf(open, projects.list, words)} version={version} words={words} onOpen={() => openWeb(page)} />}
+            <PanelBackProvider value={{ name: bar.panelBack, go: () => turn("home") }}>
+              {now === "home" && <PanelHome words={bar} work={work} project={page && title} onTool={() => turn("project")} onClose={() => turn(null)} />}
+              {page && now === "project" && <PageBeside key={page} project={page} title={title} version={version} words={words} onOpen={() => openWeb(page)} />}
+            </PanelBackProvider>
           </div>
         ) : (
           !failed && <p className="m-auto text-[14px] fg-muted" role="status">{words.loading}</p>
@@ -202,6 +219,7 @@ function PageBeside({ project, title, version, words, onOpen }: {
   return (
     <aside className="nc side-panel flex shrink-0 flex-col bd bg-side" aria-label={title} data-project="">
       <header className="flex shrink-0 items-center gap-2 px-4 py-2.5">
+        <PanelBack />
         <h2 className="m-0 min-w-0 flex-1 truncate text-[15px] font-medium fg">{title}</h2>
         <button type="button" className="nc-btn nc-btn-sm inline-flex items-center gap-1.5" onClick={onOpen}>{words.browser}<ExternalLink size={13} aria-hidden /></button>
       </header>

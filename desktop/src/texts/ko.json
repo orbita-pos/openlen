@@ -878,6 +878,7 @@
       "openFolder": "폴더 열기",
       "tasks": "할 일",
       "helpers": "서브에이전트",
+      "nothingYet": "이 채팅에서 한 일이 여기에 표시됩니다.",
       "theme": "테마",
       "noTheme": "테마 없음",
       "minimize": "최소화",

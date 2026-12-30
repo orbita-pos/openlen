@@ -826,7 +826,7 @@ function AgentChatView({
     // What the visuals shared goes with it, from the chat itself (spec local 2026-11-22-visuales-de-verdad).
     chat.submit(hasQuotes ? textoConCitas : undefined, clearQuotes);
   };
-  const onTurns = local?.onTurns;
+  const onTurns = host?.onTurns;
   useEffect(() => onTurns?.(chat.turns), [onTurns, chat.turns]);
   // Los mensajes entre personas no son turnos: la pregunta de Len la contesta
   // su turno siguiente, no lo que se digan dos personas en medio.

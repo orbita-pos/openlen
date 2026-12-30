@@ -19,7 +19,7 @@ import type { Shelf } from "./shelf";
 import { ShelfPanel } from "./shelf-panel";
 import type { LenLink, SignedIn } from "./len";
 import { HerView, HerWait } from "./her-view";
-import { LenView, type PageOnBar } from "./len-view";
+import { LenView } from "./len-view";
 import { LocalView } from "./local-view";
 import { herOf, type Notices } from "./notices";
 import { BringPanel } from "./bring";
@@ -27,7 +27,7 @@ import { LenSidebar, Sidebar, type AllChats } from "./sidebar";
 import type { TeamLink } from "./team";
 import { TeamButton, type TeamProject } from "./team-panel";
 import { aboutChatGPT, aboutGemini, aboutLen, aboutOpenCode, type DesktopText } from "./text";
-import { BarTools, ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
+import { ChatOnBar, TitleBar, type NativeWindow } from "./title-bar";
 import { useTheme } from "./themes";
 import { UpdatesContext, type Updates } from "./updates";
 
@@ -389,9 +389,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
   }), [agents, assistants, board, choose, engine, goOn, her, hersWorking, len, locals, offered, own, stay, tell, toHer, wish]);
   const withLen = engine === "len" && her === null;
   const lenVisited = visited.includes("len");
-  const [page, setPage] = useState<PageOnBar>(null);
   const [teamOf, setTeamOf] = useState<TeamProject | null>(null);
-  const [pageShown, setPageShown] = useState(true);
   const theme = useTheme();
   // The chat's part of the title bar is drawn by the open conversation, wherever in the tree it is.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -420,7 +418,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
       <UpdatesContext.Provider value={updates ?? null}>
         <div className="workspace-v2 flex h-screen flex-col overflow-hidden bg-app fg" {...(theme ? { "data-scene": theme.window, style: theme.style } : {})}>
           <TitleBar slot={setSlot} tools={setTools} words={own.window} native={native} />
-          {withLen && tools && createPortal(<BarTools words={own.window} team={team && teamOf && gemini?.usage && <TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />} project={page && signedIn === "in" ? { shown: pageShown, onToggle: () => setPageShown((s) => !s) } : null} />, tools)}
+          {withLen && tools && team && teamOf && gemini?.usage && createPortal(<TeamButton key={teamOf.id} team={team} project={teamOf} usage={gemini.usualUsage ?? gemini.usage} words={own.team} />, tools)}
           <ToastProvider dismissLabel={(messages.common as { close: string }).close}>
             <LocalView agent={agent} text={text} shown={engine === "claude"} theme={theme} frame={frameOf("claude")} tools={tools} go={gos.claude} sends={sends.claude} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked.claude ?? 0} {...views.claude} />
             {others.map((o) => o.agent && visited.includes(o.engine) && <LocalView key={o.engine} withheld={withheld.includes(o.engine)} agent={o.agent} text={o.text} shown={engine === o.engine} theme={theme} frame={frameOf(o.engine)} tools={tools} go={gos[o.engine]} sends={sends[o.engine]} family={family} browsers={browsers} uploads={uploads} resumes={resumes} again={asked[o.engine] ?? 0} {...views[o.engine]} />)}
@@ -436,7 +434,7 @@ export function DesktopApp({ agent, chatgpt, gemini, opencode, lenLocal, withhel
             {len && lenVisited && signedIn && (
               <NextIntlClientProvider locale={locale} messages={lenMessages} timeZone={timeZone}>
                 <div data-view="" hidden={!withLen} className={withLen ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                  <LenView len={len} shown={withLen} state={signedIn} words={own.len} locale={locale} theme={theme} frame={frameOf("len")} pageShown={pageShown} onPage={setPage} team={team} teamWords={own.team} onTeam={setTeamOf} onTurn={(how, title) => notices?.lenTurn(how, title, own.notices)} />
+                  <LenView len={len} shown={withLen} state={signedIn} words={own.len} locale={locale} theme={theme} frame={frameOf("len")} tools={tools} bar={own.window} team={team} teamWords={own.team} onTeam={setTeamOf} onTurn={(how, title) => notices?.lenTurn(how, title, own.notices)} />
                 </div>
               </NextIntlClientProvider>
             )}

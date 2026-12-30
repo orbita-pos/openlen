@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, Copy, Globe, Minus, Palette, PanelLeft, Square, SquarePen, X } from "lucide-react";
+import { ChevronDown, Copy, Minus, Palette, PanelLeft, Square, SquarePen, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { LocalBarProps } from "@/components/workspace-v2/chat/chat-host";
 import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-desplegable";
@@ -29,25 +29,6 @@ export function TitleBar({ slot, tools, words, native }: {
       <div ref={tools} className="flex shrink-0 items-center gap-1" />
       {native && <WindowButtons native={native} words={words} />}
     </header>
-  );
-}
-
-/** What can be opened beside Len's conversation. */
-export function BarTools({ words, team, project }: {
-  readonly words: Words;
-  /** Len's team, where it has one. */
-  readonly team?: ReactNode;
-  readonly project: { readonly shown: boolean; readonly onToggle: () => void } | null;
-}) {
-  return (
-    <>
-      {team}
-      {project && (
-        <button type="button" className="bar-btn" aria-pressed={project.shown} aria-label={words.project} title={words.project} onClick={project.onToggle}>
-          <Globe size={17} />
-        </button>
-      )}
-    </>
   );
 }
 
