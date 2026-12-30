@@ -175,6 +175,54 @@ pub fn address(text: &str, folders: &[PathBuf]) -> Option<Url> {
     may_open(&url, folders).then_some(url)
 }
 
+/// How the keys that services give begin.
+const KEYS: [&str; 14] = [
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "ghr_",
+    "github_pat_",
+    "glpat-",
+    "sk-",
+    "sk_live_",
+    "sk_test_",
+    "xoxb-",
+    "AKIA",
+    "AIza",
+    "-----BEGIN",
+];
+/// What the person writes in the bar: where to go or, when it isn't a place, what to look for in Google. What looks like an
+/// address that can't be opened, a path of this computer or a secret goes nowhere.
+pub fn whereto(text: &str, folders: &[PathBuf]) -> Option<(Url, bool)> {
+    if let Some(url) = address(text, folders) {
+        return Some((url, true));
+    }
+    let text = text.trim();
+    let mut all = text.split_whitespace();
+    let (first, more) = (all.next()?, all.next().is_some());
+    let bare = text.trim_start_matches(['"', '\'', '`']);
+    let drive = matches!(bare.as_bytes(), [d, b':', b'/' | b'\\', ..] if d.is_ascii_alphabetic());
+    let path = drive || bare.starts_with(['/', '\\']);
+    let scheme =
+        !more && first.starts_with(|c: char| c.is_ascii_alphabetic()) && first.contains(':');
+    // «name:password@place».
+    let secret = text.split_whitespace().any(|word| {
+        let signed = word
+            .rsplit_once('@')
+            .is_some_and(|(who, _)| who.contains(':'));
+        signed
+            || KEYS
+                .iter()
+                .any(|k| word.trim_start_matches(['"', '\'', '`']).starts_with(k))
+    });
+    if path || scheme || secret || text.contains("://") || text.len() > 1000 {
+        return None;
+    }
+    let url = Url::parse_with_params("https://www.google.com/search", [("q", text)]).ok()?;
+    Some((url, false))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,6 +323,35 @@ mod tests {
             "https://a:b@example.com/",
             "about:blank",
             "edge://settings",
+        ] {
+            assert_eq!(to(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn what_isnt_a_place_is_looked_for_and_a_secret_goes_nowhere() {
+        let to = |text: &str| whereto(text, &[]).map(|(u, place)| (u.to_string(), place));
+        let google = |q: &str| Some((format!("https://www.google.com/search?q={q}"), false));
+        assert_eq!(to("google"), google("google"));
+        assert_eq!(to(" cómo hacer pan "), google("c%C3%B3mo+hacer+pan"));
+        assert_eq!(to("site:example.com pan"), google("site%3Aexample.com+pan"));
+        assert_eq!(to("a & b"), google("a+%26+b"));
+        assert_eq!(to("16:9"), google("16%3A9"));
+        assert_eq!(to("google.com"), Some(("https://google.com/".into(), true)));
+        for no in [
+            "",
+            "javascript:alert(1)",
+            "ms-settings:privacy",
+            "about:blank",
+            "https://a:b@example.com/",
+            "ana:hunter2@example.com",
+            "my key ana:hunter2@example.com",
+            "ghp_0123456789abcdef",
+            "key sk-0123456789abcdef",
+            r"C:\Users\ana\taxes 2026.pdf",
+            r"\\server\share",
+            "/etc/hosts",
+            "see file:///C:/x",
         ] {
             assert_eq!(to(no), None, "{no}");
         }

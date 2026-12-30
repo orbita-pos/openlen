@@ -37,6 +37,21 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimoquinta iteración: el navegador busca, y un menú para lo demás
+
+Primera de cuatro partes para que el navegador integrado sea completo. Faltan las pestañas, anotar sobre la página, y las sesiones y sitios permitidos.
+
+- **La barra busca.** Lo que no es una dirección se busca en Google (`whereto` en `sites.rs`). Lo que lleva una contraseña (`nombre:clave@sitio`), empieza como una clave conocida, es una ruta del ordenador o abre otro programa no va a ningún sitio. **Sólo busca la persona:** un agente sigue necesitando una dirección (`address`), y la búsqueda no le da permiso para ver Google.
+- **Direcciones recordadas.** Las que la persona escribió y se abrieron, hasta 100, en la ventana. Sin lo que va detrás de `?` o `#`, que puede llevar claves, y sin las búsquedas. Se olvidan con «Borrar los datos del navegador».
+- **Menú «⋯».** Copiar el enlace, guardar una captura (PNG, donde la persona diga), abrir fuera, recargar todo sin lo guardado, ver como ordenador, tableta o teléfono, y borrar los datos. Ctrl+L lleva a la barra, también desde la página.
+- **Vacío, enseña lo que hay en marcha** (`here.rs`): prueba 38 puertos habituales de las herramientas de webs, sólo en este ordenador, y enseña los que contestan una página. No prueba los demás, que pueden ser de una base de datos.
+
+**Probado.** Las reglas, el panel y, con el motor de verdad, la captura y la recarga completa. La ventana de esa prueba ignora ahora el ratón: antes fallaba si estaba encima.
+
+**Falla, y ya fallaba antes de este cambio:** `cancel_during_start` (`tests/runs.rs`) pide que parar a un agente que arranca tarde menos de 500 ms, y en este ordenador tarda más.
+
+**Sin probar.** La aplicación instalada, Ctrl+L desde dentro de una página y el cuadro de Windows para guardar. **Límites.** Un servidor en un puerto poco habitual no sale en la lista: se escribe su dirección. Una clave de un tipo desconocido, escrita sola en la barra, se buscaría en Google.
+
 ## Quincuagesimocuarta iteración: el mismo panel en los chats de Len
 
 **Qué ve la persona.** El botón de la derecha está también en los chats de Len, en lugar del globo. Dentro: la página del proyecto y lo que ha hecho ese chat (tareas, subagentes y archivos para ti). Len trabaja en la nube: ahí no hay archivos cambiados, terminal ni carpeta de este ordenador.

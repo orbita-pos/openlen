@@ -524,8 +524,11 @@ fn the_person_goes_where_they_want_and_the_agent_doesnt_see_it() {
     s.browser.watch(move |n| hears.lock().unwrap().push(n));
     let a = chat("a");
     let go = |to: &str| s.browser.drive(&a, Drive::Go { to: to.into() });
-    assert_eq!(go("how to cook"), Err("noAddress"));
-    go("example.com").unwrap();
+    assert_eq!(go("ana:hunter2@example.com"), Err("noAddress"));
+    assert_eq!(go("how to cook"), Ok(None));
+    let at = |s: &Set| s.world.0.lock().unwrap().at[0].1.clone();
+    assert_eq!(at(&s), "https://www.google.com/search?q=how+to+cook");
+    assert_eq!(go("example.com"), Ok(Some("https://example.com/".into())));
     assert!(!heard
         .lock()
         .unwrap()
@@ -544,7 +547,7 @@ fn closed_while_the_agent_is_at_it_it_can_be_opened_again() {
     s.open("localhost:3000");
     s.eyes(json!({"any": true}));
     let browser = s.browser.clone();
-    let closes = move || browser.drive(&chat("a"), Drive::Close).unwrap();
+    let closes = move || drop(browser.drive(&chat("a"), Drive::Close));
     s.world.0.lock().unwrap().then = Some(Box::new(closes));
     assert!(s
         .call("computer", json!({"action": "type", "text": "x"}))

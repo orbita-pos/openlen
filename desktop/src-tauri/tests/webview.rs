@@ -397,8 +397,21 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
             .picture(&test.chat)
             .unwrap()
             .starts_with("data:image/jpeg;base64,/9j/"));
+        let shot = test.browser.png(&test.chat).unwrap();
+        assert!(shot.starts_with(b"\x89PNG") && shot.len() > 1000);
+        test.js("window.before=1");
+        let again = Drive::Reload { all: true };
+        test.browser.drive(&test.chat, again).unwrap();
+        let until = Instant::now() + Duration::from_secs(8);
+        while test.js("typeof before") != "undefined" && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert_eq!(test.js("typeof before"), "undefined");
+        step("a picture to keep, and all of it loaded again");
         test.browser.drive(&test.chat, Drive::Close).unwrap();
-        assert!(test.browser.picture(&test.chat).is_none());
+        assert!(
+            test.browser.picture(&test.chat).is_none() && test.browser.png(&test.chat).is_none()
+        );
         step("closed");
     }
 
@@ -423,7 +436,9 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
                 WebviewWindowBuilder::new(app, "main", blank)
                     .inner_size(1000.0, 760.0)
                     .data_directory(data.join("window"))
-                    .build()?;
+                    .build()?
+                    // A mouse that happens to be over it isn't the test's.
+                    .set_ignore_cursor_events(true)?;
                 let app = app.handle().clone();
                 std::thread::spawn(move || {
                     let engine = WebViews::new(app.clone(), data.join("pages"));

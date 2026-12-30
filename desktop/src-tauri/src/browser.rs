@@ -4,7 +4,7 @@
 use crate::{
     acp::Code,
     family::ChatRef,
-    sites::{address, may_open, site_of, Site},
+    sites::{address, may_open, site_of, whereto, Site},
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
@@ -134,6 +134,10 @@ pub enum News {
     Point {
         chat: ChatRef,
     },
+    /// The same, for writing where to go.
+    Address {
+        chat: ChatRef,
+    },
 }
 
 /// A place in the picture of a page, from 0 to 1.
@@ -161,11 +165,19 @@ pub struct Pointed {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "do", rename_all = "camelCase")]
 pub enum Drive {
-    Go { to: String },
+    Go {
+        to: String,
+    },
     Back,
     Forward,
-    Reload,
-    Size { size: Option<(u32, u32)> },
+    Reload {
+        /// Without what the engine keeps of it.
+        #[serde(default)]
+        all: bool,
+    },
+    Size {
+        size: Option<(u32, u32)>,
+    },
     Close,
 }
 
@@ -468,38 +480,39 @@ impl Browser {
 
     // What the person does.
 
-    pub fn drive(&self, chat: &ChatRef, what: Drive) -> Result<(), Code> {
+    /// With the address when the person wrote one, not something to look for.
+    pub fn drive(&self, chat: &ChatRef, what: Drive) -> Result<Option<String>, Code> {
         self.know(chat);
         let gone = |_: String| "browserFailed" as Code;
+        let mut place = None;
         match what {
             Drive::Go { to } => {
                 let folders = self.chats.folders(chat);
-                let url = address(&to, &folders).ok_or("noAddress")?;
+                let (url, written) = whereto(&to, &folders).ok_or("noAddress")?;
+                place = written.then(|| url.to_string());
                 self.ensure(chat, false).map_err(gone)?;
                 let to = json!({"url": url.as_str()});
                 let went = self.cdp(chat, "Page.navigate", to, LOADS);
                 // The engine paints why by itself, where the person is looking.
-                went.map(|_| ()).map_err(gone)
+                went.map(|_| ()).map_err(gone)?;
             }
-            Drive::Back => self.travel(chat, -1).map(|_| ()).map_err(gone),
-            Drive::Forward => self.travel(chat, 1).map(|_| ()).map_err(gone),
-            Drive::Reload => {
-                if self.ensure(chat, true).map_err(gone)? {
-                    return Ok(());
+            Drive::Back => self.travel(chat, -1).map(|_| ()).map_err(gone)?,
+            Drive::Forward => self.travel(chat, 1).map(|_| ()).map_err(gone)?,
+            Drive::Reload { all } => {
+                if !self.ensure(chat, true).map_err(gone)? {
+                    let how = json!({"ignoreCache": all});
+                    let done = self.cdp(chat, "Page.reload", how, LOADS);
+                    done.map(|_| ()).map_err(gone)?;
                 }
-                let done = self.cdp(chat, "Page.reload", json!({}), LOADS);
-                done.map(|_| ()).map_err(gone)
             }
             Drive::Size { size } => {
                 let size =
                     size.filter(|(w, h)| (200..=4000).contains(w) && (200..=4000).contains(h));
-                self.resize(chat, size).map_err(gone)
+                self.resize(chat, size).map_err(gone)?;
             }
-            Drive::Close => {
-                self.forget(chat);
-                Ok(())
-            }
+            Drive::Close => self.forget(chat),
         }
+        Ok(place)
     }
 
     /// That chat was deleted, with what was let in it.
@@ -541,6 +554,16 @@ impl Browser {
         let how = json!({"format": "jpeg", "quality": 85});
         let shot = self.cdp(chat, "Page.captureScreenshot", how, QUICK).ok()?;
         Some(format!("data:image/jpeg;base64,{}", shot["data"].as_str()?))
+    }
+
+    /// The same to be kept, as a PNG.
+    pub fn png(&self, chat: &ChatRef) -> Option<Vec<u8>> {
+        if !self.lock().tabs.get(chat)?.alive {
+            return None;
+        }
+        let how = json!({"format": "png"});
+        let shot = self.cdp(chat, "Page.captureScreenshot", how, LOADS).ok()?;
+        BASE64_STANDARD.decode(shot["data"].as_str()?).ok()
     }
 
     /// The person points at it. No agent may be there: it would be moving what they look at.
@@ -603,6 +626,11 @@ impl Browser {
     /// The keys for it, pressed in the page.
     pub fn wants_to_point(&self, chat: &ChatRef) {
         self.tell(News::Point { chat: chat.clone() });
+    }
+
+    /// The keys for writing where to go, pressed in the page.
+    pub fn wants_to_write(&self, chat: &ChatRef) {
+        self.tell(News::Address { chat: chat.clone() });
     }
 
     /// The chat is gone, or its page is closed. What the person said of its sites stays only with the chat.

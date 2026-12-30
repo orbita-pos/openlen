@@ -15,6 +15,7 @@ pub mod family;
 pub mod files;
 pub mod gemini;
 pub mod handover;
+pub mod here;
 pub mod history;
 pub mod homes;
 pub mod install;

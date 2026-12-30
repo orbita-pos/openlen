@@ -15,6 +15,7 @@ use crate::{
     files::{Files, Shown},
     gemini::Gemini,
     handover::{self, Part},
+    here,
     history::{Change, ChildState, Earlier, Review, Turn},
     install::{Installer, Recipe},
     len::{writes_to_len, Ask, Len, Piece},
@@ -302,7 +303,7 @@ pub fn drive_browser(
     agent: Option<Who>,
     chat: String,
     drive: Drive,
-) -> Result<(), Code> {
+) -> Result<Option<String>, Code> {
     browser.drive(&page_of(agent, chat), drive)
 }
 
@@ -314,6 +315,31 @@ pub fn picture_browser(
     chat: String,
 ) -> Option<String> {
     browser.picture(&page_of(agent, chat))
+}
+
+/// Keeps how it looks now where the person says. False when they say nowhere.
+#[tauri::command(async)]
+pub fn save_browser_picture(
+    window: WebviewWindow,
+    browser: State<'_, Arc<Browser>>,
+    agent: Option<Who>,
+    chat: String,
+    name: String,
+) -> Result<bool, Code> {
+    let shot = browser.png(&page_of(agent, chat)).ok_or("browserFailed")?;
+    let ask = rfd::FileDialog::new().set_parent(&window);
+    let ask = ask.add_filter("PNG", &["png"]).set_file_name(name + ".png");
+    let Some(at) = ask.save_file() else {
+        return Ok(false);
+    };
+    std::fs::write(at, shot).map_err(|_| "browserFailed")?;
+    Ok(true)
+}
+
+/// The pages there are running on this computer.
+#[tauri::command(async)]
+pub fn pages_here() -> Vec<here::Here> {
+    here::pages()
 }
 
 /// What is at that place of the picture, for the person who is pointing.

@@ -13,7 +13,7 @@ export interface Page {
   readonly forward: boolean;
   readonly size: readonly [number, number] | null;
 }
-type News = { readonly kind: "page"; readonly chat: ChatRef; readonly page: Page } | { readonly kind: "opened"; readonly chat: ChatRef } | { readonly kind: "acting"; readonly chat: ChatRef; readonly on: boolean } | { readonly kind: "point"; readonly chat: ChatRef };
+type News = { readonly kind: "page"; readonly chat: ChatRef; readonly page: Page } | { readonly kind: "opened"; readonly chat: ChatRef } | { readonly kind: "acting"; readonly chat: ChatRef; readonly on: boolean } | { readonly kind: "point" | "address"; readonly chat: ChatRef };
 /** `browser.rs`'s At: a place in the page's picture, from 0 to 1. */
 export interface At { readonly x: number; readonly y: number }
 export type Box = readonly [x: number, y: number, width: number, height: number];
@@ -21,7 +21,7 @@ export type Box = readonly [x: number, y: number, width: number, height: number]
 export interface Taken { readonly url: string; readonly kind: string; readonly name: string; readonly text: string; readonly open: string; readonly path: string; readonly secret: boolean; readonly image: Shown | null }
 /** `browser.rs`'s Spot. */
 export interface Spot { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly ratio: number }
-export type Drive = { readonly do: "go"; readonly to: string } | { readonly do: "back" | "forward" | "reload" | "close" } | { readonly do: "size"; readonly size: readonly [number, number] | null };
+export type Drive = { readonly do: "go"; readonly to: string } | { readonly do: "back" | "forward" | "close" } | { readonly do: "reload"; readonly all?: boolean } | { readonly do: "size"; readonly size: readonly [number, number] | null };
 
 /** A chat's browser, as the window shows it. */
 export interface Tab {
@@ -33,9 +33,37 @@ export interface Tab {
   readonly fresh: boolean;
   /** The person is choosing something of the page to speak of it. */
   readonly pointing: boolean;
+  /** How many times the person asked, from the page, to write where to go. */
+  readonly writes: number;
 }
-const NEW: Tab = { page: null, shown: false, acting: false, fresh: false, pointing: false };
+/** `here.rs`'s Here: a page running on this computer. */
+export interface Here { readonly port: number; readonly title: string }
+const NEW: Tab = { page: null, shown: false, acting: false, fresh: false, pointing: false, writes: 0 };
 export const isBlank = (page: Page | null) => !page?.url || page.url === "about:blank";
+
+/** Where the person went by writing it, the last one first. Only here, and without what comes after the path: it can carry keys. */
+const WENT = "len:browser-went";
+function went(): readonly string[] {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(WENT) ?? "[]");
+    return Array.isArray(all) ? all.filter((one) => typeof one === "string") : [];
+  } catch { return []; }
+}
+function keepWent(url: string) {
+  if (!/^https?:/.test(url)) return;
+  const { origin, pathname } = new URL(url);
+  const one = origin + pathname;
+  try { localStorage.setItem(WENT, JSON.stringify([one, ...went().filter((u) => u !== one)].slice(0, 100))); } catch { /* It is only a help. */ }
+}
+/** As people write it. */
+export const plainly = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/^([^/]+)\/$/, "$1");
+/** Those that go with what is written: first the ones that begin so. */
+export function wentLike(text: string, most = 6): readonly string[] {
+  const wanted = plainly(text.trim().toLowerCase());
+  const all = went().filter((u) => plainly(u).toLowerCase().includes(wanted));
+  const begins = (u: string) => plainly(u).toLowerCase().startsWith(wanted);
+  return [...all.filter(begins), ...all.filter((u) => !begins(u))].slice(0, most);
+}
 
 /** One browser for each chat. The pages are Rust's and are painted over this window: here is where they go and what is around them. */
 export function createBrowsers(call: Call = invoke) {
@@ -62,6 +90,7 @@ export function createBrowsers(call: Call = invoke) {
     if (one.kind === "page") return put(name, { page: one.page, ...(one.page.url === get(name).page?.url ? {} : { pointing: false }) });
     if (one.kind === "acting") return put(name, { acting: one.on, ...(one.on ? { pointing: false } : {}) });
     if (one.kind === "point") return point(name, !get(name).pointing);
+    if (one.kind === "address") return put(name, { writes: get(name).writes + 1, pointing: false });
     if (get(name).shown) return;
     if (front?.name !== name || !front.free || decided.has(name)) return put(name, { fresh: true });
     decided.add(name);
@@ -101,13 +130,23 @@ export function createBrowsers(call: Call = invoke) {
       wanted = JSON.stringify({ agent: kind, chat, ...(spot ? { spot } : {}) });
       void send();
     },
-    drive: (kind: Kind, chat: string, drive: Drive) => call<void>("drive_browser", { agent: kind, chat, drive }),
+    async drive(kind: Kind, chat: string, drive: Drive) {
+      const place = await call<string | null>("drive_browser", { agent: kind, chat, drive });
+      if (place) keepWent(place);
+    },
+    /** What is running on this computer. */
+    here: () => call<readonly Here[] | null>("pages_here").then((all) => all ?? [], () => []),
+    /** Asks the person where to keep how the page looks. */
+    save: (kind: Kind, chat: string, name: string) => call<boolean>("save_browser_picture", { agent: kind, chat, name }),
     picture: (kind: Kind, chat: string) => call<string | null>("picture_browser", { agent: kind, chat }).catch(() => null),
     point: (kind: Kind, chat: string, on: boolean) => point(nameOf(kind, chat), on),
     /** What is there, as the part of the picture it takes; after moving the page that much, with `scroll`. */
     under: (kind: Kind, chat: string, at: At, scroll?: number) => call<Box | null>("point_browser", { agent: kind, chat, at, ...(scroll === undefined ? {} : { scroll }) }),
     take: (kind: Kind, chat: string, at: At, name: string) => call<Taken>("take_from_browser", { agent: kind, chat, at, name }),
-    clear: () => call<void>("clear_browser"),
+    clear() {
+      localStorage.removeItem(WENT);
+      return call<void>("clear_browser");
+    },
     outside: (url: string) => call<void>("open_outside", { url }).catch(() => {}),
   };
 }

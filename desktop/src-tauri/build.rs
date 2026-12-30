@@ -10,6 +10,8 @@ fn main() {
         "place_browser",
         "drive_browser",
         "picture_browser",
+        "save_browser_picture",
+        "pages_here",
         "point_browser",
         "take_from_browser",
         "clear_browser",

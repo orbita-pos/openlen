@@ -251,11 +251,24 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
             let (mut kind, mut key) = (COREWEBVIEW2_KEY_EVENT_KIND::default(), 0);
             args.KeyEventKind(&mut kind)?;
             args.VirtualKey(&mut key)?;
-            if kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && key == u32::from(b'S') && points() {
+            if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+                return Ok(());
+            }
+            let Some(browser) = its.browser() else {
+                return Ok(());
+            };
+            if key == u32::from(b'S') && control(true) {
                 args.SetHandled(true)?;
-                if let Some(browser) = its.browser() {
-                    browser.wants_to_point(&its.chat);
+                browser.wants_to_point(&its.chat);
+            }
+            if key == u32::from(b'L') && control(false) {
+                args.SetHandled(true)?;
+                // The bar is the window's: the keyboard goes back to it.
+                if let Some(window) = its.app.get_webview_window("main") {
+                    let own: &tauri::Webview = window.as_ref();
+                    let _ = own.set_focus();
                 }
+                browser.wants_to_write(&its.chat);
             }
             Ok(())
         }));
@@ -271,14 +284,14 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Control and Shift are down, and Alt isn't.
-fn points() -> bool {
+/// Control is down, with Shift or without it, and Alt isn't.
+fn control(shift: bool) -> bool {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
     };
     // SAFETY: it only asks.
     let down = |key: u16| unsafe { GetKeyState(i32::from(key)) } < 0;
-    down(VK_CONTROL) && down(VK_SHIFT) && !down(VK_MENU)
+    down(VK_CONTROL) && down(VK_SHIFT) == shift && !down(VK_MENU)
 }
 
 /// What a page says or asks in a window of its own: the person answers it, or nobody if an agent is at it.

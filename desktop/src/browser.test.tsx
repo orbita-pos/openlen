@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LocalEvent } from "@/components/workspace-v2/chat/runtime/types";
-import { createBrowsers, sayTaken, useBrowser, type Browsers, type Page, type Taken } from "./browser";
+import { createBrowsers, sayTaken, useBrowser, wentLike, type Browsers, type Page, type Taken } from "./browser";
 import { BrowserPanel } from "./browser-panel";
 import { createClaudeRuntime } from "./claude-runtime";
 import { sayStep } from "./openlen";
@@ -44,6 +44,7 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -89,22 +90,89 @@ it("keeps the page where the panel is, and a picture under what opens over it", 
   expect(calls("place_browser").at(-1)).toEqual({ agent: "claude", chat: "a" });
 });
 
+const type = (what: string) => act(async () => {
+  const field = host.querySelector("input")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, what);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const key = (name: string) => act(async () => void host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
+const went = () => [...host.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+const more = async (name: string) => { await act(async () => button("More").click()); await act(async () => button(name).click()); };
+
+it("remembers where the person went, not what they looked for nor what may carry a key", async () => {
+  const goes = async (place: string | null) => { invoke.mockResolvedValueOnce(place); await browsers.drive("claude", "a", { do: "go", to: "x" }); };
+  await goes("https://www.example.com/shop?token=secret#in");
+  await goes(null);
+  await goes("http://localhost:3000/");
+  await goes("file:///C:/webs/a.html");
+  await goes("https://shop.example.com/");
+  expect(wentLike("shop")).toEqual(["https://shop.example.com/", "https://www.example.com/shop"]);
+  expect(JSON.stringify(localStorage)).not.toContain("secret");
+  await draw();
+  await type("shop");
+  expect(went()).toEqual(["shop.example.com", "example.com/shop", "shop"]);
+  // Enter alone is what was written; with the arrows, one of them.
+  await key("ArrowDown");
+  await key("ArrowDown");
+  expect(host.querySelector('[aria-selected="true"]')!.textContent).toBe("example.com/shop");
+  await act(async () => host.querySelector("form")!.requestSubmit());
+  expect(calls("drive_browser").at(-1)!.drive).toEqual({ do: "go", to: "https://www.example.com/shop" });
+  await type("shop");
+  await key("Escape");
+  expect([went(), host.querySelector("input")!.value]).toEqual([[], "shop"]);
+  await browsers.clear();
+  expect(wentLike("")).toEqual([]);
+});
+
+it("offers what is running on this computer, and looks again", async () => {
+  invoke.mockImplementation(async (c: string) => (c === "pages_here" ? [{ port: 3000, title: "My shop" }, { port: 5173, title: "" }] : null));
+  await draw();
+  expect([...host.querySelectorAll("[data-here]")].map((b) => b.textContent)).toEqual(["My shoplocalhost:3000", "localhost:5173"]);
+  await act(async () => host.querySelector<HTMLElement>('[data-here="5173"]')!.click());
+  expect(calls("drive_browser").at(-1)!.drive).toEqual({ do: "go", to: "localhost:5173" });
+  invoke.mockResolvedValueOnce([]);
+  await act(async () => button("Look again").click());
+  expect(host.textContent).toContain("Nothing is running right now.");
+});
+
+it("copies its link, keeps a picture, loads all of it again, and writes with the keys", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+  await news({ kind: "page", chat, page: page() });
+  await draw();
+  await more("Copy link");
+  expect(writeText).toHaveBeenCalledWith("http://localhost:3000/");
+  expect(host.querySelector('[role="status"]')!.textContent).toBe("Link copied.");
+  // They said nowhere: nothing was saved.
+  invoke.mockImplementation(async (c: string) => (c === "save_browser_picture" ? false : null));
+  await more("Save a picture…");
+  expect(calls("save_browser_picture")).toEqual([{ agent: "claude", chat: "a", name: "page" }]);
+  expect(host.textContent).not.toContain("Picture saved.");
+  await more("Reload everything");
+  expect(calls("drive_browser").at(-1)!.drive).toEqual({ do: "reload", all: true });
+  const field = host.querySelector("input")!;
+  field.blur();
+  await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyL", key: "l", ctrlKey: true })));
+  expect(document.activeElement).toBe(field);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+  field.blur();
+  await news({ kind: "address", chat });
+  await draw();
+  expect(document.activeElement).toBe(field);
+});
+
 it("goes where the person writes, and says when it can't", async () => {
   await draw();
   expect(host.textContent).toContain("ask Claude to try what it builds");
   expect(host.querySelector("[data-browser-place]")).toBeNull();
   const field = host.querySelector("input")!;
-  const write = (what: string) => act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, what);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    field.form!.requestSubmit();
-  });
+  const write = async (what: string) => { await type(what); await act(async () => field.form!.requestSubmit()); };
   await write("localhost:3000");
   expect(calls("drive_browser")).toEqual([{ agent: "claude", chat: "a", drive: { do: "go", to: "localhost:3000" } }]);
   invoke.mockRejectedValueOnce("noAddress");
-  await write("how to cook");
+  await write("a:b@example.com");
   expect(host.querySelector('[role="alert"]')!.textContent).toBe(text.own.browser.noAddress);
-  expect(field.value).toBe("how to cook");
+  expect(field.value).toBe("a:b@example.com");
 });
 
 it("turns into a phone and back, says who is at it, and clears only after asking", async () => {
@@ -112,16 +180,16 @@ it("turns into a phone and back, says who is at it, and clears only after asking
   await news({ kind: "acting", chat, on: true });
   await draw();
   expect(button("Forward").disabled).toBe(true);
-  await act(async () => button("See it as on a phone").click());
+  await more("Phone");
   expect(calls("drive_browser").at(-1)!.drive).toEqual({ do: "size", size: [375, 812] });
   await news({ kind: "page", chat, page: page({ size: [375, 812] }) });
   await draw();
-  await act(async () => button("See it as on a phone").click());
+  await more("Computer");
   expect(calls("drive_browser").at(-1)!.drive).toEqual({ do: "size", size: null });
   expect(host.querySelector('[role="status"]')!.textContent).toContain("Claude is using the browser");
   await act(async () => button("Stop").click());
   expect(stop).toHaveBeenCalled();
-  await act(async () => button("Clear the browser's data").click());
+  await more("Clear the browser's data");
   expect(calls("clear_browser")).toHaveLength(0);
   await act(async () => button("Clear").click());
   expect(calls("clear_browser")).toHaveLength(1);
