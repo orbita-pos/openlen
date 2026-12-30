@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ bot: vi.fn(), matches: vi.fn(), receive: vi.fn(async () => {}) }));
+const m = vi.hoisted(() => ({ bot: vi.fn(), byId: vi.fn(), matches: vi.fn(), receive: vi.fn(async () => {}) }));
+vi.mock("@/lib/assistants/store", () => ({ assistantById: m.byId }));
 vi.mock("@/lib/telegram/store", () => ({ botByHook: m.bot }));
 vi.mock("@/lib/telegram/connect", () => ({ hookSecretMatches: m.matches }));
 vi.mock("@/lib/telegram/run", () => ({ receiveUpdate: m.receive }));
@@ -13,6 +14,8 @@ const call = (body: string) => POST(new Request("https://openlen.test/api/telegr
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  vi.stubEnv("OPENLEN_TELEGRAM_ONLY_USERS", "u1");
+  m.byId.mockResolvedValue({ id: "a1", personId: "u1" });
   m.bot.mockResolvedValue({ assistantId: "a1" });
   m.matches.mockReturnValue(true);
 });
@@ -34,6 +37,11 @@ describe("POST /api/telegram/[key]", () => {
     expect((await call("{}")).status).toBe(200);
     expect((await call("{")).status).toBe(200);
     vi.stubEnv("OPENLEN_TELEGRAM", "0");
+    expect((await call("{}")).status).toBe(200);
+    vi.stubEnv("OPENLEN_TELEGRAM", "");
+    m.byId.mockResolvedValueOnce({ id: "a1", personId: "u2" });
+    expect((await call("{}")).status).toBe(200);
+    m.byId.mockResolvedValueOnce(null);
     expect((await call("{}")).status).toBe(200);
     expect(m.receive).not.toHaveBeenCalled();
   });

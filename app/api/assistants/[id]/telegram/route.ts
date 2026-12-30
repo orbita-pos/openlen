@@ -19,7 +19,7 @@ type Params = { params: Promise<{ id: string }> };
 async function own(params: Params["params"]): Promise<string | Response> {
   const personId = (await auth())?.user?.id;
   if (!personId) return json({ error: "unauthorized" }, 401);
-  if (!telegramEnabled()) return json({ error: "telegram_off" }, 404);
+  if (!telegramEnabled(personId)) return json({ error: "telegram_off" }, 404);
   const a = await assistantById((await params).id);
   return a && a.personId === personId ? a.id : json({ error: "not_found" }, 404);
 }

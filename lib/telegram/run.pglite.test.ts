@@ -31,6 +31,7 @@ vi.mock("@/lib/storage", () => ({
 }));
 
 process.env.AUTH_SECRET = "a-secret-only-for-this-test-0123456789";
+process.env.OPENLEN_TELEGRAM = "1";
 process.env.NEXT_PUBLIC_SITE_URL = "https://openlen.test";
 
 const { registrarCorredorDeTurnos } = await import("@/lib/agent/turnos-desde-el-servidor");

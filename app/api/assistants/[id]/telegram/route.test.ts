@@ -14,6 +14,7 @@ const req = (body?: unknown) => new Request("https://openlen.test/x", { method: 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  vi.stubEnv("OPENLEN_TELEGRAM_ONLY_USERS", "u0, u1");
   m.auth.mockResolvedValue({ user: { id: "u1" } });
   m.byId.mockResolvedValue({ id: "a1", personId: "u1" });
 });

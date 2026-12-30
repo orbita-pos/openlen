@@ -84,7 +84,7 @@ function wake(assistantId: string, msg?: Pick<InboundMessage, "album">): void {
   void (async () => {
     if (msg?.album) await new Promise((r) => setTimeout(r, ALBUM_WAIT_MS));
     const assistant = await assistantById(assistantId);
-    if (!assistant) return stopTyping(assistantId);
+    if (!assistant || !telegramEnabled(assistant.personId)) return stopTyping(assistantId);
     await launchTelegramTurns({
       userId: assistant.personId,
       projectId: assistant.homeProjectId,
@@ -223,12 +223,13 @@ let resuming: Promise<void> | null = null;
 /** What a restart left on its way: an answer half sent goes on; a turn that was cut says so (it may have done things, so
  *  it isn't repeated); a message no turn had taken is answered now. Once per process; never throws. */
 export function resumeTelegram(): Promise<void> {
-  if (!telegramEnabled()) return Promise.resolve();
+  if (process.env.OPENLEN_TELEGRAM?.trim() === "0") return Promise.resolve();
   resuming ??= (async () => {
     const { turns, waiting } = await leftByRestart(STARTED_AT);
     for (const row of turns) {
       const bot = await botOfAssistant(row.assistantId);
-      if (!bot) continue;
+      const personId = bot && (await assistantById(row.assistantId))?.personId;
+      if (!personId || !telegramEnabled(personId)) continue;
       if (row.reply !== null) await send(bot, row.chatId, row.id, row.reply, [], row.sentParts);
       else await send(bot, row.chatId, row.id, botText(bot.locale, "interrupted"));
     }
