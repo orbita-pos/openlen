@@ -12,8 +12,17 @@ export interface Page {
   readonly back: boolean;
   readonly forward: boolean;
   readonly size: readonly [number, number] | null;
+  /** Something in it is sounding, or would be if it weren't silenced. */
+  readonly sound: boolean;
+  readonly muted: boolean;
 }
-type News = { readonly kind: "page"; readonly chat: ChatRef; readonly page: Page } | { readonly kind: "opened"; readonly chat: ChatRef } | { readonly kind: "acting"; readonly chat: ChatRef; readonly on: boolean } | { readonly kind: "point" | "address"; readonly chat: ChatRef };
+/** `browser.rs`'s Leaf: one of the tabs of a chat's browser. */
+export interface Leaf extends Page {
+  readonly id: number;
+  /** The agent is at it. */
+  readonly acting: boolean;
+}
+type News = { readonly kind: "tabs"; readonly chat: ChatRef; readonly turn: number; readonly tabs: readonly Leaf[]; readonly front: number; readonly closed: boolean } | { readonly kind: "opened"; readonly chat: ChatRef } | { readonly kind: "acting"; readonly chat: ChatRef; readonly on: boolean } | { readonly kind: "point" | "address"; readonly chat: ChatRef };
 /** `browser.rs`'s At: a place in the page's picture, from 0 to 1. */
 export interface At { readonly x: number; readonly y: number }
 export type Box = readonly [x: number, y: number, width: number, height: number];
@@ -21,11 +30,16 @@ export type Box = readonly [x: number, y: number, width: number, height: number]
 export interface Taken { readonly url: string; readonly kind: string; readonly name: string; readonly text: string; readonly open: string; readonly path: string; readonly secret: boolean; readonly image: Shown | null }
 /** `browser.rs`'s Spot. */
 export interface Spot { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly ratio: number }
-export type Drive = { readonly do: "go"; readonly to: string } | { readonly do: "back" | "forward" | "close" } | { readonly do: "reload"; readonly all?: boolean } | { readonly do: "size"; readonly size: readonly [number, number] | null };
+export type Drive = { readonly do: "go"; readonly to: string } | { readonly do: "back" | "forward" | "close" | "new" | "reopen" } | { readonly do: "turn"; readonly back: boolean } | { readonly do: "select" | "shut" | "others"; readonly tab: number } | { readonly do: "move"; readonly tab: number; readonly to: number } | { readonly do: "mute"; readonly tab: number; readonly on: boolean } | { readonly do: "reload"; readonly all?: boolean } | { readonly do: "size"; readonly size: readonly [number, number] | null };
 
 /** A chat's browser, as the window shows it. */
 export interface Tab {
+  readonly tabs: readonly Leaf[];
+  /** The one in front, and its page. */
+  readonly front: number;
   readonly page: Page | null;
+  /** There is one to open again. */
+  readonly closed: boolean;
   readonly shown: boolean;
   /** Its agent is at it. */
   readonly acting: boolean;
@@ -38,7 +52,7 @@ export interface Tab {
 }
 /** `here.rs`'s Here: a page running on this computer. */
 export interface Here { readonly port: number; readonly title: string }
-const NEW: Tab = { page: null, shown: false, acting: false, fresh: false, pointing: false, writes: 0 };
+const NEW: Tab = { tabs: [], front: 0, page: null, closed: false, shown: false, acting: false, fresh: false, pointing: false, writes: 0 };
 export const isBlank = (page: Page | null) => !page?.url || page.url === "about:blank";
 
 /** Where the person went by writing it, the last one first. Only here, and without what comes after the path: it can carry keys. */
@@ -83,11 +97,20 @@ export function createBrowsers(call: Call = invoke) {
     const may = on && shown && !acting && !isBlank(page);
     if (may !== pointing) put(name, { pointing: may });
   };
+  /** What was told before may arrive later. */
+  const turns = new Map<string, number>();
   const news = new Channel<News>();
   news.onmessage = (one) => {
     const name = nameOf(one.chat.of, one.chat.id);
     // What was being looked at isn't there any more.
-    if (one.kind === "page") return put(name, { page: one.page, ...(one.page.url === get(name).page?.url ? {} : { pointing: false }) });
+    if (one.kind === "tabs") {
+      if (one.turn < (turns.get(name) ?? 0)) return;
+      turns.set(name, one.turn);
+      const { tabs, front, closed } = one;
+      const page = tabs.find((t) => t.id === front) ?? null;
+      const was = get(name);
+      return put(name, { tabs, front, closed, page, ...(front === was.front && page?.url === was.page?.url ? {} : { pointing: false }) });
+    }
     if (one.kind === "acting") return put(name, { acting: one.on, ...(one.on ? { pointing: false } : {}) });
     if (one.kind === "point") return point(name, !get(name).pointing);
     if (one.kind === "address") return put(name, { writes: get(name).writes + 1, pointing: false });

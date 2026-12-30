@@ -354,6 +354,10 @@
         "read_console_messages": "Leggere la console",
         "read_network_requests": "Leggere la rete",
         "resize_window": "Cambiare le dimensioni della pagina",
+        "tabs_context": "Guardare le schede",
+        "tabs_create": "Aprire una scheda",
+        "tabs_select": "Mostrare una scheda",
+        "tabs_close": "Chiudere una scheda",
         "present": "Consegnare un file"
       },
       "suggestion": "I miei progetti OpenLen",
@@ -604,6 +608,18 @@
       "failed": "Impossibile aprire il terminale. Controlla che la cartella di questa chat ci sia ancora."
     },
     "browser": {
+      "tabs": {
+        "title": "Schede",
+        "fresh": "Nuova scheda",
+        "add": "Nuova scheda",
+        "shut": "Chiudi la scheda",
+        "others": "Chiudi le altre",
+        "reopen": "Riapri l’ultima chiusa",
+        "mute": "Disattiva l’audio",
+        "unmute": "Attiva l’audio",
+        "acting": "Claude la sta usando",
+        "many": "Ci sono troppe schede. Chiudine prima una."
+      },
       "title": "Browser",
       "fresh": "Browser: Claude ha aperto una pagina",
       "back": "Indietro",

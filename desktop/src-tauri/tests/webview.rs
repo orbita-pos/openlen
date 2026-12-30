@@ -301,7 +301,7 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
             .iter()
             .rev()
             .find_map(|n| match n {
-                News::Page { page, .. } => Some((page.url.clone(), page.back)),
+                News::Tabs { tabs, .. } => Some((tabs[0].page.url.clone(), tabs[0].page.back)),
                 _ => None,
             });
         assert_eq!(url, Some((format!("{home}other"), true)));
@@ -313,8 +313,19 @@ console.error('broken',{a:1});fetch('/missing');localStorage.kept??='';</script>
 
         test.press("File");
         assert_eq!(test.js("location.protocol"), "http:");
-        test.press("Pops");
-        assert_eq!(test.js("location.pathname"), "/popped");
+        let said = test.press("Pops");
+        let id = said.split("use tabId ").nth(1).expect(&said);
+        let id: u32 = id.split(' ').next().unwrap().parse().unwrap();
+        let path = json!({"text": "location.pathname", "tabId": id});
+        assert!(test.text("javascript_tool", path).ends_with("/popped"));
+        assert!(test.text("tabs_context", json!({})).contains("/popped"));
+        // Silenced, and heard no more.
+        test.browser
+            .drive(&test.chat, Drive::Mute { tab: id, on: true })
+            .unwrap();
+        test.text("tabs_close", json!({"tabId": id}));
+        assert_eq!(test.js("location.pathname"), "/");
+        step("it opens another in a tab of its own");
         assert!(test
             .call("navigate", json!({"url": "file:///C:/Windows/win.ini"}))
             .is_err());

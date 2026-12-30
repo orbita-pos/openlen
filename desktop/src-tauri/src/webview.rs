@@ -2,7 +2,7 @@
 //! never gets Tauri's way in to this app. Everything of WebView2's lives in the window's thread.
 
 use crate::{
-    browser::{Browser, Engine, Page, Spot, TOLD},
+    browser::{Browser, Drive, Engine, Page, Spot, TabRef, TOLD},
     family::ChatRef,
 };
 use serde_json::Value;
@@ -23,9 +23,9 @@ use webview2_com::{
     AcceleratorKeyPressedEventHandler, CallDevToolsProtocolMethodCompletedHandler,
     ClearBrowsingDataCompletedHandler, DevToolsProtocolEventReceivedEventHandler,
     DocumentTitleChangedEventHandler, HistoryChangedEventHandler,
-    LaunchingExternalUriSchemeEventHandler, Microsoft::Web::WebView2::Win32::*,
-    NavigationCompletedEventHandler, NavigationStartingEventHandler,
-    ScriptDialogOpeningEventHandler, SourceChangedEventHandler,
+    IsDocumentPlayingAudioChangedEventHandler, LaunchingExternalUriSchemeEventHandler,
+    Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler,
+    NavigationStartingEventHandler, ScriptDialogOpeningEventHandler, SourceChangedEventHandler,
 };
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
 use wry::{
@@ -45,7 +45,7 @@ type Dialog = (
     ICoreWebView2Deferral,
 );
 thread_local! {
-    static VIEWS: RefCell<HashMap<ChatRef, WebView>> = RefCell::default();
+    static VIEWS: RefCell<HashMap<TabRef, WebView>> = RefCell::default();
     static CONTEXT: RefCell<Option<WebContext>> = const { RefCell::new(None) };
     static DIALOGS: RefCell<HashMap<u64, Dialog>> = RefCell::default();
 }
@@ -54,14 +54,14 @@ thread_local! {
 struct Ears {
     app: AppHandle,
     browser: Arc<OnceLock<Weak<Browser>>>,
-    chat: ChatRef,
+    tab: TabRef,
 }
 impl Ears {
     fn browser(&self) -> Option<Arc<Browser>> {
         self.browser.get()?.upgrade()
     }
     fn may_go(&self, url: &str) -> bool {
-        self.browser().is_some_and(|b| b.may_go(&self.chat, url))
+        self.browser().is_some_and(|b| b.may_go(&self.tab, url))
     }
 }
 
@@ -85,8 +85,8 @@ fn is(read: impl FnOnce(*mut BOOL) -> windows::core::Result<()>) -> bool {
     let mut said = BOOL::default();
     read(&mut said).is_ok() && said.as_bool()
 }
-fn web_of(chat: &ChatRef) -> Option<ICoreWebView2> {
-    VIEWS.with(|v| v.try_borrow().ok()?.get(chat).map(|v| v.webview()))
+fn web_of(tab: &TabRef) -> Option<ICoreWebView2> {
+    VIEWS.with(|v| v.try_borrow().ok()?.get(tab).map(|v| v.webview()))
 }
 
 impl WebViews {
@@ -146,12 +146,12 @@ fn build(ears: &Ears, data: PathBuf, size: (u32, u32)) -> Result<WebView, String
         })
         .with_navigation_handler(move |url| goes.may_go(&url))
         .with_new_window_req_handler(move |url, _| {
-            // There is one page for each chat: it goes there itself.
-            if pops.may_go(&url) {
-                if let Some(web) = web_of(&pops.chat) {
-                    // SAFETY: called in the thread that made it.
-                    let _ = unsafe { web.Navigate(&HSTRING::from(url)) };
-                }
+            // It goes in a tab of its own.
+            let new = pops
+                .browser()
+                .and_then(|b| Some((b.pops(&pops.tab, &url)?, b)));
+            if let Some((new, browser)) = new {
+                std::thread::spawn(move || browser.wake(&new));
             }
             NewWindowResponse::Deny
         })
@@ -183,10 +183,13 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
                     loading: loading.get(),
                     back: is(|t| web.CanGoBack(t)),
                     forward: is(|t| web.CanGoForward(t)),
-                    size: None,
+                    sound: web
+                        .cast::<ICoreWebView2_8>()
+                        .is_ok_and(|w| is(|t| w.IsDocumentPlayingAudio(t))),
+                    ..Page::default()
                 }
             };
-            browser.moved(&ears.chat, page);
+            browser.moved(&ears.tab, page);
         }
     };
     let mut token = 0;
@@ -218,6 +221,13 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
             Ok(())
         }));
         web.add_HistoryChanged(&on, &mut token)?;
+        let t = tell.clone();
+        let on = IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |web, _| {
+            t(web);
+            Ok(())
+        }));
+        web.cast::<ICoreWebView2_8>()?
+            .add_IsDocumentPlayingAudioChanged(&on, &mut token)?;
         let on = DocumentTitleChangedEventHandler::create(Box::new(move |web, _| {
             tell(web);
             Ok(())
@@ -230,7 +240,7 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
                 let said = args.map(|a| text(|t| a.ParameterObjectAsJson(t)));
                 let said = said.and_then(|s| serde_json::from_str::<Value>(&s).ok());
                 if let (Some(said), Some(browser)) = (said, ears.browser()) {
-                    browser.heard(&ears.chat, name, &said);
+                    browser.heard(&ears.tab, name, &said);
                 }
                 Ok(())
             }));
@@ -259,17 +269,34 @@ fn listen(ears: &Ears, view: &WebView) -> windows::core::Result<()> {
             };
             if key == u32::from(b'S') && control(true) {
                 args.SetHandled(true)?;
-                browser.wants_to_point(&its.chat);
+                browser.wants_to_point(&its.tab.chat);
             }
-            if key == u32::from(b'L') && control(false) {
-                args.SetHandled(true)?;
-                // The bar is the window's: the keyboard goes back to it.
+            // The bar is the window's: the keyboard goes back to it.
+            let window = || {
                 if let Some(window) = its.app.get_webview_window("main") {
                     let own: &tauri::Webview = window.as_ref();
                     let _ = own.set_focus();
                 }
-                browser.wants_to_write(&its.chat);
+            };
+            if key == u32::from(b'L') && control(false) {
+                args.SetHandled(true)?;
+                window();
+                browser.wants_to_write(&its.tab.chat);
             }
+            let tabs = match key as u8 {
+                b'T' if control(false) => Drive::New,
+                b'T' if control(true) => Drive::Reopen,
+                b'W' if control(false) => Drive::Shut { tab: None },
+                b'\t' if control(false) => Drive::Turn { back: false },
+                b'\t' if control(true) => Drive::Turn { back: true },
+                _ => return Ok(()),
+            };
+            args.SetHandled(true)?;
+            if matches!(tabs, Drive::New) {
+                window();
+            }
+            let chat = its.tab.chat.clone();
+            std::thread::spawn(move || browser.pressed(&chat, tabs));
             Ok(())
         }));
         view.controller()
@@ -316,7 +343,7 @@ unsafe fn dialog(
     }
     let answered = ears
         .browser()
-        .is_none_or(|b| b.dialog(&ears.chat, name, &says));
+        .is_none_or(|b| b.dialog(&ears.tab, name, &says));
     if answered {
         return args.Accept();
     }
@@ -371,42 +398,42 @@ fn usual(app: &AppHandle) -> (u32, u32) {
 }
 
 impl Engine for WebViews {
-    fn open(&self, chat: &ChatRef) -> Result<(), String> {
+    fn open(&self, tab: &TabRef) -> Result<(), String> {
         let ears = Ears {
             app: self.app.clone(),
             browser: self.browser.clone(),
-            chat: chat.clone(),
+            tab: tab.clone(),
         };
         let data = self.data.clone();
         let size = *self.size.lock().unwrap();
         self.on_main(OPENS, move |done| {
             let size = size.unwrap_or_else(|| usual(&ears.app));
             let made = build(&ears, data, size).map(|view| {
-                let old = VIEWS.with(|v| v.borrow_mut().insert(ears.chat, view));
+                let old = VIEWS.with(|v| v.borrow_mut().insert(ears.tab, view));
                 drop(old);
             });
             let _ = done.send(made);
         })
     }
 
-    fn close(&self, chat: &ChatRef) {
-        let chat = chat.clone();
+    fn close(&self, tab: &TabRef) {
+        let tab = tab.clone();
         let _ = self.app.run_on_main_thread(move || {
-            let old = VIEWS.with(|v| v.borrow_mut().remove(&chat));
+            let old = VIEWS.with(|v| v.borrow_mut().remove(&tab));
             drop(old);
         });
     }
 
     fn cdp(
         &self,
-        chat: &ChatRef,
+        tab: &TabRef,
         method: &str,
         params: Value,
         wait: Duration,
     ) -> Result<Value, String> {
-        let (chat, method, params) = (chat.clone(), HSTRING::from(method), params.to_string());
+        let (tab, method, params) = (tab.clone(), HSTRING::from(method), params.to_string());
         self.on_main(wait, move |done| {
-            let Some(web) = web_of(&chat) else {
+            let Some(web) = web_of(&tab) else {
                 let _ = done.send(Err("The page is closed.".into()));
                 return;
             };
@@ -429,8 +456,8 @@ impl Engine for WebViews {
         })
     }
 
-    fn place(&self, seen: Option<(&ChatRef, Spot)>) {
-        let seen = seen.map(|(chat, spot)| (chat.clone(), spot));
+    fn place(&self, seen: Option<(&TabRef, Spot)>) {
+        let seen = seen.map(|(tab, spot)| (tab.clone(), spot));
         if let Some((_, spot)) = &seen {
             let size = (spot.width.max(1.0) as u32, spot.height.max(1.0) as u32);
             *self.size.lock().unwrap() = Some(size);
@@ -443,9 +470,9 @@ impl Engine for WebViews {
                 let Ok(views) = views.try_borrow() else {
                     return;
                 };
-                for (chat, view) in views.iter() {
+                for (tab, view) in views.iter() {
                     match &seen {
-                        Some((c, spot)) if c == chat => {
+                        Some((c, spot)) if c == tab => {
                             let _ = view.set_bounds(Rect {
                                 position: PhysicalPosition::new(spot.x as i32, spot.y as i32)
                                     .into(),
@@ -460,13 +487,27 @@ impl Engine for WebViews {
         });
     }
 
+    fn mute(&self, tab: &TabRef, on: bool) {
+        let tab = tab.clone();
+        let _ = self.app.run_on_main_thread(move || {
+            let web = web_of(&tab).and_then(|w| w.cast::<ICoreWebView2_8>().ok());
+            if let Some(web) = web {
+                // SAFETY: in the thread that made it.
+                let _ = unsafe { web.SetIsMuted(on) };
+            }
+        });
+    }
+
     fn clear(&self) -> Result<(), String> {
-        let chat = ChatRef {
-            of: crate::commands::Who::Claude,
-            id: "\0clearing".into(),
+        let tab = TabRef {
+            chat: ChatRef {
+                of: crate::commands::Who::Claude,
+                id: "\0clearing".into(),
+            },
+            id: 0,
         };
-        self.open(&chat)?;
-        let its = chat.clone();
+        self.open(&tab)?;
+        let its = tab.clone();
         let done = self.on_main(OPENS, move |done| {
             let failed = done.clone();
             let on = ClearBrowsingDataCompletedHandler::create(Box::new(move |how| {
@@ -484,7 +525,7 @@ impl Engine for WebViews {
                 let _ = failed.send(Err("It couldn't be cleared.".into()));
             }
         });
-        self.close(&chat);
+        self.close(&tab);
         done
     }
 }

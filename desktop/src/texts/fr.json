@@ -354,6 +354,10 @@
         "read_console_messages": "Lire la console",
         "read_network_requests": "Lire le réseau",
         "resize_window": "Changer la taille de la page",
+        "tabs_context": "Regarder les onglets",
+        "tabs_create": "Ouvrir un onglet",
+        "tabs_select": "Montrer un onglet",
+        "tabs_close": "Fermer un onglet",
         "present": "Remettre un fichier"
       },
       "suggestion": "Mes projets OpenLen",
@@ -604,6 +608,18 @@
       "failed": "Impossible d’ouvrir le terminal. Vérifiez que le dossier de ce chat existe toujours."
     },
     "browser": {
+      "tabs": {
+        "title": "Onglets",
+        "fresh": "Nouvel onglet",
+        "add": "Nouvel onglet",
+        "shut": "Fermer l’onglet",
+        "others": "Fermer les autres",
+        "reopen": "Rouvrir le dernier fermé",
+        "mute": "Couper le son",
+        "unmute": "Rétablir le son",
+        "acting": "Claude l’utilise",
+        "many": "Il y a trop d’onglets. Fermez-en un d’abord."
+      },
       "title": "Navigateur",
       "fresh": "Navigateur : Claude a ouvert une page",
       "back": "Précédent",

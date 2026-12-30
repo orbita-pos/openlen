@@ -341,7 +341,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", list_chats: "Look for other chats", read_chat: "Read another chat", upload_to_openlen: "Prepare the upload to OpenLen", present: "Hand over a file", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size" },
+      own: { start_chat: "Propose a chat", message_chat: "Write to another chat", list_chats: "Look for other chats", read_chat: "Read another chat", upload_to_openlen: "Prepare the upload to OpenLen", present: "Hand over a file", navigate: "Open a page", read_page: "Read the page", computer: "Use the page", form_input: "Fill in a field", javascript_tool: "Look inside the page", read_console_messages: "Read the console", read_network_requests: "Read the network", resize_window: "Change the page's size", tabs_context: "Look at the tabs", tabs_create: "Open a tab", tabs_select: "Show a tab", tabs_close: "Close a tab" },
       suggestion: "My OpenLen projects",
       suggestionText: "Show me my OpenLen projects.",
       title: "Connect OpenLen",
@@ -561,6 +561,7 @@ const OWN = {
       failed: "The terminal could not be opened. Check that this chat's folder is still there.",
     },
     browser: {
+      tabs: { title: "Tabs", fresh: "New tab", add: "New tab", shut: "Close tab", others: "Close the others", reopen: "Open the last closed one", mute: "Mute", unmute: "Unmute", acting: "Claude is using it", many: "There are too many tabs. Close one first." },
       title: "Browser",
       fresh: "Browser: Claude opened a page",
       back: "Back",
@@ -1176,7 +1177,7 @@ const OWN = {
       },
     },
     openlen: {
-      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", list_chats: "Buscar otros chats", read_chat: "Leer otro chat", upload_to_openlen: "Preparar la subida a OpenLen", present: "Entregar un archivo", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página" },
+      own: { start_chat: "Proponer un chat", message_chat: "Escribir a otro chat", list_chats: "Buscar otros chats", read_chat: "Leer otro chat", upload_to_openlen: "Preparar la subida a OpenLen", present: "Entregar un archivo", navigate: "Abrir una página", read_page: "Leer la página", computer: "Usar la página", form_input: "Rellenar un campo", javascript_tool: "Mirar por dentro la página", read_console_messages: "Leer la consola", read_network_requests: "Leer la red", resize_window: "Cambiar el tamaño de la página", tabs_context: "Mirar las pestañas", tabs_create: "Abrir una pestaña", tabs_select: "Enseñar una pestaña", tabs_close: "Cerrar una pestaña" },
       suggestion: "Mis proyectos de OpenLen",
       suggestionText: "Enséñame mis proyectos de OpenLen.",
       title: "Conecta OpenLen",
@@ -1393,6 +1394,7 @@ const OWN = {
       failed: "No se pudo abrir la terminal. Comprueba que la carpeta de este chat sigue en su sitio.",
     },
     browser: {
+      tabs: { title: "Pestañas", fresh: "Pestaña nueva", add: "Pestaña nueva", shut: "Cerrar la pestaña", others: "Cerrar las demás", reopen: "Reabrir la última cerrada", mute: "Silenciar", unmute: "Activar el sonido", acting: "Claude la está usando", many: "Hay demasiadas pestañas. Cierra una primero." },
       title: "Navegador",
       fresh: "Navegador: Claude abrió una página",
       back: "Atrás",

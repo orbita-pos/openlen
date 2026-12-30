@@ -354,6 +354,10 @@
         "read_console_messages": "콘솔 읽기",
         "read_network_requests": "네트워크 읽기",
         "resize_window": "페이지 크기 변경",
+        "tabs_context": "탭 확인",
+        "tabs_create": "탭 열기",
+        "tabs_select": "탭 표시",
+        "tabs_close": "탭 닫기",
         "present": "파일 전달"
       },
       "suggestion": "내 OpenLen 프로젝트",
@@ -604,6 +608,18 @@
       "failed": "터미널을 열지 못했습니다. 이 채팅의 폴더가 제자리에 있는지 확인하세요."
     },
     "browser": {
+      "tabs": {
+        "title": "탭",
+        "fresh": "새 탭",
+        "add": "새 탭",
+        "shut": "탭 닫기",
+        "others": "다른 탭 닫기",
+        "reopen": "마지막으로 닫은 탭 열기",
+        "mute": "음소거",
+        "unmute": "음소거 해제",
+        "acting": "Claude가 사용 중",
+        "many": "탭이 너무 많습니다. 먼저 하나를 닫으세요."
+      },
       "title": "브라우저",
       "fresh": "브라우저: Claude가 페이지를 열었습니다",
       "back": "뒤로",

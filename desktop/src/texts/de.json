@@ -354,6 +354,10 @@
         "read_console_messages": "Die Konsole lesen",
         "read_network_requests": "Die Netzwerkanfragen lesen",
         "resize_window": "Die Größe der Seite ändern",
+        "tabs_context": "Die Tabs ansehen",
+        "tabs_create": "Einen Tab öffnen",
+        "tabs_select": "Einen Tab zeigen",
+        "tabs_close": "Einen Tab schließen",
         "present": "Eine Datei übergeben"
       },
       "suggestion": "Meine OpenLen-Projekte",
@@ -604,6 +608,18 @@
       "failed": "Das Terminal konnte nicht geöffnet werden. Prüf, ob der Ordner dieses Chats noch da ist."
     },
     "browser": {
+      "tabs": {
+        "title": "Tabs",
+        "fresh": "Neuer Tab",
+        "add": "Neuer Tab",
+        "shut": "Tab schließen",
+        "others": "Andere schließen",
+        "reopen": "Zuletzt geschlossenen öffnen",
+        "mute": "Stummschalten",
+        "unmute": "Ton einschalten",
+        "acting": "Claude verwendet ihn",
+        "many": "Es sind zu viele Tabs offen. Schließ zuerst einen."
+      },
       "title": "Browser",
       "fresh": "Browser: Claude hat eine Seite geöffnet",
       "back": "Zurück",

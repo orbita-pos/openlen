@@ -354,6 +354,10 @@
         "read_console_messages": "De console lezen",
         "read_network_requests": "Het netwerkverkeer lezen",
         "resize_window": "Het formaat van de pagina wijzigen",
+        "tabs_context": "De tabbladen bekijken",
+        "tabs_create": "Een tabblad openen",
+        "tabs_select": "Een tabblad tonen",
+        "tabs_close": "Een tabblad sluiten",
         "present": "Een bestand overhandigen"
       },
       "suggestion": "Mijn OpenLen-projecten",
@@ -604,6 +608,18 @@
       "failed": "De terminal kon niet worden geopend. Controleer of de map van deze chat er nog is."
     },
     "browser": {
+      "tabs": {
+        "title": "Tabbladen",
+        "fresh": "Nieuw tabblad",
+        "add": "Nieuw tabblad",
+        "shut": "Tabblad sluiten",
+        "others": "Andere sluiten",
+        "reopen": "Laatst gesloten tabblad openen",
+        "mute": "Dempen",
+        "unmute": "Geluid aanzetten",
+        "acting": "Claude gebruikt het",
+        "many": "Er zijn te veel tabbladen. Sluit er eerst een."
+      },
       "title": "Browser",
       "fresh": "Browser: Claude heeft een pagina geopend",
       "back": "Terug",

@@ -354,6 +354,10 @@
         "read_console_messages": "读取控制台",
         "read_network_requests": "读取网络请求",
         "resize_window": "更改页面大小",
+        "tabs_context": "查看标签页",
+        "tabs_create": "打开标签页",
+        "tabs_select": "显示标签页",
+        "tabs_close": "关闭标签页",
         "present": "交付文件"
       },
       "suggestion": "我的 OpenLen 项目",
@@ -604,6 +608,18 @@
       "failed": "无法打开终端。请检查这个聊天的文件夹是否还在。"
     },
     "browser": {
+      "tabs": {
+        "title": "标签页",
+        "fresh": "新标签页",
+        "add": "新标签页",
+        "shut": "关闭标签页",
+        "others": "关闭其他标签页",
+        "reopen": "重新打开上次关闭的标签页",
+        "mute": "静音",
+        "unmute": "取消静音",
+        "acting": "Claude 正在使用",
+        "many": "标签页太多了，请先关闭一个。"
+      },
       "title": "浏览器",
       "fresh": "浏览器：Claude 打开了一个页面",
       "back": "后退",

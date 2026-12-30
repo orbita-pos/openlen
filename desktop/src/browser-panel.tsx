@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, MousePointerClick, RotateCw, X } from "lucide-react";
 import { isBlank, type At, type Box, type Browsers, type Drive, type Tab, type Taken } from "./browser";
 import { AddressBar, PageMenu, StartHere } from "./browser-bar";
+import { TabStrip } from "./browser-tabs";
 import type { Kind } from "./family";
 import { PanelBack } from "./side-panel";
 import type { DesktopText } from "./text";
@@ -87,13 +88,16 @@ function Pointer({ browsers, kind, chat, name, onScroll, onTaken, onWrong }: Of 
 }
 
 /** Keeps the page where this is, and leaves a picture of it instead while something of the window's is over it, or it is pointed at. */
-function Place({ browsers, kind, chat, pointing, words, onTaken, onWrong }: Of & { readonly pointing: boolean; readonly words: DesktopText["own"]["browser"]; readonly onTaken: (what: Taken) => void; readonly onWrong: (code: unknown) => void }) {
+function Place({ browsers, kind, chat, front, pointing, words, onTaken, onWrong }: Of & { readonly front: number; readonly pointing: boolean; readonly words: DesktopText["own"]["browser"]; readonly onTaken: (what: Taken) => void; readonly onWrong: (code: unknown) => void }) {
   const here = useRef<HTMLDivElement>(null);
   const [picture, setPicture] = useState<string | null>(null);
   const points = useRef(pointing);
   const again = useRef(() => {});
   points.current = pointing;
   useEffect(() => again.current(), [pointing]);
+  /** The picture is of the tab that was there before. */
+  const stale = useRef(false);
+  useEffect(() => { stale.current = true; again.current(); }, [front]);
   useEffect(() => {
     const el = here.current!;
     let covered = false;
@@ -107,7 +111,8 @@ function Place({ browsers, kind, chat, pointing, words, onTaken, onWrong }: Of &
     const look = () => {
       frame = 0;
       const now = points.current || isCovered(el.getBoundingClientRect());
-      if (now === covered) return void (!now && put());
+      if (now === covered && !(now && stale.current)) return void (!now && put());
+      stale.current = false;
       covered = now;
       if (!now) {
         put();
@@ -159,7 +164,7 @@ function Place({ browsers, kind, chat, pointing, words, onTaken, onWrong }: Of &
 }
 
 /** The chat's browser: its agent's and the person's. */
-export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointing, writes }, words, onStop, onTake, onClose }: {
+export function BrowserPanel({ browsers, kind, chat, tab: { tabs, front, page, closed, acting, pointing, writes }, words, onStop, onTake, onClose }: {
   readonly browsers: Browsers;
   readonly kind: Kind;
   readonly chat: string;
@@ -176,7 +181,11 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointi
   const [wrong, setWrong] = useState<string | null>(null);
   const [clearing, setClearing] = useState<"ask" | "doing" | null>(null);
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (blank) field.current?.focus(); }, [blank]);
+  // Only as it opens: later it would take the keyboard from what the person is writing.
+  useEffect(() => {
+    if (blank) field.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** Over all that is there, also when it was being written. */
   const write = () => { field.current?.focus(); field.current?.select(); };
   const wrote = useRef(writes);
@@ -218,11 +227,27 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointi
   const drive = (what: Drive) => {
     setWrong(null);
     browsers.point(kind, chat, false);
-    return browsers.drive(kind, chat, what).then(() => true, (code: unknown) => { setWrong(code === "noAddress" ? words.noAddress : words.failed); return false; });
+    return browsers.drive(kind, chat, what).then(() => true, (code: unknown) => { setWrong(code === "noAddress" ? words.noAddress : code === "manyTabs" ? words.tabs.many : words.failed); return false; });
   };
   const button = (name: string, icon: ReactNode, onClick: () => void, more: { readonly disabled?: boolean; readonly "aria-pressed"?: boolean } = {}) => (
     <button type="button" className="bar-btn" aria-label={name} title={name} onClick={onClick} {...more}>{icon}</button>
   );
+  const add = () => void drive({ do: "new" }).then((did) => { if (did) write(); });
+  /** The last one closes the panel too. */
+  const shut = (tab: number) => {
+    if (tabs.length > 1) return void drive({ do: "shut", tab });
+    if (!blank) void drive({ do: "shut", tab });
+    onClose();
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!e.ctrlKey || e.altKey || e.metaKey) return;
+    const does = e.code === "Tab" ? () => void drive({ do: "turn", back: e.shiftKey })
+      : e.code === "KeyT" ? () => (e.shiftKey ? void drive({ do: "reopen" }) : add())
+      : e.code === "KeyW" && !e.shiftKey ? () => shut(front) : null;
+    if (!does) return;
+    e.preventDefault();
+    does();
+  };
   const clear = async () => {
     setClearing("doing");
     setWrong(null);
@@ -241,13 +266,17 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointi
     void what.then((yes) => { if (yes !== false) setDone(how); }, () => setWrong(words.failed));
   };
   return (
-    <aside className="nc side-panel browser-panel flex shrink-0 flex-col bd bg-side fg" aria-label={words.title}>
-      <header className="flex shrink-0 items-center gap-0.5 p-1.5">
+    <aside className="nc side-panel browser-panel flex shrink-0 flex-col bd bg-side fg" aria-label={words.title} onKeyDown={onKey}>
+      <div className="browser-top">
         <PanelBack />
+        <TabStrip tabs={tabs} front={front} closed={closed} words={words.tabs} onNew={add} onShut={shut} onDrive={(what) => void drive(what)} />
+        {button(words.close, <X size={16} />, onClose)}
+      </div>
+      <header className="flex shrink-0 items-center gap-0.5 p-1.5">
         {button(words.back, <ArrowLeft size={16} />, () => void drive({ do: "back" }), { disabled: !page?.back })}
         {button(words.forward, <ArrowRight size={16} />, () => void drive({ do: "forward" }), { disabled: !page?.forward })}
         {button(words.reload, <RotateCw size={15} className={page?.loading ? "animate-spin" : undefined} />, () => void drive({ do: "reload" }), { disabled: blank })}
-        <AddressBar field={field} url={url} title={page?.title || undefined} words={words} onGo={(to) => drive({ do: "go", to })} onForget={() => setWrong(null)} />
+        <AddressBar field={field} front={front} url={url} title={page?.title || undefined} words={words} onGo={(to) => drive({ do: "go", to })} onForget={() => setWrong(null)} />
         {onTake && button(words.point.title, <MousePointerClick size={16} />, () => point(!pointing), { "aria-pressed": pointing, disabled: !canPoint })}
         <PageMenu
           url={url} size={page?.size ?? null} clearing={clearing === "doing"} words={words}
@@ -258,7 +287,6 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointi
           onOutside={() => void browsers.outside(url)}
           onClear={() => setClearing("ask")}
         />
-        {button(words.close, <X size={16} />, onClose)}
       </header>
       {clearing && (
         <div className="browser-line" role="group" aria-label={words.clear}>
@@ -277,7 +305,7 @@ export function BrowserPanel({ browsers, kind, chat, tab: { page, acting, pointi
         </div>
       )}
       {blank ? <StartHere here={browsers.here} words={words} onGo={(to) => void drive({ do: "go", to })} /> : <Place
-        key={chat} browsers={browsers} kind={kind} chat={chat} pointing={pointing} words={words}
+        key={chat} browsers={browsers} kind={kind} chat={chat} front={front} pointing={pointing} words={words}
         onTaken={(what) => { point(false); onTake?.(what); }}
         onWrong={(code) => { point(false); setWrong(code === "agentActs" ? words.acting : code === "nothingThere" ? words.point.nothing : words.failed); }}
       />}

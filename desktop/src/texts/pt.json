@@ -354,6 +354,10 @@
         "read_console_messages": "Ler o console",
         "read_network_requests": "Ler a rede",
         "resize_window": "Mudar o tamanho da página",
+        "tabs_context": "Ver as abas",
+        "tabs_create": "Abrir uma aba",
+        "tabs_select": "Mostrar uma aba",
+        "tabs_close": "Fechar uma aba",
         "present": "Entregar um arquivo"
       },
       "suggestion": "Meus projetos do OpenLen",
@@ -604,6 +608,18 @@
       "failed": "Não foi possível abrir o terminal. Confira se a pasta deste chat continua lá."
     },
     "browser": {
+      "tabs": {
+        "title": "Abas",
+        "fresh": "Nova aba",
+        "add": "Nova aba",
+        "shut": "Fechar a aba",
+        "others": "Fechar as outras",
+        "reopen": "Reabrir a última fechada",
+        "mute": "Silenciar",
+        "unmute": "Ativar o som",
+        "acting": "Claude está usando",
+        "many": "Há abas demais. Feche uma primeiro."
+      },
       "title": "Navegador",
       "fresh": "Navegador: o Claude abriu uma página",
       "back": "Voltar",

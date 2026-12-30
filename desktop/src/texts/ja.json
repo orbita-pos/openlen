@@ -354,6 +354,10 @@
         "read_console_messages": "コンソールを読む",
         "read_network_requests": "通信を読む",
         "resize_window": "ページのサイズを変更",
+        "tabs_context": "タブを確認",
+        "tabs_create": "タブを開く",
+        "tabs_select": "タブを表示",
+        "tabs_close": "タブを閉じる",
         "present": "ファイルを渡す"
       },
       "suggestion": "OpenLen のプロジェクト",
@@ -604,6 +608,18 @@
       "failed": "ターミナルを開けませんでした。このチャットのフォルダーが元の場所にあるか確認してください。"
     },
     "browser": {
+      "tabs": {
+        "title": "タブ",
+        "fresh": "新しいタブ",
+        "add": "新しいタブ",
+        "shut": "タブを閉じる",
+        "others": "ほかのタブを閉じる",
+        "reopen": "最後に閉じたタブを開く",
+        "mute": "ミュート",
+        "unmute": "ミュートを解除",
+        "acting": "Claude が使用中",
+        "many": "タブが多すぎます。先に1つ閉じてください。"
+      },
       "title": "ブラウザー",
       "fresh": "ブラウザー: Claude がページを開きました",
       "back": "戻る",

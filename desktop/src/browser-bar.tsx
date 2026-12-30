@@ -7,8 +7,10 @@ import type { DesktopText } from "./text";
 type Words = DesktopText["own"]["browser"];
 
 /** Where to go: an address, or something to look for. */
-export function AddressBar({ field, url, title, words, onGo, onForget }: {
+export function AddressBar({ field, front, url, title, words, onGo, onForget }: {
   readonly field: RefObject<HTMLInputElement | null>;
+  /** Whose it is. */
+  readonly front: number;
   /** Where the page is; "" when it is nowhere. */
   readonly url: string;
   readonly title: string | undefined;
@@ -21,6 +23,8 @@ export function AddressBar({ field, url, title, words, onGo, onForget }: {
   const [to, setTo] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [on, setOn] = useState(-1);
+  // What was being written was for the other tab.
+  useEffect(() => { setTo(null); setOpen(false); setOn(-1); }, [front]);
   const found = open && to !== null ? wentLike(to) : [];
   const shut = () => { setOpen(false); setOn(-1); };
   const go = (where: string) => {

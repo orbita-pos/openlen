@@ -37,6 +37,24 @@ Leídas el 29 de diciembre de 2026. Es una lectura técnica, no un dictamen lega
 
 **OpenCode** sigue escondido por decisión de Jesús (29 de diciembre de 2026) hasta probarlo con una cuenta real.
 
+## Quincuagesimosexta iteración: pestañas en el navegador
+
+Segunda de cuatro partes. Faltan anotar sobre la página, y las sesiones y sitios permitidos.
+
+- **Cada chat tiene sus pestañas**, hasta 20 (`TabRef` en `browser.rs`). Se abren, se cierran, se ordenan arrastrando o con Ctrl+Mayús+Re Pág/Av Pág, se silencian y se reabre la última cerrada. Con clic derecho está todo. Ctrl+T, Ctrl+W, Ctrl+Mayús+T y Ctrl+Tab sirven también desde dentro de la página. Cerrar la última cierra el panel.
+- **Lo que una página abre aparte va a una pestaña nueva.** Antes sustituía a la página. Como mucho una cada medio segundo, para que ninguna llene la ventana.
+- **Los agentes las usan**, con `tabs_context`, `tabs_create`, `tabs_select` y `tabs_close`, y con `tabId` en las demás herramientas. Las que abren salen detrás de la que mira la persona. Sin `tabId` siguen en la que usaban en ese turno, aunque la persona cambie de pestaña.
+- **Los permisos son los de antes:** por chat y por sitio, decididos en Rust. Un agente no ve la dirección ni el título de una pestaña en un sitio al que no se le dejó entrar, y sólo cierra las que abrió él.
+- **Despiertas, ocho a la vez** entre todos los chats (antes cinco páginas). La que lleva más tiempo sin usarse se duerme y vuelve a cargar al mirarla; nunca la que se ve, la que suena o la que usa un agente.
+
+**Arreglado de paso.** La opción elegida con las flechas en la lista de direcciones no se distinguía: usaba un color que no existe.
+
+**Probado.** Las reglas, el panel y, con el motor de verdad, que la página abra otra pestaña, y mirarla, silenciarla y cerrarla. Visto en claro, oscuro y estrecho, con páginas de muestra.
+
+**Sin probar.** La aplicación instalada, un agente real con varias pestañas, oír de verdad que una se calla y las teclas pulsadas dentro de una página.
+
+**Límites.** Al cerrar la aplicación las pestañas no se guardan. Una pestaña dormida pierde lo escrito en ella. Una página que abre otra para entrar con Google u otro servicio puede no recibir la respuesta, porque la nueva no queda unida a la primera; antes tampoco.
+
 ## Quincuagesimoquinta iteración: el navegador busca, y un menú para lo demás
 
 Primera de cuatro partes para que el navegador integrado sea completo. Faltan las pestañas, anotar sobre la página, y las sesiones y sitios permitidos.

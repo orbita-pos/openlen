@@ -2,7 +2,8 @@
 
 use len_desktop::{
     browser::{
-        tools, At, Browser, Chats, Drive, Engine, News, Now, Page, SiteAsk, Spot, Told, NAMES,
+        tools, At, Browser, Chats, Drive, Engine, News, Now, Page, SiteAsk, Spot, TabRef, Told,
+        NAMES,
     },
     commands::Who,
     family::ChatRef,
@@ -19,8 +20,8 @@ use std::{
 
 #[derive(Default)]
 struct World {
-    /// Where each chat's page is; one that isn't here is closed.
-    at: Vec<(ChatRef, String)>,
+    /// Where each tab's page is; one that isn't here is closed.
+    at: Vec<(TabRef, String)>,
     asked: Vec<(String, Value)>,
     /// What `page.js` would say.
     eyes: Value,
@@ -28,27 +29,22 @@ struct World {
     leads: Option<String>,
     /// What happens meanwhile.
     then: Option<Box<dyn FnOnce() + Send>>,
-    seen: Option<ChatRef>,
+    seen: Option<TabRef>,
+    muted: Vec<(u32, bool)>,
     cleared: bool,
 }
 #[derive(Clone, Default)]
 struct Fake(Arc<Mutex<World>>);
 impl Engine for Fake {
-    fn open(&self, chat: &ChatRef) -> Result<(), String> {
+    fn open(&self, tab: &TabRef) -> Result<(), String> {
         let mut world = self.0.lock().unwrap();
-        world.at.push((chat.clone(), "about:blank".into()));
+        world.at.push((tab.clone(), "about:blank".into()));
         Ok(())
     }
-    fn close(&self, chat: &ChatRef) {
-        self.0.lock().unwrap().at.retain(|(c, _)| c != chat);
+    fn close(&self, tab: &TabRef) {
+        self.0.lock().unwrap().at.retain(|(c, _)| c != tab);
     }
-    fn cdp(
-        &self,
-        chat: &ChatRef,
-        method: &str,
-        params: Value,
-        _: Duration,
-    ) -> Result<Value, String> {
+    fn cdp(&self, tab: &TabRef, method: &str, params: Value, _: Duration) -> Result<Value, String> {
         let then = match method {
             "Input.insertText" => self.0.lock().unwrap().then.take(),
             _ => None,
@@ -60,7 +56,7 @@ impl Engine for Fake {
         world.asked.push((method.into(), params.clone()));
         let eyes = world.eyes.clone();
         let leads = world.leads.clone();
-        let its = world.at.iter_mut().find(|(c, _)| c == chat);
+        let its = world.at.iter_mut().find(|(c, _)| c == tab);
         let (_, at) = its.ok_or("closed")?;
         Ok(match method {
             "Page.navigate" => {
@@ -100,8 +96,11 @@ impl Engine for Fake {
             _ => json!({}),
         })
     }
-    fn place(&self, seen: Option<(&ChatRef, Spot)>) {
+    fn place(&self, seen: Option<(&TabRef, Spot)>) {
         self.0.lock().unwrap().seen = seen.map(|(c, _)| c.clone());
+    }
+    fn mute(&self, tab: &TabRef, on: bool) {
+        self.0.lock().unwrap().muted.push((tab.id, on));
     }
     fn clear(&self) -> Result<(), String> {
         self.0.lock().unwrap().cleared = true;
@@ -168,6 +167,13 @@ fn chat(id: &str) -> ChatRef {
     ChatRef {
         of: Who::Claude,
         id: id.into(),
+    }
+}
+/// The `id`-th tab there was, of that chat.
+fn tab(chat_id: &str, id: u32) -> TabRef {
+    TabRef {
+        chat: chat(chat_id),
+        id,
     }
 }
 fn text(told: Told) -> String {
@@ -444,7 +450,7 @@ fn in_plan_mode_it_only_looks() {
 fn the_console_and_the_network_are_of_the_site_that_is_open() {
     let s = set();
     s.let_in("example.com");
-    let a = chat("a");
+    let a = tab("a", 1);
     let at = |url: &str| {
         s.browser.moved(
             &a,
@@ -490,27 +496,35 @@ fn the_console_and_the_network_are_of_the_site_that_is_open() {
 fn a_page_that_asks_something_is_answered_only_while_an_agent_is_at_it() {
     let s = set();
     s.open("localhost:3000");
-    assert!(!s.browser.dialog(&chat("a"), "confirm", "Sure?"));
+    assert!(!s.browser.dialog(&tab("a", 1), "confirm", "Sure?"));
 }
 
 #[test]
-fn five_live_at_once_and_the_rest_come_back() {
+fn eight_live_at_once_and_the_rest_come_back() {
     let s = set();
-    for n in 0..6 {
+    for n in 0..9 {
         let to = json!({"url": format!("localhost:300{n}")});
         let its = chat(&n.to_string());
         text(s.browser.call(&its, "navigate", &to));
         let url = format!("http://localhost:300{n}/");
         s.browser.moved(
-            &its,
+            &tab(&its.id, n + 1),
             Page {
                 url,
                 ..Page::default()
             },
         );
     }
-    let alive = |id: &str| s.world.0.lock().unwrap().at.iter().any(|(c, _)| c.id == id);
-    assert!(!alive("0") && alive("1") && alive("5"));
+    let alive = |id: &str| {
+        s.world
+            .0
+            .lock()
+            .unwrap()
+            .at
+            .iter()
+            .any(|(c, _)| c.chat.id == id)
+    };
+    assert!(!alive("0") && alive("1") && alive("8"));
     s.eyes(json!({"text": "back"}));
     let said = text(s.browser.call(&chat("0"), "read_page", &json!({})));
     assert!(said.contains("http://localhost:3000/") && alive("0") && !alive("1"));
@@ -647,4 +661,147 @@ fn what_holds_a_secret_goes_without_its_picture() {
     assert_eq!(s.asked("Page.captureScreenshot").len(), 1);
     s.eyes(json!({"gone": true}));
     assert_eq!(s.browser.take(&chat("a"), at), Err("nothingThere"));
+}
+
+impl Set {
+    fn person(&self, what: Drive) {
+        self.browser.drive(&chat("a"), what).unwrap();
+    }
+    fn moved(&self, id: u32, url: &str) {
+        let page = Page {
+            url: url.into(),
+            ..Page::default()
+        };
+        self.browser.moved(&tab("a", id), page);
+    }
+    /// The tabs as the window was last told, with the one in front.
+    fn strip(&self) -> (Vec<u32>, u32, bool) {
+        let last = Arc::new(Mutex::new(None));
+        let hears = last.clone();
+        self.browser.watch(move |n| {
+            if let News::Tabs {
+                tabs,
+                front,
+                closed,
+                ..
+            } = n
+            {
+                let ids = tabs.iter().map(|t| t.id).collect();
+                *hears.lock().unwrap() = Some((ids, front, closed));
+            }
+        });
+        let said = last.lock().unwrap().take();
+        said.unwrap()
+    }
+    fn at(&self, id: u32) -> Option<String> {
+        let world = self.world.0.lock().unwrap();
+        let its = world.at.iter().find(|(t, _)| t.id == id);
+        its.map(|(_, at)| at.clone())
+    }
+}
+
+#[test]
+fn the_person_opens_orders_and_closes_tabs() {
+    let s = set();
+    let go = |to: &str| s.person(Drive::Go { to: to.into() });
+    go("localhost:3000");
+    s.moved(1, "http://localhost:3000/");
+    s.person(Drive::New);
+    assert_eq!(s.strip(), (vec![1, 2], 2, false));
+    go("localhost:3001");
+    s.moved(2, "http://localhost:3001/");
+    assert_eq!(s.at(1).unwrap(), "http://localhost:3000/");
+    assert_eq!(s.at(2).unwrap(), "http://localhost:3001/");
+    // One more goes beside the one in front.
+    s.person(Drive::Select { tab: 1 });
+    s.person(Drive::New);
+    assert_eq!(s.strip().0, [1, 3, 2]);
+    s.person(Drive::Turn { back: true });
+    s.person(Drive::Turn { back: true });
+    assert_eq!(s.strip().1, 2);
+    s.person(Drive::Move { tab: 2, to: 0 });
+    assert_eq!(s.strip(), (vec![2, 1, 3], 2, false));
+    let spot = Spot {
+        x: 0.0,
+        y: 0.0,
+        width: 300.0,
+        height: 400.0,
+        ratio: 1.0,
+    };
+    s.browser.place(Some((chat("a"), spot)));
+    assert_eq!(s.world.0.lock().unwrap().seen, Some(tab("a", 2)));
+    s.person(Drive::Mute { tab: 2, on: true });
+    s.person(Drive::Shut { tab: None });
+    assert_eq!(s.strip(), (vec![1, 3], 1, true));
+    assert_eq!(s.world.0.lock().unwrap().seen, Some(tab("a", 1)));
+    assert!(s.at(2).is_none());
+    s.person(Drive::Reopen);
+    assert_eq!(s.strip(), (vec![1, 4, 3], 4, false));
+    assert_eq!(s.at(4).unwrap(), "http://localhost:3001/");
+    assert_eq!(s.world.0.lock().unwrap().muted, [(2, true)]);
+    s.person(Drive::Others { tab: 4 });
+    s.person(Drive::Shut { tab: None });
+    // There is always one.
+    assert_eq!(s.strip(), (vec![5], 5, true));
+    for _ in 0..19 {
+        s.person(Drive::New);
+    }
+    assert_eq!(s.browser.drive(&chat("a"), Drive::New), Err("manyTabs"));
+}
+
+#[test]
+fn the_agent_stays_in_its_tab_and_closes_only_its_own() {
+    let s = set();
+    s.open("localhost:3000");
+    s.moved(1, "http://localhost:3000/");
+    // The person goes to look at something else meanwhile.
+    s.person(Drive::New);
+    s.person(Drive::Go {
+        to: "https://bank.example.com/mine".into(),
+    });
+    s.moved(2, "https://bank.example.com/mine");
+    s.eyes(json!({"text": "hi"}));
+    let read = |given: Value| s.call("read_page", given);
+    assert!(text(read(json!({}))).contains("http://localhost:3000/"));
+    let all = text(s.call("tabs_context", json!({})));
+    assert!(
+        all.contains("tabId 1 (yours without a tabId): http://localhost:3000/")
+            && all.contains("tabId 2 (your user sees it): a page you haven't been let see"),
+        "{all}"
+    );
+    assert!(!all.contains("bank"), "{all}");
+    assert!(s.call("tabs_close", json!({"tabId": 2})).is_err());
+    for no in [json!(9), json!("x"), json!(-1)] {
+        assert!(read(json!({"tabId": no})).is_err());
+    }
+    let new = text(s.call("tabs_create", json!({})));
+    assert!(new.contains("tabId 3"), "{new}");
+    assert_eq!(s.strip().1, 2, "behind what the person sees");
+    s.open("localhost:3001");
+    assert_eq!(s.at(3).unwrap(), "http://localhost:3001/");
+    text(s.call("tabs_select", json!({"tabId": "3"})));
+    assert_eq!(s.strip().1, 3);
+    text(s.call("tabs_close", json!({"tabId": 3})));
+    s.person(Drive::Select { tab: 1 });
+    s.person(Drive::Select { tab: 2 });
+    // In another turn, it begins with what the person sees: and that one has to be asked.
+    *s.turns.run.lock().unwrap() = Some("r2".into());
+    let reads = s.later("read_page", json!({}));
+    let (asked, tells) = s.turns.next(0);
+    assert_eq!(asked.host, "bank.example.com");
+    tells.send(false).unwrap();
+    assert!(reads.join().unwrap().is_err());
+}
+
+#[test]
+fn a_page_opens_others_in_tabs_but_not_in_a_storm() {
+    let s = set();
+    s.open("localhost:3000");
+    let pops = |url: &str| s.browser.pops(&tab("a", 1), url);
+    assert!(pops("file:///C:/Windows/win.ini").is_none());
+    let new = pops("http://localhost:3000/b").unwrap();
+    assert!(pops("http://localhost:3000/c").is_none());
+    s.browser.wake(&new);
+    assert_eq!(s.at(2).unwrap(), "http://localhost:3000/b");
+    assert_eq!(s.strip(), (vec![1, 2], 2, false));
 }
