@@ -224,7 +224,7 @@ describe("una URL en la caja", () => {
 
 // LEN MINI (spec local 2026-12-18-len-mini): it runs at a fixed low effort, so the effort control has nothing
 // to choose and is not drawn; Len and Odyssey keep it (Odyssey's locked, as before).
-function WithMode({ mode, modes, withPicker = true }: { mode: AgentMode; modes: readonly AgentMode[]; withPicker?: boolean }) {
+function WithMode({ mode, modes, withPicker = true, onOpenModes }: { mode: AgentMode; modes: readonly AgentMode[]; withPicker?: boolean; onOpenModes?: () => void }) {
   const ta = useRef<HTMLTextAreaElement | null>(null);
   return (
     <ChatComposer
@@ -248,6 +248,7 @@ function WithMode({ mode, modes, withPicker = true }: { mode: AgentMode; modes: 
       mode={mode}
       modes={modes}
       {...(withPicker ? { onModeChange: () => {} } : {})}
+      {...(onOpenModes ? { onOpenModes } : {})}
     />
   );
 }
@@ -287,6 +288,15 @@ describe("el mando de esfuerzo según el modo", () => {
     const host = mountWithMode({ mode: "mini", modes: ["len"], withPicker: false });
     expect(modePicker(host)).toBeNull();
     expect(effortControl(host)).not.toBeNull();
+  });
+
+  it("says when the picker opens, not when it closes", () => {
+    const onOpenModes = vi.fn();
+    const host = mountWithMode({ mode: "len", modes: ["len", "mini"], onOpenModes });
+    pulsar(modePicker(host));
+    expect(onOpenModes).toHaveBeenCalledTimes(1);
+    pulsar(modePicker(host));
+    expect(onOpenModes).toHaveBeenCalledTimes(1);
   });
 
   it("el menú del selector lista Len mini cuando el servidor lo ofrece", () => {

@@ -739,22 +739,21 @@ export function useAgentChat({
     };
   }, [runtime]);
 
-  // What is left of the free Len moves with each of its turns.
+  // What is left of the free Len moves with each of its turns, and by itself: the hour comes, another tab spends it.
+  // So it is read again when the picker opens.
   const freeOffered = freeLeft !== null;
+  const refreshFree = useCallback(() => {
+    if (runtime || !freeOffered) return;
+    void fetch("/api/agent/esfuerzo")
+      .then((r) => (r.ok ? (r.json() as Promise<{ free?: FreeLeft }>) : null))
+      .then((d) => d?.free && setFreeLeft(d.free))
+      .catch(() => {});
+  }, [runtime, freeOffered]);
   useEffect(() => {
-    if (runtime || !freeOffered || mode !== "free") return;
-    let alive = true;
-    const read = () =>
-      void fetch("/api/agent/esfuerzo")
-        .then((r) => (r.ok ? (r.json() as Promise<{ free?: FreeLeft }>) : null))
-        .then((d) => alive && d?.free && setFreeLeft(d.free))
-        .catch(() => {});
-    window.addEventListener(CREDIT_BALANCE_CHANGED_EVENT, read);
-    return () => {
-      alive = false;
-      window.removeEventListener(CREDIT_BALANCE_CHANGED_EVENT, read);
-    };
-  }, [runtime, freeOffered, mode]);
+    if (mode !== "free") return;
+    window.addEventListener(CREDIT_BALANCE_CHANGED_EVENT, refreshFree);
+    return () => window.removeEventListener(CREDIT_BALANCE_CHANGED_EVENT, refreshFree);
+  }, [mode, refreshFree]);
 
   // THE MODES THE PICKER LISTS, in its order (Len, Len mini, Len Odyssey). Odyssey stays where it was, locked or not
   // (the picker turns it into the upgrade link). With only Len there is nothing to pick, and no picker.
@@ -3267,6 +3266,7 @@ export function useAgentChat({
     /** The modes the picker lists, in its order: Len, Len mini where the server has it, Len Odyssey where it is offered. */
     modesOffered,
     freeLeft,
+    refreshFree,
     dynamisUpgradeHref: dynamisLocked ? `/api/billing/checkout?plan=max&locale=${locale}` : undefined,
     agentModeUI,
     send,

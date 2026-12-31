@@ -93,12 +93,13 @@ export function creditRefillLabel(
 
 type NoCreditsKey = "no_credits" | "no_credits_at";
 
-/** When the free Len is back, in the reader's words and clock: the hour if it is within a day, else the day too. */
+/** When the free Len is back, in the reader's words and clock: the hour if it is within a day, else the date too
+ *  (a weekday alone reads as today when it is a week away). */
 export function freeBackLabel(iso: string | null | undefined, locale: string, now: number = Date.now()): string | null {
   const at = iso ? new Date(iso) : null;
   if (!at || !Number.isFinite(at.getTime())) return null;
   const soon = at.getTime() - now < 24 * 60 * 60 * 1000;
-  return new Intl.DateTimeFormat(locale, soon ? { hour: "numeric", minute: "2-digit" } : { weekday: "long", hour: "numeric", minute: "2-digit" }).format(at);
+  return new Intl.DateTimeFormat(locale, soon ? { hour: "numeric", minute: "2-digit" } : { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(at);
 }
 
 const FREE_LIMITS = ["free_window", "free_week", "free_day"] as const;

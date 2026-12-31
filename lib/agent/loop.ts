@@ -444,6 +444,12 @@ export interface AgentLoopArgs {
    */
   excedePresupuesto?(gastado: AgentLoopResult["usage"], forgiven?: AgentLoopResult["usage"]): boolean;
   /**
+   * How many of `messages` the provider already has in its cache when the turn starts. With it, a call cut before
+   * its usage arrives (■) is estimated with what was already sent counted as cached, near what it really cost: without
+   * it the whole conversation counts as read anew. Only the free Len passes it: its limit is what OpenLen pays.
+   */
+  cachedMessages?: number;
+  /**
    * LA LISTA DE PROGRESO (spec local 2026-10-15): ¿el turno ya gastó lo
    * bastante de su techo como para ir cerrando entre pasos? La MISMA cuenta que
    * `excedePresupuesto`, con `NEAR_TURN_CAP_RATIO` (lib/credits.ts). Se pregunta
@@ -1102,6 +1108,8 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
    *  añadido después, estimado. */
   let lastInputTokens: number | null = null;
   let messagesAtLastCall = 0;
+  /** See `cachedMessages`: grows with each call the provider answered whole. */
+  let messagesInCache = args.cachedMessages ?? 0;
   /** Un solo reintento tras desborde por turno (`maxOverflowRetries` 1 de DeepSeek). */
   let overflowRecovered = false;
 
@@ -1241,6 +1249,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       await args.compaction.saveMark?.(compactionMark).catch(() => undefined);
     }
     lastInputTokens = null;
+    messagesInCache = 0;
     args.emit({
       type: "compaction",
       pruned: outcome.pruned,
@@ -1748,6 +1757,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
           cachedTokens += ev.cachedTokens;
           thinkingTokens += ev.thinkingTokens;
           lastInputTokens = ev.inputTokens;
+          messagesInCache = messagesAtLastCall;
         } else if (ev.type === "done") {
           // A stream that ends on anything but a clean end_turn must NOT read
           // as success: error (SAFETY/RECITATION/5xx), cancelled (abort), and
@@ -1810,14 +1820,17 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       if (!usoDelProveedor && generado > 0) {
         const estimado = {
           inputTokens: peticionDelIntento,
+          cachedTokens: args.cachedMessages === undefined ? 0 : estimateTokens(messages.slice(0, messagesInCache)),
           outputTokens: Math.ceil(generado / CHARS_PER_TOKEN),
           thinkingTokens: Math.ceil(pensadoEnElIntento / CHARS_PER_TOKEN),
         };
         inputTokens += estimado.inputTokens;
+        cachedTokens += estimado.cachedTokens;
         outputTokens += estimado.outputTokens;
         thinkingTokens += estimado.thinkingTokens;
         if (falloReintentable) {
           estimadoSinUso.inputTokens += estimado.inputTokens;
+          estimadoSinUso.cachedTokens += estimado.cachedTokens;
           estimadoSinUso.outputTokens += estimado.outputTokens;
           estimadoSinUso.thinkingTokens += estimado.thinkingTokens;
         }
@@ -1874,9 +1887,11 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
         }
         // Lo estimado en el proveedor que se deja no se cobra, como su uso.
         forgivenUsage.inputTokens += estimadoSinUso.inputTokens;
+        forgivenUsage.cachedTokens += estimadoSinUso.cachedTokens;
         forgivenUsage.outputTokens += estimadoSinUso.outputTokens;
         forgivenUsage.thinkingTokens += estimadoSinUso.thinkingTokens;
         estimadoSinUso.inputTokens = 0;
+        estimadoSinUso.cachedTokens = 0;
         estimadoSinUso.outputTokens = 0;
         estimadoSinUso.thinkingTokens = 0;
         intento = 0;

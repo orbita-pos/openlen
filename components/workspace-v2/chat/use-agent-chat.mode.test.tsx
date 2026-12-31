@@ -27,7 +27,8 @@ const enc = new TextEncoder();
 const TURNO = `event: turno\ndata: ${JSON.stringify({ turnoId: "t1" })}\n\n`;
 const DONE = `event: done\ndata: ${JSON.stringify({ text: "Hecho." })}\n\n`;
 
-type Esfuerzo = { dynamis?: boolean; dynamisLocked?: boolean; mini?: boolean };
+type Free = { left: number; resetsAt: string | null; needsEmail: boolean };
+type Esfuerzo = { dynamis?: boolean; dynamisLocked?: boolean; mini?: boolean; free?: Free };
 const BASE = { esfuerzo: "auto", niveles: ["low", "medium", "high"], resuelveA: "medium" };
 
 /** `GET /api/agent/esfuerzo` answers `esfuerzo` — at once, or when `answer(...)` is called (`deferred`). */
@@ -117,6 +118,19 @@ describe("the modes the chat offers", () => {
     await render({}, (c) => (chat = c));
     await tick();
     expect(chat!.modeOffered).toBe(false);
+  });
+
+  it("🔴 what is left of the free Len is read again when asked, without a turn in between", async () => {
+    const answer = { free: { left: 75, resetsAt: null, needsEmail: false } };
+    stub(answer);
+    let chat: ReturnType<typeof useAgentChat> | null = null;
+    await render({}, (c) => (chat = c));
+    await tick();
+    expect(chat!.freeLeft?.left).toBe(75);
+    answer.free = { left: 0, resetsAt: null, needsEmail: false };
+    act(() => chat!.refreshFree());
+    await tick();
+    expect(chat!.freeLeft?.left).toBe(0);
   });
 
   it("the person's own assistant gets none of it, mini included", async () => {

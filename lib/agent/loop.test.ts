@@ -1427,6 +1427,22 @@ describe("runAgentLoop — el uso de un intento cortado sin «usage»", () => {
     expect(r.usage.outputTokens).toBeGreaterThanOrEqual(200);
   });
 
+  it("🔴 the free Len's ■ counts what the provider already had as cached; without `cachedMessages`, nothing is", async () => {
+    const stopped = (cachedMessages?: number) =>
+      runAgentLoop({
+        messages: [{ role: "user", content: "a".repeat(4000) }, { role: "assistant", content: "b".repeat(4000) }, { role: "user", content: "stop" }], tools: [],
+        openStream: scripted([{ type: "text_delta", text: "Voy." }, { type: "done", stopReason: { kind: "cancelled" } }]),
+        runTool: async () => ({ response: { ok: true } }),
+        emit: () => {},
+        ...(cachedMessages === undefined ? {} : { cachedMessages }),
+      });
+    const { usage } = await stopped(2);
+    expect(usage.cachedTokens).toBeGreaterThan(usage.inputTokens * 0.9);
+    expect(usage.cachedTokens).toBeLessThan(usage.inputTokens);
+    expect((await stopped(0)).usage.cachedTokens).toBe(0);
+    expect((await stopped()).usage).toMatchObject({ inputTokens: usage.inputTokens, cachedTokens: 0 });
+  });
+
   it("BRAZO DE CONTROL: con el uso del proveedor se cuenta ése, sin estimar nada", async () => {
     const r = await runAgentLoop({
       messages: [{ role: "user", content: "hola" }], tools: [],

@@ -2,9 +2,19 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { creditRefillLabel, noCreditsRefill, noCreditsText } from "./credits-client";
+import { creditRefillLabel, freeBackLabel, noCreditsRefill, noCreditsText } from "./credits-client";
 
 const ISO = "2026-09-23T12:00:00.000Z";
+
+describe("freeBackLabel", () => {
+  const now = new Date(2026, 11, 31, 0, 43).getTime();
+  it("within a day, the hour alone", () => {
+    expect(freeBackLabel(new Date(2026, 11, 31, 5, 43).toISOString(), "es", now)).toBe("5:43");
+  });
+  it("🔴 a week away it says the date: the same weekday alone would read as today", () => {
+    expect(freeBackLabel(new Date(2027, 0, 7, 0, 43).toISOString(), "es", now)).toContain("7 de enero");
+  });
+});
 
 describe("noCreditsRefill", () => {
   it("extrae el instante de renovación del único error que lo lleva", () => {

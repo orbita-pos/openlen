@@ -74,6 +74,7 @@ export function ChatComposer({
   mode,
   modes = DEFAULT_MODES,
   freeLeft,
+  onOpenModes,
   onModeChange,
   dynamisUpgradeHref,
   planMode = false,
@@ -152,6 +153,8 @@ export function ChatComposer({
   modes?: readonly ChosenMode[];
   /** What is left of the free Len, for its line in the picker. */
   freeLeft?: FreeLeft | null;
+  /** The picker has just opened: what it says is read again. */
+  onOpenModes?: () => void;
   /** Sin él no se ofrece ningún modo (Len mini ni Len Dynamis: el servidor no los ofrece). */
   onModeChange?: (m: ChosenMode) => void;
   /** En Gratis y Pro, enlace para subir al plan Max desde la opción «Len Odyssey». */
@@ -565,7 +568,10 @@ export function ChatComposer({
                 abierto={modeOpen}
                 onAbrir={(v) => {
                   setModeOpen(v);
-                  if (v) setEffortOpen(false);
+                  if (v) {
+                    setEffortOpen(false);
+                    onOpenModes?.();
+                  }
                 }}
                 variant="pill"
                 t={tr}

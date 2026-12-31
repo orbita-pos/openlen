@@ -1177,6 +1177,7 @@ async function correrTurno(
   // just loaded — no query of its own, as Claude Code measures its idle time from the messages it holds.
   // Rows that do not say when they ended make a warm turn: the history goes whole, as before.
   const lastModelCallEnded = lastModelCallEndedAt(filasDelHistorial);
+  const conversationInCache = lastModelCallEnded !== null && !isColdReturn(Date.now() - lastModelCallEnded);
   let coldMark: ColdTrimMark | null = isColdReturn(lastModelCallEnded === null ? null : Date.now() - lastModelCallEnded) ? COLD_TRIM_MARK : null;
   // THE IDLE SUMMARY: this turn came back cold, and a summary may be waiting on the conversation's last turn,
   // written while it sat idle. It becomes that row's mark and the rows are read again — the history now
@@ -3014,6 +3015,7 @@ async function correrTurno(
           ? await hostToolCreation(creacionDelTurno)
           : await runAgentLoop({
           messages,
+          ...(freeTurn ? { cachedMessages: conversationInCache ? messages.length - 1 : 0 } : {}),
           tools,
           // The person's own assistant cannot write: the loop does not tell it to stop reading and edit.
           ...(asistente ? { readOnly: true as const } : {}),

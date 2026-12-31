@@ -1145,7 +1145,7 @@ function AgentChatView({
             effortLevels={chat.esfuerzoNiveles}
             effortResolvesTo={chat.esfuerzoResuelveA}
             mode={chat.mode}
-            {...(chat.modeOffered && !local ? { onModeChange: chat.setMode, modes: chat.modesOffered, freeLeft: chat.freeLeft } : {})}
+            {...(chat.modeOffered && !local ? { onModeChange: chat.setMode, modes: chat.modesOffered, freeLeft: chat.freeLeft, onOpenModes: chat.refreshFree } : {})}
             {...(chat.modeOffered && chat.dynamisUpgradeHref ? { dynamisUpgradeHref: chat.dynamisUpgradeHref } : {})}
             planMode={chat.planMode}
             {...(chat.planOffered && !local ? { onTogglePlan: chat.togglePlan } : {})}
