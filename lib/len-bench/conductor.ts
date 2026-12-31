@@ -55,12 +55,11 @@ import { trajectoryOf, type TrajectoryStep } from "./trajectory";
 import { puntuarCorrida } from "./puntuar";
 import { readRunSteps, settledRunSteps, stepsProblem } from "./steps-of-run";
 import type { Sql } from "./cold-return/snapshot";
-import { BENCH_STEER_EVENT, BenchClockError, enviarTurno, herramientasDeLen, tarjetaDePublicar, textoDeLen, tocarPublicar } from "./sesion";
+import { BENCH_STEER_EVENT, BenchClockError, enviarTurno, herramientasDeLen, tarjetaDePublicar, textoDeLen, tocarPublicar, type CuerpoDelTurno } from "./sesion";
 import { servirPublicada } from "./servidor-publicada";
 import type { CosteDePaso, Desenlace, Encargo, Intercambio, ResultadoDeCorrida, ResultadoDeGrader, VerificacionDeLaApp } from "./tipos";
 import { verificarAppDelProyecto } from "./app-verificada";
 import { ficheroDeLaWeb, textoDeLaWeb, webASerializable } from "./web-sustituta";
-import type { AgentMode } from "@/lib/agent/dynamis";
 
 /** La zona del dueño si el caso no dice otra: la que manda el panel de un
  *  usuario en México (plans/len-resultados/diseno.md §7). */
@@ -84,7 +83,7 @@ export interface OpcionesDelConductor {
   readonly timeoutTurnoMs: number;
   /** El modo de Len en cada turno, como lo manda el panel (`lib/agent/dynamis.ts`).
    *  Ausente = Len. Con la terminal apagada en el servidor, la ruta lo ignora. */
-  readonly mode?: AgentMode;
+  readonly mode?: CuerpoDelTurno["mode"];
   /** La base del banco, para medir la corrida desde `agentRequestSteps` (steps-of-run.ts) en vez de las
    *  grabaciones de ESTA carpeta: el servidor puede correr en otra (la columna base de Len 3.1). Ausente =
    *  las grabaciones, como antes. */
@@ -436,12 +435,14 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
         const turnos = (await getChatMessages(projectId, { conversationId: await lenChatOf(projectId) })).map((t) => ({ ...t, actions: accionesAlRecargar(t.actions) }));
         const { history } = historialParaElAgente(turnos, null);
         const usarInterrupcionEnEsteTurno = i === 0 && paso.interrupcionEnVuelo !== undefined;
+        // The suite is one person doing two days of work: Len mini's own limits are tested apart, not here.
+        if (o.mode === "free") await db.delete(schema.freeLenUsage).where(eq(schema.freeLenUsage.userId, o.owner.id));
         const eventos = await enviarTurno({
           base: o.base,
           cookie: o.cookie,
           // `esfuerzo: "auto"`: lo que manda el panel de un usuario nuevo.
           // `zonaHoraria`: la del navegador, como la manda el panel.
-          // `mode`: sólo Dynamis viaja, como en el panel.
+          // `mode`: como en el panel, Len no lo manda.
           cuerpo: {
             projectId,
             prompt: mensaje,
@@ -449,7 +450,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
             history,
             esfuerzo: "auto",
             zonaHoraria: zona,
-            ...(o.mode === "dynamis" ? { mode: "dynamis" as const } : {}),
+            ...(o.mode ? { mode: o.mode } : {}),
             // UNA APP QUE NACE: el primer mensaje lleva la tarjeta App, como
             // el estado vacío (`camposDeNacer`).
             ...(primerTurno && e.naceComo ? { naceComo: e.naceComo.como, idioma: e.naceComo.idioma } : {}),
@@ -472,7 +473,7 @@ export async function correrEncargo(e: Encargo, o: OpcionesDelConductor): Promis
           if (ev.nombre === "confirm" && ev.datos && typeof ev.datos === "object") tarjetas.push(ev.datos as Record<string, unknown>);
         }
         const err = eventos.find((x) => x.nombre === "error")?.datos as { code?: string; message?: string } | undefined;
-        if (err?.code === "no_credits" || err?.code === "agent_off") {
+        if (err?.code === "no_credits" || err?.code === "agent_off" || err?.code?.startsWith("free_")) {
           throw new ErrorDeMontaje(`la ruta rechazó el turno con «${err.code}»: ${err.message ?? ""}`.trim());
         }
         if (err && texto.trim() === "") {

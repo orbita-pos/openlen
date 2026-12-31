@@ -91,8 +91,8 @@ export interface CuerpoDelTurno {
    *  diseno.md §7). Sin ella, la ruta usaría la guardada de la identidad de
    *  eval, que otra corrida pudo cambiar: el mismo problema que `esfuerzo`. */
   readonly zonaHoraria?: string;
-  /** Len Dynamis (`lib/agent/dynamis.ts`): como el panel, sólo se manda ése. */
-  readonly mode?: "dynamis";
+  /** Len Dynamis (`lib/agent/dynamis.ts`), Len Spark (`mini`) y Len mini (`free`): como el panel, Len no lo manda. */
+  readonly mode?: "dynamis" | "mini" | "free";
   /** The person's own assistant (lib/assistants/): the turn is hers, in her own conversation. */
   readonly assistantId?: string;
   /** The chat the turn runs in (spec local 2026-11-28-varios-chats-como-claude-code); none = the fallback chat. */

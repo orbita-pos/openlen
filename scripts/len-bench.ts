@@ -58,17 +58,19 @@ async function main(): Promise<number> {
   const problemaDeCarpeta = runsDirProblem(dir, reanudar !== undefined);
   if (problemaDeCarpeta) throw new Error(problemaDeCarpeta);
   const guardadas = reanudar !== undefined ? keptRuns(dir) : new Map<string, ResultadoDeCorrida>();
-  // Len Dynamis (lib/agent/dynamis.ts): cada turno lo manda en el cuerpo, como
-  // el panel. Sólo existe con la terminal encendida en el servidor del banco.
+  // Len Dynamis, Len Spark (`mini`) y Len mini (`free`): cada turno lo manda en el cuerpo,
+  // como el panel, y el servidor del banco tiene que ofrecerlo.
   const modeArg = arg("--mode");
-  if (modeArg !== undefined && modeArg !== "dynamis" && modeArg !== "len") {
-    throw new Error(`--mode=${modeArg}: sólo «len» o «dynamis»`);
+  const MODE_NAMES = { dynamis: "Len Dynamis", mini: "Len Spark", free: "Len mini" } as const;
+  const mode = (Object.keys(MODE_NAMES) as (keyof typeof MODE_NAMES)[]).find((m) => m === modeArg);
+  if (modeArg !== undefined && modeArg !== "len" && !mode) {
+    throw new Error(`--mode=${modeArg}: sólo «len», «mini», «free» o «dynamis»`);
   }
-  const mode = modeArg === "dynamis" ? ("dynamis" as const) : undefined;
+  const modeName = mode && MODE_NAMES[mode];
   // LEN VS OPUS, ARM B (plans/len-vs-opus): the bench SERVER serves Len's turns with this model
   // (`OPENLEN_BENCH_AGENT_MODEL`); the runner prices it and checks each run's recordings say so.
   const agentModel = parseAgentModel(arg("--modelo-agente"));
-  if (agentModel && mode) throw new Error("--modelo-agente no va con --mode=dynamis: Dynamis no cambia de modelo");
+  if (agentModel && mode) throw new Error("--modelo-agente no va con --mode: el modo no cambia de modelo");
 
   let encargos = await cargarEncargos(juego);
   const encargosDelJuego = encargos;
@@ -94,7 +96,7 @@ async function main(): Promise<number> {
   // En céntimos y hacia arriba: ver `estimadoExcedeTope`. Se imprime la MISMA
   // cifra que se compara, así que declarar lo que se lee siempre pasa.
   const estimadoImpreso = (centimosDelEstimado(estimado) / 100).toFixed(2);
-  console.log(`Len-Bench · juego=${juego} · ${encargos.length} encargo(s) × ${runs} corrida(s)${mode ? " · Len Dynamis" : ""}${agentModel ? ` · agente=${agentModel}` : ""}`);
+  console.log(`Len-Bench · juego=${juego} · ${encargos.length} encargo(s) × ${runs} corrida(s)${modeName ? ` · ${modeName}` : ""}${agentModel ? ` · agente=${agentModel}` : ""}`);
   if (agentModel) console.log(`El servidor del banco tiene que arrancar con OPENLEN_BENCH_AGENT_MODEL=${agentModel} (y ANTHROPIC_API_KEY); cada corrida se comprueba en sus grabaciones.`);
   console.log(`Estimado PESIMISTA: ~$${estimadoImpreso} (${estimacion.how})`);
   console.log(`Tope de gasto: $${tope.toFixed(2)}`);
@@ -134,8 +136,9 @@ async function main(): Promise<number> {
   // DECIRLO, y el brazo mediría a Len con otro nombre. Se pregunta antes de gastar.
   if (mode) {
     const r = await fetch(`${base}/api/agent/esfuerzo`, { headers: { cookie } });
-    const d = (r.ok ? await r.json().catch(() => null) : null) as { dynamis?: boolean } | null;
-    if (d?.dynamis !== true) throw new Error("el servidor no ofrece Len Dynamis (aparcado): arráncalo con OPENLEN_TERMINAL=1 y OPENLEN_DYNAMIS=1");
+    const d = (r.ok ? await r.json().catch(() => null) : null) as { dynamis?: boolean; mini?: boolean; free?: object } | null;
+    if (mode !== "dynamis" && !d?.[mode]) throw new Error(`el servidor no ofrece ${modeName}: arráncalo con OPENLEN_LEN_MINI=1 y OPENLEN_FREE_LEN=1`);
+    if (mode === "dynamis" && d?.dynamis !== true) throw new Error("el servidor no ofrece Len Dynamis (aparcado): arráncalo con OPENLEN_TERMINAL=1 y OPENLEN_DYNAMIS=1");
   }
 
   // The graders' Chromium lives for the whole pass (hours). When it dies («Connection closed»), every grader
@@ -193,7 +196,7 @@ async function main(): Promise<number> {
     // Len Dynamis piensa ×11 por llamada (sonda del 03/10: 14 min un solo turno
     // de `encargo-grande`). El reloj del banco es un tope de SEGURIDAD que un turno
     // sano no toca, y producción no corta a los 20 min: con Dynamis, el doble.
-    timeoutTurnoMs: mode ? 2 * TIMEOUT_TURNO_MS : TIMEOUT_TURNO_MS,
+    timeoutTurnoMs: mode === "dynamis" ? 2 * TIMEOUT_TURNO_MS : TIMEOUT_TURNO_MS,
     ...(capturasEn ? { capturasEn } : {}),
     ...(archivarEn ? { archivarEn } : {}),
     ...(mode ? { mode } : {}),
