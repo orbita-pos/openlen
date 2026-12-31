@@ -176,7 +176,7 @@ export interface PromptBoxProps {
   /** The pill. Absent = no pill. */
   kind?: KindChoice;
   /** Len or Len Spark for the first message (`hero-mode-picker.tsx`). Absent = no picker: Len alone is offered. */
-  modeChoice?: { value: HomeMode; onChange: (m: HomeMode) => void };
+  modeChoice?: { value: HomeMode; options: readonly HomeMode[]; onChange: (m: HomeMode) => void };
   placeholder: string;
   /** Called only when there is something sendable and nothing holds the button. */
   onSend: () => void;
@@ -566,7 +566,7 @@ export function PromptBox({
               {...(kind.herramientaBloqueada ? { herramientaBloqueada: kind.herramientaBloqueada } : {})}
             />
           )}
-          {modeChoice && <HeroModePicker value={modeChoice.value} onChange={modeChoice.onChange} />}
+          {modeChoice && <HeroModePicker value={modeChoice.value} options={modeChoice.options} onChange={modeChoice.onChange} />}
           {/* THE CHAT'S BUTTON: a rounded square, always the same size; only its colour says there's something to send. */}
           <button
             type="button"

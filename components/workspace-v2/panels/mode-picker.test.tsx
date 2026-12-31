@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+vi.mock("next-intl", () => ({ useLocale: () => "es" }));
+
 import { ModePicker } from "./mode-picker";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,6 +31,23 @@ const disparador = (host: HTMLElement) => host.querySelector("button[aria-haspop
 afterEach(() => {
   act(() => roots.splice(0).forEach((r) => r.unmount()));
   document.body.innerHTML = "";
+});
+
+describe("the free Len in the picker", () => {
+  const free = { left: 62, resetsAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(), needsEmail: false };
+  it("comes after Len Spark, says it is free and draws what is left of it", () => {
+    const host = montar({ modes: ["dynamis", "free", "mini", "len"], free });
+    expect(opciones(host).map((b) => b.querySelector("span span")?.textContent)).toEqual(["composer.modeLen", "composer.modeMini", "composer.modeFree", "composer.modeDynamis"]);
+    expect(host.textContent).toContain("composer.modeFreeBadge");
+    expect(host.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("62");
+    expect(host.textContent).toContain("composer.modeFreeBack");
+  });
+  it("whole, it gives no hour; without a confirmed email it asks for that instead of the bar", () => {
+    expect(montar({ modes: ["len", "free"], free: { ...free, left: 100 } }).textContent).not.toContain("composer.modeFreeBack");
+    const host = montar({ modes: ["len", "free"], free: { ...free, needsEmail: true } });
+    expect(host.textContent).toContain("composer.modeFreeEmail");
+    expect(host.querySelector('[role="meter"]')).toBeNull();
+  });
 });
 
 describe("el selector «Len» / «Len Dynamis»", () => {

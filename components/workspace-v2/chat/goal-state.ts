@@ -88,10 +88,10 @@ export function roundTextFor(order: "create" | "resume" | null, prompt: string, 
 }
 
 /** Lo que sigue a un `done`: la ronda que el servidor ya abrió, o por qué paró. */
-export function roundAfterDone(payload: unknown): { next: string } | { stopped: "credits" } | null {
+export function roundAfterDone(payload: unknown): { next: string } | { stopped: "credits" | "free" } | null {
   const round = (payload as { round?: { next?: unknown; stopped?: unknown } } | null)?.round;
   if (typeof round?.next === "string" && round.next) return { next: round.next };
-  if (round?.stopped === "credits") return { stopped: "credits" };
+  if (round?.stopped === "credits" || round?.stopped === "free") return { stopped: round.stopped };
   return null;
 }
 

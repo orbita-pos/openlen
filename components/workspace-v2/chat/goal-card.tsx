@@ -14,7 +14,7 @@ import { goalCard, type GoalView } from "./goal-state";
 export function GoalCardView({
   goal,
   busy,
-  stoppedForCredits,
+  stoppedFor,
   onResume,
   onClear,
 }: {
@@ -22,7 +22,7 @@ export function GoalCardView({
   /** Un turno trabajando (de este encargo u otro): los controles esperan. */
   busy: boolean;
   /** La cadena paró porque no quedaba saldo (`done.round.stopped`). */
-  stoppedForCredits: boolean;
+  stoppedFor: "credits" | "free" | null;
   onResume: () => void;
   onClear: () => void;
 }) {
@@ -35,8 +35,8 @@ export function GoalCardView({
     ? t("newChat.goal.roundLimit", { max: card.maxGoalRounds })
     : card.kind === "blocked"
       ? card.reason
-      : stoppedForCredits && card.kind === "paused"
-        ? t("newChat.goal.noCredits")
+      : stoppedFor && card.kind === "paused"
+        ? t(stoppedFor === "free" ? "newChat.goal.freeSpent" : "newChat.goal.noCredits")
         : null;
   const tono = card.kind === "blocked" ? "nc-warn" : "";
 

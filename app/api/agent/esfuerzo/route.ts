@@ -7,6 +7,8 @@ import { ESFUERZOS, caparEsfuerzo, capacidadDeEsfuerzo } from "@/lib/agent/esfue
 import { MODEL_POLICY } from "@/lib/generation/model-policy";
 import { getEsfuerzoGuardado } from "@/lib/agent/esfuerzo-guardado";
 import { dynamisAvailable, odysseyUserAllowed } from "@/lib/agent/dynamis";
+import { freeStanding } from "@/lib/agent/free-len/turn";
+import { leftOf } from "@/lib/agent/free-len/window";
 import { miniAvailable } from "@/lib/agent/len-mini";
 import { getUserPlan } from "@/lib/limits";
 
@@ -41,9 +43,10 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
   }
   // `null` = nunca eligió. El cliente lo pinta como `auto`, que es lo que
   // `esfuerzoEfectivo` hará con él de todas formas.
-  const [guardado, plan] = await Promise.all([
+  const [guardado, plan, free] = await Promise.all([
     getEsfuerzoGuardado(userId),
     getUserPlan(userId).catch(() => "free" as const),
+    freeStanding(userId),
   ]);
   // 🔴 LA ESCALERA LA DICE EL MODELO, no una constante. Eso sí es de Claude Code:
   // qué niveles admite y a cuál resuelve salen de la entrada del catálogo de
@@ -78,6 +81,8 @@ export const GET = paraLaApp(async (req: Request): Promise<Response> => {
     // asks it of the session user and the turn asks it of the project's owner: while mini is on by list only, a listed
     // member in an unlisted owner's project sees «Len mini» and the turn runs as Len. No plan gate: it is the cheap one.
     mini: miniAvailable({ userId }),
+    // The free Len (lib/agent/free-len/), with what this person has left of it. Absent where it isn't offered.
+    ...(free ? { free: leftOf(free) } : {}),
     // ⚰️ Aquí devolví `medido: capacidad.medido` y NO LO LEÍA NADIE. Es
     // exactamente el patrón que este mismo fichero acababa de cerrar con
     // `niveles` —un dato sin lector, [[la-palanca-que-no-vuelve-a-ningun-sitio]]

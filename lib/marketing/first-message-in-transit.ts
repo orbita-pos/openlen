@@ -37,8 +37,8 @@ export interface FirstMessage {
   readonly brief: string;
   /** What the project is born as: the home's pill. An agent's goes to the person's space instead of /new. */
   readonly kind: StartKind;
-  /** The home's mode picker. Only Len Spark is written and read back: Len is the default, so absent = Len. */
-  readonly mode?: "len" | "mini";
+  /** The home's mode picker. Only Len Spark and the free Len are written and read back: Len is the default, so absent = Len. */
+  readonly mode?: "len" | "mini" | "free";
 }
 
 /** What /new (or the space) arrived with: the `?brief=` of its link, or the ticket's id in `?first=`. A bare string is
@@ -56,7 +56,7 @@ function newTicketId(): string {
 export function leaveFirstMessage(message: FirstMessage, now: number = Date.now()): string | null {
   try {
     const id = newTicketId();
-    sessionStorage.setItem(KEY, JSON.stringify({ id, brief: trimGenerationBrief(message.brief), kind: message.kind, ...(message.mode === "mini" ? { mode: "mini" } : {}), at: now }));
+    sessionStorage.setItem(KEY, JSON.stringify({ id, brief: trimGenerationBrief(message.brief), kind: message.kind, ...(message.mode === "mini" || message.mode === "free" ? { mode: message.mode } : {}), at: now }));
     return id;
   } catch {
     return null;
@@ -107,8 +107,8 @@ function parseTicket(raw: string | null, arrival: FirstMessageArrival, now: numb
   return {
     brief,
     kind: kindFromParam(typeof ticket.kind === "string" ? ticket.kind : null),
-    // Only Len Spark rides in a ticket: anything else is Len, and the server still decides what it offers.
-    ...(ticket.mode === "mini" ? { mode: "mini" as const } : {}),
+    // Only these two ride in a ticket: anything else is Len, and the server still decides what it offers.
+    ...(ticket.mode === "mini" || ticket.mode === "free" ? { mode: ticket.mode } : {}),
   };
 }
 

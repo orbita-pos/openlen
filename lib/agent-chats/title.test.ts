@@ -35,6 +35,16 @@ function deps(o: { chat?: AgentChatRow | null; raw?: string | null; balance?: nu
 const input = { chatId: "c1", ownerId: "owner", personText: "¿A qué hora abre la panadería los domingos?", projectId: "p1", memberId: null };
 
 describe("the chat's title", () => {
+  it("🔴 after a free turn, the free Len pays it: no credits asked for nor taken", async () => {
+    const { d, saved, charged } = deps({ balance: 0 });
+    const pay = vi.fn(async () => {});
+    await maybeTitleChat({ ...input, pay }, d);
+    expect(saved).toEqual(["Horario de la panadería"]);
+    expect(pay).toHaveBeenCalledWith(expect.any(Number), expect.objectContaining({ uses: [expect.objectContaining({ inputTokens: 300 })] }));
+    expect(d.balance).not.toHaveBeenCalled();
+    expect(charged).toEqual([]);
+  });
+
   it('parseTitle accepts {"title":"Horario de la panadería"}', () => {
     expect(parseTitle(`{"title":"Horario de la panadería"}`)).toBe("Horario de la panadería");
     expect(parseTitle("```json\n{\"title\": \" Menú de la boda \"}\n```")).toBe("Menú de la boda");

@@ -79,7 +79,7 @@ export function titleBeingMade(chatId: string): boolean {
 
 /** Titles the chat if it still has none. Never throws: a title that can't be made leaves the first message. */
 export async function maybeTitleChat(
-  o: { readonly chatId: string; readonly ownerId: string; readonly personText: string; readonly projectId: string; readonly memberId: string | null },
+  o: { readonly chatId: string; readonly ownerId: string; readonly personText: string; readonly projectId: string; readonly memberId: string | null; /** Who pays it instead of the owner's credits: the free Len. */ readonly pay?: (centicredits: number, entry: LedgerEntry) => Promise<void> },
   deps: TitleDeps = realTitleDeps(),
 ): Promise<void> {
   if (pending.has(o.chatId)) return;
@@ -89,13 +89,13 @@ export async function maybeTitleChat(
     const chat = await deps.getChat(o.chatId);
     if (!chat || chat.customTitle || chat.title || chat.titleAttempts >= TITLE_MAX_ATTEMPTS) return;
     const rate = creditRateForRole(roleForOperation("session_title"));
-    if ((await deps.balance(o.ownerId)) < creditsForUsage(ESTIMATED_INPUT_TOKENS, TITLE_OUTPUT_MAX, rate, 0)) return;
+    if (!o.pay && (await deps.balance(o.ownerId)) < creditsForUsage(ESTIMATED_INPUT_TOKENS, TITLE_OUTPUT_MAX, rate, 0)) return;
     // Marked before asking, in one statement: another process ending a turn of this chat doesn't ask too.
     if (!(await deps.claimTitleAttempt(o.chatId, TITLE_MAX_ATTEMPTS))) return;
     const answer = await deps.ask(titleRequest(o.personText));
     if (!answer) return;
     const centicredits = creditsForUsage(answer.usage.inputTokens, answer.usage.outputTokens, rate, answer.usage.cachedTokens);
-    await deps.charge(o.ownerId, centicredits, {
+    const entry: LedgerEntry = {
       surface: "session_title",
       outcome: "ok",
       projectId: o.projectId,
@@ -111,7 +111,8 @@ export async function maybeTitleChat(
           at: new Date(),
         },
       ],
-    });
+    };
+    await (o.pay ? o.pay(centicredits, entry) : deps.charge(o.ownerId, centicredits, entry));
     const title = parseTitle(answer.raw);
     if (title) await deps.setGeneratedTitle(o.chatId, title);
   } catch (err) {

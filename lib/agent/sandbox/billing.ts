@@ -2,6 +2,7 @@
 // the same credits as everything else, per second the box runs, at E2B's list price, charged to
 // the owner. A credit is $0.01 and a centicredit $0.0001, so a minute is 28 centicredits.
 
+import type { LedgerEntry } from "@/lib/credit-ledger";
 import { chargeCredits } from "@/lib/credits";
 
 import { SANDBOX_MODEL, SANDBOX_USD_PER_SECOND } from "./size";
@@ -25,22 +26,28 @@ export function sandboxCenticredits(seconds: number): number {
   return Math.ceil(microUsd / (USD_PER_CENTICREDIT * 1_000_000));
 }
 
-/** Charges the owner for the turn's box time; returns the centicredits that really moved. */
-export async function chargeSandbox(o: {
+export interface BoxTime {
   readonly userId: string;
   readonly actorId?: string | null;
   readonly projectId: string;
   readonly turnId: string;
   readonly seconds: number;
-}): Promise<number> {
-  const centicredits = sandboxCenticredits(o.seconds);
-  if (centicredits === 0) return 0;
-  return chargeCredits(o.userId, centicredits, {
+}
+
+export function sandboxLedgerEntry(o: BoxTime): LedgerEntry {
+  return {
     surface: "sandbox",
     outcome: "ok",
     projectId: o.projectId,
     actorId: o.actorId ?? null,
     refId: o.turnId,
     uses: [{ provider: "e2b", model: SANDBOX_MODEL, seconds: o.seconds }],
-  });
+  };
+}
+
+/** Charges the owner for the turn's box time; returns the centicredits that really moved. */
+export async function chargeSandbox(o: BoxTime): Promise<number> {
+  const centicredits = sandboxCenticredits(o.seconds);
+  if (centicredits === 0) return 0;
+  return chargeCredits(o.userId, centicredits, sandboxLedgerEntry(o));
 }

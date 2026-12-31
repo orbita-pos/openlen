@@ -17,7 +17,7 @@ import { useMandoDesplegable } from "@/components/workspace-v2/use-mando-despleg
 import { ladoQueCabe } from "@/components/marketing/hero-kind-picker";
 import { cn } from "@/lib/cn";
 
-export type HomeMode = "len" | "mini";
+export type HomeMode = "len" | "mini" | "free";
 
 const HUECO = 8;
 const HACIA = { arriba: "bottom-[calc(100%+8px)]", abajo: "top-[calc(100%+8px)]" } as const;
@@ -40,14 +40,18 @@ const PIEL = {
 const OPCIONES: readonly { readonly id: HomeMode; readonly titulo: string; readonly linea: string }[] = [
   { id: "len", titulo: "composer.modeLen", linea: "composer.modeLenDesc" },
   { id: "mini", titulo: "composer.modeMini", linea: "composer.modeMiniDesc" },
+  { id: "free", titulo: "composer.modeFree", linea: "composer.modeFreeDesc" },
 ];
 
 export function HeroModePicker({
   value,
+  options,
   onChange,
   disabled = false,
 }: {
   value: HomeMode;
+  /** The ones the server offers this person. */
+  options: readonly HomeMode[];
   onChange: (m: HomeMode) => void;
   disabled?: boolean;
 }) {
@@ -71,7 +75,7 @@ export function HeroModePicker({
     onChange(id);
     mando.refDisparador.current?.focus();
   };
-  const nombre = t(value === "mini" ? "composer.modeMini" : "composer.modeLen");
+  const nombre = t(OPCIONES.find((o) => o.id === value)?.titulo ?? "composer.modeLen");
 
   return (
     <div ref={mando.refContenedor} onKeyDown={mando.alPulsarTecla}>
@@ -87,7 +91,7 @@ export function HeroModePicker({
         className={cn(
           "inline-flex h-[30px] items-center gap-1 whitespace-nowrap rounded-[9px] pl-2 pr-1.5 text-[12.5px] font-medium transition disabled:opacity-40",
           s.pill,
-          value === "mini" ? s.pillElegida : s.pillNeutra,
+          value !== "len" ? s.pillElegida : s.pillNeutra,
           open && s.pillAbierta,
         )}
       >
@@ -109,7 +113,7 @@ export function HeroModePicker({
           <p className={cn("px-2 pb-1 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.14em]", s.rotulo)}>
             {t("composer.mode")}
           </p>
-          {OPCIONES.map((o) => {
+          {OPCIONES.filter((o) => options.includes(o.id)).map((o) => {
             const elegida = value === o.id;
             return (
               <button
@@ -126,6 +130,11 @@ export function HeroModePicker({
                     {o.id === "len" && (
                       <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-medium", s.insignia)}>
                         {t("composer.modeLenRecommended")}
+                      </span>
+                    )}
+                    {o.id === "free" && (
+                      <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-medium", s.insignia)}>
+                        {t("composer.modeFreeBadge")}
                       </span>
                     )}
                   </span>

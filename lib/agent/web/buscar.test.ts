@@ -6,10 +6,43 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/style-match/scrape/fetch-raw", () => ({ fetchRaw: vi.fn() }));
 
-import { buscarEnExa, ErrorDeLaWeb, fuentesDeExa, visitRealSite, webDelServidor } from "./buscar";
+import { buscarEnExa, ErrorDeLaWeb, fuentesDeExa, searchWithSerper, visitRealSite, webDelServidor } from "./buscar";
 import { webASerializable } from "@/lib/len-bench/web-sustituta";
 
 const senal = () => new AbortController().signal;
+
+describe("Serper, the free Len's search", () => {
+  it("asks with its key, follows no redirect, and keeps only results with an address and a snippet", async () => {
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ organic: [
+        { title: "A", link: "https://a.example", snippet: " Abre  de 10 a 18. " },
+        { title: "B", link: "javascript:alert(1)", snippet: "x" },
+        { title: "C", link: "https://c.example" },
+        { link: "https://d.example", snippet: "sin título" },
+      ] })),
+    );
+    expect(await searchWithSerper("clave", "museo del mar", 20, senal(), fetchImpl as unknown as typeof fetch)).toEqual([
+      { titulo: "A", url: "https://a.example", fragmento: "Abre de 10 a 18." },
+      { titulo: "https://d.example", url: "https://d.example", fragmento: "sin título" },
+    ]);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://google.serper.dev/search");
+    expect(init.redirect).toBe("error");
+    expect((init.headers as Record<string, string>)["x-api-key"]).toBe("clave");
+    expect(JSON.parse(String(init.body))).toEqual({ q: "museo del mar", num: 10 });
+    await expect(searchWithSerper("k", "q", 5, senal(), (async () => new Response("", { status: 403 })) as unknown as typeof fetch)).rejects.toThrow("HTTP 403");
+  });
+
+  it("only with `cheapSearch`: a tenth of a cent a query, never Exa's key", async () => {
+    const debit = vi.fn(async () => {});
+    await webDelServidor(debit, { cheapSearch: true }).cobrar("u1", 2);
+    expect(debit).toHaveBeenCalledWith("u1", 20, { provider: "serper", model: "search", queries: 2 });
+    vi.stubEnv("SERPER_API_KEY", "");
+    vi.stubEnv("EXA_API_KEY", "k");
+    await expect(webDelServidor(debit, { cheapSearch: true }).buscar("p1", "q", 5, senal())).rejects.toThrow("not available");
+    vi.unstubAllEnvs();
+  });
+});
 
 describe("Exa — lo que se le manda y cómo se lee lo que devuelve", () => {
   it("una fuente necesita un fragmento de verdad; la fecha, como AAAA-MM-DD", () => {

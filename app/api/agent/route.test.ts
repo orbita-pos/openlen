@@ -225,6 +225,13 @@ vi.mock("@/lib/credits", () => ({
   creditsForTurnMode: mocks.creditsForTurnMode,
   techoDelTurno: mocks.techoDelTurno,
 }));
+const freeLen = vi.hoisted(() => ({
+  charge: vi.fn(async (_c: number, _e: unknown) => {}),
+  end: vi.fn(),
+  beginFreeTurn: vi.fn(async (_o: unknown): Promise<unknown> => ({ ok: false, reason: "free_off", backAt: null })),
+  freeStanding: vi.fn(async (_p: string): Promise<unknown> => null),
+}));
+vi.mock("@/lib/agent/free-len/turn", () => ({ beginFreeTurn: freeLen.beginFreeTurn, freeStanding: freeLen.freeStanding }));
 vi.mock("@/lib/agent/brain", () => ({
   createAgentBrain: mocks.createAgentBrain,
 }));
@@ -5321,6 +5328,43 @@ describe("POST /api/agent — Len mini", () => {
     await asLen();
     expect(launcherArgs()[0]).not.toHaveProperty("spark");
     expect(offered().at(-1)).toBe(false);
+  });
+
+  // THE FREE LEN (lib/agent/free-len/): Len Spark inside, and not one credit of anybody's.
+  const postFree = async (over: Record<string, unknown> = {}) =>
+    readEvents(await POST(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify({ projectId: "p1", prompt: "cambia el título", mode: "free", ...over }) })));
+  const letItStart = () => freeLen.beginFreeTurn.mockResolvedValueOnce({ ok: true, turn: { personId: "u1", charge: freeLen.charge, end: freeLen.end } });
+
+  it("🔴 the free Len runs as Len Spark with an empty balance, charges nobody and lets go at the end", async () => {
+    mocks.getCreditState.mockResolvedValue({ plan: "free", balance: 0, allotment: 5_000, refillsAt: null });
+    letItStart();
+    const events = await postFree();
+    expect(events.some((e) => e.event === "error")).toBe(false);
+    expect(modeOfTheBrain()).toBe("mini");
+    expect(loopArgs().compaction?.policy.thresholdTokens).toBe(167_000);
+    expect(freeLen.beginFreeTurn).toHaveBeenCalledWith(expect.objectContaining({ personId: "u1", follows: false }));
+    expect(freeLen.charge).toHaveBeenCalledWith(AT_COST, expect.objectContaining({ surface: "agent_turn", outcome: "ok" }));
+    expect(mocks.chargeCredits).not.toHaveBeenCalled();
+    expect(mocks.createSubagentLauncher).not.toHaveBeenCalled();
+    expect(events.find((e) => e.event === "done")?.data.centicredits).toBe(0);
+    expect(freeLen.end).toHaveBeenCalled();
+  });
+
+  it("🔴 refused, it says why and when, and never becomes a Len that charges", async () => {
+    freeLen.beginFreeTurn.mockResolvedValueOnce({ ok: false, reason: "free_window", backAt: new Date("2026-12-30T17:00:00Z") });
+    const events = await postFree();
+    expect(events.find((e) => e.event === "error")?.data).toMatchObject({ code: "free_window", backAt: "2026-12-30T17:00:00.000Z" });
+    expect(mocks.runAgentLoop).not.toHaveBeenCalled();
+    expect(mocks.chargeCredits).not.toHaveBeenCalled();
+  });
+
+  it("a free turn that dies still counts what it cost, and lets go", async () => {
+    letItStart();
+    mocks.runAgentLoop.mockImplementation(async () => loopResult({ terminalError: true, errorCode: "upstream" }));
+    await postFree();
+    expect(freeLen.charge).toHaveBeenCalledWith(0, expect.objectContaining({ outcome: "error" }));
+    expect(mocks.recordUncharged).not.toHaveBeenCalled();
+    expect(freeLen.end).toHaveBeenCalled();
   });
 
   it("the main turn's step rows say mini", async () => {

@@ -746,11 +746,11 @@ export type ToolCharge = (userId: string, centicredits: number, use: LedgerUse) 
 const chargeToolToLedger: ToolCharge = (userId, centicredits, use) =>
   chargeCredits(userId, centicredits, { surface: "agent_tool", outcome: "ok", listCenticredits: centicredits, uses: [use] });
 
-export function realDeps(debit: ToolCharge = chargeToolToLedger): AgentDeps {
+export function realDeps(debit: ToolCharge = chargeToolToLedger, o: { readonly cheapSearch?: boolean } = {}): AgentDeps {
   return {
     // F2 · la web: la de prueba en Len-Bench, Exa y `fetchRaw` fuera de él.
     // Lo buscado de verdad se cobra aparte del turno, como editar una imagen.
-    web: webDelServidor(debit),
+    web: webDelServidor(debit, o),
     commons: commonsDelServidor(),
     places: serverPlacesDeps(debit),
     // LA CARPETA (lib/backend/files.ts): import perezoso, es server-only. Cada
@@ -1307,6 +1307,8 @@ export interface AgentSession {
   /** The project OWNER is on a paid plan. Read once per turn by the route. Every plan gets the box (18/12/2026);
    *  absent or false, the box also fits the Free plan's own daily cap (lib/agent/sandbox/choose.ts). */
   ownerPaid?: boolean;
+  /** Who pays the box, when it isn't the owner's credits: a turn of the free Len (lib/agent/free-len/). */
+  chargeBox?: typeof import("@/lib/agent/sandbox/billing").chargeSandbox;
   // ⚰️ Aquí vivían `taggedHtml` (el documento activo con ids, contra el que se
   // aplicaban las ops) y `baseHtml` (contra qué comparar si otro escribió). Len
   // 2.0 edita ficheros (plans/len-2/ficheros-plan.md): cada herramienta lee la

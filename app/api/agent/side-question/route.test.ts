@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   streamWithRetry: vi.fn(),
 }));
 
+const freeLen = vi.hoisted(() => ({ freeStanding: vi.fn(async (_p: string): Promise<unknown> => null), chargeFree: vi.fn(async () => {}) }));
+vi.mock("@/lib/agent/free-len/turn", () => freeLen);
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/projects/acceso", () => ({
   accesoAlProyecto: mocks.accesoAlProyecto,
@@ -125,6 +127,25 @@ describe("POST /api/agent/side-question", () => {
     const res = await POST(new Request("http://localhost/api/agent/side-question", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: "proj-1", conversationId: "chat-1", question: "¿Qué colores?" }) }));
     await res.text();
     expect(mocks.chargeCredits).toHaveBeenCalledWith("user-1", 3, expect.objectContaining({ surface: "side_question", listCenticredits: 12 }));
+  });
+
+  it("🔴 on the free Len it takes no credits, and with its limit spent it is refused before the model", async () => {
+    mocks.getCreditState.mockResolvedValue({ balance: 0, centicredits: 0, plan: "free", refillsAt: null });
+    const ask = () => {
+      setWarmSideQuestionSnapshot("chat-1", { projectId: "proj-1", speakerId: "user-1", brain: { ...brainSpec, mode: "mini" }, messages: prefixMessages, planActive: false, provider: "deepinfra" });
+      return POST(new Request("http://localhost/api/agent/side-question", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: "proj-1", conversationId: "chat-1", question: "¿Qué colores?", mode: "free" }) }));
+    };
+    freeLen.freeStanding.mockResolvedValueOnce({ needsEmail: false, spent: null });
+    await (await ask()).text();
+    expect(freeLen.chargeFree).toHaveBeenCalledWith("user-1", 3, expect.objectContaining({ surface: "side_question" }));
+    expect(mocks.chargeCredits).not.toHaveBeenCalled();
+
+    mocks.createAgentBrain.mockClear();
+    freeLen.freeStanding.mockResolvedValueOnce({ needsEmail: false, spent: "free_window" });
+    const refused = await ask();
+    expect(refused.status).toBe(402);
+    expect(await refused.json()).toMatchObject({ code: "free_window" });
+    expect(mocks.createAgentBrain).not.toHaveBeenCalled();
   });
 
   it("reuses the cached conversation prefix with brain.closeOut, streams SSE, and charges side_question", async () => {

@@ -133,6 +133,8 @@ export default defineConfig({
       "lib/files/**/*.test.ts",
       // Buscar y leer en internet (plans/len-agente-2026, F2).
       "lib/agent/web/**/*.test.ts",
+      // The free Len: its limits, its count and who may start (lib/agent/free-len/).
+      "lib/agent/free-len/**/*.test.ts",
       // LA TERMINAL REAL (spec local 2026-10-21-real-terminal-e2b): la caja de E2B, su
       // sincronización, su puente y su cobro. WHITELIST: sin esta línea no corren.
       "lib/agent/sandbox/**/*.test.ts",

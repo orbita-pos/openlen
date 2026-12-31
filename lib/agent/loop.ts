@@ -77,6 +77,8 @@ export type AgentErrorCode =
   | "truncated"
   | "upstream"
   | "no_credits"
+  /** The free Len doesn't start this turn, and why (lib/agent/free-len/turn.ts). */
+  | import("@/lib/agent/free-len/turn").FreeRefusal
   | "agent_off"
   /** A11 · la conversación no cabe y no se pudo resumir (el «Conversation too
    *  long» de Claude Code). */

@@ -93,6 +93,31 @@ export function creditRefillLabel(
 
 type NoCreditsKey = "no_credits" | "no_credits_at";
 
+/** When the free Len is back, in the reader's words and clock: the hour if it is within a day, else the day too. */
+export function freeBackLabel(iso: string | null | undefined, locale: string, now: number = Date.now()): string | null {
+  const at = iso ? new Date(iso) : null;
+  if (!at || !Number.isFinite(at.getTime())) return null;
+  const soon = at.getTime() - now < 24 * 60 * 60 * 1000;
+  return new Intl.DateTimeFormat(locale, soon ? { hour: "numeric", minute: "2-digit" } : { weekday: "long", hour: "numeric", minute: "2-digit" }).format(at);
+}
+
+const FREE_LIMITS = ["free_window", "free_week", "free_day"] as const;
+type FreeLimit = (typeof FREE_LIMITS)[number];
+
+/** The free Len's limit with its hour; null for any other error, or when the server gave no hour. */
+export function freeLimitText(
+  code: unknown,
+  payload: unknown,
+  locale: string,
+  translate: (key: `${FreeLimit}_at`, values: { when: string }) => string,
+): string | null {
+  const limit = FREE_LIMITS.find((l) => l === code);
+  if (!limit) return null;
+  const raw = (payload as { backAt?: unknown } | null)?.backAt;
+  const when = freeBackLabel(typeof raw === "string" ? raw : null, locale);
+  return when ? translate(`${limit}_at`, { when }) : null;
+}
+
 /**
  * The Chat and the Agent share one credit wall. Given the SSE error payload
  * and the surface's translator, returns the sentence in the reader's language

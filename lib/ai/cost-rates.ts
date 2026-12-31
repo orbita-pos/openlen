@@ -81,7 +81,7 @@ export const UNIT_COSTS_USD = {
   /** Per search: Exa "Auto" $7/1 000 plus ~8 result snippets as Contents at
    *  $1/1 000 pages (exa.ai/pricing, read 2026-10-02; lib/agent/web/buscar.ts).
    *  Serper Maps: $1/1 000 queries (serper.dev, Starter pack, spec 2026-12-02). */
-  webSearchQuery: { "exa/search": 0.015, "serper/maps": 0.001 } as Readonly<Record<string, number>>,
+  webSearchQuery: { "exa/search": 0.015, "serper/maps": 0.001, "serper/search": 0.001 } as Readonly<Record<string, number>>,
   /** Per second of the real terminal's box running (lib/agent/sandbox/size.ts). */
   sandboxSecond: { [`e2b/${SANDBOX_MODEL}`]: SANDBOX_USD_PER_SECOND } as Readonly<Record<string, number>>,
 } as const;

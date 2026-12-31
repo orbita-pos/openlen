@@ -25,7 +25,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { chargeSandbox } from "@/lib/agent/sandbox/billing";
+import { chargeSandbox, sandboxCenticredits, sandboxLedgerEntry } from "@/lib/agent/sandbox/billing";
 import type { SandboxDriver } from "@/lib/agent/sandbox/driver";
 import { isNotFound, sandboxCleanupDriver } from "@/lib/agent/sandbox/reaper";
 import { releasePausedBox, releaseProjectSandbox, takeOverHoldsFromBeforeBoot, type DeadHold } from "@/lib/agent/sandbox/store";
@@ -38,6 +38,8 @@ export interface DeadTurnStore {
   /** The box is paused: the row says so and lets it go. */
   releasePaused(projectId: string, token: string): Promise<void>;
   release(projectId: string, token: string): Promise<void>;
+  /** Which of these turns were the free Len's, and whose: their box is never the owner's to pay. */
+  freeTurns?(turnIds: readonly string[]): Promise<Map<string, string>>;
   /** Who a tool's job is for (its box's payer) and the most it may be charged; null when the row is gone. */
   jobPayer?(jobId: string): Promise<{ personId: string; maxSeconds: number } | null>;
   /** Ends the live jobs from before this boot `failed`, with what the boot charged each one's box. */
@@ -52,6 +54,7 @@ const postgresStore: DeadTurnStore = {
   takeOverHolds: takeOverHoldsFromBeforeBoot,
   releasePaused: releasePausedBox,
   release: releaseProjectSandbox,
+  freeTurns: async (ids) => (await import("@/lib/agent/free-len/store")).peopleOfFreeTurns(ids),
   jobPayer: async (jobId) => (await import("@/lib/tools/jobs/store")).jobPayerOf(jobId),
   settleJobs: async (secondsSinceBoot, charged) => (await import("@/lib/tools/jobs/boot")).settleJobsOfThePreviousProcess(secondsSinceBoot, charged),
 };
@@ -120,6 +123,7 @@ async function closeDeadBoxes(
   }
   let paused = 0;
   let centicredits = 0;
+  const free = await (store.freeTurns?.(dead.map((h) => h.turnId)) ?? Promise.resolve(new Map<string, string>())).catch(() => new Map<string, string>());
   for (const h of dead) {
     let isPaused = false;
     const isJob = JOB_HOLDER.test(h.turnId);
@@ -154,7 +158,11 @@ async function closeDeadBoxes(
     const job = isJob ? await (store.jobPayer?.(h.turnId) ?? Promise.resolve(null)).catch(() => null) : null;
     const payer = isJob ? (job?.personId ?? null) : h.ownerId;
     const seconds = job && job.maxSeconds > 0 ? Math.min(h.secondsRun, job.maxSeconds) : h.secondsRun;
-    if (payer && seconds > 0) {
+    const freePerson = free.get(h.turnId);
+    if (freePerson && seconds > 0) {
+      const { chargeFree } = await import("@/lib/agent/free-len/turn");
+      await chargeFree(freePerson, sandboxCenticredits(seconds), sandboxLedgerEntry({ userId: freePerson, projectId: h.projectId, turnId: h.turnId, seconds }));
+    } else if (payer && seconds > 0) {
       const moved = await charge({ userId: payer, actorId: null, projectId: h.projectId, turnId: h.turnId, seconds }).catch(
         (e: unknown) => {
           log(`[dead-turns] could not charge the box of project=${h.projectId}: ${message(e)}`);

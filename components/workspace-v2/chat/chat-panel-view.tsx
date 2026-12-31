@@ -426,7 +426,8 @@ function AgentChatView({
   const thisChat = chats.sessions?.find((s) => s.id === chats.open.id);
   const parent = thisChat?.parentId ? chats.sessions?.find((s) => s.id === thisChat.parentId) : undefined;
   const openedFrom = local ? local.openedFrom : parent && { title: parent.title, open: () => void chats.openChat(parent.id) };
-  const childMode = thisChat?.parentId && (thisChat.mode === "mini" || thisChat.mode === "dynamis") ? thisChat.mode : null;
+  // A chat whose last message went to the free Len opens on it again: on Len, the next one would spend credits unseen.
+  const childMode = thisChat?.mode === "free" ? "free" : thisChat?.parentId && (thisChat.mode === "mini" || thisChat.mode === "dynamis") ? thisChat.mode : null;
   const chat = useAgentChat({
     runtime: local?.runtime,
     teamBody: web?.localTeam?.body,
@@ -1070,7 +1071,7 @@ function AgentChatView({
           <GoalCardView
             goal={chat.goal}
             busy={chat.busy}
-            stoppedForCredits={chat.goalStoppedForCredits}
+            stoppedFor={chat.goalStoppedFor}
             onResume={chat.resumeGoal}
             onClear={() => void chat.clearGoal()}
           />
@@ -1144,7 +1145,7 @@ function AgentChatView({
             effortLevels={chat.esfuerzoNiveles}
             effortResolvesTo={chat.esfuerzoResuelveA}
             mode={chat.mode}
-            {...(chat.modeOffered && !local ? { onModeChange: chat.setMode, modes: chat.modesOffered } : {})}
+            {...(chat.modeOffered && !local ? { onModeChange: chat.setMode, modes: chat.modesOffered, freeLeft: chat.freeLeft } : {})}
             {...(chat.modeOffered && chat.dynamisUpgradeHref ? { dynamisUpgradeHref: chat.dynamisUpgradeHref } : {})}
             planMode={chat.planMode}
             {...(chat.planOffered && !local ? { onTogglePlan: chat.togglePlan } : {})}

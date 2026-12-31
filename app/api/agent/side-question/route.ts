@@ -21,6 +21,7 @@ import { buildFunctionDeclarations, stripArtifactEyes } from "@/lib/agent/catalo
 import { COLD_TRIM_MARK, isColdReturn } from "@/lib/agent/cold-return";
 import { buildAgentMessages } from "@/lib/agent/context";
 import { modeOfTurn } from "@/lib/agent/dynamis";
+import { chargeFree, freeStanding } from "@/lib/agent/free-len/turn";
 import { servedByOf } from "@/lib/agent/len-mini";
 import { neutralizarMarcas, quienPide } from "@/lib/agent/equipo";
 import { ESFUERZOS } from "@/lib/agent/esfuerzo";
@@ -71,7 +72,7 @@ import { relatedAgentsOf } from "@/lib/assistants/messages/related";
 import { assistantById, type AssistantRow } from "@/lib/assistants/store";
 import { readProjectFileBytes } from "@/lib/backend/files";
 import { CHARS_PER_TOKEN, estimateTokens } from "@/lib/agent/compaction/estimate";
-import type { LedgerUse } from "@/lib/credit-ledger";
+import type { LedgerEntry, LedgerUse } from "@/lib/credit-ledger";
 import { chargeCredits, creditsForTurnMode, creditsForUsage, getCreditState, noCreditsMessage } from "@/lib/credits";
 import { functionsEnabled } from "@/lib/functions/engines";
 import { gamesEnabled } from "@/lib/games/enabled";
@@ -151,8 +152,9 @@ async function buildFallbackPrefix(opts: {
   if (!project) return jsonError(404, "project not found");
 
   const ownerPlan = await getUserPlan(opts.ownerId).catch(() => "free" as const);
+  // The free Len asks as Len Spark, as its turns do.
   const rawMode = modeOfTurn(opts.assistant ? "mini" : opts.requestedMode, process.env, { plan: ownerPlan, userId: opts.ownerId });
-  const mode = rawMode === "dynamis" && ownerPlan !== "max" && ownerPlan !== "ultra" ? "len" : rawMode;
+  const mode = opts.requestedMode === "free" && !opts.assistant ? "mini" : rawMode === "dynamis" && ownerPlan !== "max" && ownerPlan !== "ultra" ? "len" : rawMode;
 
   const appDelTurno = project.data?.app ?? null;
   const toolDelTurno = Boolean(appDelTurno && project.data?.tool && toolsEnabled());
@@ -380,8 +382,14 @@ export async function POST(req: Request): Promise<Response> {
   ).catch(() => null);
   if (!chatRow) return jsonError(404, "chat not found", "chat_not_found");
 
+  const free = body.mode === "free" && !assistant;
+  if (free) {
+    const standing = await freeStanding(speakerId);
+    const why = !standing ? "free_off" : standing.needsEmail ? "free_email" : standing.spent;
+    if (why) return jsonError(402, "the free Len can't answer now", why);
+  }
   const creditState = await getCreditState(ownerId);
-  if (creditState.balance < 1) {
+  if (!free && creditState.balance < 1) {
     return jsonError(402, noCreditsMessage(creditState, "existing"), "no_credits");
   }
 
@@ -508,7 +516,7 @@ export async function POST(req: Request): Promise<Response> {
                       at,
                     },
                   ];
-            await chargeCredits(ownerId, chargedCentis, {
+            const entry: LedgerEntry = {
               surface: "side_question",
               outcome,
               projectId: body.projectId,
@@ -516,7 +524,13 @@ export async function POST(req: Request): Promise<Response> {
               refId: chatRow.id,
               listCenticredits: listCentis,
               uses,
-            }).catch((err: unknown) => {
+            };
+            if (free) {
+              await chargeFree(speakerId, chargedCentis, entry);
+              chargedCentis = 0;
+              return 0;
+            }
+            await chargeCredits(ownerId, chargedCentis, entry).catch((err: unknown) => {
               console.warn("[side-question] charge failed", err);
             });
             if (isMember && chargedCentis > 0) {

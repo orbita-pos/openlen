@@ -146,6 +146,8 @@ import { renderPdfPages } from "@/lib/agent/pdf-pages";
 import type { Message } from "@/lib/ai-gateway";
 import { ESFUERZOS } from "@/lib/agent/esfuerzo";
 import { DYNAMIS_MAX_OUTPUT_TOKENS, modeOfTurn, type AgentMode } from "@/lib/agent/dynamis";
+import { FREE_TURN_CENTICREDITS } from "@/lib/agent/free-len/policy";
+import { beginFreeTurn, freeStanding, type FreeTurn } from "@/lib/agent/free-len/turn";
 import { resolveCompaction, type CompactionPolicy } from "@/lib/agent/compaction/policy";
 import { MINI_COMPACTION_POLICY, servedByOf } from "@/lib/agent/len-mini";
 import { parseCompactCommand } from "@/lib/agent/compaction/manual";
@@ -159,7 +161,8 @@ import { NOMBRE_BASH, terminalEncendida } from "@/lib/agent/terminal/declaracion
 import { getEsfuerzoGuardado } from "@/lib/agent/esfuerzo-guardado";
 import { ZONA_SIN_DATO, zonaValida } from "@/lib/resultados/zona";
 import { guardarZona, leerZona } from "@/lib/resultados/zona-guardada";
-import { getUserPlan } from "@/lib/limits";
+import { getClientIp, getUserPlan } from "@/lib/limits";
+import { sandboxCenticredits, sandboxLedgerEntry } from "@/lib/agent/sandbox/billing";
 import type { ScheduledTasksDeps } from "@/lib/agent/schedule-tools";
 import { scheduleEnabled } from "@/lib/scheduled-tasks/enabled";
 import { eventTasksEnabled } from "@/lib/event-tasks/enabled";
@@ -340,6 +343,9 @@ const COMPACTION_POLICY = resolveCompaction({
 });
 // LEN MINI (`lib/agent/len-mini.ts`): a mini turn and its subagents compact as Claude Code does for a 200k
 // window (167,000); Len and Odyssey, by the policy above, unchanged.
+/** What Len hears when a free turn asks for an image with AI. */
+const FREE_NO_IMAGES =
+  "editing images with AI is not part of the free Len mini. Use find_photo for a new photo, or tell the user that Len and Len Spark can do it with credits";
 const compactionPolicyFor = (mode: AgentMode): CompactionPolicy => (mode === "mini" ? MINI_COMPACTION_POLICY : COMPACTION_POLICY);
 
 // F2 Task 8 — attached image + scope, validated with the SAME limits/posture
@@ -404,7 +410,7 @@ export const POST = paraLaApp(async (req: Request): Promise<Response> => {
   // quien lo pidió: un miembro, si no fue el dueño (lib/projects/autor-del-cambio.ts).
   // Whether the phone app sent it (its key, not a session): a screen that may not draw visuals (spec local
   // 2026-11-22-visuales-de-verdad, §1).
-  return conAutor(userId, () => correrTurno(userId, body, { url: req.url, signal: req.signal, appKey: Boolean(req.headers.get("authorization")) }));
+  return conAutor(userId, () => correrTurno(userId, body, { url: req.url, signal: req.signal, appKey: Boolean(req.headers.get("authorization")), ip: getClientIp(req) }));
 });
 
 /** Lo que manda el cliente en el cuerpo de un turno. Todo entra de fuera y se sanea abajo. */
@@ -514,7 +520,7 @@ type RondaDelEncargo = { goalId: string; revision: number; round: number; artifa
 async function correrTurno(
   userId: string,
   body: CuerpoDelTurno | null,
-  req: { url: string; signal: AbortSignal; appKey?: boolean },
+  req: { url: string; signal: AbortSignal; appKey?: boolean; ip?: string },
   opts: { round?: RondaDelEncargo; hilo?: PedidoDelHilo; email?: EmailRequest; scheduled?: ScheduledRequest; telegram?: TelegramRequest } = {},
 ): Promise<Response> {
   const projectId = typeof body?.projectId === "string" ? body.projectId.trim() : "";
@@ -588,6 +594,7 @@ async function correrTurno(
   // tope del proyecto, y el turno no ve los datos de los visitantes. Las rondas
   // del encargo las abre el servidor para el dueño: no pasan por aquí.
   const quien = userId;
+  const pideLenGratis = body?.mode === "free" && typeof body.assistantId !== "string";
   let miembro = false;
   if (!opts.round) {
     const acceso = await accesoAlProyecto(projectId, userId);
@@ -598,7 +605,8 @@ async function correrTurno(
       userId = acceso.duenoId;
       // Un encargo corre rondas solo, sin nadie delante: eso lo decide el dueño.
       if (pedidoDelEncargo) return errorJson(403, "only the project owner can start or resume a goal", "solo_dueno");
-      if (!(await cabeEnElTope(projectId, 1))) return errorJson(402, "the project's monthly limit for members is used up", "tope_de_miembros");
+      // The free Len spends the member's own allowance, never the owner's credits.
+      if (!pideLenGratis && !(await cabeEnElTope(projectId, 1))) return errorJson(402, "the project's monthly limit for members is used up", "tope_de_miembros");
     }
   }
   // THE PERSON'S OWN ASSISTANT (spec local 2026-11-06-asistente-propio, §4.1): like Claude Code's `--agent <name>`, the
@@ -822,15 +830,22 @@ async function correrTurno(
   // además se cuenta, porque el cierre del turno tiene que decir lo que de
   // verdad se cobró — un turno con búsquedas decía «1,46 créditos» y costó 5,96.
   let chargedByTools = 0;
+  // THE FREE LEN (lib/agent/free-len/): the turn, once its limits let it start. Everything it spends goes to it, and
+  // nothing of it to anybody's credits.
+  let freeTurn: FreeTurn | null = null;
   // EL LIBRO DE GASTO: la fila de cada cargo de herramienta apunta al turno. El
   // id del turno se fija más abajo (`filaId`); hasta entonces vale el del cliente.
   let ledgerRefId: string | null = turnIdDelCliente;
   const artifactKinds = artifactsEnabled() ? availableArtifactKinds() : [];
   const artifactAgent = artifactsEnabled() ? createArtifactAgent(getArtifactRuntime(), {
     actorId: quien, ownerId: userId, projectId, requestId: "", role: miembro ? "editor" : "dueno",
-  }, () => artifactMessageId, artifactKinds) : undefined;
+  }, () => artifactMessageId, pideLenGratis ? artifactKinds.filter((k) => k !== "image" && k !== "audio") : artifactKinds) : undefined;
   const deps = {
     ...realDeps(async (uid, centicreditos, use) => {
+      if (pideLenGratis) {
+        await freeTurn?.charge(centicreditos, { surface: "agent_tool", outcome: "ok", projectId, refId: ledgerRefId, listCenticredits: centicreditos, uses: [use] });
+        return;
+      }
       await chargeCredits(uid, centicreditos, {
         surface: "agent_tool",
         outcome: "ok",
@@ -842,7 +857,9 @@ async function correrTurno(
       });
       chargedByTools += centicreditos;
       if (miembro) await sumarGasto(projectId, quien, centicreditos);
-    }),
+    }, { cheapSearch: pideLenGratis }),
+    // Images with AI aren't in the free Len: one is worth almost two of its windows.
+    ...(pideLenGratis ? { editImage: async () => ({ error: FREE_NO_IMAGES, status: 402, body: { error: "free_len" } }) } : {}),
     ...(artifactAgent ? { artifactAgent, artifacts: artifactAgent.workspace } : {}),
     // Un miembro no ve `/.openlen/resultados` ni `/.openlen/bandeja`, ni las
     // herramientas de resultados: son datos de los visitantes, del dueño.
@@ -966,7 +983,8 @@ async function correrTurno(
   const ownerPaid = ownerPlan !== "free";
   // The person's own assistants always answer with Len Spark (29/12): whatever the body asks, on the web, on the phone and
   // in the turns the server starts.
-  const mode = modeOfTurn(asistente ? "mini" : body?.mode, process.env, { plan: ownerPlan, userId });
+  // The free Len thinks, compacts and is served as Len Spark; asked for, it never becomes a Len that charges.
+  const mode: AgentMode = pideLenGratis ? "mini" : modeOfTurn(asistente ? "mini" : body?.mode, process.env, { plan: ownerPlan, userId });
   const realTerminal = realTerminalFor(userId, process.env);
   // GITHUB (spec local 2026-10-28-ficheros-al-nivel-de-claude-code, §8): with a remote, bash carries Claude Code's push
   // and pull request protocol; without one it stays byte for byte as before.
@@ -1996,13 +2014,14 @@ async function correrTurno(
         }
       : {}),
     // Len's side: whom `message_agent` may reach, with the home each one's turn runs in.
-    ...(relatedAgents.length > 0 ? { relatedAgents: relatedAgents.map(({ id, name, homeProjectId }) => ({ id, name, homeProjectId })) } : {}),
+    // Not from the free Len, nor the other chats below: what they would do is paid with credits.
+    ...(relatedAgents.length > 0 && !pideLenGratis ? { relatedAgents: relatedAgents.map(({ id, name, homeProjectId }) => ({ id, name, homeProjectId })) } : {}),
     // And an agent's message woke him with none of his owner's words: what needs them is refused (lib/agent/tools.ts).
     ...(wokenByAgent ? { wokenByAgent: true as const } : {}),
     // Paso 2b: a peer chat message woke this turn without the user's words: refuse publish/schedule/MCP.
     ...(wokenByPeer ? { wokenByPeer: true as const } : {}),
     // Paso 2b: cross-session chat context scoped strictly to the acting speaker (`quien`).
-    ...(!(opts.scheduled && isToolCreationOrigin(opts.scheduled.origin))
+    ...(!(opts.scheduled && isToolCreationOrigin(opts.scheduled.origin)) && !pideLenGratis
       ? {
           peerChats: {
             userId: quien,
@@ -2013,7 +2032,7 @@ async function correrTurno(
           },
         }
       : {}),
-    ...(childChatsEnabled() && !asistente ? { childChats: { spark: sparkSubagents, proposed: 0, planning: () => planActivo } } : {}),
+    ...(childChatsEnabled() && !asistente && !pideLenGratis ? { childChats: { spark: sparkSubagents, proposed: 0, planning: () => planActivo } } : {}),
   };
   // LEN'S SUBAGENTS (spec local 2026-11-01-subagentes-de-len): on unless OPENLEN_SUBAGENTS=0, and not in a Len Watch
   // worktree (its row lives in another project's chat, where no notice turn could follow it).
@@ -2523,8 +2542,22 @@ async function correrTurno(
       let cambiosCerrados = false;
 
       try {
+        if (pideLenGratis) {
+          const start = await beginFreeTurn({ personId: quien, turnId: turnoId, ip: req.ip ?? null, follows: opts.round !== undefined });
+          if (!start.ok) {
+            emit("error", { message: "The free Len can't start this turn.", code: start.reason satisfies AgentErrorCode, backAt: start.backAt?.toISOString() ?? null });
+            close();
+            return;
+          }
+          freeTurn = start.turn;
+          const free = start.turn;
+          agentSession.chargeBox = async (o) => {
+            await free.charge(sandboxCenticredits(o.seconds), sandboxLedgerEntry(o));
+            return 0;
+          };
+        }
         const creditState = await getCreditState(userId);
-        if (creditState.balance < 1) {
+        if (!freeTurn && creditState.balance < 1) {
           const code: AgentErrorCode = "no_credits";
           emit("error", {
             message: noCreditsMessage(creditState, "existing"),
@@ -2537,9 +2570,9 @@ async function correrTurno(
         // LEN 2.1 · EL TECHO DE DINERO DEL TURNO: el del plan o el saldo, lo que
         // sea menos (`techoDelTurno`). El bucle lo pregunta antes de cada
         // llamada al modelo; al pasarlo, cierra contando lo hecho.
-        let techo = techoDelTurno(creditState);
+        let techo = freeTurn ? FREE_TURN_CENTICREDITS : techoDelTurno(creditState);
         // Un miembro, además, con lo que le queda al proyecto este mes.
-        if (miembro) {
+        if (miembro && !freeTurn) {
           const margen = await margenDeMiembros(projectId);
           if (margen != null) techo = Math.min(techo, margen);
         }
@@ -2615,7 +2648,7 @@ async function correrTurno(
           }, charlaDelTurno);
           filaAbierta = true;
           await touchChat(charlaDelTurno, loEscribioUnaPersona ? "person" : "server", {
-            ...(loEscribioUnaPersona ? { mode: mode === "len" ? null : mode } : {}),
+            ...(loEscribioUnaPersona ? { mode: pideLenGratis ? "free" : mode === "len" ? null : mode } : {}),
             ...(isChildChat ? { working: true } : {}),
           }).catch(() => {});
           // EL CHAT DEL EQUIPO: «@Len y @Eli …» es un turno que además avisa a
@@ -2789,7 +2822,8 @@ async function correrTurno(
           await queueOwed(projectId, charlaDelTurno, noticeKey, opts.scheduled?.origin.kind === "subagents" ? opts.scheduled.origin.ids : []);
         }
         const deviceStore = teamDelTurno ? await import("@/lib/agent/local-team/store") : null;
-        const subagents = subagentsOn
+        // The free Len has no helpers: `subagent` answers that it isn't available, and its declaration stays (the cache).
+        const subagents = subagentsOn && !freeTurn
           ? createSubagentLauncher(
               {
                 projectId,
@@ -3369,6 +3403,18 @@ async function correrTurno(
         // principal 5 min (`lib/agent/provider-health.ts`).
         if (!creacionDelTurno) noteTurn({ primary: brain.firstProvider(), fellBack: brain.fellBack(), now: Date.now() });
         const gastoTokens = inputTokens + outputTokens > 0;
+        /** Takes what the turn is worth from whoever pays it; returns the credits the person sees spent. */
+        const pay = async (centicredits: number, outcome: LedgerOutcome): Promise<number> => {
+          if (freeTurn) {
+            await freeTurn.charge(centicredits, turnoDelLibro(outcome));
+            return 0;
+          }
+          await chargeCredits(userId, centicredits, turnoDelLibro(outcome));
+          if (miembro) await sumarGasto(projectId, quien, centicredits);
+          return centicredits;
+        };
+        /** What nobody pays for is still OpenLen's cost: a free turn's counts for its day. */
+        const giveAway = (): Promise<void> => (freeTurn ? freeTurn.charge(0, turnoDelLibro("error")) : recordUncharged(userId, turnoDelLibro("error")));
         if (!result.terminalError && !result.sinCobro) {
           // La entrada cacheada SÍ se cobra más barata desde el 2026-08-28:
           // `creditsForUsage` recibe `cachedTokens` y les aplica la tarifa
@@ -3412,9 +3458,7 @@ async function correrTurno(
               // de antes siga siendo un prefijo exacto.
               (brain.fellBack() ? ` / proveedores=${brain.firstProvider()},${brain.lastProvider()}` : ""),
           );
-          await chargeCredits(userId, credits, turnoDelLibro("ok"));
-          if (miembro) await sumarGasto(projectId, quien, credits);
-          cobrado = credits;
+          cobrado = await pay(credits, "ok");
         } else if (result.topeAlcanzado === "budget_limit") {
           // 🔴 AL TECHO SE COBRA LO GASTADO, HASTA EL TECHO (Jesús, 2026-09-30).
           //
@@ -3430,9 +3474,7 @@ async function correrTurno(
             `[agent] tope de gasto — ${alTecho} credits (gastado ${credits}, subagentes ${spend.children()}, techo ${techo})` +
               ` / vueltas=${result.turns} llamadas=${result.toolCalls} motivo=budget_limit`,
           );
-          await chargeCredits(userId, alTecho, turnoDelLibro("budget_limit"));
-          if (miembro) await sumarGasto(projectId, quien, alTecho);
-          cobrado = alTecho;
+          cobrado = await pay(alTecho, "budget_limit");
         } else if (canceladoAProposito && result.errorCode === "cancelled") {
           // 🔴 EL ■ COBRA LO QUE SE USÓ, HASTA EL TECHO (Jesús, 03/10: «como
           // DeepSeek lo hace»).
@@ -3453,9 +3495,7 @@ async function correrTurno(
             `[agent] ■ del dueño — ${usado} credits (gastado ${credits}, techo ${techo})` +
               ` / vueltas=${result.turns} llamadas=${result.toolCalls} motivo=cancelled`,
           );
-          if (usado > 0) await chargeCredits(userId, usado, turnoDelLibro("cancelled"));
-          if (miembro) await sumarGasto(projectId, quien, usado);
-          cobrado = usado;
+          cobrado = usado > 0 ? await pay(usado, "cancelled") : 0;
         } else if (!result.terminalError && result.sinCobro) {
           // 🔴 CERRADO CON ELEGANCIA, SIN COBRO (revisión pre-deploy del
           // 2026-09-22). El bucle redacta el cierre de dos turnos que antes
@@ -3473,7 +3513,7 @@ async function correrTurno(
           if (result.sinCobro === "conflicto") console.error(`${linea} proyecto=${projectId}`);
           else console.log(linea);
           // No se cobra, pero costó: el libro lo anota con 0 cobrado.
-          if (gastoTokens) await recordUncharged(userId, turnoDelLibro("error"));
+          if (gastoTokens) await giveAway();
         } else {
           // 🔴 EL CARGO PERDIDO, dicho en voz alta. La regla de facturación
           // (Jesús, 2026-07-07) es 0 créditos en terminal — pero cuando el
@@ -3499,7 +3539,7 @@ async function correrTurno(
               mutoDurable ? ` (MUTÓ: cargo perdido de ${credits})` : ""
             } motivo=${motivo}`,
           );
-          if (gastoTokens) await recordUncharged(userId, turnoDelLibro("error"));
+          if (gastoTokens) await giveAway();
         }
         // `mutoDurable` viaja en el terminal: el cliente lo necesita para NO
         // pintar en rojo un turno cuyo cambio ya vive en la base. Sin esto el
@@ -3525,7 +3565,7 @@ async function correrTurno(
         // atascado. El techo de un turno NO para (cada ronda trae el suyo, y
         // Jesús lo dijo: sin tope propio de créditos); lo que para es el saldo.
         let siguiente: GoalSnapshot | null = null;
-        let rondaParada: "credits" | null = null;
+        let rondaParada: "credits" | "free" | null = null;
         if (goalActual) {
           const cancelado = canceladoAProposito && result.errorCode === "cancelled";
           const revento = result.terminalError && !cancelado && result.topeAlcanzado === null;
@@ -3549,8 +3589,12 @@ async function correrTurno(
                 "disarmed",
               );
             } else {
-              const saldo = await getCreditState(userId).catch(() => null);
-              if (!saldo || saldo.balance < 1) {
+              const saldo = freeTurn ? null : await getCreditState(userId).catch(() => null);
+              const gratis = freeTurn ? await freeStanding(quien) : null;
+              if (freeTurn && (!gratis || gratis.spent)) {
+                goal.commit(goalActual, "disarmed");
+                rondaParada = "free";
+              } else if (!freeTurn && (!saldo || saldo.balance < 1)) {
                 goal.commit(goalActual, "disarmed");
                 rondaParada = "credits";
               } else {
@@ -3580,9 +3624,10 @@ async function correrTurno(
           // THE CHAT'S TITLE (spec local 2026-11-28-varios-chats-como-claude-code): after a person's turn that ended, as
           // Claude Code titles a session — off the turn's path, never awaited; the chat's own rules say whether to ask.
           if (loEscribioUnaPersona && finDelTurno === "completed" && !detenido && prompt.trim()) {
-            void maybeTitleChat({ chatId: charlaDelTurno, ownerId: userId, personText: prompt, projectId: proyectoDelChat, memberId: miembro ? quien : null });
+            void maybeTitleChat({ chatId: charlaDelTurno, ownerId: userId, personText: prompt, projectId: proyectoDelChat, memberId: miembro ? quien : null, ...(freeTurn ? { pay: freeTurn.charge } : {}) });
           }
-          if (idleSummaryEnabled() && personStartedItHere && endedWhole && result.transcripcion?.length) {
+          // Not after a free turn: a summary for somebody who may not come back; cold, the history is trimmed for nothing.
+          if (!freeTurn && idleSummaryEnabled() && personStartedItHere && endedWhole && result.transcripcion?.length) {
             // What the turn LAST sent, as Claude Code's idle compaction forks on its last request: the loop
             // drops the oldest screenshots from its own messages when the conversation passes the limit, and
             // which ones go follows from how many there have been — the same answer here.
@@ -3693,6 +3738,8 @@ async function correrTurno(
       } finally {
         reloj.parar();
         toolWatch?.stop();
+        // Before whatever this end launches: a turn that carries notices is another free one.
+        freeTurn?.end();
         stepRecorder?.finish({ endReason: finDelTurno ?? "upstream" });
         // La terminal del turno (F1, plans/len-agente-2026), si se usó: su hilo
         // muere con el turno. Nunca tumba el cierre, y no se ESPERA: con el

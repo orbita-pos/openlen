@@ -18,7 +18,8 @@ import { ArrowUp, Box, Crosshair, FileText, Film, Flag, ImageIcon, KeyRound, Lis
 import { MandoEsfuerzo } from "../panels/mando-esfuerzo";
 import { DEFAULT_MODES, ModePicker } from "../panels/mode-picker";
 import { useMandoDesplegable } from "../use-mando-desplegable";
-import type { AgentMode } from "@/lib/agent/dynamis";
+import type { ChosenMode } from "@/lib/agent/free-len/policy";
+import type { FreeLeft } from "@/lib/agent/free-len/window";
 import { parseBtwCommand } from "@/lib/agent/side-question";
 import { findSecretsInText, type FoundSecret } from "@/lib/apps/env/secret-patterns";
 import type { EsfuerzoAgente, NivelEsfuerzo } from "@/lib/agent/esfuerzo";
@@ -72,6 +73,7 @@ export function ChatComposer({
   onEffortChange,
   mode,
   modes = DEFAULT_MODES,
+  freeLeft,
   onModeChange,
   dynamisUpgradeHref,
   planMode = false,
@@ -145,11 +147,13 @@ export function ChatComposer({
   effortResolvesTo: NivelEsfuerzo;
   /** Without it, no effort control. */
   onEffortChange?: (e: EsfuerzoAgente) => void;
-  mode: AgentMode;
+  mode: ChosenMode;
   /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
-  modes?: readonly AgentMode[];
+  modes?: readonly ChosenMode[];
+  /** What is left of the free Len, for its line in the picker. */
+  freeLeft?: FreeLeft | null;
   /** Sin él no se ofrece ningún modo (Len mini ni Len Dynamis: el servidor no los ofrece). */
-  onModeChange?: (m: AgentMode) => void;
+  onModeChange?: (m: ChosenMode) => void;
   /** En Gratis y Pro, enlace para subir al plan Max desde la opción «Len Odyssey». */
   dynamisUpgradeHref?: string;
   /** Pieza 7: el modo plan que se ve y quien lo cambia. Sin `onTogglePlan` no
@@ -555,6 +559,7 @@ export function ChatComposer({
               <ModePicker
                 mode={mode}
                 modes={modes}
+                free={freeLeft ?? null}
                 onChange={onModeChange}
                 {...(dynamisUpgradeHref ? { dynamisUpgradeHref } : {})}
                 abierto={modeOpen}
@@ -567,7 +572,7 @@ export function ChatComposer({
               />
             )}
             {/* Len mini thinks at one fixed low effort (the server sets it): there is nothing to choose, so no control. */}
-            {onEffortChange && !(onModeChange !== undefined && mode === "mini") && (
+            {onEffortChange && !(onModeChange !== undefined && (mode === "mini" || mode === "free")) && (
               <MandoEsfuerzo
                 esfuerzo={effort}
                 niveles={effortLevels}

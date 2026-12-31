@@ -41,6 +41,7 @@ export function SideQuestionPanel({
   onClose: () => void;
 }) {
   const t = useTranslations("panelsChat");
+  const tAgent = useTranslations("wsPage.agent");
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
@@ -180,7 +181,7 @@ export function SideQuestionPanel({
 
           {state.error && (
             <div role="alert" className="nc-state" data-tone="bad">
-              {state.error}
+              {state.error.startsWith("free_") ? tAgent(`errors.${state.error}`) : state.error}
             </div>
           )}
         </div>

@@ -238,7 +238,7 @@ export class TurnSandbox implements TerminalBackend {
     } finally {
       await store.release(session.projectId, turnId).catch(() => undefined);
       this.logRest();
-      await (o.charge ?? chargeSandbox)({
+      await (o.charge ?? session.chargeBox ?? chargeSandbox)({
         userId: session.userId,
         actorId: session.personId ?? null,
         projectId: session.projectId,

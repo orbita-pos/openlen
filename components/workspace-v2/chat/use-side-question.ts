@@ -221,11 +221,12 @@ export function useSideQuestion(opts: {
         });
 
         if (!res.ok || !res.body) {
-          const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+          const errJson = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
           mutate(activeKey, (prev) => ({
             ...prev,
             inFlight: null,
-            error: errJson?.error || `HTTP ${res.status}`,
+            // The free Len's reasons travel as their code: the panel has their words in every language.
+            error: errJson?.code?.startsWith("free_") ? errJson.code : errJson?.error || `HTTP ${res.status}`,
           }));
           return;
         }

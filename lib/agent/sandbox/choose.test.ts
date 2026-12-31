@@ -255,6 +255,18 @@ describe("the box and parallel tools", () => {
 });
 
 describe("closeTurnTerminal", () => {
+  it("🔴 on a free turn the box is the free Len's to pay, not the owner's", async () => {
+    let now = 2_000_000;
+    const { s, o, store } = setup({ now: () => now });
+    const chargeBox = vi.fn(async () => 0);
+    s.chargeBox = chargeBox;
+    s.terminal = await terminalForTurn(s, o);
+    await s.terminal.ejecutar("true");
+    now += 45_000;
+    await closeTurnTerminal(s, { save: async () => {}, store, now: () => now });
+    expect(chargeBox).toHaveBeenCalledWith(expect.objectContaining({ userId: "owner", seconds: 45 }));
+  });
+
   it("saves pending changes, pauses, stores the manifest, lets go of the row and charges the owner", async () => {
     let now = 2_000_000;
     const { s, o, store, driver, charge } = setup({ now: () => now });

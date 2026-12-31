@@ -108,6 +108,52 @@ export async function buscarEnExa(
   return fuentesDeExa(cuerpo);
 }
 
+// ── Serper ───────────────────────────────────────────────────────────────────
+
+interface SerperAnswer {
+  readonly organic?: readonly { title?: unknown; link?: unknown; snippet?: unknown }[];
+}
+
+/** Google's results through Serper: the free Len's search, fifteen times cheaper than Exa. Its snippet is Google's
+ *  short one, so Len opens the page (`web_fetch`) more often. */
+export async function searchWithSerper(
+  apiKey: string,
+  query: string,
+  max: number,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FuenteWeb[]> {
+  let res: Response;
+  try {
+    res = await fetchImpl("https://google.serper.dev/search", {
+      method: "POST",
+      redirect: "error",
+      headers: { "x-api-key": apiKey, "content-type": "application/json", accept: "application/json" },
+      // Up to 10 results is one credit; more would be two.
+      body: JSON.stringify({ q: query, num: Math.min(max, 10) }),
+      signal,
+    });
+  } catch (e) {
+    if (signal.aborted) throw new ErrorDeLaWeb("the search was cancelled");
+    throw new ErrorDeLaWeb(`the search request failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (!res.ok) throw new ErrorDeLaWeb(`the search service answered HTTP ${res.status}`);
+  let answer: SerperAnswer;
+  try {
+    answer = (await res.json()) as SerperAnswer;
+  } catch (e) {
+    throw new ErrorDeLaWeb(`the search service sent an unreadable answer: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const found = Array.isArray(answer.organic) ? answer.organic : [];
+  return found
+    .flatMap((r) => {
+      if (typeof r.link !== "string" || !/^https?:\/\//.test(r.link) || typeof r.snippet !== "string" || !r.snippet.trim()) return [];
+      const title = typeof r.title === "string" && r.title.trim() ? r.title.trim() : r.link;
+      return [{ titulo: title, url: r.link, fragmento: r.snippet.replace(/\s+/g, " ").trim() }];
+    })
+    .slice(0, max);
+}
+
 // ── Leer una página ─────────────────────────────────────────────────────────
 
 function motivo(error: { kind: string } & Record<string, unknown>): string {
@@ -187,9 +233,14 @@ export function webDePrueba(dir: string, projectId: string): WebDelCaso {
  * se quedaba medio céntimo corta en cada búsqueda.
  */
 export const CENTICREDITOS_POR_CONSULTA = 150;
+/** One query of Serper: $1 for 1,000 (serper.dev, Starter pack, read 30/12). */
+export const CENTICREDITS_PER_CHEAP_QUERY = 10;
 
 /** El cobro de la búsqueda, con su uso para el libro de gasto (lib/credit-ledger.ts). */
-export function webDelServidor(debit: (userId: string, centicreditos: number, use: LedgerUse) => Promise<unknown>): WebDeps {
+export function webDelServidor(
+  debit: (userId: string, centicreditos: number, use: LedgerUse) => Promise<unknown>,
+  o: { readonly cheapSearch?: boolean } = {},
+): WebDeps {
   const dirDePrueba = process.env.OPENLEN_WEB_DE_PRUEBA_DIR?.trim();
   if (dirDePrueba) {
     return {
@@ -211,6 +262,11 @@ export function webDelServidor(debit: (userId: string, centicreditos: number, us
   }
   return {
     async buscar(_projectId, consulta, max, signal) {
+      if (o.cheapSearch) {
+        const key = process.env.SERPER_API_KEY?.trim();
+        if (!key) throw new WebUnavailableError("web search is not available on this server (no search provider is configured)");
+        return searchWithSerper(key, consulta, max, signal);
+      }
       const clave = process.env.EXA_API_KEY?.trim();
       if (!clave) throw new WebUnavailableError("web search is not available on this server (no search provider is configured)");
       return buscarEnExa(clave, consulta, max, signal);
@@ -218,7 +274,9 @@ export function webDelServidor(debit: (userId: string, centicreditos: number, us
     leer: (_projectId, url) => leerPaginaDeVerdad(url),
     visit: (_projectId, url, steps, viewport) => visitRealSite(url, steps, viewport),
     async cobrar(userId, consultas) {
-      if (consultas > 0) await debit(userId, consultas * CENTICREDITOS_POR_CONSULTA, { provider: "exa", model: "search", queries: consultas });
+      if (consultas <= 0) return;
+      if (o.cheapSearch) await debit(userId, consultas * CENTICREDITS_PER_CHEAP_QUERY, { provider: "serper", model: "search", queries: consultas });
+      else await debit(userId, consultas * CENTICREDITOS_POR_CONSULTA, { provider: "exa", model: "search", queries: consultas });
     },
   };
 }

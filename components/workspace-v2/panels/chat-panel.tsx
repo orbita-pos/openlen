@@ -41,7 +41,7 @@ import { mismaPagina, ofreceDeshacer, planDeUndo, textoDelFallo } from "./undo-t
 import { avisoDelTurno } from "./turno-cerrado";
 import { MandoEsfuerzo } from "./mando-esfuerzo";
 import { DEFAULT_MODES, ModePicker } from "./mode-picker";
-import type { AgentMode } from "@/lib/agent/dynamis";
+import type { ChosenMode } from "@/lib/agent/free-len/policy";
 import {
   NIVEL_POR_DEFECTO,
   type EsfuerzoAgente,
@@ -918,10 +918,10 @@ export function Composer({
    *  no se pinta (el servidor no ofrece ningún modo). En Dynamis el mando de
    *  esfuerzo se bloquea: ese modo piensa siempre al máximo; en mini se oculta:
    *  piensa siempre en `low`, no hay nada que elegir. */
-  mode?: AgentMode;
+  mode?: ChosenMode;
   /** The modes the picker lists (Len, Len mini, Len Odyssey, whichever the server offers). Read only with `onModeChange`. */
-  modes?: readonly AgentMode[];
-  onModeChange?: (m: AgentMode) => void;
+  modes?: readonly ChosenMode[];
+  onModeChange?: (m: ChosenMode) => void;
   dynamisUpgradeHref?: string;
   /** Modo Agente. Aqui decia ademas que "esconde el ModelPicker": ese selector
    *  y todo su cableado salieron el 2026-08-28. Sigue existiendo porque cambia
@@ -1054,7 +1054,7 @@ export function Composer({
               />
             )}
             {/* Len mini thinks at one fixed low effort (the server sets it): there is nothing to choose, so no control. */}
-            {onEsfuerzoChange && !(onModeChange !== undefined && mode === "mini") && (
+            {onEsfuerzoChange && !(onModeChange !== undefined && (mode === "mini" || mode === "free")) && (
               <MandoEsfuerzo
                 esfuerzo={esfuerzo}
                 niveles={esfuerzoNiveles}

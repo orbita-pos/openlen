@@ -25,7 +25,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { noCreditsText, notifyCreditBalanceChanged } from "@/lib/credits-client";
+import { CREDIT_BALANCE_CHANGED_EVENT, freeLimitText, noCreditsText, notifyCreditBalanceChanged } from "@/lib/credits-client";
 import { getSessionUserLocation } from "@/lib/places/session-location";
 import { placesMapFrom } from "@/lib/places/card";
 import type { AgentAction } from "../agent-action-card";
@@ -44,7 +44,8 @@ import { ejecutarUndo, ficherosDelEvento, ofreceDeshacer, planDeUndo, type Fallo
 import { notifyFolderChanged } from "@/lib/lienzo/carpeta-cambiada";
 import { cierreDeTurno, laPaginaNoCambio, lineaGuardadaDelCierre } from "../panels/turno-cerrado";
 import { NIVEL_POR_DEFECTO, type EsfuerzoAgente, type NivelEsfuerzo } from "@/lib/agent/esfuerzo";
-import type { AgentMode } from "@/lib/agent/dynamis";
+import type { ChosenMode } from "@/lib/agent/free-len/policy";
+import type { FreeLeft } from "@/lib/agent/free-len/window";
 import type { StoredChatTurn, TurnOrigin } from "@/lib/projects/types";
 import { parseCompactCommand } from "@/lib/agent/compaction/manual";
 import { MAX_PHOTOS_PER_MESSAGE } from "@/lib/projects/chat-photos";
@@ -372,7 +373,7 @@ export interface AgentChatOptions {
    *  and every write names it. Null: none yet — the first turn's `turno` event says which one the server used. */
   conversationId?: string | null;
   /** The mode this chat runs in, when it isn't the person's to pick first: a chat opened from another one. */
-  chatMode?: AgentMode | null;
+  chatMode?: ChosenMode | null;
   /** True when the user explicitly clicked "New chat" and has not sent the first message yet:
    *  the first turn asks the server to create a fresh session rather than reusing the fallback chat. */
   newChatDraft?: boolean;
@@ -390,7 +391,7 @@ export interface PendingAttachments extends PideNacer {
   /** An agent's first message (her file's `initialPrompt`): the server sends it once (`claimOpening`). */
   readonly opening?: boolean;
   /** Len Spark picked in the home's box (Jesús, 21/12): the first turn runs in it, and the picker stays on it. */
-  readonly mode?: AgentMode;
+  readonly mode?: ChosenMode;
   // UNA APP NACE (`PideNacer`): la tarjeta App del estado vacío. El servidor
   // convierte el proyecto en blanco en app antes del turno
   // (`lib/projects/nacer-como-app.ts`), con el idioma de la interfaz de `lang`.
@@ -538,14 +539,14 @@ export function useAgentChat({
   // turno como el esfuerzo y NO se guarda (ver `mode-picker.tsx`). El selector
   // sólo se pinta si el servidor ofrece algún modo: Dynamis, con la terminal
   // encendida; mini, donde el despliegue lo enciende (sin terminal ni plan).
-  const [mode, setModeNow] = useState<AgentMode>(chatMode ?? "len");
+  const [mode, setModeNow] = useState<ChosenMode>(chatMode ?? "len");
   const modePicked = useRef(false);
-  const setMode = useCallback((m: AgentMode | ((now: AgentMode) => AgentMode)) => {
+  const setMode = useCallback((m: ChosenMode | ((now: ChosenMode) => ChosenMode)) => {
     modePicked.current = true;
     setModeNow(m);
   }, []);
   /** The server said which modes there are: null until then. */
-  const [offered, setOffered] = useState<{ readonly mini: boolean; readonly dynamis: boolean } | null>(null);
+  const [offered, setOffered] = useState<{ readonly mini: boolean; readonly dynamis: boolean; readonly free: boolean } | null>(null);
   // A child chat shows the mode it runs in, once the list says it; the person's own pick stays.
   useEffect(() => {
     if (!chatMode || modePicked.current || (offered && chatMode !== "len" && !offered[chatMode])) return;
@@ -576,11 +577,13 @@ export function useAgentChat({
   const goalChipRef = useRef(goalChip);
   goalChipRef.current = goalChip;
   /** La cadena de rondas paró porque no quedaba saldo (`done.round.stopped`). */
-  const [goalStoppedForCredits, setGoalStoppedForCredits] = useState(false);
+  const [goalStoppedFor, setGoalStoppedFor] = useState<"credits" | "free" | null>(null);
   const [dynamisOffered, setDynamisOffered] = useState(false);
   const [dynamisLocked, setDynamisLocked] = useState(false);
   // Len mini (`lib/agent/len-mini.ts`): the server says whether THIS account has it (`GET /api/agent/esfuerzo`).
   const [miniOffered, setMiniOffered] = useState(false);
+  // The free Len (`lib/agent/free-len/`), offered when the server says what is left of it.
+  const [freeLeft, setFreeLeft] = useState<FreeLeft | null>(null);
   const [sending, setSending] = useState(false);
   // Agent mode — DEFAULT ON since graduation (alpha ruling 2026-07-08):
   // el Agente OpenLen es el chat. `ol:agent = "0"` is the per-browser
@@ -710,6 +713,7 @@ export function useAgentChat({
             dynamis?: boolean;
             dynamisLocked?: boolean;
             mini?: boolean;
+            free?: FreeLeft;
           } | null,
         ) => {
           if (!vivo || !d) return;
@@ -719,7 +723,9 @@ export function useAgentChat({
           setDynamisOffered(d.dynamis === true);
           const locked = d.dynamisLocked === true;
           setDynamisLocked(locked);
-          setOffered({ mini: d.mini === true, dynamis: d.dynamis === true && !locked });
+          setOffered({ mini: d.mini === true, dynamis: d.dynamis === true && !locked, free: Boolean(d.free) });
+          setFreeLeft(d.free ?? null);
+          if (!d.free) setModeNow((m) => (m === "free" ? "len" : m));
           if (locked) setModeNow("len");
           const mini = d.mini === true;
           setMiniOffered(mini);
@@ -733,14 +739,31 @@ export function useAgentChat({
     };
   }, [runtime]);
 
+  // What is left of the free Len moves with each of its turns.
+  const freeOffered = freeLeft !== null;
+  useEffect(() => {
+    if (runtime || !freeOffered || mode !== "free") return;
+    let alive = true;
+    const read = () =>
+      void fetch("/api/agent/esfuerzo")
+        .then((r) => (r.ok ? (r.json() as Promise<{ free?: FreeLeft }>) : null))
+        .then((d) => alive && d?.free && setFreeLeft(d.free))
+        .catch(() => {});
+    window.addEventListener(CREDIT_BALANCE_CHANGED_EVENT, read);
+    return () => {
+      alive = false;
+      window.removeEventListener(CREDIT_BALANCE_CHANGED_EVENT, read);
+    };
+  }, [runtime, freeOffered, mode]);
+
   // THE MODES THE PICKER LISTS, in its order (Len, Len mini, Len Odyssey). Odyssey stays where it was, locked or not
   // (the picker turns it into the upgrade link). With only Len there is nothing to pick, and no picker.
-  const modesOffered = useMemo<readonly AgentMode[]>(
-    () => ["len", ...(miniOffered ? (["mini"] as const) : []), ...(dynamisOffered ? (["dynamis"] as const) : [])],
-    [miniOffered, dynamisOffered],
+  const modesOffered = useMemo<readonly ChosenMode[]>(
+    () => ["len", ...(miniOffered ? (["mini"] as const) : []), ...(freeOffered ? (["free"] as const) : []), ...(dynamisOffered ? (["dynamis"] as const) : [])],
+    [miniOffered, freeOffered, dynamisOffered],
   );
   // None of Len's own controls for the person's own assistant, nor in the classic chat (`ol:agent = "0"`).
-  const modeOffered = (dynamisOffered || miniOffered) && agentModeUI && !assistantId;
+  const modeOffered = (dynamisOffered || miniOffered || freeOffered) && agentModeUI && !assistantId;
   // The person's own assistants always answer with Len Spark (the server sets it), at its one low effort.
   const effortOffered = !(assistantId && miniOffered);
 
@@ -1473,7 +1496,7 @@ export function useAgentChat({
         /** An agent's first message: `opening` in the body, claimed once by the server. */
         readonly opening?: boolean;
         /** The mode of THIS turn, over the picker's: the home's first message, sent before the picker re-renders. */
-        readonly mode?: AgentMode;
+        readonly mode?: ChosenMode;
         /** What a local host has for this chat, in place of a message: what is in the box stays there. */
         readonly delivery?: string;
       },
@@ -1502,7 +1525,7 @@ export function useAgentChat({
       if ((!prompt && ordenDelEncargo !== "resume" && !delivery) || sending || reenganche || localRun.current) return;
       if (ordenDelEncargo) {
         setGoalChip(false);
-        setGoalStoppedForCredits(false);
+        setGoalStoppedFor(null);
       }
       if (comentarios.length > 0) comentariosDelChat.vaciar(projectId);
 
@@ -2356,7 +2379,7 @@ export function useAgentChat({
                 setGoalKnown(goalTrasElTurno);
               }
               rondaTrasElTurno = roundAfterDone(payload);
-              if (rondaTrasElTurno && "stopped" in rondaTrasElTurno) setGoalStoppedForCredits(true);
+              if (rondaTrasElTurno && "stopped" in rondaTrasElTurno) setGoalStoppedFor(rondaTrasElTurno.stopped);
               break agentOuter;
             } else if (evName === "error") {
               const code = (payload as { code?: unknown } | null)?.code;
@@ -2737,7 +2760,7 @@ export function useAgentChat({
       });
       if (r.ok) {
         setGoalKnown(null);
-        setGoalStoppedForCredits(false);
+        setGoalStoppedFor(null);
       }
     } catch {
       // Sin red: la tarjeta sigue ahí, que es el aviso.
@@ -3194,7 +3217,7 @@ export function useAgentChat({
     // Y sin encargo: el de antes se queda en la charla archivada.
     setGoalKnown(null);
     setGoalChip(false);
-    setGoalStoppedForCredits(false);
+    setGoalStoppedFor(null);
     onChatChangeRef.current?.();
   }, []);
 
@@ -3243,6 +3266,7 @@ export function useAgentChat({
     effortOffered,
     /** The modes the picker lists, in its order: Len, Len mini where the server has it, Len Odyssey where it is offered. */
     modesOffered,
+    freeLeft,
     dynamisUpgradeHref: dynamisLocked ? `/api/billing/checkout?plan=max&locale=${locale}` : undefined,
     agentModeUI,
     send,
@@ -3270,7 +3294,7 @@ export function useAgentChat({
     goal: goalKnown,
     goalChip,
     goalAvailable: canCreateGoal(goalKnown),
-    goalStoppedForCredits,
+    goalStoppedFor,
     toggleGoalChip,
     resumeGoal,
     clearGoal,
@@ -3368,6 +3392,12 @@ export const AGENT_ERROR_CODE_KEYS: Record<AgentErrorCode, true> = {
   truncated: true,
   upstream: true,
   no_credits: true,
+  free_off: true,
+  free_email: true,
+  free_busy: true,
+  free_window: true,
+  free_week: true,
+  free_day: true,
   agent_off: true,
   context_too_long: true,
   compact_failed: true,
@@ -3391,7 +3421,10 @@ function creditWallText(
   locale: string,
   tAgent: AgentTranslator,
 ): string | null {
-  return noCreditsText(code, payload, locale, (key, values) =>
-    values ? tAgent(`errors.${key}`, values) : tAgent(`errors.${key}`),
+  return (
+    freeLimitText(code, payload, locale, (key, values) => tAgent(`errors.${key}`, values)) ??
+    noCreditsText(code, payload, locale, (key, values) =>
+      values ? tAgent(`errors.${key}`, values) : tAgent(`errors.${key}`),
+    )
   );
 }

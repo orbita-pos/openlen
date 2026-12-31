@@ -21,23 +21,48 @@
 // créditos no se queda puesto sin que nadie lo vea: es el perfil de DeepSeek,
 // que se elige al abrir la sesión.
 
-import type { AgentMode } from "@/lib/agent/dynamis";
+import { useLocale } from "next-intl";
+
+import type { ChosenMode } from "@/lib/agent/free-len/policy";
+import type { FreeLeft } from "@/lib/agent/free-len/window";
+import { freeBackLabel } from "@/lib/credits-client";
 import { ChevronDown } from "../icons";
 import { useMandoDesplegable } from "../use-mando-desplegable";
 
 /** The picker lists its modes in THIS order, whatever order `modes` comes in. */
-const OPTIONS: readonly { readonly mode: AgentMode; readonly label: string; readonly desc: string }[] = [
+const OPTIONS: readonly { readonly mode: ChosenMode; readonly label: string; readonly desc: string }[] = [
   { mode: "len", label: "composer.modeLen", desc: "composer.modeLenDesc" },
   { mode: "mini", label: "composer.modeMini", desc: "composer.modeMiniDesc" },
+  { mode: "free", label: "composer.modeFree", desc: "composer.modeFreeDesc" },
   { mode: "dynamis", label: "composer.modeDynamis", desc: "composer.modeDynamisDesc" },
 ];
 
 /** What the picker offered before Len mini existed: for a caller that has a picker and has not been told the modes. */
-export const DEFAULT_MODES: readonly AgentMode[] = ["len", "dynamis"];
+export const DEFAULT_MODES: readonly ChosenMode[] = ["len", "dynamis"];
+
+/** What is left of the free Len: the bar and, once something is spent, when it is whole again. */
+function FreeAllowance({ free, t }: { free: FreeLeft; t: (clave: string, valores?: Record<string, string>) => string }) {
+  const locale = useLocale();
+  if (free.needsEmail) return <span className="mt-1 text-[10px] leading-tight fg-muted">{t("composer.modeFreeEmail")}</span>;
+  const when = free.left < 100 ? freeBackLabel(free.resetsAt, locale) : null;
+  const left = t("composer.modeFreeLeft", { percent: String(free.left) });
+  return (
+    <span className="mt-1 flex w-full flex-col gap-1">
+      <span role="meter" aria-label={left} aria-valuemin={0} aria-valuemax={100} aria-valuenow={free.left} className="h-1 w-full overflow-hidden rounded-full bg-hover ring-1 ring-[color:var(--border)]">
+        <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${free.left}%` }} />
+      </span>
+      <span className="flex w-full flex-wrap justify-between gap-x-2 text-[10px] leading-tight fg-muted">
+        <span>{left}</span>
+        {when && <span>{t("composer.modeFreeBack", { when })}</span>}
+      </span>
+    </span>
+  );
+}
 
 export function ModePicker({
   mode,
   modes,
+  free,
   onChange,
   abierto,
   onAbrir,
@@ -45,10 +70,12 @@ export function ModePicker({
   variant = "chip",
   t,
 }: {
-  mode: AgentMode;
+  mode: ChosenMode;
   /** The modes the server offers this person (`modeOffered` / `modesOffered` of `use-agent-chat.ts`). */
-  modes: readonly AgentMode[];
-  onChange: (m: AgentMode) => void;
+  modes: readonly ChosenMode[];
+  /** What the person has left of the free Len, when it is one of `modes`. */
+  free?: FreeLeft | null;
+  onChange: (m: ChosenMode) => void;
   abierto: boolean;
   onAbrir: (v: boolean) => void;
   /** En Gratis y Pro, enlace para subir al plan Max (`/api/billing/checkout?plan=max&locale=…`).
@@ -66,7 +93,7 @@ export function ModePicker({
     abierto,
     cerrar: () => onAbrir(false),
   });
-  const pick = (m: AgentMode) => {
+  const pick = (m: ChosenMode) => {
     onChange(m);
     onAbrir(false);
   };
@@ -145,8 +172,14 @@ export function ModePicker({
                       {t("composer.modeLenRecommended")}
                     </span>
                   )}
+                  {o.mode === "free" && (
+                    <span className="rounded-full bg-hover px-1.5 py-0.5 text-[9.5px] font-medium fg-muted">
+                      {t("composer.modeFreeBadge")}
+                    </span>
+                  )}
                 </span>
                 <span className="text-[10px] leading-tight fg-faint">{t(o.desc)}</span>
+                {o.mode === "free" && free && <FreeAllowance free={free} t={t} />}
               </button>
             ),
           )}

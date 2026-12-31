@@ -179,6 +179,9 @@ const targets = [
   // Aditiva e idempotente. 🔴 OBLIGATORIA antes que el código: sin ella, instalar un tema falla al guardar y el workspace no
   // encuentra la elección de la persona.
   "themes-migrate",
+  // THE FREE LEN (spec local 2026-12-30-len-mini-propuesta): freeLenUsage and freeLenDays. New, with IF NOT EXISTS.
+  // Before turning it on: without them no free turn starts.
+  "free-len-migrate",
   // Los datos en borrador y producción: la tabla projectBackendEnvironments y,
   // para cada base de antes, su entorno de siempre. Aditiva e idempotente; va
   // después de `pages-backend-migrate` porque lee projectBackends. 🔴

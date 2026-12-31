@@ -39,7 +39,7 @@ function montar(props: Partial<Parameters<typeof GoalCardView>[0]> = {}) {
   const onResume = vi.fn();
   const onClear = vi.fn();
   act(() =>
-    root.render(<GoalCardView goal={encargo()} busy={false} stoppedForCredits={false} onResume={onResume} onClear={onClear} {...props} />),
+    root.render(<GoalCardView goal={encargo()} busy={false} stoppedFor={null} onResume={onResume} onClear={onClear} {...props} />),
   );
   return { host, onResume, onClear };
 }
@@ -96,7 +96,7 @@ describe("la tarjeta del encargo", () => {
   });
 
   it("parado por el saldo: lo dice", () => {
-    const { host } = montar({ goal: encargo({ activation: "disarmed" }), stoppedForCredits: true });
+    const { host } = montar({ goal: encargo({ activation: "disarmed" }), stoppedFor: "credits" });
     expect(host.textContent).toContain("newChat.goal.noCredits");
   });
 });

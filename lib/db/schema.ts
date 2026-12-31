@@ -4153,3 +4153,20 @@ export const abExperimentDaily = pgTable(
   },
   (t) => [primaryKey({ columns: [t.experimentId, t.day, t.variant] })],
 );
+
+// THE FREE LEN (spec local 2026-12-30-len-mini-propuesta, lib/agent/free-len/): what each person has spent in their five
+// hours and their week, and everybody each UTC day, in micro-dollars. SQL in scripts/free-len-migrate-sql.ts.
+export const freeLenUsage = pgTable("freeLenUsage", {
+  userId: text("userId").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  windowStartedAt: timestamp("windowStartedAt", { withTimezone: true }).notNull(),
+  windowMicroUsd: bigint("windowMicroUsd", { mode: "number" }).notNull().default(0),
+  weekStartedAt: timestamp("weekStartedAt", { withTimezone: true }).notNull(),
+  weekMicroUsd: bigint("weekMicroUsd", { mode: "number" }).notNull().default(0),
+  /** The last free turn: at boot it says a box left by a dead turn was a free one's. */
+  runningTurnId: text("runningTurnId"),
+}, (t) => [index("freeLenUsage_runningTurnId_idx").on(t.runningTurnId)]);
+
+export const freeLenDays = pgTable("freeLenDays", {
+  day: text("day").primaryKey(),
+  microUsd: bigint("microUsd", { mode: "number" }).notNull().default(0),
+});
