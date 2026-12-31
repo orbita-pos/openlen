@@ -45,7 +45,7 @@ type Medidor<T> = (
 function claveDe(html: string, carpeta: OpcionesDelDocumento | undefined): string {
   if (!carpeta) return html;
   const files = Object.entries(carpeta.files ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `${html}\u0000${JSON.stringify([carpeta.pagina ?? null, files])}`;
+  return `${html}\u0000${JSON.stringify([carpeta.pagina ?? null, carpeta.hash ?? null, files])}`;
 }
 
 /**

@@ -69,6 +69,9 @@ export function planearEdit(entrada: EntradaEdit, sitio: SitioLegible, leidos: L
 
   const crudo = sitio.contenido(ruta);
   if (crudo === null) {
+    if (ruta === "/ajustes/proyecto.json") {
+      return no("Cannot edit /ajustes/proyecto.json with Edit: it is a virtual project settings file. Read and update it through bash instead.");
+    }
     if (viejo !== "" || !paginaDeRuta(ruta)) return no(noExiste(ruta, sitio.ficheros));
     return {
       ok: true,

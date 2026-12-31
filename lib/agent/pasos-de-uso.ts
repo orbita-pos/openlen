@@ -8,7 +8,8 @@
 export type PasoDeUso =
   | { readonly click: string; readonly within?: string }
   | { readonly type: string; readonly into: string }
-  | { readonly choose: string; readonly within?: string }
+  // `into` names the dropdown (or the group of options), as it names the field of `type`.
+  | { readonly choose: string; readonly within?: string; readonly into?: string }
   | { readonly reload: true }
   | { readonly read: string }
   // Los ojos como Claude Code (14/10): la captura vuelve al modelo como imagen
@@ -121,7 +122,7 @@ const coordenadas = (v: unknown, n: 2 | 4): number[] | null =>
 /** What the page DOES (at most one per step); `wait` and what only looks come after it. */
 const ACTING = new Set<string>(["click", "type", "choose", "reload", "key", "left_click", "hover", "left_click_drag"]);
 /** The keys that go with each verb. */
-const WITH: Record<string, readonly string[]> = { click: ["within"], choose: ["within"], type: ["into"], key: ["repeat"], left_click_drag: ["coordinate"], wait: ["frames"] };
+const WITH: Record<string, readonly string[]> = { click: ["within"], choose: ["within", "into"], type: ["into"], key: ["repeat"], left_click_drag: ["coordinate"], wait: ["frames"] };
 
 /**
  * A step that carries one action and also a `wait` or something that only looks (read, eval, screenshot, zoom) is
@@ -203,7 +204,10 @@ export function validarPasos(
     // Checked here, before any verb returns: until 18/12 these came after the branches of key, wait, hover,
     // left_click, left_click_drag and zoom, so {"wait":1,"within":"nav"} ran as a bare wait and the within was
     // dropped without a word.
-    if (o.into !== undefined && verbo !== "type") return { ok: false, error: `Step ${n}: \`into\` only goes with \`type\` (the field where it is typed).` };
+    if (o.into !== undefined && verbo !== "type" && verbo !== "choose") return { ok: false, error: `Step ${n}: \`into\` only goes with \`type\` (the field where it is typed) or \`choose\` (the dropdown).` };
+    if (o.into !== undefined && verbo === "choose" && (typeof o.into !== "string" || o.into.trim() === "")) {
+      return { ok: false, error: `Step ${n}: \`into\` has to be the label of the dropdown.` };
+    }
     if (o.within !== undefined && verbo !== "click" && verbo !== "choose") {
       return { ok: false, error: `Step ${n}: \`within\` only goes with \`click\` or \`choose\`, to choose between identical controls.` };
     }
@@ -283,7 +287,9 @@ export function validarPasos(
       if (!into) return { ok: false, error: `Step ${n}: \`type\` needs \`into\`, the field's label, placeholder or name.` };
       pasos.push({ type: valor, into });
     } else if (verbo === "click") pasos.push(dentro ? { click: valor, within: dentro } : { click: valor });
-    else if (verbo === "choose") pasos.push(dentro ? { choose: valor, within: dentro } : { choose: valor });
+    else if (verbo === "choose") {
+      pasos.push({ choose: valor, ...(dentro ? { within: dentro } : {}), ...(typeof o.into === "string" ? { into: o.into.trim() } : {}) });
+    }
     else if (verbo === "screenshot") pasos.push({ screenshot: valor });
     else pasos.push({ read: valor });
   }

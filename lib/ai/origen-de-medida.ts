@@ -179,7 +179,8 @@ function crear(): Promise<OrigenDeMedida> {
     const id = ruta.split("/")[1] ?? "";
     const html = ruta.endsWith("/") ? documentos.get(id) : undefined;
     if (html === undefined) {
-      res.writeHead(404).end();
+      // With a body: an empty 404 makes Chromium show its own error page, whose address isn't the one that was asked for.
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("Not found");
       return;
     }
     res.writeHead(200, {

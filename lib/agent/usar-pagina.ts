@@ -35,7 +35,7 @@ import { installEyesBridge, type EyesCaller } from "@/lib/tools/bridge/eyes";
 import { injectToolBridge, TOOL_BRIDGE_PATH } from "@/lib/tools/bridge/inject";
 import { createHash } from "node:crypto";
 import { Script } from "node:vm";
-import type { Browser, CDPSession, ElementHandle, KeyInput, Page } from "puppeteer";
+import type { Browser, CDPSession, ElementHandle, HTTPRequest, KeyInput, Page } from "puppeteer";
 
 import { TEXTO_DE_LA_PAGINA_ES_DATO } from "@/lib/agent/aviso-medido";
 import type { InlineImage } from "@/lib/ai-gateway";
@@ -394,13 +394,21 @@ export const PRELUDIO_DE_USO = `
     return { n: 0, selects: selects, hay: hay.slice(0, 15) };
   }
 
-  function opcion(q0, dentro) {
+  // Those of the field that «into» names; if none says it, all of them: the report names the one that was used.
+  function delCampo(lista, campo) {
+    if (!campo) return lista;
+    var c = norm(campo);
+    var suyos = lista.filter(function (e) { return huellaDe(e).indexOf(c) >= 0; });
+    return suyos.length ? suyos : lista;
+  }
+
+  function opcion(q0, dentro, campo) {
     var q = norm(q0);
     // 1) La opción de un desplegable.
     var sel = Array.from(document.querySelectorAll("select")).filter(function (s) {
       return !s.disabled && visible(s) && Array.from(s.options).some(function (o) { return norm(o.textContent).indexOf(q) >= 0; });
     });
-    sel = dentroDe(sel, dentro);
+    sel = delCampo(dentroDe(sel, dentro), campo);
     if (sel.length > 1) return { n: sel.length, que: "desplegable", pistas: sel.slice(0, 8).map(etiquetaDe) };
     if (sel.length === 1) {
       var s = sel[0];
@@ -420,7 +428,7 @@ export const PRELUDIO_DE_USO = `
       var pinta = visible(c) || (l && visible(l)) || (c.id && Array.from(document.querySelectorAll('label[for="' + CSS.escape(c.id) + '"]')).some(visible));
       return pinta && huellaDe(c).indexOf(q) >= 0;
     });
-    cas = dentroDe(cas, dentro);
+    cas = delCampo(dentroDe(cas, dentro), campo);
     if (cas.length > 1) {
       var exactas = cas.filter(function (c) { return norm(etiquetaDe(c)) === q; });
       if (exactas.length === 1) cas = exactas;
@@ -755,7 +763,7 @@ function decodificada(u: string): string {
 function describirPaso(p: PasoDeUso): string {
   if ("click" in p) return `click ${q(p.click)}${p.within ? ` within ${q(p.within)}` : ""}`;
   if ("type" in p) return `type ${q(p.type)} into ${q(p.into)}`;
-  if ("choose" in p) return `choose ${q(p.choose)}${p.within ? ` within ${q(p.within)}` : ""}`;
+  if ("choose" in p) return `choose ${q(p.choose)}${p.into ? ` into ${q(p.into)}` : ""}${p.within ? ` within ${q(p.within)}` : ""}`;
   if ("reload" in p) return "reload";
   if ("screenshot" in p) return isScreen(p.screenshot) ? "screenshot of the screen" : `screenshot of ${q(p.screenshot)}`;
   if ("eval" in p) return "eval";
@@ -1182,7 +1190,7 @@ async function actuar(
   // `choose` sobre un desplegable o una casilla actúa DENTRO de la búsqueda, así
   // que la foto de antes va primero.
   let antes: Foto | null = esElige ? await quieta(page, cambiantes) : null;
-  const expr = `${esElige ? "opcion" : "control"}(${JSON.stringify(texto)}, ${JSON.stringify(dentro)})`;
+  const expr = `${esElige ? "opcion" : "control"}(${JSON.stringify(texto)}, ${JSON.stringify(dentro)}${"choose" in paso && paso.into ? `, ${JSON.stringify(paso.into)}` : ""})`;
   const r = (await page.evaluate(US(expr))) as ResultadoControl;
   if (r.n !== 1) {
     let hecho: string;
@@ -1268,6 +1276,9 @@ interface Eventos {
   fueraPorRed: string[];
   dialogos: string[];
   otrasApi: string[];
+  /** How many documents finished loading, and whether one is on its way: a script can change the page's address. */
+  loads: number;
+  loading: boolean;
 }
 
 /** Una pestaña abierta: el navegador, su página y la versión del documento que
@@ -1346,7 +1357,7 @@ async function openTab(internals: VisitaInternals, signedInAs: SignedInAs | null
       browser,
       page,
       origen,
-      ev: { fueraPorRed: [], dialogos: [], otrasApi: [] },
+      ev: { fueraPorRed: [], dialogos: [], otrasApi: [], loads: 0, loading: false },
       errores: [],
       cambiantes: new Set(),
       traducir: undefined,
@@ -1380,6 +1391,17 @@ async function openTab(internals: VisitaInternals, signedInAs: SignedInAs | null
       // Un subrecurso relativo que aquí no se sirve no es un error de la página.
       if (/^Failed to load resource/i.test(t)) return;
       tab.errores.push(t.slice(0, 200));
+    });
+    const isTopNavigation = (r: HTTPRequest) => r.isNavigationRequest() && r.frame() === page.mainFrame();
+    page.on("request", (r) => {
+      if (isTopNavigation(r)) tab.ev.loading = true;
+    });
+    page.on("requestfailed", (r) => {
+      if (isTopNavigation(r)) tab.ev.loading = false;
+    });
+    page.on("load", () => {
+      tab.ev.loads += 1;
+      tab.ev.loading = false;
     });
     page.on("response", (r) => {
       try {
@@ -1445,6 +1467,45 @@ async function carryOn(tab: OpenTab): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** How long a script's navigation takes to start, and the most it is waited for. */
+const NAVIGATION_STARTS_MS = 120;
+const NAVIGATION_ENDS_MS = 20_000;
+
+/** The address without its query and hash: the same page of the site while it doesn't change. */
+const pathOf = (u: string) => u.split(/[?#]/)[0]!;
+
+/** An address of the visit as the site's own: without the server's origin and the document's id. */
+function siteAddress(url: string, docUrl: string): string {
+  const u = new URL(url);
+  const id = new URL(docUrl).pathname.split("/")[1] ?? "";
+  const path = u.pathname.startsWith(`/${id}/`) ? u.pathname.slice(id.length + 1) : u.pathname;
+  return `${path}${u.search}${u.hash}`;
+}
+
+/**
+ * AFTER `eval` AND `wait`: the page's script may have loaded it again or gone to another page. What comes next waits for
+ * that load, or it reads a page that is going away (seen in the exam of 30/12: seven visits lost to
+ * `location.href = "/property/?id=…"` and `location.reload()`). Another page of the site has its own visit: it is said how.
+ */
+async function afterNavigation(tab: OpenTab, loadsBefore: number): Promise<{ line: string; left: boolean } | null> {
+  await dormir(NAVIGATION_STARTS_MS);
+  const until = Date.now() + NAVIGATION_ENDS_MS;
+  while (tab.ev.loading && Date.now() < until) await dormir(50);
+  if (tab.ev.loads === loadsBefore) return null;
+  tab.cambiantes.clear();
+  const now = siteAddress(tab.page.url(), tab.doc!.url);
+  if (pathOf(tab.page.url()) === pathOf(tab.doc!.url)) {
+    await esperarALaRed(tab.page, tab.opciones ?? undefined);
+    return { line: `the page loaded again, now at ${q(now, 200)}.`, left: false };
+  }
+  await tab.page.goto(tab.inicio, { waitUntil: "load", timeout: 20_000 }).catch(() => undefined);
+  await esperarALaRed(tab.page, tab.opciones ?? undefined);
+  return {
+    line: `the page went to ${q(now, 200)}, another page of the site, so this visit stops here. To carry on there, call use_page with that as file_path: what the pages saved in the browser is kept.`,
+    left: true,
+  };
 }
 
 /** Carga en la pestaña ESTA versión del documento (la primera vez, o porque los
@@ -1722,7 +1783,8 @@ async function visitTab(
   const plazo = Date.now() + plazoMs;
   const carpeta: (OpcionesDelDocumento & { pagina: string | null }) | null | undefined = lenArtifact
     ? { files: p.releaseFiles ?? {}, binaryFiles: p.releaseBinaries ?? {}, pagina: null }
-    : await carpetaDeLaVista(p.vista);
+    : // A site without a folder still opens each page at its own path, as published.
+      ((await carpetaDeLaVista(p.vista)) ?? (p.vista?.pagina ? { files: {}, pagina: p.vista.pagina } : undefined));
   const opciones = p.toolBridge
     ? {
         ...(carpeta ?? { files: {}, pagina: null }),
@@ -1778,7 +1840,7 @@ async function visitTab(
   } else if (tab.version !== version) {
     como = "recargada";
     await loadVersion(tab, html, opciones, version, enUnaApp);
-  } else if (inicio(tab.doc) !== tab.inicio) {
+  } else if (inicio(tab.doc) !== tab.inicio && !(p.vista && !enUnaApp && p.vista.address === undefined)) {
     como = "otra";
     tab.inicio = inicio(tab.doc);
     tab.cambiantes.clear();
@@ -1819,7 +1881,6 @@ async function visitTab(
   const images: InlineImage[] = [];
   const ev = tab.ev;
   const cambiantes = tab.cambiantes;
-  const sinHash = (u: string) => u.split("#")[0];
   let stuck = false;
   // The visit stopped before its last step (a step failed, the page got stuck, the time ran out).
   let cutShort = false;
@@ -1847,6 +1908,7 @@ async function visitTab(
     if (!("read" in paso) && !("zoom" in paso)) frameDue = encabezado;
     frameQuiet = "wait" in paso || "eval" in paso || "screenshot" in paso;
     rec?.nextStep(encabezado);
+    const loadsBefore = ev.loads;
     if ("read" in paso) {
       lineas.push(`${encabezado} → ${await leerPaso(page, paso.read)}`);
       continue;
@@ -1863,6 +1925,12 @@ async function visitTab(
         cutShort = true;
         break;
       }
+      const moved = await afterNavigation(tab, loadsBefore);
+      if (moved) lineas.push(`   · ${moved.line}`);
+      if (moved?.left) {
+        cutShort = true;
+        break;
+      }
       continue;
     }
     if ("zoom" in paso) {
@@ -1871,7 +1939,17 @@ async function visitTab(
     }
     if ("wait" in paso) {
       lineas.push(`${encabezado} → I waited ${paso.wait} s.`);
-      for (const c of await esperarPaso(page, paso.wait, plazo, paso.frames ? { frames: paso.frames, images } : undefined)) lineas.push(`   · ${c}`);
+      const waited = await esperarPaso(page, paso.wait, plazo, paso.frames ? { frames: paso.frames, images } : undefined).catch((e: unknown) => {
+        // The page went away while it was being read: what happened is said below.
+        if (ev.loading || ev.loads !== loadsBefore) return [];
+        throw e;
+      });
+      const moved = await afterNavigation(tab, loadsBefore);
+      for (const c of [...(moved ? [] : waited), ...(moved ? [moved.line] : [])]) lineas.push(`   · ${c}`);
+      if (moved?.left) {
+        cutShort = true;
+        break;
+      }
       continue;
     }
     interactiveSteps += 1;
@@ -1888,7 +1966,7 @@ async function visitTab(
     // ¿Se fue la página? Por algo que el preludio no vio o por un `location`
     // del script. Se apunta y se vuelve, porque los pasos siguen.
     let seFue = "";
-    if (sinHash(page.url()) !== sinHash(doc.url)) {
+    if (pathOf(page.url()) !== pathOf(doc.url)) {
       seFue = page.url();
       await page.goto(tab.inicio, { waitUntil: "load", timeout: 20_000 }).catch(() => undefined);
       await esperarALaRed(page, tab.opciones ?? undefined);

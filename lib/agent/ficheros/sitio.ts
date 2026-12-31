@@ -71,6 +71,20 @@ export function paginaDeRuta(ruta: string): { page: string | null } | null {
   return null;
 }
 
+/**
+ * A page named by the ADDRESS a visitor opens: `/property/?id=3`, `/cart`, `/menu/index.html#wine`. The published site
+ * answers all of them, so the eyes do too: the file, and what follows it in the address. Any other path comes back as
+ * it was asked.
+ */
+export function pageOfAddress(data: SitioDeDatos, asked: string): { filePath: string; address: string } {
+  const at = asked.search(/[?#]/);
+  const path = at === -1 ? asked : asked.slice(0, at);
+  const address = at === -1 ? "" : asked.slice(at);
+  if (path.trim() === "" || leerFichero(data, path) !== null) return { filePath: path, address };
+  const index = `${resolverRuta(path)}/${INDICE}`;
+  return { filePath: leerFichero(data, index) !== null ? resolverRuta(index) : path, address };
+}
+
 /** Los ficheros que existen: la home primero y las páginas por orden de slug. */
 export function ficherosDelSitio(data: SitioDeDatos): string[] {
   const rutas: string[] = [];

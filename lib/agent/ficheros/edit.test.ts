@@ -41,6 +41,11 @@ describe("Edit: qué comprueba antes de tocar nada, en su orden", () => {
     });
   });
 
+  it("the project settings exist, but only for bash: Edit says so, as Write does", () => {
+    const r = planearEdit({ file_path: "/ajustes/proyecto.json", old_string: "a", new_string: "b" }, sitio({ "/index.html": "a" }), new Map());
+    expect(r).toMatchObject({ ok: false, resultado: { error: expect.stringContaining("update it through bash") } });
+  });
+
   it("old_string vacío sobre un fichero con contenido", () => {
     const r = planearEdit({ file_path: "/index.html", old_string: "", new_string: "x" }, sitio({ "/index.html": "a" }), leido("/index.html", "a"));
     expect(r).toMatchObject({ ok: false, resultado: { error: "This file already has content, so old_string cannot be empty: pass the exact text you want to replace." } });

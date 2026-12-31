@@ -140,7 +140,7 @@ export function classifyFolderPath(path: string): FolderPathClass {
   if (RESERVED_ROOTS.includes(segments[0]!) && segments.length > 1) {
     return {
       ok: false,
-      reason: `/${segments[0]}/ is reserved: the published site answers that path with something else, so a file there would never be seen. Use another folder (for example /js, /css, /data).`,
+      reason: `/${segments[0]}/ is reserved: the published site answers that path with something else, so a file there would never be seen. Use another folder (for example /js, /css, /data).${segments[0] === "tmp" ? " A script that is only to be run is written there with bash." : ""}`,
     };
   }
   if (segments[0] === "tests" || PLAYWRIGHT_CONFIG.test(path)) {

@@ -3,12 +3,28 @@ import {
   CWD,
   ficherosDelSitio,
   leerFichero,
+  pageOfAddress,
   paginaDeRuta,
   resolverRuta,
   rutaDePagina,
   rutaRelativa,
   sugerirRuta,
 } from "./sitio";
+
+describe("pageOfAddress", () => {
+  const site = { html: "<p>home</p>", pages: { property: { html: "<p>p</p>" } } } as unknown as Parameters<typeof pageOfAddress>[0];
+  it("🔴 the address a visitor opens names its file, and keeps what follows it", () => {
+    const file = "/property/index.html";
+    expect(pageOfAddress(site, "/property/?id=3#rooms")).toEqual({ filePath: file, address: "?id=3#rooms" });
+    expect(pageOfAddress(site, "/property?id=3")).toEqual({ filePath: file, address: "?id=3" });
+    expect(pageOfAddress(site, "/property/index.html?id=3")).toEqual({ filePath: file, address: "?id=3" });
+    expect(pageOfAddress(site, "/property/")).toEqual({ filePath: file, address: "" });
+    expect(pageOfAddress(site, "/?q=teddy")).toEqual({ filePath: "/index.html", address: "?q=teddy" });
+    // With no path, the page is the caller's; and what doesn't exist comes back as asked, to be told.
+    expect(pageOfAddress(site, "?id=3")).toEqual({ filePath: "", address: "?id=3" });
+    expect(pageOfAddress(site, "/nope/")).toEqual({ filePath: "/nope/", address: "" });
+  });
+});
 
 // Phase 4B: as Claude Code shows a file outside its working directory (Glob and Grep on another folder, measured
 // 09/11): by its absolute path. The person's home is not the project's folder.

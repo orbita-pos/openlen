@@ -105,7 +105,7 @@ import {
   toolRead,
   toolWrite,
 } from "@/lib/agent/herramientas-de-ficheros";
-import { ficherosDelSitio, leerFichero, rutaDePagina, rutaRelativa, sinOpIds } from "@/lib/agent/ficheros/sitio";
+import { ficherosDelSitio, leerFichero, pageOfAddress, rutaDePagina, rutaRelativa, sinOpIds } from "@/lib/agent/ficheros/sitio";
 import { isPublishableFolderPath } from "@/lib/agent/ficheros/folder";
 import { isLegacyMemoryPath, memoryLayerOf } from "@/lib/agent/ficheros/len-md";
 import { CLAVE_TOOL_RESULT } from "@/lib/agent/ficheros/resultado";
@@ -2414,7 +2414,8 @@ async function toolMirarPagina(
   if (!row) return { response: { ok: false, error: "project not found" } };
   args = pantallaPorFilePath(row.data, args);
   // Len 2.0: el fichero que se le dice, o la página que el dueño tiene abierta.
-  const pedida = paginaPedida(session, row.data, args.file_path, { preferirLoEscrito: false });
+  const asked = typeof args.file_path === "string" ? pageOfAddress(row.data, args.file_path) : null;
+  const pedida = paginaPedida(session, row.data, asked?.filePath, { preferirLoEscrito: false });
   if (!pedida.ok) return { response: { ok: false, error: pedida.error } };
   let html = activeHtml(row.data, pedida.page) ?? "";
   if (row.data.build) {
@@ -2443,6 +2444,7 @@ async function toolMirarPagina(
   const vista = {
     ...(await vistaConCarpeta(vistaParaMedir(session.projectId, row, pedida.page), deps, session.projectId)),
     ...(pantalla ? { pantalla } : {}),
+    ...(asked && !row.data.app ? { address: asked.address } : {}),
   };
   const desde = new Date();
   const llamadasDelBorrador = async () =>
@@ -2454,7 +2456,7 @@ async function toolMirarPagina(
     // Chromium sin WebGL sobre el cascarón crudo, y por eso la escena 3D salía
     // en blanco.
     const visitar = (session.visitLimit ??= createConcurrencyLimit(MAX_CONCURRENT_VISITS));
-    const ruta = row.data.app ? `/${pantalla ?? "#/"}` : pedida.ruta;
+    const ruta = row.data.app ? `/${pantalla ?? "#/"}` : `${pedida.ruta}${asked?.address ?? ""}`;
     const ojosDeHerramienta = await toolEyesOf(session, args);
     if ("error" in ojosDeHerramienta) return { response: { ok: false, error: ojosDeHerramienta.error } };
     // EN LA PESTAÑA DEL TURNO: la captura es de lo que hay en ella, como la de Claude Code.
@@ -2656,7 +2658,8 @@ async function toolUsarPagina(
   // Sin `file_path`: la última página que escribió en este turno —la que acaba
   // de cambiar y quiere probar— y si no escribió ninguna, la que el dueño tiene
   // abierta.
-  const pedida = paginaPedida(session, row.data, args.file_path, { preferirLoEscrito: true });
+  const asked = typeof args.file_path === "string" ? pageOfAddress(row.data, args.file_path) : null;
+  const pedida = paginaPedida(session, row.data, asked?.filePath, { preferirLoEscrito: true });
   if (!pedida.ok) return { response: { ok: false, error: pedida.error } };
   let html = activeHtml(row.data, pedida.page) ?? "";
   if (row.data.build) {
@@ -2709,11 +2712,12 @@ async function toolUsarPagina(
   const vista = {
     ...(await vistaConCarpeta(vistaParaMedir(session.projectId, row, pedida.page), deps, session.projectId)),
     ...(pantalla ? { pantalla } : {}),
+    ...(asked && !row.data.app ? { address: asked.address } : {}),
   };
   // Pieza 4: con herramientas en paralelo, como mucho `MAX_CONCURRENT_VISITS`
   // Chromium a la vez en el turno; la que sobra espera su plaza.
   const visitar = (session.visitLimit ??= createConcurrencyLimit(MAX_CONCURRENT_VISITS));
-  const ruta = row.data.app ? `/${pantalla ?? "#/"}` : pedida.ruta;
+  const ruta = row.data.app ? `/${pantalla ?? "#/"}` : `${pedida.ruta}${asked?.address ?? ""}`;
   const desde = new Date();
   const tab = (session.browserTab ??= newBrowserTabHolder());
   const newVisit = args.new_visit === true;

@@ -1063,3 +1063,56 @@ describe("use_page — the accessible name of a control or of a block", () => {
     expect(await visitar(html, [{ click: "Ver", within: "Principal" }])).toContain("«Nada» → «Pulsado abajo»");
   }, 90_000);
 });
+
+// THE ADDRESS OF A PAGE (exam of Len mini, 30/12): a shop's product page is `/property/?id=…`, and the eyes couldn't open
+// it: neither asked for by its address nor when the page's own script went there.
+describe("use_page — the address with its query", () => {
+  const product = marco(`<h1 id="name"></h1><script>document.getElementById("name").textContent = "Id: " + (new URLSearchParams(location.search).get("id") || "none");</script>`);
+  const view = (address?: string) => ({
+    projectId: "p-address",
+    title: null,
+    sub: null,
+    pagina: "property",
+    settings: undefined,
+    logoUrl: null,
+    ...(address === undefined ? {} : { address }),
+  });
+  const visit = async (pasos: PasoDeUso[], address?: string) => (await usarPagina({ html: product, pasos, ruta: "/property/index.html", vista: view(address) })).informe;
+
+  it("🔴 the page reads its own ?id=; CONTROL ARM: without it, none", async () => {
+    expect(await visit([{ read: "Id:" }], "?id=7")).toContain("Id: 7");
+    expect(await visit([{ read: "Id:" }])).toContain("Id: none");
+  }, 90_000);
+
+  it("🔴 a script that changes the query or reloads: the next step reads the page that comes", async () => {
+    const informe = await visit([{ eval: "location.search = '?id=9'; 1" }, { wait: 0.5 }, { read: "Id:" }, { eval: "location.reload(); 1" }, { read: "Id:" }]);
+    expect(informe).toContain("the page loaded again, now at «/property/?id=9»");
+    expect(informe.match(/it reads: «Id: 9/g)).toHaveLength(2);
+  }, 90_000);
+
+  it("🔴 a script that goes to another page: it is said where and the visit stops there", async () => {
+    const informe = await visit([{ eval: "location.href = '/booking/?id=9'; 1" }, { read: "Id:" }]);
+    expect(informe).toContain("the page went to «/booking/?id=9»");
+    expect(informe).toContain("Step 2 wasn't done.");
+  }, 90_000);
+
+  it("🔴 the tab stays at the address when the next call names no page, and leaves it when it names it without one", async () => {
+    const tab = newBrowserTabHolder();
+    const call = async (address?: string) => (await usarPagina({ html: product, pasos: [{ read: "Id:" }], ruta: "/property/index.html", vista: view(address), tab })).informe;
+    try {
+      expect(await call("?id=7")).toContain("Id: 7");
+      expect(await call()).toContain("Id: 7");
+      expect(await call("")).toContain("Id: none");
+    } finally {
+      await closeBrowserTab(tab);
+    }
+  }, 90_000);
+});
+
+describe("use_page — choose in the dropdown that into names", () => {
+  it("🔴 two dropdowns with the same option: into tells them apart; CONTROL ARM: without it, it asks which", async () => {
+    const html = marco(`<label>From <select><option>Any</option><option>Rome</option></select></label><label>To <select><option>Any</option><option>Rome</option></select></label>`);
+    expect(await visitar(html, [{ choose: "Rome", into: "To" }])).toMatch(/I chose «Rome» in the dropdown «To/);
+    expect(await visitar(html, [{ choose: "Rome" }])).toContain("there are 2 dropdowns");
+  }, 90_000);
+});

@@ -47,6 +47,8 @@ export interface ContextoDeVista {
   /** UNA APP: la pantalla que se abre (`#/ventas`), la que Len pidió mirar o
    *  usar. Ausente = el principio de la app. */
   pantalla?: string | null;
+  /** A page: what follows its path in the address (`?id=3`, `#menu`), as a visitor opens it. */
+  address?: string;
 }
 
 /** `ventas`, `/ventas` o `#/ventas` → `#/ventas`; vacío → `null`. */
@@ -103,7 +105,7 @@ export async function carpetaServida(
  *  vista no trae ficheros: así quien mide una página sin carpeta llama igual
  *  que siempre. Una app trae siempre algo: su entrada, el paquete. */
 export async function carpetaDeLaVista(
-  vista: Pick<ContextoDeVista, "files" | "pagina" | "app" | "build" | "entorno" | "pantalla"> | null | undefined,
+  vista: Pick<ContextoDeVista, "files" | "pagina" | "app" | "build" | "entorno" | "pantalla" | "address"> | null | undefined,
 ): Promise<
   | {
       files: Readonly<Record<string, string>>;
@@ -120,14 +122,17 @@ export async function carpetaDeLaVista(
   const files = vista?.files ?? {};
   // Una página con sólo `/.env` (que se compila pero no se sirve) no tiene
   // carpeta que servir: se mide como siempre, sin ella.
-  if (!vista || (!app && !build?.outDir && !Object.keys(files).some(isPublishableFolderPath))) return undefined;
+  if (!vista) return undefined;
+  if (!app && !build?.outDir && !Object.keys(files).some(isPublishableFolderPath)) {
+    return vista.address ? { files: {}, pagina: vista.pagina, hash: vista.address } : undefined;
+  }
   const servida = await carpetaServida(files, app, vista.entorno, build);
   return {
     files: servida.files,
     ...(Object.keys(servida.sourceMaps).length > 0 ? { sourceMaps: servida.sourceMaps } : {}),
     pagina: vista.pagina,
     // UNA APP: la pantalla pedida, y esperar a que pida sus datos (H12).
-    ...((app || build?.outDir) && vista.pantalla ? { hash: vista.pantalla } : {}),
+    ...((app || build?.outDir) && vista.pantalla ? { hash: vista.pantalla } : !app && vista.address ? { hash: vista.address } : {}),
     ...(app || build?.outDir ? { esperarALaRed: true } : {}),
   };
 }

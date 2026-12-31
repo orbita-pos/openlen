@@ -70,6 +70,11 @@ describe("validarPasos", () => {
     expect(error([{ read: "Total" }, { click: "A", wait: 1, coordinate: [1, 2] }])).toContain("Step 2: `coordinate` only goes with");
   });
 
+  it("🔴 into names the dropdown of choose, as it names the field of type (exam of 30/12: 3 visits refused)", () => {
+    expect(validarPasos([{ into: "Room", choose: "Suite", wait: 1 }])).toEqual({ ok: true, pasos: [{ choose: "Suite", into: "Room" }, { wait: 1 }] });
+    expect(error([{ into: " ", choose: "Suite" }])).toContain("Step 1: `into` has to be the label of the dropdown");
+  });
+
   it("un parámetro inesperado se nombra (como Claude Code)", () => {
     expect(error([{ click: "A", selector: "#a" }])).toContain("unexpected parameter `selector`");
   });
