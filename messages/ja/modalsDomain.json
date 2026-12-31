@@ -175,6 +175,19 @@
       "downloading": "ZIP を準備中…",
       "vercelTitle": "Vercel にデプロイ",
       "vercelSubtitle": "Python・Go・SSR の API を自分の Vercel アカウントで公開"
+    },
+    "factsToCheck": {
+      "title": "公開する前にこの内容を確認してください",
+      "body": "ページに載っていますが、あなたから伺った記録が見つかりません。違うものがあれば、正しい内容を教えてください。直します。",
+      "kind": {
+        "phone": "電話番号",
+        "email": "メール",
+        "account": "アカウント",
+        "price": "価格",
+        "claim": "数字",
+        "review": "レビュー"
+      },
+      "more": "{count, plural, other {ほか#件}}"
     }
   },
   "inspector": {

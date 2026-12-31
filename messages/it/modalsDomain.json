@@ -175,6 +175,19 @@
       "downloading": "Preparazione ZIP…",
       "vercelTitle": "Distribuisci su Vercel",
       "vercelSubtitle": "Ospita API Python, Go o SSR sul tuo account Vercel"
+    },
+    "factsToCheck": {
+      "title": "Controlla questi dati prima di pubblicare",
+      "body": "Sono sulla tua pagina e non mi risulta che me li abbia dati tu. Se uno non è tuo, dimmi quello giusto e lo cambio.",
+      "kind": {
+        "phone": "Telefono",
+        "email": "Email",
+        "account": "Account",
+        "price": "Prezzo",
+        "claim": "Cifra",
+        "review": "Recensione"
+      },
+      "more": "{count, plural, one {E un altro} other {E altri #}}"
     }
   },
   "inspector": {

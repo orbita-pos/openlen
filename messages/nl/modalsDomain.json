@@ -175,6 +175,19 @@
       "downloading": "ZIP voorbereiden…",
       "vercelTitle": "Deployen naar Vercel",
       "vercelSubtitle": "Host Python-, Go- of SSR-API's op je eigen Vercel-account"
+    },
+    "factsToCheck": {
+      "title": "Controleer deze gegevens voor je publiceert",
+      "body": "Ze staan op je pagina en ik kan niet terugvinden dat je ze me hebt gegeven. Klopt er iets niet, geef me dan het juiste en ik pas het aan.",
+      "kind": {
+        "phone": "Telefoon",
+        "email": "E-mail",
+        "account": "Account",
+        "price": "Prijs",
+        "claim": "Cijfer",
+        "review": "Review"
+      },
+      "more": "{count, plural, one {En nog #} other {En nog #}}"
     }
   },
   "inspector": {

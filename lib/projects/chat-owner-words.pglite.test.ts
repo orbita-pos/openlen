@@ -20,7 +20,7 @@ vi.mock("@/lib/db", async () => {
   };
 });
 
-const { ownerWordsOfConversation } = await import("./chat");
+const { ownerWordsOfConversation, ownerWordsOfProject } = await import("./chat");
 
 let pg: PGlite;
 let minute = 0;
@@ -75,5 +75,12 @@ describe("ownerWordsOfConversation", () => {
     await row({ text: goalRoundPrompt({ objective: "publicar en cafe-sol", maxGoalRounds: 3 }, 1) });
     await row({ text: "desde el código", origin: { hiloId: "h1", ruta: "/index.html", linea: 3 } });
     expect(await ownerWordsOfConversation("p1", "c0")).toEqual(["desde el código"]);
+  });
+
+  it("of the whole project: every chat and its members, and still nothing the server wrote", async () => {
+    await row({ text: "otra charla", conversation: "c1" });
+    await row({ text: "un miembro", author: "u2" });
+    await row({ text: "la tarea programada", origin: { kind: "scheduled", taskId: "t1" } });
+    expect(await ownerWordsOfProject("p1")).toEqual(["otra charla", "un miembro"]);
   });
 });

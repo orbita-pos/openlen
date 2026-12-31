@@ -175,6 +175,19 @@
       "downloading": "ZIP 준비 중…",
       "vercelTitle": "Vercel에 배포",
       "vercelSubtitle": "내 Vercel 계정에서 Python, Go 또는 SSR API 호스팅"
+    },
+    "factsToCheck": {
+      "title": "게시하기 전에 이 정보를 확인하세요",
+      "body": "페이지에 있지만 직접 알려주신 기록을 찾지 못했어요. 맞지 않는 것이 있으면 올바른 정보를 알려주세요. 바꿔 드릴게요.",
+      "kind": {
+        "phone": "전화번호",
+        "email": "이메일",
+        "account": "계정",
+        "price": "가격",
+        "claim": "수치",
+        "review": "후기"
+      },
+      "more": "{count, plural, other {외 #개}}"
     }
   },
   "inspector": {

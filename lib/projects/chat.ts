@@ -344,11 +344,24 @@ export async function ownerWordsOfConversation(projectId: string, charla: string
     .from(schema.projectChatMessages)
     .where(and(turnoDeLaHistoria(projectId, charla), isNull(schema.projectChatMessages.autorId)))
     .orderBy(asc(schema.projectChatMessages.createdAt));
-  return rows.flatMap((row) => {
-    const answers = ((row.actions ?? []) as NonNullable<StoredChatTurn["actions"]>).flatMap((a) => (isQuestionTool(a.tool) && a.respuesta ? [a.respuesta] : []));
-    const written = (row.origen === null || !("kind" in row.origen)) && goalRoundOf(row.userText) === null;
-    return written ? [row.userText, ...answers] : answers;
-  });
+  return rows.flatMap(wordsOfRow);
+}
+
+function wordsOfRow(row: Pick<typeof schema.projectChatMessages.$inferSelect, "userText" | "actions" | "origen">): string[] {
+  const answers = ((row.actions ?? []) as NonNullable<StoredChatTurn["actions"]>).flatMap((a) => (isQuestionTool(a.tool) && a.respuesta ? [a.respuesta] : []));
+  const written = (row.origen === null || !("kind" in row.origen)) && goalRoundOf(row.userText) === null;
+  return written ? [row.userText, ...answers] : answers;
+}
+
+/** What people wrote or answered in ANY of the project's chats, members included: where a fact on its page may come from
+ *  (`lib/projects/fact-sources.ts`). Left out, as above: what the server or another chat wrote, and goal rounds. */
+export async function ownerWordsOfProject(projectId: string): Promise<string[]> {
+  const rows = await db
+    .select({ userText: schema.projectChatMessages.userText, actions: schema.projectChatMessages.actions, origen: schema.projectChatMessages.origen })
+    .from(schema.projectChatMessages)
+    .where(eq(schema.projectChatMessages.projectId, projectId))
+    .orderBy(asc(schema.projectChatMessages.createdAt));
+  return rows.flatMap(wordsOfRow);
 }
 
 /** THE VISUALS A CONVERSATION DREW (spec local 2026-11-22-visuales-de-verdad, §2): id → title of every `show_widget`

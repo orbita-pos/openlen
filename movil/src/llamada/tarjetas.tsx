@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { ClienteDeOpenLen } from "@/components/llamada/cliente";
 import type { TarjetaDeLlamada } from "@/components/llamada/puente-a-len";
+import { factsByKind } from "@/lib/agent/facts-card";
 import type { McpApprovalCard } from "@/lib/mcp-connectors/approval-card";
 import { showsDetail, signInAskFrom, signInErrorKey, signInHostFrom } from "@/components/workspace-v2/chat/sign-in-errors";
 import type { DatosDeVisitas } from "@/lib/voz/tarjeta-de-visitas";
@@ -140,6 +141,8 @@ type Confirmar = Extract<TarjetaDeLlamada, { tipo: "publicar" }>["confirm"];
 
 function Publicar({ cliente, projectId, confirm }: { cliente: ClienteDeOpenLen; projectId: string; confirm: Confirmar }) {
   const t = useTranslations("movil.tarjetas");
+  const tFacts = useTranslations("movil.factsToCheck");
+  const facts = confirm.factsToCheck;
   const [estado, setEstado] = useState<"listo" | "publicando" | "hecho" | "error">("listo");
   const direccion = publishedHost(confirm.subdominio);
   const publicar = async () => {
@@ -158,6 +161,15 @@ function Publicar({ cliente, projectId, confirm }: { cliente: ClienteDeOpenLen; 
   return (
     <div className="nx">
       <div className="nx-cap">{estado === "hecho" ? t("publicadaEn", { url: direccion }) : direccion}</div>
+      {/* As on the web's card: something to look at, never in the way. */}
+      {estado !== "hecho" && facts && facts.list.length > 0 && (
+        <div className="nx-what">
+          {tFacts("title")}
+          <div className="nx-vs">{tFacts("body")}</div>
+          {factsByKind(facts.list).map((f) => <div key={f.kind} className="nx-vs">{tFacts(`kind.${f.kind}`)}: {f.text}</div>)}
+          {facts.more > 0 && <div className="nx-vs">{tFacts("more", { count: facts.more })}</div>}
+        </div>
+      )}
       {estado === "error" && <div className="nx-vs" role="alert">{t("noPublicada")}</div>}
       {estado !== "hecho" && (
         <div className="nx-acts">

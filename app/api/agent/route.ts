@@ -1989,6 +1989,7 @@ async function correrTurno(
     // reclamar un subdominio que el dueño nunca dijo — ver su comentario.
     mensajeDelUsuario: prompt,
     earlierOwnerWords: () => ownerWordsOfConversation(projectId, charlaDelTurno),
+    userBrief: project.userBrief,
     zonaHoraria: zonaDelTurno,
     // The person's own assistant never changes the project: the session refuses writes, whatever the model was told.
     ...(asistente

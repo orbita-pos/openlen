@@ -7,6 +7,7 @@ import type { RespuestaPreparada } from "@/lib/agent/resultados";
 import { dataChangesForCard, type DataChangesPreview } from "@/lib/backend/data-changes-types";
 import { currentToolName } from "@/lib/agent/tool-renames";
 import { mcpApprovalFrom, type McpApprovalCard } from "@/lib/mcp-connectors/approval-card";
+import { factsForCard, type FactsForCard } from "@/lib/agent/facts-card";
 import { securityForCard, type SecurityForCard } from "@/lib/security-review/card";
 import { stripeForCard, type StripeForCard } from "@/lib/stripe/card";
 import type { EventoSse } from "@/lib/len-bench/sse";
@@ -36,6 +37,7 @@ export type TarjetaDeLlamada =
         secretosQueFaltan?: string[];
         seguridad?: SecurityForCard;
         stripe?: StripeForCard;
+        factsToCheck?: FactsForCard;
       };
     };
 
@@ -110,6 +112,7 @@ export function tarjetaDeConfirmacion(d: Record<string, unknown>): TarjetaDeLlam
     const seguridad = securityForCard(d.seguridad);
     // Stripe (spec local 2026-10-21-stripe-integration): what goes to live mode.
     const stripe = stripeForCard(d.stripe);
+    const factsToCheck = factsForCard(d.factsToCheck);
     return {
       tipo: "publicar",
       confirm: {
@@ -121,6 +124,7 @@ export function tarjetaDeConfirmacion(d: Record<string, unknown>): TarjetaDeLlam
         ...(secretosQueFaltan.length ? { secretosQueFaltan } : {}),
         ...(seguridad ? { seguridad } : {}),
         ...(stripe ? { stripe } : {}),
+        ...(factsToCheck ? { factsToCheck } : {}),
       },
     };
   }

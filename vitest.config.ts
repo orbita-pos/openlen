@@ -684,6 +684,9 @@ export default defineConfig({
       "lib/agent/prefijo-inventado.test.ts",
       // Precios, cifras y reseñas que nadie dio (H13). Núcleo puro — LISTA BLANCA.
       "lib/agent/datos-inventados.test.ts",
+      "lib/agent/made-up-contacts.test.ts",
+      "lib/agent/facts-to-check.test.ts",
+      "lib/projects/fact-sources.pglite.test.ts",
       // La librería que en el lienzo va y publicada no. Núcleo puro — LISTA BLANCA.
       "lib/agent/librerias-que-no-cargan.test.ts",
       // El enlace que cae en la portada. Núcleo puro — LISTA BLANCA.

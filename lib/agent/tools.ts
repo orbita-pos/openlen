@@ -105,6 +105,7 @@ import {
   toolRead,
   toolWrite,
 } from "@/lib/agent/herramientas-de-ficheros";
+import { factsToCheck, MAX_FACTS } from "@/lib/agent/facts-to-check";
 import { ficherosDelSitio, leerFichero, pageOfAddress, rutaDePagina, rutaRelativa, sinOpIds } from "@/lib/agent/ficheros/sitio";
 import { isPublishableFolderPath } from "@/lib/agent/ficheros/folder";
 import { isLegacyMemoryPath, memoryLayerOf } from "@/lib/agent/ficheros/len-md";
@@ -588,6 +589,8 @@ export interface AgentDeps {
   /** LA REVISIÓN DE SEGURIDAD (spec local 2026-10-15): la del proyecto tal como
    *  está, esperada hasta 155 s. `null` = apagada o sin proyecto. */
   securityReview?(projectId: string, locale: string): Promise<AgentReview | null>;
+  /** What this project's people are known to have given or already published, for `factsToCheck` (`lib/projects/fact-sources.ts`). */
+  factSources?(projectId: string): Promise<readonly string[]>;
   /** Download an on-page image as base64 — SSRF-guarded (validateUrl, same as
    *  the proxy-image route) + capped + MIME-allowlisted. edit_image only
    *  ever passes a URL it already found verbatim in the current document. */
@@ -921,6 +924,10 @@ export function realDeps(debit: ToolCharge = chargeToolToLedger, o: { readonly c
     async securityReview(projectId, locale) {
       const { securityReviewer } = await import("@/lib/security-review/real");
       return securityReviewer().forAgent(projectId, locale);
+    },
+    async factSources(projectId) {
+      const { factSources } = await import("@/lib/projects/fact-sources");
+      return factSources(projectId);
     },
     async signInForVisit(projectId, who) {
       const { backendConfigured } = await import("@/lib/backend/pg");
@@ -1383,6 +1390,8 @@ export interface AgentSession {
   /** What the owner wrote in this conversation before this turn (`ownerWordsOfConversation`). `publish` asks for it
    *  only when the address isn't in this turn's words. Absent = only this turn counts. */
   earlierOwnerWords?: () => Promise<readonly string[]>;
+  /** The project's instructions (`/LEN.md`) as this turn found them. */
+  userBrief?: string | null;
   /**
    * EL IDIOMA DE LA INTERFAZ del dueño (`idioma` del panel). Lo usa la revisión
    * de seguridad de `publish` para escribir sus hallazgos en ese idioma.
@@ -3422,6 +3431,17 @@ async function toolPublicar(
   }
   const conDatos = cambiosDeDatos && cambiosDeDatos.kind !== "none" ? cambiosDeDatos : null;
 
+  // FACTS NOBODY IS KNOWN TO HAVE GIVEN: said on the card and to Len, and never in the way. Without the sources nothing
+  // is said — every fact would look made up. An app's records live in its database, so its files aren't read for this.
+  const sources = app || build || !deps.factSources ? null : await deps.factSources(session.projectId).catch(() => null);
+  const facts = sources
+    ? factsToCheck({
+        html: row.data.html ?? "",
+        pages: row.data.pages,
+        sources: [...sources, row.brief, row.userBrief, session.mensajeDelUsuario, ...(session.answeredThisTurn ?? [])],
+      })
+    : [];
+
   return {
     response: {
       ok: true,
@@ -3444,6 +3464,13 @@ async function toolPublicar(
           }
         : {}),
       ...(hallazgos?.medium.length ? { security_warnings: hallazgos.medium.map(findingLineForAgent) } : {}),
+      ...(facts.length
+        ? {
+            facts_to_check: facts.slice(0, MAX_FACTS).map((f) => `${f.kind}: ${f.text}${f.page ? ` (/${f.page})` : ""}`),
+            facts_note:
+              "The page shows these and the user is not known to have given them. The publish card lists them. If you made them up, say so plainly and ask for the real ones; if they gave them to you in a photo or a file, say nothing about them.",
+          }
+        : {}),
       ...(stripePlan && (stripePlan.needsWrites || stripePlan.swaps > 0) ? { stripe_live: { create: { ...stripePlan.create }, swaps: stripePlan.swaps } } : {}),
       ...(stripePlan?.unknownRefs.length
         ? {
@@ -3466,6 +3493,7 @@ async function toolPublicar(
       ...(secretosQueFaltan.length ? { secretosQueFaltan } : {}),
       ...(hallazgos ? { seguridad: { fingerprint: hallazgos.fingerprint, blocking: [...hallazgos.blocking], medium: [...hallazgos.medium] } } : {}),
       ...(stripeForTheCard ? { stripe: stripeForTheCard } : {}),
+      ...(facts.length ? { factsToCheck: { list: facts.slice(0, MAX_FACTS), more: Math.max(0, facts.length - MAX_FACTS) } } : {}),
     },
   };
 }

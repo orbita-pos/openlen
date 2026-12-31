@@ -83,6 +83,16 @@ describe("tarjetaDeConfirmacion y la revisión de seguridad", () => {
     });
   });
 
+  it("🔴 FACTS TO CHECK: the reader keeps them, and drops what hasn't their shape", () => {
+    const factsToCheck = { list: [{ kind: "phone", text: "33 1824 5937", page: null }], more: 2 };
+    const t = tarjetaDeConfirmacion({ ...BASE, factsToCheck });
+    expect(t?.tipo === "publicar" && t.confirm.factsToCheck).toEqual(factsToCheck);
+    for (const bad of [{ list: [] }, { list: [{ kind: "x", text: "a" }, null] }, "facts", null]) {
+      const u = tarjetaDeConfirmacion({ ...BASE, factsToCheck: bad });
+      expect(u?.tipo === "publicar" && "factsToCheck" in u.confirm).toBe(false);
+    }
+  });
+
   it("🔴 STRIPE (spec local 2026-10-21): the reader keeps the stripe field, and drops one without its shape", () => {
     const stripe = { create: { products: 1, prices: 1, paymentLinks: 1, shippingRates: 0, portalConfigurations: 0, webhookEndpoints: 0 }, swaps: 1, chargesEnabled: false, unknownRefs: [] };
     const t = tarjetaDeConfirmacion({ ...BASE, stripe });

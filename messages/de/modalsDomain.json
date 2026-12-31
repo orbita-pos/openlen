@@ -175,6 +175,19 @@
       "downloading": "ZIP wird erstellt…",
       "vercelTitle": "Auf Vercel deployen",
       "vercelSubtitle": "Hoste Python-, Go- oder SSR-APIs in deinem eigenen Vercel-Konto"
+    },
+    "factsToCheck": {
+      "title": "Prüfe diese Angaben vor dem Veröffentlichen",
+      "body": "Sie stehen auf deiner Seite, und ich finde nicht, dass du sie mir gegeben hast. Wenn etwas nicht stimmt, nenn mir die richtige Angabe und ich ändere sie.",
+      "kind": {
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "account": "Konto",
+        "price": "Preis",
+        "claim": "Zahl",
+        "review": "Bewertung"
+      },
+      "more": "{count, plural, one {Und # weitere} other {Und # weitere}}"
     }
   },
   "inspector": {

@@ -729,6 +729,14 @@ async function loadArtifactSource(deps: AgentDeps, raw: unknown): Promise<ToolOu
   } catch (error) { return { response: respuesta(fallo(error instanceof Error ? error.message : "deliverable access failed")) }; }
 }
 
+/** What the owner wrote before this turn, read once: a phone given three messages ago was given. */
+const ownerWordsRead = new WeakMap<AgentSession, Promise<readonly string[]>>();
+function ownerWordsOf(session: AgentSession): Promise<readonly string[]> {
+  let words = ownerWordsRead.get(session);
+  if (!words) ownerWordsRead.set(session, (words = session.earlierOwnerWords?.().catch(() => []) ?? Promise.resolve([])));
+  return words;
+}
+
 async function aplicarPlan(
   session: AgentSession,
   deps: AgentDeps,
@@ -958,7 +966,7 @@ async function aplicarPlan(
         ruta: plan.ruta,
         antes: guardado.previo === null ? null : sinOpIds(guardado.previo),
         despues: sinOpIds(guardado.html),
-        fuentes: [session.userPrompt, session.brief, alEmpezar.get(plan.ruta), session.sitioAlEmpezar],
+        fuentes: [session.userPrompt, session.brief, session.userBrief, alEmpezar.get(plan.ruta), session.sitioAlEmpezar, ...(session.answeredThisTurn ?? []), ...(await ownerWordsOf(session))],
         ...(edits ? { edits } : {}),
         referenciasRotas: guardado.referenciasRotas,
         ...(session.app ? { enUnaApp: true } : {}),

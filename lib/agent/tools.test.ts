@@ -1525,6 +1525,22 @@ describe("publish", () => {
     assert.equal(card.seguridad?.blocking.length, 1);
   });
 
+  it("🔴 FACTS: what nobody gave goes on the card and to Len, and publishing is not refused", async () => {
+    const { deps } = makeDeps({ data: { html: `<p>Tel. 33 1824 5937 · hola@luna.mx</p>` } as ProjectData, subdomain: "tacos-guero", publishedAt: new Date() });
+    const out = await runAgentTool(makeSession(), { ...deps, factSources: async () => ["mi correo es hola@luna.mx"] }, "publish", {});
+    assert.equal(out.response.ok, true);
+    assert.deepEqual(out.response.facts_to_check, ["phone: 33 1824 5937"]);
+    const card = pub(out) as { factsToCheck?: { list: { text: string }[]; more: number } };
+    assert.deepEqual(card.factsToCheck, { list: [{ kind: "phone", text: "33 1824 5937", page: null }], more: 0 });
+  });
+
+  it("FACTS: without the sources nothing is said, or every fact would look made up", async () => {
+    const { deps } = makeDeps({ data: { html: `<p>Tel. 33 1824 5937</p>` } as ProjectData, subdomain: "tacos-guero", publishedAt: new Date() });
+    const out = await runAgentTool(makeSession(), { ...deps, factSources: async () => { throw new Error("boom"); } }, "publish", {});
+    assert.equal(out.response.ok, true);
+    assert.equal(out.response.facts_to_check, undefined);
+  });
+
   it("SEGURIDAD: sólo avisos (MEDIUM) — la tarjeta de siempre, con los avisos", async () => {
     const { deps } = makeDeps({ subdomain: "tacos-guero", publishedAt: new Date() });
     const out = await runAgentTool(makeSession(), { ...deps, securityReview: async () => ({ view: securityView([], [testKey]) as never, firstTimeForAgent: false }) }, "publish", {});

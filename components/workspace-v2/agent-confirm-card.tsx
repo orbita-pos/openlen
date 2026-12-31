@@ -17,6 +17,8 @@ import { AbDecisionInProgress } from "./ab/decision-in-progress";
 import { AbExperimentRunning } from "./ab/experiment-running";
 import { LenWatchFixPending } from "./len-watch/fix-pending";
 import { SecurityPanel } from "./security-findings";
+import { FactsToCheck } from "./facts-to-check";
+import type { FactsForCard } from "@/lib/agent/facts-card";
 import { stripeKindsToCopy, type StripeForCard } from "@/lib/stripe/card";
 
 // The publish gate (Task 7). The agent NEVER publishes — it emits a `confirm`
@@ -39,6 +41,8 @@ export type AgentConfirm = {
   seguridad?: { fingerprint: string; blocking: Finding[]; medium: Finding[] };
   /** Stripe (spec local 2026-10-21-stripe-integration, §6.4): what publishing will copy to live mode. */
   stripe?: StripeForCard;
+  /** What the page says and nobody is known to have given (`lib/agent/facts-to-check.ts`). It never stops publishing. */
+  factsToCheck?: FactsForCard;
 };
 
 type CardState =
@@ -430,6 +434,12 @@ export function AgentConfirmCard({
       {state.kind !== "security_findings" && confirm.seguridad && confirm.seguridad.medium.length > 0 && (
         <div className="mt-2">
           <SecurityPanel view={{ fingerprint: confirm.seguridad.fingerprint, status: "done", blocking: [], medium: confirm.seguridad.medium, accepted: [] }} busy={busy} />
+        </div>
+      )}
+
+      {confirm.factsToCheck && confirm.factsToCheck.list.length > 0 && (
+        <div className="mt-2">
+          <FactsToCheck {...confirm.factsToCheck} />
         </div>
       )}
 

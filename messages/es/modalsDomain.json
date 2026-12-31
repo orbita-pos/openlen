@@ -175,6 +175,19 @@
       "downloading": "Preparando ZIP…",
       "vercelTitle": "Desplegar en Vercel",
       "vercelSubtitle": "Aloja APIs Python, Go o SSR en tu propia cuenta de Vercel"
+    },
+    "factsToCheck": {
+      "title": "Comprueba estos datos antes de publicar",
+      "body": "Están en tu página y no me consta que me los hayas dado. Si alguno no es tuyo, dime el bueno y lo cambio.",
+      "kind": {
+        "phone": "Teléfono",
+        "email": "Correo",
+        "account": "Cuenta",
+        "price": "Precio",
+        "claim": "Cifra",
+        "review": "Reseña"
+      },
+      "more": "{count, plural, one {Y # más} other {Y # más}}"
     }
   },
   "inspector": {

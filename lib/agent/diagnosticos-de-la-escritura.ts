@@ -28,6 +28,7 @@ import { contenidoPerdido } from "@/lib/agent/contenido-perdido";
 import { datosInventados } from "@/lib/agent/datos-inventados";
 import { enlacesDesfasados } from "@/lib/agent/enlaces-desfasados";
 import { enlacesInventados } from "@/lib/agent/enlaces-inventados";
+import { madeUpContacts } from "@/lib/agent/made-up-contacts";
 import { enlacesQueNoLlegan } from "@/lib/agent/enlaces-que-no-llegan";
 import { hechosPerdidosNetos, metaDesfasada } from "@/lib/agent/facts-kept";
 import { jsQueNoCompila } from "@/lib/agent/js-que-no-compila";
@@ -132,6 +133,18 @@ export function diagnosticosDeLaEscritura(e: Escritura): Diagnostico[] {
         "Warning",
         "prefijo-inventado",
         `${x.href} carries +${x.prefijo} in front of ${x.dictado}, and nobody gave that country: if you guess it, their customers call another country. In a tel: leave the digits they gave you; if it is a wa.me, ask them which country the number is from.`,
+      ),
+    );
+  }
+  for (const x of madeUpContacts({ ...fuentes, linksOnly: !/\.html?$/i.test(e.ruta) })) {
+    // One nobody can take for real is how a draft should say «yours goes here»: `publish` lists it.
+    if (x.example) continue;
+    deEstaEscritura.push(
+      diag(
+        posicionDe(e.despues, x.text),
+        "Warning",
+        x.kind === "phone" ? "made-up-phone" : "made-up-email",
+        `The ${x.kind} ${x.text} doesn't come from what the user said or from their site: it may be somebody else's, and their customers would ${x.kind === "phone" ? "call" : "write to"} a stranger. Unless you read it in a photo, a file or a page they gave you, remove it and ask them for theirs; if the page needs an example there, use one nobody can have (${x.kind === "phone" ? "000 000 0000" : "name@example.com"}) and say so when you close.`,
       ),
     );
   }

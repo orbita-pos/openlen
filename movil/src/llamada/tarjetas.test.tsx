@@ -48,6 +48,17 @@ const pedidos = (respuestas: Response[]) => {
 };
 const pulsar = async (texto: string) => act(async () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === texto)!.click());
 
+it("the publish card lists the facts nobody gave, and still publishes in one tap", async () => {
+  iniciar();
+  const s = pedidos([Response.json({ ok: true })]);
+  const confirm = { action: "publish" as const, subdominio: "luna", idiomas: [], republicar: true, factsToCheck: { list: [{ kind: "phone" as const, text: "33 1824 5937", page: null }], more: 0 } };
+  await act(async () => root.render(<TarjetaDeLaApp x={{ tipo: "publicar", confirm }} cliente={s.cliente} projectId="p1" idioma="es" />));
+  expect(host.textContent).toContain("kind.phone: 33 1824 5937");
+  await pulsar("publicar");
+  expect(s.pedir).toHaveBeenCalledTimes(1);
+  expect(host.textContent).not.toContain("33 1824 5937");
+});
+
 it("«Instalar» instala con el cliente del teléfono y espera la revisión en el servidor", async () => {
   iniciar();
   const s = pedidos([Response.json({ installation: { id: "i1" } })]);
