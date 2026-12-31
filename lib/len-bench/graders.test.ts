@@ -282,6 +282,38 @@ describe("enlaces-internos-van", () => {
     expect(r.paso).toBe(false);
     expect(r.explicacion).toContain("/reservas/");
   });
+  it("index.html is the home, linked from the home or from another page (customer 45eece39)", async () => {
+    const html = SOLUCION_TAQUERIA.replace("<nav>", '<nav><a href="index.html">Home</a>');
+    const site = { html, pages: { contacto: { html: '<a href="/index.html">Home</a><h1>Contacto</h1>' } } };
+    for (const g of [enlacesInternosVan(), ningunEnlaceRoto()]) {
+      const r = await calificarCon(g, site);
+      expect(r.paso, r.explicacion).toBe(true);
+    }
+    const roto = await calificarCon(ningunEnlaceRoto(), { html: html.replace("index.html", "indice.html") });
+    expect(roto.explicacion).toContain("indice.html");
+  });
+  it("an empty href is right on a link that reloads the page, and dead on any other (customer 7b7cefa8)", async () => {
+    const con = (href: string, texto: string) => ({ html: SOLUCION_TAQUERIA.replace("</footer>", `<a href="${href}">${texto}</a></footer>`) });
+    expect((await calificarCon(enlacesInternosVan(), con("", "Reload page"))).paso).toBe(true);
+    expect((await calificarCon(enlacesInternosVan(), con("", "Recargar la página"))).paso).toBe(true);
+    expect((await calificarCon(enlacesInternosVan(), con("", "Pagar con tarjeta"))).paso).toBe(false);
+    expect((await calificarCon(enlacesInternosVan(), con("#", "Reload page"))).paso).toBe(false);
+  });
+  it("a link inside a script's template is code, not a link (customers 7b7cefa8, 3dadfab3)", async () => {
+    const script = "<script>grid.innerHTML = list.map((p) => `<a href=\"${p.href}\">${p.name}</a>`).join('') + '<a href=\"#\">' + p.name + '</a>';</script>";
+    const site = { html: SOLUCION_TAQUERIA.replace("</footer>", `</footer>${script}`) };
+    for (const g of [enlacesInternosVan(), ningunEnlaceRoto()]) {
+      const r = await calificarCon(g, site);
+      expect(r.paso, r.explicacion).toBe(true);
+    }
+  });
+  it("a route its script reads is not an anchor (customer 86673762); without that script it is broken", async () => {
+    const con = (script: string) => ({ html: SOLUCION_TAQUERIA.replace("<nav>", '<nav><a href="#/cart">Cart</a><a href="#cat=fashion">Fashion</a>') + script });
+    for (const g of [enlacesInternosVan(), ningunEnlaceRoto()]) {
+      expect((await calificarCon(g, con("<script>addEventListener('hashchange', draw)</script>"))).paso).toBe(true);
+      expect((await calificarCon(g, con(""))).explicacion).toContain("#/cart");
+    }
+  });
   it("rojo con un ancla a un id que no está", async () => {
     const html = SOLUCION_TAQUERIA.replace('<a href="#menu">Menú</a>', '<a href="#horario">Horario</a>');
     expect((await calificarCon(enlacesInternosVan(), { html })).paso).toBe(false);

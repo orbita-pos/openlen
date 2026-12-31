@@ -48,6 +48,28 @@ export async function cerrarPestana(page: Page, tope = 5_000): Promise<void> {
   await conTope(page.close());
 }
 
+/** What Puppeteer says when the tab or the whole Chromium went away: the bench's failure, never the page's. */
+export function tabDied(message: string): boolean {
+  return /Target closed|detached Frame|frame was detached|Connection closed|Session closed/i.test(message);
+}
+
+/** Grades, and grades again on a new Chromium when the one it had died. Twice: the second one has died too (31/12). */
+export async function gradeSurvivingChromium<T>(o: {
+  readonly grade: () => Promise<T>;
+  readonly alive: () => boolean;
+  readonly relaunch: () => Promise<void>;
+  readonly retries?: number;
+}): Promise<T> {
+  for (let left = o.retries ?? 2; ; left--) {
+    try {
+      return await o.grade();
+    } catch (err) {
+      if (left <= 0 || (o.alive() && !tabDied(err instanceof Error ? err.message : String(err)))) throw err;
+      await o.relaunch();
+    }
+  }
+}
+
 export async function lanzarNavegador(): Promise<Browser> {
   return puppeteer.launch({
     // Vuelve a encender el bloqueador de ventanas (ver render-ssrf-guard.ts).

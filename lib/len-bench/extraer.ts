@@ -39,10 +39,14 @@ export function esTelefono(valor: string): boolean {
   return /^\d{7,15}$/.test(limpio);
 }
 
+/** The digits that follow are a reference's («TC12345678», «ORD-1234567»), not a phone's («TEL-…», «WA…»). */
+const REFERENCE_PREFIX = /(?<!\p{L})(?!(?:TEL|CEL|MOB|FAX|WA|PH)-?$)\p{Lu}{1,5}-?$/u;
+
 export function telefonosDe(texto: string): string[] {
   const out: string[] = [];
   // Sin `\n` en la clase: un teléfono no cruza de un bloque a otro (textoVisible).
   for (const m of texto.matchAll(/\+?\(?\d[\d \t().-]{5,}\d/g)) {
+    if (REFERENCE_PREFIX.test(texto.slice(Math.max(0, m.index - 8), m.index))) continue;
     const d = soloDigitos(m[0]);
     if (d.length >= 7 && d.length <= 15) out.push(d);
   }

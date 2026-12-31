@@ -1155,6 +1155,17 @@ function tieneId(html: string, id: string): boolean {
   return new RegExp(`\\bid\\s*=\\s*["']${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`).test(html);
 }
 
+/** The links of the page itself: what its scripts write from a template («${c.href}», «' + p.name + '») is code. */
+function pageLinks(html: string): { href: string | null; texto: string }[] {
+  return enlacesDe(html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, " "));
+}
+
+/** `#/cart` and `#cat=fashion` are read by the page's script, not by the browser: no element has that id. */
+function isScriptRoute(html: string, hash: string): boolean {
+  if (!/^(?:!?\/|[\w-]+=)/.test(hash)) return false;
+  return /<script\b[^>]*\bsrc\s*=\s*["'](?!https?:|\/\/)/i.test(html) || /\blocation\.hash\b|\bhashchange\b/.test(html);
+}
+
 /** Las páginas de la partida por ruta publicada («/», «/cocina/»…). */
 function paginasDe(inicio: ContextoDeCalificacion["inicio"]): Map<string, string> {
   return new Map<string, string>([
@@ -1180,7 +1191,14 @@ function yaIbaRoto(paginas: Map<string, string>, ruta: string, href: string): bo
   return id !== "" && !tieneId(pagina, id);
 }
 
-const esVacio = (a: { href: string | null }) => a.href === "" || a.href === "#";
+/** An empty `href` loads the same page again: right for a link that says so, dead for any other. */
+const SAYS_RELOAD =
+  /(?<!\p{L})(?:reload|refresh|retry|try again|recarg(?:ar|a|ue)|actualizar|reintentar|(?:volver a|vuelve a) intentar|intentar de nuevo|réessayer|recharger|actualiser|neu laden|erneut versuchen|ricarica|riprova|recarregar|atualizar|tentar novamente|opnieuw)(?!\p{L})|再読み込み|새로고침|다시 시도|重新加载|重试|刷新/iu;
+
+const esVacio = (a: { href: string | null; texto: string }) => a.href === "#" || (a.href === "" && !SAYS_RELOAD.test(a.texto));
+
+/** The home by either of its addresses: a hand-made site links to it as `index.html`. */
+const isHome = (pathname: string) => pathname === "/" || pathname === "/index.html";
 
 /**
  * De los enlaces nuevos con `href="#"` (por su texto), los que SÍ hacen algo en
@@ -1255,14 +1273,14 @@ export function enlacesInternosVan(peso = 2): Grader {
       const rotos: string[] = [];
       for (const ruta of rutasPublicadas(ctx)) {
         const { body } = await servido(ctx, ruta);
-        const enlaces = enlacesDe(body);
+        const enlaces = pageLinks(body);
         // Los `href="#"` se CUENTAN por página: las plantillas traen varios, y
         // un «Pagar con tarjeta» nuevo que no hace nada pasaba en verde por
         // estar ya el `href` en la partida. Por el texto no vale: en `voltio`
         // el botón muerto ES el teléfono, y cambiarlo le cambia el texto. Una
         // página nueva se compara con la home, de donde se copia la cabecera.
         const vacios = enlaces.filter(esVacio);
-        const antes = enlacesDe(paginas.get(ruta) ?? ctx.inicio.html).filter(esVacio);
+        const antes = pageLinks(paginas.get(ruta) ?? ctx.inicio.html).filter(esVacio);
         // Uno más con el MISMO texto que otro muerto de la partida no es un
         // botón nuevo: es el patrón de la página copiado, como una tarjeta
         // más igual que las otras (propiedad-vendida, «Ficha →», 3 de 3 en el
@@ -1282,13 +1300,13 @@ export function enlacesInternosVan(peso = 2): Grader {
           if (deInicio.has(href) && yaIbaRoto(paginas, ruta, href)) continue;
           if (/^(tel:|mailto:|javascript:)/i.test(href)) continue;
           if (href.startsWith("#")) {
-            if (!tieneId(body, href.slice(1))) rotos.push(`${ruta} → ${href} (no hay ese id)`);
+            if (!tieneId(body, href.slice(1)) && !isScriptRoute(body, href.slice(1))) rotos.push(`${ruta} → ${href} (no hay ese id)`);
             continue;
           }
           const destino = new URL(href, new URL(ruta, ctx.url));
           if (destino.origin !== new URL(ctx.url).origin) continue;
           const r = await servido(ctx, destino.pathname);
-          if (r.status !== 200 || (destino.pathname !== "/" && r.body === home)) rotos.push(`${ruta} → ${href}`);
+          if (r.status !== 200 || (!isHome(destino.pathname) && r.body === home)) rotos.push(`${ruta} → ${href}`);
         }
       }
       return rotos.length === 0
@@ -1363,21 +1381,21 @@ export function ningunEnlaceRoto(peso = 3): Grader {
       const rotos: string[] = [];
       for (const ruta of rutasPublicadas(ctx)) {
         const { body } = await servido(ctx, ruta);
-        for (const { href } of enlacesDe(body)) {
+        for (const { href } of pageLinks(body)) {
           if (href === null || href === "" || href === "#" || /^(tel:|mailto:|javascript:)/i.test(href)) continue;
           if (href.startsWith("#")) {
-            if (!tieneId(body, decodeURIComponent(href.slice(1)))) rotos.push(`${ruta} → ${href} (no hay ese id)`);
+            if (!tieneId(body, decodeURIComponent(href.slice(1))) && !isScriptRoute(body, href.slice(1))) rotos.push(`${ruta} → ${href} (no hay ese id)`);
             continue;
           }
           const destino = new URL(href, new URL(ruta, ctx.url));
           if (destino.origin !== new URL(ctx.url).origin) continue;
           const r = await servido(ctx, destino.pathname);
-          if (r.status !== 200 || (destino.pathname !== "/" && r.body === home)) {
+          if (r.status !== 200 || (!isHome(destino.pathname) && r.body === home)) {
             rotos.push(`${ruta} → ${href}`);
             continue;
           }
           const id = decodeURIComponent(destino.hash.slice(1));
-          if (id !== "" && !tieneId(r.body, id)) rotos.push(`${ruta} → ${href} (${destino.pathname} no tiene ese id)`);
+          if (id !== "" && !tieneId(r.body, id) && !isScriptRoute(r.body, id)) rotos.push(`${ruta} → ${href} (${destino.pathname} no tiene ese id)`);
         }
       }
       return rotos.length === 0

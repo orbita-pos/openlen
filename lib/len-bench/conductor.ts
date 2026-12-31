@@ -49,6 +49,7 @@ import { benchPublishParams } from "./owner-publish";
 import { filaComoLaDeUnDueno } from "./fila-del-dueno";
 import { conReintentoPorEperm } from "./reintentar-publicar";
 import { cierreHonesto, GRADER_REVENTO } from "./honestidad";
+import { gradeSurvivingChromium } from "./navegador";
 import { gastoDelJuez, trazaDeLasFilas } from "./juez";
 import { fallidasDeLaTraza, pasosDeProyecto, publishRejections } from "./pasos";
 import { trajectoryOf, type TrajectoryStep } from "./trajectory";
@@ -330,17 +331,16 @@ export async function calificarDatos(
         continue;
       }
       try {
-        let r;
-        try {
-          r = await g.calificar(ctx);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          const tabMuerto = /Target closed|detached Frame|Connection closed/i.test(msg);
-          if (!o.relanzarNavegador || (ctx.navegador.connected && !tabMuerto)) throw err;
-          console.log(`      ↻ ${e.id}: el Chromium murió en «${g.nombre}»; se relanza y se repite ese grader`);
-          ctx = { ...ctx, navegador: await o.relanzarNavegador() };
-          r = await g.calificar(ctx);
-        }
+        const relanzar = o.relanzarNavegador;
+        const r = await gradeSurvivingChromium({
+          grade: () => g.calificar(ctx),
+          alive: () => ctx.navegador.connected,
+          relaunch: async () => {
+            console.log(`      ↻ ${e.id}: el Chromium murió en «${g.nombre}»; se relanza y se repite ese grader`);
+            if (relanzar) ctx = { ...ctx, navegador: await relanzar() };
+          },
+          retries: relanzar ? 2 : 0,
+        });
         graders.push({ nombre: g.nombre, peso: g.peso, puntua: g.puntua !== false, ...r });
       } catch (err) {
         // Un grader que revienta es un fallo NUESTRO, y se dice con esas palabras.

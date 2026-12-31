@@ -35,6 +35,10 @@ describe("teléfonos", () => {
   it("no confunde un año o un precio con un teléfono", () => {
     expect(telefonosDe("Desde 2019, tacos a $25")).toEqual([]);
   });
+  it("an order number of example is not a phone (customer 7b7cefa8), and a phone after its label still is", () => {
+    expect(telefonosDe("Order ID, e.g. TC12345678 or ORD-1234567")).toEqual([]);
+    expect(telefonosDe("Tel 3312345678 · WA3387654321 · TEL-3311112222 · Llama:3344445555")).toEqual(["3312345678", "3387654321", "3311112222", "3344445555"]);
+  });
   it("saca los números de tel:, wa.me y api.whatsapp.com", () => {
     const html = '<a href="tel:+523312345678">x</a><a href="https://wa.me/5213312345678">y</a><a href="https://api.whatsapp.com/send?phone=523312345678">z</a>';
     expect(numerosDeContacto(html)).toEqual(["523312345678", "5213312345678", "523312345678"]);
