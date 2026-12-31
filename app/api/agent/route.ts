@@ -3015,7 +3015,7 @@ async function correrTurno(
           ? await hostToolCreation(creacionDelTurno)
           : await runAgentLoop({
           messages,
-          ...(freeTurn ? { cachedMessages: conversationInCache ? messages.length - 1 : 0 } : {}),
+          cachedMessages: conversationInCache ? messages.length - 1 : 0,
           tools,
           // The person's own assistant cannot write: the loop does not tell it to stop reading and edit.
           ...(asistente ? { readOnly: true as const } : {}),

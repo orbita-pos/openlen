@@ -445,8 +445,8 @@ export interface AgentLoopArgs {
   excedePresupuesto?(gastado: AgentLoopResult["usage"], forgiven?: AgentLoopResult["usage"]): boolean;
   /**
    * How many of `messages` the provider already has in its cache when the turn starts. With it, a call cut before
-   * its usage arrives (■) is estimated with what was already sent counted as cached, near what it really cost: without
-   * it the whole conversation counts as read anew. Only the free Len passes it: its limit is what OpenLen pays.
+   * its usage arrives (■) is estimated with what was already sent counted as cached, near what it really cost. Absent,
+   * the turn starts with nothing cached; what its own calls send counts from the next one on.
    */
   cachedMessages?: number;
   /**
@@ -1820,7 +1820,7 @@ export async function runAgentLoop(args: AgentLoopArgs): Promise<AgentLoopResult
       if (!usoDelProveedor && generado > 0) {
         const estimado = {
           inputTokens: peticionDelIntento,
-          cachedTokens: args.cachedMessages === undefined ? 0 : estimateTokens(messages.slice(0, messagesInCache)),
+          cachedTokens: estimateTokens(messages.slice(0, messagesInCache)),
           outputTokens: Math.ceil(generado / CHARS_PER_TOKEN),
           thinkingTokens: Math.ceil(pensadoEnElIntento / CHARS_PER_TOKEN),
         };

@@ -1427,7 +1427,7 @@ describe("runAgentLoop — el uso de un intento cortado sin «usage»", () => {
     expect(r.usage.outputTokens).toBeGreaterThanOrEqual(200);
   });
 
-  it("🔴 the free Len's ■ counts what the provider already had as cached; without `cachedMessages`, nothing is", async () => {
+  it("🔴 a ■ counts what the provider already had as cached; without `cachedMessages`, the first call has nothing", async () => {
     const stopped = (cachedMessages?: number) =>
       runAgentLoop({
         messages: [{ role: "user", content: "a".repeat(4000) }, { role: "assistant", content: "b".repeat(4000) }, { role: "user", content: "stop" }], tools: [],
@@ -1441,6 +1441,26 @@ describe("runAgentLoop — el uso de un intento cortado sin «usage»", () => {
     expect(usage.cachedTokens).toBeLessThan(usage.inputTokens);
     expect((await stopped(0)).usage.cachedTokens).toBe(0);
     expect((await stopped()).usage).toMatchObject({ inputTokens: usage.inputTokens, cachedTokens: 0 });
+  });
+
+  it("🔴 a ■ in a later call counts what the turn's earlier call sent as cached, even without `cachedMessages`", async () => {
+    const first = { inputTokens: 2000, outputTokens: 5, cachedTokens: 0, thinkingTokens: 0 };
+    const { usage } = await runAgentLoop({
+      messages: [{ role: "user", content: "a".repeat(8000) }], tools: [],
+      openStream: scripted(
+        [
+          { type: "function_call", name: "Read", args: { file_path: "/index.html" } },
+          { type: "usage", ...first },
+          { type: "done", stopReason: { kind: "end_turn" } },
+        ],
+        [{ type: "text_delta", text: "Voy." }, { type: "done", stopReason: { kind: "cancelled" } }],
+      ),
+      runTool: async () => ({ response: { ok: true } }),
+      emit: () => {},
+    });
+    const secondInput = usage.inputTokens - first.inputTokens;
+    expect(usage.cachedTokens).toBeGreaterThan(secondInput * 0.8);
+    expect(usage.cachedTokens).toBeLessThan(secondInput);
   });
 
   it("BRAZO DE CONTROL: con el uso del proveedor se cuenta ése, sin estimar nada", async () => {
