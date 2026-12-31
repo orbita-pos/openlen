@@ -149,8 +149,12 @@ impl Turn {
     }
     fn permission(&mut self) -> String {
         match self.until(|e| matches!(e, Event::Permission { .. })) {
-            Event::Permission { id, options, .. } => {
-                assert_eq!(options.len(), 2);
+            Event::Permission {
+                id, options, site, ..
+            } => {
+                // A site's yes can last three ways.
+                let all = if site.is_some_and(|s| !s.home) { 4 } else { 2 };
+                assert_eq!(options.len(), all);
                 id
             }
             _ => unreachable!(),
